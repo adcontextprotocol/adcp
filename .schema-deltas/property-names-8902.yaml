@@ -1,0 +1,5828 @@
+title: Rename 153 properties so one concept has one name and a suffix names its type (#8902); documents read without version negotiation keep the old name, deprecated until 5.0.0
+changes:
+  - location: aao/agent-publishers.json#/definitions/PublisherEntry
+    keyword: required
+    old:
+      - discovery_method
+      - last_verified_at
+      - properties_authorized
+      - properties_total
+      - publisher_domain
+      - status
+    new:
+      - discovery_method
+      - last_verified_at
+      - properties_authorized
+      - property_count
+      - publisher_domain
+      - status
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): properties_total → property_count.'
+  - location: aao/agent-publishers.json#/definitions/PublisherEntry
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): properties_total → property_count.'
+  - location: core/provenance.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): created_time → created_at.'
+  - location: account/get-account-financials-response.json#/oneOf/0/properties/credit
+    keyword: properties
+    old:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): utilization_percent → utilization_percentage.'
+  - location: account/get-account-financials-response.json#/oneOf/0/properties/credit
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): utilization_percent → utilization_percentage.'
+  - location: core/error.json#/properties/issues/items
+    keyword: properties
+    old:
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): schemaPath → schema_path.'
+  - location: core/error.json#/properties/issues/items
+    keyword: properties
+    new:
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): schemaPath → schema_path.'
+  - location: core/reporting-delivery-config-state.json#
+    keyword: required
+    old:
+      - configuration
+      - state
+    new:
+      - config
+      - state
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      - root: core/reporting-delivery-config-state.json
+        instance:
+          configuration:
+            delivery_config_id: example
+            delivery_config_version: 1
+            offering_id: example
+            active: true
+            feed_purpose: pacing
+            report_definition_id: example
+            reporting_profile: example
+            scope:
+              all_media_buys: true
+            coverage_requirement: full
+            required_finality: snapshot
+            reconciliation_mode: delivery_only
+            schedule:
+              period_duration: PT1H
+              alignment: utc
+              delivery_sla: PT1H
+          state: pending_validation
+      - root: core/reporting-delivery-config-state.json
+        instance:
+          config:
+            delivery_config_id: example
+            delivery_config_version: 1
+            offering_id: example
+            active: true
+            feed_purpose: pacing
+            report_definition_id: example
+            reporting_profile: example
+            scope:
+              all_media_buys: true
+            coverage_requirement: full
+            required_finality: snapshot
+            reconciliation_mode: delivery_only
+            schedule:
+              period_duration: PT1H
+              alignment: utc
+              delivery_sla_duration: PT1H
+          state: pending_validation
+  - location: core/reporting-delivery-config-state.json#
+    keyword: properties
+    new:
+      allOf:
+        - if:
+            required:
+              - feed_purpose
+            properties:
+              authoritative_party:
+                $at: core/reporting-delivery-config.json#/allOf/0/if/properties/authoritative_party
+              feed_purpose:
+                $at: core/reporting-delivery-config.json#/allOf/0/if/properties/feed_purpose
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-delivery-config.json#/allOf/0/then/properties/reconciliation_mode
+        - if:
+            required:
+              - feed_purpose
+            properties:
+              feed_purpose:
+                $at: core/reporting-delivery-config.json#/allOf/1/if/properties/feed_purpose
+          then:
+            properties:
+              required_finality:
+                $at: core/reporting-delivery-config.json#/allOf/1/then/properties/required_finality
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-delivery-config.json#/allOf/2/if/properties/reconciliation_mode
+          then:
+            required:
+              - method
+        - required:
+            - active
+            - coverage_requirement
+            - delivery_config_id
+            - delivery_config_version
+            - feed_purpose
+            - offering_id
+            - reconciliation_mode
+            - report_definition_id
+            - reporting_profile
+            - required_finality
+            - schedule
+            - scope
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            authoritative_party:
+              enum:
+                - consumer
+                - seller
+            coverage_requirement:
+              enum:
+                - allow_partial
+                - full
+            delivery_config_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            delivery_config_version:
+              minimum: 1
+              type:
+                - integer
+            feed_purpose:
+              enum:
+                - analytics
+                - billing
+                - pacing
+            method:
+              type:
+                - object
+              oneOf:
+                - $at: core/reporting-delivery-method.json#/oneOf/0
+                - $at: core/reporting-delivery-method.json#/oneOf/1
+                - $at: core/reporting-delivery-method.json#/oneOf/2
+            offering_id:
+              maxLength: 128
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,128}$
+              type:
+                - string
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            report_definition_id:
+              maxLength: 255
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,255}$
+              type:
+                - string
+            reporting_profile:
+              maxLength: 128
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,128}$
+              type:
+                - string
+            required_finality:
+              enum:
+                - official
+                - snapshot
+            revocation_effective_at:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            schedule:
+              allOf:
+                - $at: core/reporting-schedule.json#/allOf/0
+                - $at: core/reporting-schedule.json#/allOf/0
+                - $at: core/reporting-schedule.json#/allOf/1
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                all_media_buys:
+                  $at: core/reporting-delivery-config.json#/properties/scope/properties/all_media_buys
+                media_buy_ids:
+                  $at: core/reporting-delivery-config.json#/properties/scope/properties/media_buy_ids
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      root: core/reporting-delivery-config-state.json
+      instance:
+        configuration:
+          delivery_config_id: example
+          delivery_config_version: 1
+          offering_id: example
+          active: true
+          feed_purpose: pacing
+          report_definition_id: example
+          reporting_profile: example
+          scope:
+            all_media_buys: true
+          coverage_requirement: full
+          required_finality: snapshot
+          reconciliation_mode: delivery_only
+          schedule:
+            period_duration: PT1H
+            alignment: utc
+            delivery_sla: PT1H
+        state: pending_validation
+        config: 12345
+  - location: core/reporting-delivery-config-state.json#
+    keyword: properties
+    old:
+      allOf:
+        - if:
+            required:
+              - feed_purpose
+            properties:
+              authoritative_party:
+                $at: core/reporting-delivery-config.json#/allOf/0/if/properties/authoritative_party
+              feed_purpose:
+                $at: core/reporting-delivery-config.json#/allOf/0/if/properties/feed_purpose
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-delivery-config.json#/allOf/0/then/properties/reconciliation_mode
+        - if:
+            required:
+              - feed_purpose
+            properties:
+              feed_purpose:
+                $at: core/reporting-delivery-config.json#/allOf/1/if/properties/feed_purpose
+          then:
+            properties:
+              required_finality:
+                $at: core/reporting-delivery-config.json#/allOf/1/then/properties/required_finality
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-delivery-config.json#/allOf/2/if/properties/reconciliation_mode
+          then:
+            required:
+              - method
+        - required:
+            - active
+            - coverage_requirement
+            - delivery_config_id
+            - delivery_config_version
+            - feed_purpose
+            - offering_id
+            - reconciliation_mode
+            - report_definition_id
+            - reporting_profile
+            - required_finality
+            - schedule
+            - scope
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            authoritative_party:
+              enum:
+                - consumer
+                - seller
+            coverage_requirement:
+              enum:
+                - allow_partial
+                - full
+            delivery_config_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            delivery_config_version:
+              minimum: 1
+              type:
+                - integer
+            feed_purpose:
+              enum:
+                - analytics
+                - billing
+                - pacing
+            method:
+              type:
+                - object
+              oneOf:
+                - $at: core/reporting-delivery-method.json#/oneOf/0
+                - $at: core/reporting-delivery-method.json#/oneOf/1
+                - $at: core/reporting-delivery-method.json#/oneOf/2
+            offering_id:
+              maxLength: 128
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,128}$
+              type:
+                - string
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            report_definition_id:
+              maxLength: 255
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,255}$
+              type:
+                - string
+            reporting_profile:
+              maxLength: 128
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,128}$
+              type:
+                - string
+            required_finality:
+              enum:
+                - official
+                - snapshot
+            revocation_effective_at:
+              format: date-time
+              pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+              type:
+                - string
+            schedule:
+              allOf:
+                - $at: core/reporting-schedule.json#/allOf/0
+                - $at: core/reporting-schedule.json#/allOf/0
+                - $at: core/reporting-schedule.json#/allOf/1
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                all_media_buys:
+                  $at: core/reporting-delivery-config.json#/properties/scope/properties/all_media_buys
+                media_buy_ids:
+                  $at: core/reporting-delivery-config.json#/properties/scope/properties/media_buy_ids
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      root: core/reporting-delivery-config-state.json
+      instance:
+        configuration: 12345
+        state: pending_validation
+        config:
+          delivery_config_id: example
+          delivery_config_version: 1
+          offering_id: example
+          active: true
+          feed_purpose: pacing
+          report_definition_id: example
+          reporting_profile: example
+          scope:
+            all_media_buys: true
+          coverage_requirement: full
+          required_finality: snapshot
+          reconciliation_mode: delivery_only
+          schedule:
+            period_duration: PT1H
+            alignment: utc
+            delivery_sla_duration: PT1H
+  - location: core/reporting-delivery-config-state.json#/allOf/0/then
+    keyword: properties
+    new:
+      properties:
+        active:
+          const: true
+    direction: tighten
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-config-state.json#/allOf/0/then
+    keyword: properties
+    old:
+      properties:
+        active:
+          const: true
+    direction: loosen
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-schedule.json#
+    keyword: required
+    old:
+      - alignment
+      - delivery_sla
+      - period_duration
+    new:
+      - alignment
+      - delivery_sla_duration
+      - period_duration
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      - root: core/reporting-schedule.json
+        instance:
+          period_duration: PT1H
+          alignment: utc
+          delivery_sla: PT1H
+      - root: core/reporting-schedule.json
+        instance:
+          period_duration: PT1H
+          alignment: utc
+          delivery_sla_duration: PT1H
+  - location: core/reporting-schedule.json#
+    keyword: properties
+    old:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      root: core/reporting-schedule.json
+      instance:
+        period_duration: PT1H
+        alignment: utc
+        delivery_sla: 12345
+        delivery_sla_duration: PT1H
+  - location: core/reporting-schedule.json#
+    keyword: properties
+    new:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      root: core/reporting-schedule.json
+      instance:
+        period_duration: PT1H
+        alignment: utc
+        delivery_sla: PT1H
+        delivery_sla_duration: 12345
+  - location: adagents.json#/oneOf/0
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+    witness:
+      root: adagents.json
+      instance:
+        authoritative_location: https://example.com/a
+        last_updated: '2026-03-01T00:00:00Z'
+        updated_at: 12345
+  - location: core/authorized-agent-base.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/limited-series.json#
+    keyword: required
+    old:
+      - total_installments
+    new:
+      - installment_count
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): total_installments → installment_count, starts → start_time, ends → end_time.'
+  - location: core/limited-series.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_installments → installment_count, starts → start_time, ends → end_time.'
+    witness:
+      - root: core/limited-series.json
+        instance:
+          total_installments: 1
+          starts: '2026-03-01T00:00:00Z'
+          ends: '2026-03-01T00:00:00Z'
+          installment_count: 1
+          start_time: '2026-03-01T00:00:00Z'
+          end_time: 12345
+      - root: core/limited-series.json
+        instance:
+          total_installments: 1
+          starts: '2026-03-01T00:00:00Z'
+          ends: '2026-03-01T00:00:00Z'
+          installment_count: 1
+          start_time: 12345
+          end_time: '2026-03-01T00:00:00Z'
+  - location: core/limited-series.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_installments → installment_count, starts → start_time, ends → end_time.'
+  - location: core/special.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): starts → start_time, ends → end_time.'
+  - location: formats/canonical/html5.json#
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): max_cpu_load_percent → max_cpu_load_percentage.'
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items
+    keyword: properties
+    new:
+      exclusiveMinimum: 0
+      maximum: 100
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): viewport_height_percent → viewport_height_percentage.'
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items/allOf/1/anyOf/0/not/anyOf/1
+    keyword: required
+    old:
+      - viewport_height_percent
+    new:
+      - viewport_height_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items/allOf/1/anyOf/1/not/anyOf/1
+    keyword: required
+    old:
+      - viewport_height_percent
+    new:
+      - viewport_height_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items/allOf/1/anyOf/2
+    keyword: required
+    old:
+      - viewport_height_percent
+    new:
+      - viewport_height_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/2
+    keyword: required
+    old:
+      - input
+      - scroll_reference
+      - scroll_threshold_percent
+      - trigger
+    new:
+      - input
+      - scroll_reference
+      - scroll_threshold_percentage
+      - trigger
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/2/not/anyOf/2
+    keyword: required
+    old:
+      - scroll_start_percent
+    new:
+      - scroll_start_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/2/not/anyOf/3
+    keyword: required
+    old:
+      - scroll_end_percent
+    new:
+      - scroll_end_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/3
+    keyword: required
+    old:
+      - input
+      - scroll_end_percent
+      - scroll_reference
+      - scroll_start_percent
+      - trigger
+    new:
+      - input
+      - scroll_end_percentage
+      - scroll_reference
+      - scroll_start_percentage
+      - trigger
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/3/not/anyOf/2
+    keyword: required
+    old:
+      - scroll_threshold_percent
+    new:
+      - scroll_threshold_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/0/not/anyOf/3
+    keyword: required
+    old:
+      - scroll_threshold_percent
+    new:
+      - scroll_threshold_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/0/not/anyOf/4
+    keyword: required
+    old:
+      - scroll_start_percent
+    new:
+      - scroll_start_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/0/not/anyOf/5
+    keyword: required
+    old:
+      - scroll_end_percent
+    new:
+      - scroll_end_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/1/not/anyOf/3
+    keyword: required
+    old:
+      - scroll_threshold_percent
+    new:
+      - scroll_threshold_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/1/not/anyOf/4
+    keyword: required
+    old:
+      - scroll_start_percent
+    new:
+      - scroll_start_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/1/not/anyOf/5
+    keyword: required
+    old:
+      - scroll_end_percent
+    new:
+      - scroll_end_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/4/not/anyOf/3
+    keyword: required
+    old:
+      - scroll_threshold_percent
+    new:
+      - scroll_threshold_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/4/not/anyOf/4
+    keyword: required
+    old:
+      - scroll_start_percent
+    new:
+      - scroll_start_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/4/not/anyOf/5
+    keyword: required
+    old:
+      - scroll_end_percent
+    new:
+      - scroll_end_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/5/not/anyOf/3
+    keyword: required
+    old:
+      - scroll_threshold_percent
+    new:
+      - scroll_threshold_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/5/not/anyOf/4
+    keyword: required
+    old:
+      - scroll_start_percent
+    new:
+      - scroll_start_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items/oneOf/5/not/anyOf/5
+    keyword: required
+    old:
+      - scroll_end_percent
+    new:
+      - scroll_end_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): scroll_threshold_percent → scroll_threshold_percentage, scroll_start_percent → scroll_start_percentage, scroll_end_percent → scroll_end_percentage.'
+  - location: core/placement-definition.json#/definitions/PublisherDoohAddress
+    keyword: properties
+    new:
+      maxLength: 200
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): line1 → street.'
+  - location: core/signal-definition.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: adagents.json#/oneOf/1
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/definitions/product_catalog
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/oneOf/4/allOf/0
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/definitions/logo_usage_rule
+    keyword: properties
+    new:
+      type:
+        - object
+      properties:
+        height:
+          type:
+            - string
+        width:
+          type:
+            - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): minimum_size → min_size.'
+  - location: brand.json#/definitions/spacing/properties/scale
+    keyword: properties
+    new:
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): 2xl → xxl.'
+  - location: brand.json#/definitions/authorized_operator
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: brand.json#/oneOf/3
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/oneOf/1
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/oneOf/2
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: brand.json#/oneOf/0
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/rights-constraint.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/rights-constraint.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: collection/collection-list-changed-webhook.json#/properties/change_summary
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): total_collections → collection_count.'
+  - location: collection/collection-list-changed-webhook.json#/properties/change_summary
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): total_collections → collection_count.'
+  - location: core/signal-coverage-forecast.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/signal-coverage-forecast.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/signal-listing.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/signal-pricing.json#/oneOf/1
+    keyword: required
+    old:
+      - currency
+      - model
+      - percent
+    new:
+      - currency
+      - model
+      - percentage
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): percent → percentage.'
+  - location: core/signal-pricing.json#/oneOf/1
+    keyword: properties
+    old:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): percent → percentage.'
+  - location: core/signal-pricing.json#/oneOf/1
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): percent → percentage.'
+  - location: core/signal-listing.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/creative-review-sla.json#
+    keyword: required
+    old:
+      - completion_max
+    new:
+      - max_completion_duration
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration.'
+  - location: core/creative-review-sla.json#
+    keyword: properties
+    old:
+      maxLength: 255
+      pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration.'
+  - location: core/creative-review-sla.json#
+    keyword: properties
+    new:
+      maxLength: 255
+      pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration.'
+    witness:
+      - root: core/creative-review-sla.json
+        instance:
+          completion_max: PT24H
+          response_max: PT5M
+          max_completion_duration: 12345
+          max_response_duration: PT5M
+      - root: core/creative-review-sla.json
+        instance:
+          completion_max: PT24H
+          response_max: PT5M
+          max_completion_duration: PT24H
+          max_response_duration: 12345
+  - location: core/creative-review-sla.json#/allOf/0/then
+    keyword: properties
+    old:
+      pattern: ^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$
+    direction: loosen
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/creative-review-sla.json#/allOf/0/then
+    keyword: properties
+    new:
+      pattern: ^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$
+    direction: tighten
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/sla-window.json#
+    keyword: properties
+    old:
+      pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration.'
+  - location: core/sla-window.json#
+    keyword: properties
+    new:
+      pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration.'
+  - location: core/escalation-sla.json#
+    keyword: required
+    old:
+      - response_max
+    new:
+      - max_response_duration
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration (forbidden).'
+    witness:
+      - root: core/escalation-sla.json
+        instance:
+          response_max: PT5M
+      - root: core/escalation-sla.json
+        instance:
+          max_response_duration: PT5M
+  - location: core/escalation-sla.json#
+    keyword: properties
+    old: false
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration (forbidden).'
+  - location: core/escalation-sla.json#
+    keyword: properties
+    new: false
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration (forbidden).'
+  - location: core/escalation-sla.json#
+    keyword: properties
+    new:
+      pattern: ^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration (forbidden).'
+  - location: core/escalation-sla.json#
+    keyword: properties
+    old:
+      pattern: ^P(?!$)(?:[0-9]+D)?(?:T(?=[0-9])(?:[0-9]+H)?(?:[0-9]+M)?(?:[0-9]+S)?)?$
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): response_max → max_response_duration, completion_max → max_completion_duration (forbidden).'
+  - location: core/attestation-evaluation.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/attestation-evaluation.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/audience-evidence.json#
+    keyword: required
+    old:
+      - audience
+      - baseline
+      - content_digest
+      - evidence_id
+      - evidence_type
+      - last_updated
+      - measurement_window
+      - methodology
+      - provider
+      - relationship
+      - snapshot_id
+      - subject_type
+      - unit
+      - value
+      - version
+    new:
+      - audience
+      - baseline
+      - content_digest
+      - evidence_id
+      - evidence_type
+      - measurement_window
+      - methodology
+      - provider
+      - relationship
+      - snapshot_id
+      - subject_type
+      - unit
+      - updated_at
+      - value
+      - version
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/audience-evidence.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/audience-evidence.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/measurement-terms.json#/properties/billing_measurement
+    keyword: properties
+    old:
+      exclusiveMaximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): max_variance_percent → max_variance_percentage.'
+  - location: core/measurement-terms.json#/properties/billing_measurement
+    keyword: properties
+    new:
+      exclusiveMaximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): max_variance_percent → max_variance_percentage.'
+  - location: media-buy/get-products-response.json#/properties/filter_diagnostics
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): total_candidates → candidate_count.'
+  - location: media-buy/get-products-response.json#/properties/filter_diagnostics
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): total_candidates → candidate_count.'
+  - location: media-buy/change-term-constraints.json#/oneOf/0/anyOf/1
+    keyword: required
+    old:
+      - max_delta_percent
+    new:
+      - max_delta_percentage
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: media-buy/change-term-constraints.json#/oneOf/0
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): max_delta_percent → max_delta_percentage.'
+  - location: media-buy/change-term-constraints.json#/oneOf/0
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): max_delta_percent → max_delta_percentage.'
+  - location: media-buy/change-term-constraints.json#/oneOf/1/anyOf/3
+    keyword: required
+    old:
+      - minimum_notice
+    new:
+      - min_notice
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: media-buy/change-term-constraints.json#/oneOf/1
+    keyword: properties
+    new:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          enum:
+            - campaign
+            - days
+            - hours
+            - minutes
+            - seconds
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): minimum_notice → min_notice.'
+  - location: media-buy/change-term-constraints.json#/oneOf/1
+    keyword: properties
+    old:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          enum:
+            - campaign
+            - days
+            - hours
+            - minutes
+            - seconds
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): minimum_notice → min_notice.'
+  - location: media-buy/change-term-constraints.json#/oneOf/3/anyOf/0
+    keyword: required
+    old:
+      - minimum_notice
+    new:
+      - min_notice
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: media-buy/change-term-constraints.json#/oneOf/3
+    keyword: properties
+    new:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          enum:
+            - campaign
+            - days
+            - hours
+            - minutes
+            - seconds
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): minimum_notice → min_notice.'
+  - location: media-buy/change-term-constraints.json#/oneOf/3
+    keyword: properties
+    old:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          enum:
+            - campaign
+            - days
+            - hours
+            - minutes
+            - seconds
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): minimum_notice → min_notice.'
+  - location: core/delivery-forecast.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/delivery-forecast.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/installment.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/installment.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/frequency-cap-impression-constraints.json#/oneOf/0/not/anyOf/0
+    keyword: required
+    old:
+      - minimum
+    new:
+      - min
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/frequency-cap-impression-constraints.json#/oneOf/0/not/anyOf/1
+    keyword: required
+    old:
+      - maximum
+    new:
+      - max
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/frequency-cap-impression-constraints.json#/oneOf/1
+    keyword: required
+    old:
+      - maximum
+      - minimum
+    new:
+      - max
+      - min
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/frequency-cap-impression-constraints.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): minimum → min, maximum → max.'
+    witness:
+      - root: core/frequency-cap-impression-constraints.json
+        instance:
+          minimum: 1
+          maximum: 3
+          min: 1
+          max: x
+      - root: core/frequency-cap-impression-constraints.json
+        instance:
+          minimum: 1
+          maximum: 3
+          min: x
+          max: 3
+  - location: core/frequency-cap-impression-constraints.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): minimum → min, maximum → max.'
+  - location: core/placement.json#/definitions/ProductDoohAddress
+    keyword: properties
+    old:
+      maxLength: 200
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): line1 → street.'
+  - location: core/placement.json#/definitions/ProductDoohAddress
+    keyword: properties
+    new:
+      maxLength: 200
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): line1 → street.'
+  - location: pricing-options/cpv-option.json#
+    keyword: required
+    old:
+      - currency
+      - parameters
+      - pricing_model
+      - pricing_option_id
+    new:
+      - currency
+      - params
+      - pricing_model
+      - pricing_option_id
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/cpv-option.json#
+    keyword: properties
+    old:
+      required:
+        - view_threshold
+      type:
+        - object
+      properties:
+        view_threshold:
+          oneOf:
+            - maximum: 1
+              minimum: 0
+              type:
+                - number
+            - required:
+                - duration_seconds
+              type:
+                - object
+              properties:
+                duration_seconds:
+                  $at: pricing-options/cpv-option.json#/properties/parameters/properties/view_threshold/oneOf/1/properties/duration_seconds
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/cpv-option.json#
+    keyword: properties
+    new:
+      required:
+        - view_threshold
+      type:
+        - object
+      properties:
+        view_threshold:
+          oneOf:
+            - maximum: 1
+              minimum: 0
+              type:
+                - number
+            - required:
+                - duration_seconds
+              type:
+                - object
+              properties:
+                duration_seconds:
+                  $at: pricing-options/cpv-option.json#/properties/params/properties/view_threshold/oneOf/1/properties/duration_seconds
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/flat-rate-option.json#
+    keyword: properties
+    old:
+      required:
+        - type
+      type:
+        - object
+      properties:
+        daypart:
+          type:
+            - string
+        duration_hours:
+          minimum: 0
+          type:
+            - number
+        estimated_impressions:
+          minimum: 0
+          type:
+            - integer
+        loop_duration_seconds:
+          minimum: 1
+          type:
+            - integer
+        loop_position:
+          minLength: 1
+          type:
+            - string
+        min_plays_per_hour:
+          minimum: 1
+          type:
+            - integer
+        slot_span:
+          minimum: 1
+          type:
+            - integer
+        sov_percentage:
+          maximum: 100
+          minimum: 0
+          type:
+            - number
+        type:
+          const: dooh
+        venue_package:
+          type:
+            - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/flat-rate-option.json#
+    keyword: properties
+    new:
+      required:
+        - type
+      type:
+        - object
+      properties:
+        daypart:
+          type:
+            - string
+        duration_hours:
+          minimum: 0
+          type:
+            - number
+        estimated_impressions:
+          minimum: 0
+          type:
+            - integer
+        loop_duration_seconds:
+          minimum: 1
+          type:
+            - integer
+        loop_position:
+          minLength: 1
+          type:
+            - string
+        min_plays_per_hour:
+          minimum: 1
+          type:
+            - integer
+        slot_span:
+          minimum: 1
+          type:
+            - integer
+        sov_percentage:
+          maximum: 100
+          minimum: 0
+          type:
+            - number
+        type:
+          const: dooh
+        venue_package:
+          type:
+            - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/cpp-option.json#
+    keyword: required
+    old:
+      - currency
+      - parameters
+      - pricing_model
+      - pricing_option_id
+    new:
+      - currency
+      - params
+      - pricing_model
+      - pricing_option_id
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/cpp-option.json#
+    keyword: properties
+    old:
+      required:
+        - demographic
+      type:
+        - object
+      properties:
+        demographic:
+          type:
+            - string
+        demographic_system:
+          enum:
+            - agf
+            - barb
+            - custom
+            - mediametrie
+            - nielsen
+            - nielsen_audio
+            - nmo
+            - oztam
+            - videoamp
+        min_points:
+          minimum: 0
+          type:
+            - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/cpp-option.json#
+    keyword: properties
+    new:
+      required:
+        - demographic
+      type:
+        - object
+      properties:
+        demographic:
+          type:
+            - string
+        demographic_system:
+          enum:
+            - agf
+            - barb
+            - custom
+            - mediametrie
+            - nielsen
+            - nielsen_audio
+            - nmo
+            - oztam
+            - videoamp
+        min_points:
+          minimum: 0
+          type:
+            - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/time-option.json#
+    keyword: required
+    old:
+      - currency
+      - parameters
+      - pricing_model
+      - pricing_option_id
+    new:
+      - currency
+      - params
+      - pricing_model
+      - pricing_option_id
+    direction: both
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/time-option.json#
+    keyword: properties
+    old:
+      required:
+        - time_unit
+      type:
+        - object
+      properties:
+        max_duration:
+          minimum: 1
+          type:
+            - integer
+        min_duration:
+          minimum: 1
+          type:
+            - integer
+        time_unit:
+          enum:
+            - day
+            - hour
+            - month
+            - week
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: pricing-options/time-option.json#
+    keyword: properties
+    new:
+      required:
+        - time_unit
+      type:
+        - object
+      properties:
+        max_duration:
+          minimum: 1
+          type:
+            - integer
+        min_duration:
+          minimum: 1
+          type:
+            - integer
+        time_unit:
+          enum:
+            - day
+            - hour
+            - month
+            - week
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: content-standards/artifact.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): last_update_time → updated_at.'
+  - location: content-standards/artifact.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): last_update_time → updated_at.'
+  - location: content-standards/artifact-webhook-payload.json#/properties/pagination
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): total_artifacts → artifact_count, total_batches → batch_count.'
+  - location: content-standards/artifact-webhook-payload.json#/properties/pagination
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): total_artifacts → artifact_count, total_batches → batch_count.'
+  - location: media-buy/acceptance-policy-requirement.json#/oneOf/14
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): starts_at → start_time, ends_at → end_time.'
+  - location: media-buy/acceptance-policy-requirement.json#/oneOf/14
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): starts_at → start_time, ends_at → end_time.'
+  - location: content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/collection_info
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_deliveries → delivery_count.'
+  - location: content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/collection_info
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_deliveries → delivery_count.'
+  - location: content-standards/validate-content-delivery-response.json#/oneOf/0/properties/summary
+    keyword: required
+    old:
+      - failed_records
+      - passed_records
+      - total_records
+    new:
+      - failed_records
+      - passed_records
+      - record_count
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count.'
+  - location: content-standards/validate-content-delivery-response.json#/oneOf/0/properties/summary
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count.'
+  - location: content-standards/validate-content-delivery-response.json#/oneOf/0/properties/summary
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count.'
+  - location: core/agent-reporting-destination-state.json#
+    keyword: required
+    old:
+      - configuration
+      - destination_id
+      - destination_ref
+      - state
+    new:
+      - config
+      - destination_id
+      - destination_ref
+      - state
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+  - location: core/agent-reporting-destination-state.json#
+    keyword: properties
+    new:
+      oneOf:
+        - required:
+            - accepted_formats
+            - accepted_verification_profiles
+            - active
+            - destination_id
+            - location
+            - pattern
+            - provider
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_formats:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/agent-reporting-destination.json#/oneOf/0/properties/accepted_formats/items
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            location:
+              maxLength: 2048
+              minLength: 1
+              pattern: ^[!$&-;=@-~]+$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: file_transfer
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+        - required:
+            - accepted_verification_profiles
+            - access_mode
+            - active
+            - destination_id
+            - pattern
+            - provider
+            - recipient
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            access_mode:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: dataset_share
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            recipient:
+              required:
+                - identity
+              type:
+                - object
+              dependencies:
+                cloud:
+                  - region
+                region:
+                  - cloud
+              properties:
+                cloud:
+                  $at: enums/delivery-recipient-cloud.json#
+                identity:
+                  $at: core/delivery-recipient.json#/properties/identity
+                region:
+                  $at: core/delivery-recipient.json#/properties/region
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+        - required:
+            - accepted_verification_profiles
+            - active
+            - destination_id
+            - location
+            - pattern
+            - provider
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            location:
+              maxLength: 2048
+              minLength: 1
+              pattern: ^[!$&-;=@-~]+$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: warehouse_materialization
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+  - location: core/agent-reporting-destination-state.json#
+    keyword: properties
+    old:
+      oneOf:
+        - required:
+            - accepted_formats
+            - accepted_verification_profiles
+            - active
+            - destination_id
+            - location
+            - pattern
+            - provider
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_formats:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/agent-reporting-destination.json#/oneOf/0/properties/accepted_formats/items
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            location:
+              maxLength: 2048
+              minLength: 1
+              pattern: ^[!$&-;=@-~]+$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: file_transfer
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+        - required:
+            - accepted_verification_profiles
+            - access_mode
+            - active
+            - destination_id
+            - pattern
+            - provider
+            - recipient
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            access_mode:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: dataset_share
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            recipient:
+              required:
+                - identity
+              type:
+                - object
+              dependencies:
+                cloud:
+                  - region
+                region:
+                  - cloud
+              properties:
+                cloud:
+                  $at: enums/delivery-recipient-cloud.json#
+                identity:
+                  $at: core/delivery-recipient.json#/properties/identity
+                region:
+                  $at: core/delivery-recipient.json#/properties/region
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+        - required:
+            - accepted_verification_profiles
+            - active
+            - destination_id
+            - location
+            - pattern
+            - provider
+            - transport
+          type:
+            - object
+          additionalProperties: false
+          properties:
+            accepted_verification_profiles:
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-verification-profile-set.json#/items
+            active:
+              type:
+                - boolean
+            destination_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            location:
+              maxLength: 2048
+              minLength: 1
+              pattern: ^[!$&-;=@-~]+$
+              type:
+                - string
+            operator_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            pattern:
+              const: warehouse_materialization
+            provider:
+              required:
+                - domain
+              type:
+                - object
+              properties:
+                domain:
+                  $at: core/delivery-provider.json#/properties/domain
+            transport:
+              maxLength: 64
+              minLength: 1
+              pattern: ^[a-z][a-z0-9_.-]*$
+              type:
+                - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+  - location: core/agent-reporting-destination-state.json#/allOf/1/then
+    keyword: properties
+    new:
+      properties:
+        active:
+          const: false
+    direction: tighten
+    side: none
+    note: Reached through a renamed object (#8902).
+  - location: core/agent-reporting-destination-state.json#/allOf/1/then
+    keyword: properties
+    old:
+      properties:
+        active:
+          const: false
+    direction: loosen
+    side: none
+    note: Reached through a renamed object (#8902).
+  - location: core/agent-reporting-destination-state.json#/allOf/2/if
+    keyword: required
+    old:
+      - configuration
+    new:
+      - config
+    direction: both
+    side: none
+    note: Reached through a renamed object (#8902).
+  - location: core/agent-reporting-destination-state.json#/allOf/2/if
+    keyword: properties
+    new:
+      required:
+        - active
+      properties:
+        active:
+          const: false
+    direction: tighten
+    side: none
+    note: Reached through a renamed object (#8902).
+  - location: core/agent-reporting-destination-state.json#/allOf/2/if
+    keyword: properties
+    old:
+      required:
+        - active
+      properties:
+        active:
+          const: false
+    direction: loosen
+    side: none
+    note: Reached through a renamed object (#8902).
+  - location: media-buy/sync-catalogs-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, catalogs_total → catalog_count, items_total → item_count.'
+  - location: media-buy/sync-catalogs-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, catalogs_total → catalog_count, items_total → item_count.'
+  - location: media-buy/sync-catalogs-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, catalogs_total → catalog_count, items_total → item_count.'
+  - location: media-buy/sync-catalogs-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, catalogs_total → catalog_count, items_total → item_count.'
+  - location: creative/sync-creatives-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, creatives_total → creative_count.'
+  - location: creative/sync-creatives-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, creatives_total → creative_count.'
+  - location: creative/sync-creatives-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, creatives_total → creative_count.'
+  - location: creative/sync-creatives-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count, creatives_total → creative_count.'
+  - location: media-buy/get-products-async-response-working.json#
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/get-products-async-response-working.json#
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: core/compact-task-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: core/compact-task-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/create-media-buy-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/create-media-buy-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/2
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, leaves_total → leaf_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/2
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, leaves_total → leaf_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/3/properties/estimate
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, conditions_total → condition_count, leaves_total → leaf_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/3/properties/estimate
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, conditions_total → condition_count, leaves_total → leaf_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/3/properties/estimate
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, conditions_total → condition_count, leaves_total → leaf_count.'
+  - location: media-buy/build-creative-response.json#/oneOf/3/properties/estimate
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): items_total → item_count, conditions_total → condition_count, leaves_total → leaf_count.'
+  - location: core/canonical-audience-evidence.json#
+    keyword: required
+    old:
+      - audience
+      - baseline
+      - content_digest
+      - evidence_id
+      - evidence_type
+      - last_updated
+      - measurement_window
+      - methodology
+      - provider
+      - relationship
+      - snapshot_id
+      - subject_type
+      - unit
+      - value
+      - version
+    new:
+      - audience
+      - baseline
+      - content_digest
+      - evidence_id
+      - evidence_type
+      - measurement_window
+      - methodology
+      - provider
+      - relationship
+      - snapshot_id
+      - subject_type
+      - unit
+      - updated_at
+      - value
+      - version
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/canonical-audience-evidence.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/canonical-audience-evidence.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/canonical-delivery-forecast.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/canonical-delivery-forecast.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/canonical-installment.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/canonical-installment.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/canonical-measurement-terms.json#/properties/billing_measurement
+    keyword: properties
+    old:
+      exclusiveMaximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): max_variance_percent → max_variance_percentage.'
+  - location: core/canonical-measurement-terms.json#/properties/billing_measurement
+    keyword: properties
+    new:
+      exclusiveMaximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): max_variance_percent → max_variance_percentage.'
+  - location: core/canonical-placement.json#/definitions/CanonicalDoohAddress
+    keyword: properties
+    old:
+      maxLength: 200
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): line1 → street.'
+  - location: core/canonical-placement.json#/definitions/CanonicalDoohAddress
+    keyword: properties
+    new:
+      maxLength: 200
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): line1 → street.'
+  - location: core/canonical-pricing-option.json#
+    keyword: properties
+    old:
+      type:
+        - object
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: core/canonical-pricing-option.json#
+    keyword: properties
+    new:
+      type:
+        - object
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): parameters → params.'
+  - location: core/canonical-pricing-option.json#/allOf/3/then
+    keyword: required
+    old:
+      - parameters
+    new:
+      - params
+    direction: both
+    side: both
+    note: Reached through a renamed object (#8902).
+  - location: core/product-audience-evidence-requirements.json#
+    keyword: properties
+    new:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          allOf:
+            - enum:
+                - campaign
+                - days
+                - hours
+                - minutes
+                - seconds
+            - enum:
+                - days
+                - hours
+                - minutes
+                - seconds
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/product-audience-evidence-requirements.json#
+    keyword: properties
+    old:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          allOf:
+            - enum:
+                - campaign
+                - days
+                - hours
+                - minutes
+                - seconds
+            - enum:
+                - days
+                - hours
+                - minutes
+                - seconds
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/product-audience-evidence-requirements.json#
+    keyword: properties
+    new:
+      maximum: 1
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: both
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/product-audience-evidence-requirements.json#
+    keyword: properties
+    old:
+      maximum: 1
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: both
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/audience-evidence-requirements.json#
+    keyword: properties
+    new:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          allOf:
+            - enum:
+                - campaign
+                - days
+                - hours
+                - minutes
+                - seconds
+            - enum:
+                - days
+                - hours
+                - minutes
+                - seconds
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/audience-evidence-requirements.json#
+    keyword: properties
+    old:
+      required:
+        - interval
+        - unit
+      type:
+        - object
+      properties:
+        interval:
+          minimum: 1
+          type:
+            - integer
+        unit:
+          allOf:
+            - enum:
+                - campaign
+                - days
+                - hours
+                - minutes
+                - seconds
+            - enum:
+                - days
+                - hours
+                - minutes
+                - seconds
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/audience-evidence-requirements.json#
+    keyword: properties
+    new:
+      maximum: 1
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/audience-evidence-requirements.json#
+    keyword: properties
+    old:
+      maximum: 1
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): minimum_confidence → min_confidence, maximum_age → max_age.'
+  - location: core/event-custom-data.json#
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): num_items → item_count, progress_percent → progress_percentage.'
+  - location: core/event-custom-data.json#
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): num_items → item_count, progress_percent → progress_percentage.'
+  - location: core/event-custom-data.json#
+    keyword: properties
+    old:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): num_items → item_count, progress_percent → progress_percentage.'
+  - location: core/event-custom-data.json#
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): num_items → item_count, progress_percent → progress_percentage.'
+  - location: core/event.json#
+    keyword: required
+    old:
+      - event_id
+      - event_time
+      - event_type
+    new:
+      - event_id
+      - event_type
+      - occurred_at
+    direction: both
+    side: request
+    note: 'Renames at this object (#8902): event_time → occurred_at.'
+  - location: core/event.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): event_time → occurred_at.'
+  - location: core/event.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): event_time → occurred_at.'
+  - location: core/event.json#/allOf/0/then/properties/custom_data/allOf/1/anyOf/0
+    keyword: required
+    old:
+      - progress_percent
+    new:
+      - progress_percentage
+    direction: both
+    side: request
+    note: Reached through a renamed object (#8902).
+  - location: core/format.json#
+    keyword: properties
+    old:
+      type:
+        - array
+      uniqueItems: true
+      items:
+        enum:
+          - dimensions
+          - duration
+          - pixel_ratio
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): accepts_parameters → accepts_params.'
+  - location: core/format.json#
+    keyword: properties
+    new:
+      type:
+        - array
+      uniqueItems: true
+      items:
+        enum:
+          - dimensions
+          - duration
+          - pixel_ratio
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): accepts_parameters → accepts_params.'
+  - location: core/requirements/image-asset-requirements.json#
+    keyword: properties
+    old:
+      type:
+        - boolean
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/requirements/image-asset-requirements.json#
+    keyword: properties
+    new:
+      type:
+        - boolean
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/requirements/text-asset-requirements.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/requirements/text-asset-requirements.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/requirements/markdown-asset-requirements.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/requirements/markdown-asset-requirements.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/requirements/url-asset-requirements.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/requirements/url-asset-requirements.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars.'
+  - location: core/format.json#/properties/renders/items/oneOf/0/not
+    keyword: required
+    old:
+      - parameters_from_format_id
+    new:
+      - params_from_format_id
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/format.json#/properties/renders/items/oneOf/1
+    keyword: required
+    old:
+      - parameters_from_format_id
+    new:
+      - params_from_format_id
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/format.json#/properties/renders/items/oneOf/1
+    keyword: properties
+    old:
+      const: true
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/format.json#/properties/renders/items/oneOf/1
+    keyword: properties
+    new:
+      const: true
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/format.json#/properties/renders/items
+    keyword: properties
+    old:
+      type:
+        - boolean
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/format.json#/properties/renders/items
+    keyword: properties
+    new:
+      type:
+        - boolean
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): parameters_from_format_id → params_from_format_id.'
+  - location: core/geo-place-catalog-entry.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/geo-place-catalog-entry.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): valid_until → expires_at.'
+  - location: core/media-buy.json#/properties/flight_history/items
+    keyword: required
+    old:
+      - recorded_at
+      - start_time
+      - stop_time
+    new:
+      - end_time
+      - recorded_at
+      - start_time
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: core/media-buy.json#/properties/flight_history/items
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: core/media-buy.json#/properties/flight_history/items
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: core/offering.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): valid_to → expires_at.'
+  - location: core/offering.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): valid_to → expires_at.'
+  - location: core/reporting-subscription-state.json#
+    keyword: required
+    old:
+      - accepted_at
+      - configuration
+      - state
+      - subscription_id
+      - subscription_version
+    new:
+      - accepted_at
+      - config
+      - state
+      - subscription_id
+      - subscription_version
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      - root: core/reporting-subscription-state.json
+        instance:
+          subscription_id: example
+          subscription_version: 1
+          state: active
+          accepted_at: '2026-03-01T00:00:00Z'
+          configuration:
+            subscription_id: analytics-daily
+            subscription_version: 1
+            active: true
+            scope:
+              all_authorized_accounts: true
+            selector:
+              feed_purpose: analytics
+              period_duration: P1D
+              required_finality: official
+              dimensions:
+                - package
+                - creative
+              match: exact
+            reconciliation_mode: delivery_only
+            destination:
+              destination_id: reporting-archive
+              path_template: analytics/{account_id}/{period_start}
+      - root: core/reporting-subscription-state.json
+        instance:
+          subscription_id: example
+          subscription_version: 1
+          state: active
+          accepted_at: '2026-03-01T00:00:00Z'
+          config:
+            subscription_id: analytics-daily
+            subscription_version: 1
+            active: true
+            scope:
+              all_authorized_accounts: true
+            selector:
+              feed_purpose: analytics
+              period_duration: P1D
+              required_finality: official
+              dimensions:
+                - package
+                - creative
+              match: exact
+            reconciliation_mode: delivery_only
+            destination:
+              destination_id: reporting-archive
+              path_template: analytics/{account_id}/{period_start}
+  - location: core/reporting-subscription-state.json#
+    keyword: properties
+    new:
+      allOf:
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/6/if/properties/reconciliation_mode
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - scope
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/4/if/properties/scope
+          then:
+            properties:
+              destination:
+                $at: core/reporting-subscription.json#/allOf/4/then/properties/destination
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/3/if/properties/selector
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/3/then/properties/scope
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/if/properties/selector
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/reconciliation_mode
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/selector
+        - if:
+            required:
+              - destination_overrides
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - exclude_account_ids
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/2/then/properties/scope
+        - required:
+            - active
+            - reconciliation_mode
+            - scope
+            - selector
+            - subscription_id
+            - subscription_version
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            destination:
+              required:
+                - destination_id
+              type:
+                - object
+              properties:
+                destination_id:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/destination_id
+                path_template:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/path_template
+            destination_overrides:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: core/reporting-subscription.json#/properties/destination_overrides/items
+            exclude_account_ids:
+              maxItems: 1000
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/exclude_account_ids/items
+            operator_domains:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/operator_domains/items
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            replace_account_configs:
+              type:
+                - boolean
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                account_ids:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/account_ids
+                all_authorized_accounts:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/all_authorized_accounts
+            selector:
+              required:
+                - feed_purpose
+                - period_duration
+                - required_finality
+              type:
+                - object
+              not:
+                $at: core/reporting-subscription.json#/properties/selector/not
+              properties:
+                alignment:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/alignment
+                dimension_systems:
+                  $at: core/reporting-dimension-systems.json#
+                dimensions:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/dimensions
+                feed_purpose:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/feed_purpose
+                match:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/match
+                period_duration:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_duration
+                period_timezone:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_timezone
+                required_finality:
+                  $at: enums/reporting-finality.json#
+            subscription_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^(?!\.{1,2}$)[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            subscription_version:
+              minimum: 1
+              type:
+                - integer
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      root: core/reporting-subscription-state.json
+      instance:
+        subscription_id: example
+        subscription_version: 1
+        state: active
+        accepted_at: '2026-03-01T00:00:00Z'
+        configuration:
+          subscription_id: analytics-daily
+          subscription_version: 1
+          active: true
+          scope:
+            all_authorized_accounts: true
+          selector:
+            feed_purpose: analytics
+            period_duration: P1D
+            required_finality: official
+            dimensions:
+              - package
+              - creative
+            match: exact
+          reconciliation_mode: delivery_only
+          destination:
+            destination_id: reporting-archive
+            path_template: analytics/{account_id}/{period_start}
+        config: 12345
+  - location: core/reporting-subscription-state.json#
+    keyword: properties
+    old:
+      allOf:
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/6/if/properties/reconciliation_mode
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - scope
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/4/if/properties/scope
+          then:
+            properties:
+              destination:
+                $at: core/reporting-subscription.json#/allOf/4/then/properties/destination
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/3/if/properties/selector
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/3/then/properties/scope
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/if/properties/selector
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/reconciliation_mode
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/selector
+        - if:
+            required:
+              - destination_overrides
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - exclude_account_ids
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/2/then/properties/scope
+        - required:
+            - active
+            - reconciliation_mode
+            - scope
+            - selector
+            - subscription_id
+            - subscription_version
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            destination:
+              required:
+                - destination_id
+              type:
+                - object
+              properties:
+                destination_id:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/destination_id
+                path_template:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/path_template
+            destination_overrides:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: core/reporting-subscription.json#/properties/destination_overrides/items
+            exclude_account_ids:
+              maxItems: 1000
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/exclude_account_ids/items
+            operator_domains:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/operator_domains/items
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            replace_account_configs:
+              type:
+                - boolean
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                account_ids:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/account_ids
+                all_authorized_accounts:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/all_authorized_accounts
+            selector:
+              required:
+                - feed_purpose
+                - period_duration
+                - required_finality
+              type:
+                - object
+              not:
+                $at: core/reporting-subscription.json#/properties/selector/not
+              properties:
+                alignment:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/alignment
+                dimension_systems:
+                  $at: core/reporting-dimension-systems.json#
+                dimensions:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/dimensions
+                feed_purpose:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/feed_purpose
+                match:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/match
+                period_duration:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_duration
+                period_timezone:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_timezone
+                required_finality:
+                  $at: enums/reporting-finality.json#
+            subscription_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^(?!\.{1,2}$)[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            subscription_version:
+              minimum: 1
+              type:
+                - integer
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): configuration → config.'
+    witness:
+      root: core/reporting-subscription-state.json
+      instance:
+        subscription_id: example
+        subscription_version: 1
+        state: active
+        accepted_at: '2026-03-01T00:00:00Z'
+        configuration: 12345
+        config:
+          subscription_id: analytics-daily
+          subscription_version: 1
+          active: true
+          scope:
+            all_authorized_accounts: true
+          selector:
+            feed_purpose: analytics
+            period_duration: P1D
+            required_finality: official
+            dimensions:
+              - package
+              - creative
+            match: exact
+          reconciliation_mode: delivery_only
+          destination:
+            destination_id: reporting-archive
+            path_template: analytics/{account_id}/{period_start}
+  - location: core/reporting-subscription-state.json#/definitions/ReportingSubscriptionPriorVersion
+    keyword: properties
+    new:
+      allOf:
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/6/if/properties/reconciliation_mode
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - scope
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/4/if/properties/scope
+          then:
+            properties:
+              destination:
+                $at: core/reporting-subscription.json#/allOf/4/then/properties/destination
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/3/if/properties/selector
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/3/then/properties/scope
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/if/properties/selector
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/reconciliation_mode
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/selector
+        - if:
+            required:
+              - destination_overrides
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - exclude_account_ids
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/2/then/properties/scope
+        - required:
+            - active
+            - reconciliation_mode
+            - scope
+            - selector
+            - subscription_id
+            - subscription_version
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            destination:
+              required:
+                - destination_id
+              type:
+                - object
+              properties:
+                destination_id:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/destination_id
+                path_template:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/path_template
+            destination_overrides:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: core/reporting-subscription.json#/properties/destination_overrides/items
+            exclude_account_ids:
+              maxItems: 1000
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/exclude_account_ids/items
+            operator_domains:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/operator_domains/items
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            replace_account_configs:
+              type:
+                - boolean
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                account_ids:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/account_ids
+                all_authorized_accounts:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/all_authorized_accounts
+            selector:
+              required:
+                - feed_purpose
+                - period_duration
+                - required_finality
+              type:
+                - object
+              not:
+                $at: core/reporting-subscription.json#/properties/selector/not
+              properties:
+                alignment:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/alignment
+                dimension_systems:
+                  $at: core/reporting-dimension-systems.json#
+                dimensions:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/dimensions
+                feed_purpose:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/feed_purpose
+                match:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/match
+                period_duration:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_duration
+                period_timezone:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_timezone
+                required_finality:
+                  $at: enums/reporting-finality.json#
+            subscription_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^(?!\.{1,2}$)[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            subscription_version:
+              minimum: 1
+              type:
+                - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration → config.'
+  - location: core/reporting-subscription-state.json#/definitions/ReportingSubscriptionPriorVersion
+    keyword: properties
+    old:
+      allOf:
+        - if:
+            required:
+              - reconciliation_mode
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/6/if/properties/reconciliation_mode
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - scope
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/4/if/properties/scope
+          then:
+            properties:
+              destination:
+                $at: core/reporting-subscription.json#/allOf/4/then/properties/destination
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/0/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/if/properties/selector
+          then:
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/1/then/properties/selector
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/3/if/properties/selector
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/3/then/properties/scope
+        - if:
+            required:
+              - selector
+            properties:
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/if/properties/selector
+          then:
+            properties:
+              reconciliation_mode:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/reconciliation_mode
+              selector:
+                $at: core/reporting-subscription.json#/allOf/5/then/properties/selector
+        - if:
+            required:
+              - destination_overrides
+          then:
+            required:
+              - destination
+        - if:
+            required:
+              - exclude_account_ids
+          then:
+            properties:
+              scope:
+                $at: core/reporting-subscription.json#/allOf/2/then/properties/scope
+        - required:
+            - active
+            - reconciliation_mode
+            - scope
+            - selector
+            - subscription_id
+            - subscription_version
+          type:
+            - object
+          properties:
+            active:
+              type:
+                - boolean
+            destination:
+              required:
+                - destination_id
+              type:
+                - object
+              properties:
+                destination_id:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/destination_id
+                path_template:
+                  $at: core/reporting-subscription.json#/properties/destination/properties/path_template
+            destination_overrides:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              items:
+                $at: core/reporting-subscription.json#/properties/destination_overrides/items
+            exclude_account_ids:
+              maxItems: 1000
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/exclude_account_ids/items
+            operator_domains:
+              maxItems: 64
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/reporting-subscription.json#/properties/operator_domains/items
+            reconciliation_mode:
+              enum:
+                - consumer_receipt
+                - delivery_only
+            replace_account_configs:
+              type:
+                - boolean
+            scope:
+              maxProperties: 1
+              minProperties: 1
+              type:
+                - object
+              properties:
+                account_ids:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/account_ids
+                all_authorized_accounts:
+                  $at: core/reporting-subscription.json#/properties/scope/properties/all_authorized_accounts
+            selector:
+              required:
+                - feed_purpose
+                - period_duration
+                - required_finality
+              type:
+                - object
+              not:
+                $at: core/reporting-subscription.json#/properties/selector/not
+              properties:
+                alignment:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/alignment
+                dimension_systems:
+                  $at: core/reporting-dimension-systems.json#
+                dimensions:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/dimensions
+                feed_purpose:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/feed_purpose
+                match:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/match
+                period_duration:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_duration
+                period_timezone:
+                  $at: core/reporting-subscription.json#/properties/selector/properties/period_timezone
+                required_finality:
+                  $at: enums/reporting-finality.json#
+            subscription_id:
+              maxLength: 64
+              minLength: 1
+              pattern: ^(?!\.{1,2}$)[A-Za-z0-9_.:-]{1,64}$
+              type:
+                - string
+            subscription_version:
+              minimum: 1
+              type:
+                - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration → config.'
+  - location: core/registry-event.json#/$defs/compliancePayload
+    keyword: required
+    old:
+      - agent_url
+      - current_status
+      - previous_status
+      - storyboards_passing
+      - storyboards_total
+      - tracks
+    new:
+      - agent_url
+      - current_status
+      - previous_status
+      - storyboard_count
+      - storyboards_passing
+      - tracks
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): storyboards_total → storyboard_count.'
+  - location: core/registry-event.json#/$defs/compliancePayload
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): storyboards_total → storyboard_count.'
+  - location: core/registry-event.json#/$defs/compliancePayload/properties/storyboards/items
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): steps_total → step_count.'
+  - location: core/reporting-delivery-capabilities.json#
+    keyword: properties
+    new:
+      minItems: 1
+      type:
+        - array
+      uniqueItems: true
+      items:
+        enum:
+          - sync_accounts
+          - sync_principal
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration_tasks → config_tasks.'
+  - location: core/reporting-delivery-capabilities.json#
+    keyword: properties
+    old:
+      minItems: 1
+      type:
+        - array
+      uniqueItems: true
+      items:
+        enum:
+          - sync_accounts
+          - sync_principal
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration_tasks → config_tasks.'
+    witness:
+      root: core/reporting-delivery-capabilities.json
+      instance:
+        supported: true
+        status_task: get_reporting_status
+        offerings:
+          - offering_id: example
+            feed_purpose: pacing
+            report_definition_id: example
+            report_definition_uri: https://example.com/a
+            report_definition_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+            reporting_profile:
+              id: example
+              version: example
+              schema_uri: https://example.com/a
+              schema_sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+              schema_dialect: https://json-schema.org/draft/2020-12/schema
+              schema_ref_policy: local_fragment_only
+              grain: example
+              primary_keys:
+                - example
+            schedule:
+              period_duration: PT1H
+              alignment: utc
+              delivery_sla_duration: PT1H
+            supported_finality:
+              - snapshot
+            reconciliation_mode: delivery_only
+        automated_recovery_window_seconds: 0
+        status_retention_days: 1
+        configuration_tasks: 12345
+        configuration_task: sync_accounts
+        config_tasks:
+          - sync_accounts
+  - location: core/reporting-schedule-offering.json#
+    keyword: required
+    old:
+      - alignment
+      - delivery_sla
+      - period_duration
+    new:
+      - alignment
+      - delivery_sla_duration
+      - period_duration
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      - root: core/reporting-schedule-offering.json
+        instance:
+          period_duration: PT1H
+          alignment: utc
+          delivery_sla: PT1H
+      - root: core/reporting-schedule-offering.json
+        instance:
+          period_duration: PT1H
+          alignment: utc
+          delivery_sla_duration: PT1H
+  - location: core/reporting-schedule-offering.json#
+    keyword: properties
+    old:
+      maxLength: 64
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      root: core/reporting-schedule-offering.json
+      instance:
+        period_duration: PT1H
+        alignment: utc
+        delivery_sla: 12345
+        delivery_sla_duration: PT1H
+  - location: core/reporting-schedule-offering.json#
+    keyword: properties
+    new:
+      maxLength: 64
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): delivery_sla → delivery_sla_duration.'
+    witness:
+      root: core/reporting-schedule-offering.json
+      instance:
+        period_duration: PT1H
+        alignment: utc
+        delivery_sla: PT1H
+        delivery_sla_duration: 12345
+  - location: core/reporting-delivery-capabilities.json#/allOf/0/if/not
+    keyword: required
+    old:
+      - configuration_tasks
+    new:
+      - config_tasks
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/1/if
+    keyword: required
+    old:
+      - configuration_tasks
+    new:
+      - config_tasks
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/1/if
+    keyword: properties
+    new:
+      contains:
+        const: sync_accounts
+    direction: tighten
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/1/if
+    keyword: properties
+    old:
+      contains:
+        const: sync_accounts
+    direction: loosen
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/2/if
+    keyword: required
+    old:
+      - configuration_tasks
+    new:
+      - config_tasks
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/2/if
+    keyword: properties
+    new:
+      not:
+        contains:
+          const: sync_accounts
+    direction: tighten
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/2/if
+    keyword: properties
+    old:
+      not:
+        contains:
+          const: sync_accounts
+    direction: loosen
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/3/then
+    keyword: required
+    old:
+      - configuration_tasks
+    new:
+      - config_tasks
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/3/then
+    keyword: properties
+    new:
+      contains:
+        const: sync_principal
+    direction: tighten
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/3/then
+    keyword: properties
+    old:
+      contains:
+        const: sync_principal
+    direction: loosen
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/4/if
+    keyword: required
+    old:
+      - configuration_tasks
+    new:
+      - config_tasks
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/4/if
+    keyword: properties
+    new:
+      contains:
+        const: sync_principal
+    direction: tighten
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-delivery-capabilities.json#/allOf/4/if
+    keyword: properties
+    old:
+      contains:
+        const: sync_principal
+    direction: loosen
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/1
+    keyword: required
+    old:
+      - basis
+      - duration_after_period_end
+      - finality_policy_id
+    new:
+      - after_period_end_duration
+      - basis
+      - finality_policy_id
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): duration_after_period_end → after_period_end_duration.'
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/1
+    keyword: properties
+    new:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): duration_after_period_end → after_period_end_duration.'
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/1
+    keyword: properties
+    old:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): duration_after_period_end → after_period_end_duration.'
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/2
+    keyword: required
+    old:
+      - basis
+      - finality_policy_id
+      - minimum_age
+      - unchanged_for
+    new:
+      - basis
+      - finality_policy_id
+      - min_age_duration
+      - unchanged_for_duration
+    direction: both
+    side: none
+    note: 'Renames at this object (#8902): minimum_age → min_age_duration, unchanged_for → unchanged_for_duration.'
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/2
+    keyword: properties
+    new:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): minimum_age → min_age_duration, unchanged_for → unchanged_for_duration.'
+  - location: core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/2
+    keyword: properties
+    old:
+      maxLength: 255
+      pattern: ^P(?=\d|T)(?=.*\d)(?:\d+Y)?(?:\d+M)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): minimum_age → min_age_duration, unchanged_for → unchanged_for_duration.'
+  - location: core/rights-attestation-evaluation.json#/properties/evaluation/allOf/2/then
+    keyword: required
+    old:
+      - revocation_checked_at
+      - valid_until
+    new:
+      - expires_at
+      - revocation_checked_at
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/signal-definition-enrichment.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/signal-definition-enrichment.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: core/signal-filters.json#
+    keyword: properties
+    old:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): max_percent → max_percentage.'
+  - location: core/signal-filters.json#
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): max_percent → max_percentage.'
+  - location: core/tasks-get-response.json#/properties/progress
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: core/tasks-get-response.json#/properties/progress
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: core/tasks-list-response.json#/properties/query_summary
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: core/tasks-list-response.json#/properties/query_summary
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: core/transformer-param.json#
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars, minimum → min, maximum → max.'
+  - location: core/transformer-param.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars, minimum → min, maximum → max.'
+  - location: core/transformer-param.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars, minimum → min, maximum → max.'
+  - location: core/transformer-param.json#
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): max_length → max_chars, minimum → min, maximum → max.'
+  - location: core/transformer-param.json#/allOf/1/then
+    keyword: required
+    old:
+      - maximum
+      - minimum
+    new:
+      - max
+      - min
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/transformer-param.json#/allOf/2/then/not/anyOf/1
+    keyword: required
+    old:
+      - minimum
+    new:
+      - min
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: core/transformer-param.json#/allOf/2/then/not/anyOf/2
+    keyword: required
+    old:
+      - maximum
+    new:
+      - max
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: creative/list-creatives-response.json#/properties/query_summary
+    keyword: required
+    old:
+      - returned
+      - total_matching
+    new:
+      - returned
+      - total_count
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: creative/list-creatives-response.json#/properties/query_summary
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: creative/list-creatives-response.json#/properties/query_summary
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: error-details/audience-too-small.json#
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): minimum_size → min_size.'
+  - location: error-details/audience-too-small.json#
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): minimum_size → min_size.'
+  - location: error-details/budget-too-low.json#
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): minimum_budget → min_budget.'
+  - location: error-details/budget-too-low.json#
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): minimum_budget → min_budget.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/budget
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): utilization_pct → utilization_percentage.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/budget
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): utilization_pct → utilization_percentage.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/channel_allocation/additionalProperties
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): pct → percentage.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/channel_allocation/additionalProperties
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): pct → percentage.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/summary
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): checks_performed → check_count.'
+  - location: governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/summary
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): checks_performed → check_count.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/budget/properties/allocations/additionalProperties
+    keyword: properties
+    old:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): max_pct → max_percentage.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/budget/properties/allocations/additionalProperties
+    keyword: properties
+    new:
+      maximum: 100
+      minimum: 0
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): max_pct → max_percentage.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/budget
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): per_seller_max_pct → per_seller_max_percentage.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/budget
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): per_seller_max_pct → per_seller_max_percentage.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/channels/properties/mix_targets/additionalProperties
+    keyword: properties
+    old:
+      type:
+        - number
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): min_pct → min_percentage, max_pct → max_percentage.'
+  - location: governance/sync-plans-request.json#/properties/plans/items/properties/channels/properties/mix_targets/additionalProperties
+    keyword: properties
+    new:
+      type:
+        - number
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): min_pct → min_percentage, max_pct → max_percentage.'
+  - location: media-buy/build-creative-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/build-creative-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/flight_history/items
+    keyword: required
+    old:
+      - recorded_at
+      - start_time
+      - stop_time
+    new:
+      - end_time
+      - recorded_at
+      - start_time
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/flight_history/items
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/flight_history/items
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): stop_time → end_time.'
+  - location: media-buy/sync-audiences-response.json#/oneOf/0/properties/audiences/items
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): minimum_size → min_size.'
+  - location: media-buy/sync-audiences-response.json#/oneOf/0/properties/audiences/items
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): minimum_size → min_size.'
+  - location: media-buy/update-media-buy-async-response-working.json#
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: media-buy/update-media-buy-async-response-working.json#
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: property/property-list-changed-webhook.json#/properties/change_summary
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): total_properties → property_count.'
+  - location: property/property-list-changed-webhook.json#/properties/change_summary
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): total_properties → property_count.'
+  - location: property/validate-property-delivery-response.json#/properties/summary
+    keyword: required
+    old:
+      - compliant_impressions
+      - compliant_records
+      - non_compliant_impressions
+      - non_compliant_records
+      - not_covered_impressions
+      - not_covered_records
+      - total_impressions
+      - total_records
+      - unidentified_impressions
+      - unidentified_records
+    new:
+      - compliant_impressions
+      - compliant_records
+      - impression_count
+      - non_compliant_impressions
+      - non_compliant_records
+      - not_covered_impressions
+      - not_covered_records
+      - record_count
+      - unidentified_impressions
+      - unidentified_records
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count, total_impressions → impression_count.'
+  - location: property/validate-property-delivery-response.json#/properties/summary
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count, total_impressions → impression_count.'
+  - location: property/validate-property-delivery-response.json#/properties/summary
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_records → record_count, total_impressions → impression_count.'
+  - location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/capability_changes
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): last_modified → updated_at.'
+  - location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/capability_changes
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): last_modified → updated_at.'
+  - location: protocol/get-adcp-capabilities-response.json#
+    keyword: properties
+    old:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/audience_targeting
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): minimum_audience_size → min_audience_size.'
+  - location: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/audience_targeting
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): minimum_audience_size → min_audience_size.'
+  - location: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/audience_targeting/then
+    keyword: required
+    old:
+      - minimum_audience_size
+      - supported_identifier_types
+    new:
+      - min_audience_size
+      - supported_identifier_types
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: protocol/get-adcp-capabilities-response.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: protocol/get-principal-response.json#/properties/result/oneOf/0
+    keyword: required
+    old:
+      - configuration
+      - configuration_version
+      - kind
+      - principal_id
+      - principal_kind
+    new:
+      - config
+      - config_version
+      - kind
+      - principal_id
+      - principal_kind
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/get-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    new:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          required:
+            - accepted
+            - declared
+          type:
+            - object
+          properties:
+            accepted:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            declared:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            exclusions:
+              maxItems: 64
+              type:
+                - array
+              items:
+                $at: core/principal-declarations-state.json#/properties/exclusions/items
+            selected_async_adcp_version:
+              maxLength: 64
+              pattern: ^\d+\.\d+$
+              type:
+                - string
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            properties:
+              active:
+                $at: core/agent-notification-config-state.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
+              authentication:
+                $at: core/agent-notification-config-state.json#/properties/authentication
+              event_types:
+                $at: core/agent-notification-config-state.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config-state.json#/properties/include_future_event_types
+              subscriber_id:
+                $at: core/agent-notification-config-state.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config-state.json#/properties/url
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/1
+              - $at: core/agent-reporting-destination-state.json#/allOf/2
+        reporting_subscriptions:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/1
+        retired_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            required:
+              - destination_id
+              - destination_refs
+            type:
+              - object
+            properties:
+              destination_id:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_id
+              destination_refs:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_refs
+              revoked_at:
+                $at: core/timestamp.json#
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/get-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    new:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/get-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    old:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          required:
+            - accepted
+            - declared
+          type:
+            - object
+          properties:
+            accepted:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            declared:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            exclusions:
+              maxItems: 64
+              type:
+                - array
+              items:
+                $at: core/principal-declarations-state.json#/properties/exclusions/items
+            selected_async_adcp_version:
+              maxLength: 64
+              pattern: ^\d+\.\d+$
+              type:
+                - string
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            properties:
+              active:
+                $at: core/agent-notification-config-state.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
+              authentication:
+                $at: core/agent-notification-config-state.json#/properties/authentication
+              event_types:
+                $at: core/agent-notification-config-state.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config-state.json#/properties/include_future_event_types
+              subscriber_id:
+                $at: core/agent-notification-config-state.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config-state.json#/properties/url
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/1
+              - $at: core/agent-reporting-destination-state.json#/allOf/2
+        reporting_subscriptions:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/1
+        retired_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            required:
+              - destination_id
+              - destination_refs
+            type:
+              - object
+            properties:
+              destination_id:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_id
+              destination_refs:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_refs
+              revoked_at:
+                $at: core/timestamp.json#
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/get-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    old:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/get-task-status-response.json#/properties/progress
+    keyword: properties
+    new:
+      minimum: 1
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: protocol/get-task-status-response.json#/properties/progress
+    keyword: properties
+    old:
+      minimum: 1
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: protocol/list-tasks-response.json#/properties/query_summary
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: protocol/list-tasks-response.json#/properties/query_summary
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: protocol/sync-principal-request.json#
+    keyword: required
+    old:
+      - configuration
+      - idempotency_key
+    new:
+      - config
+      - idempotency_key
+    direction: both
+    side: request
+    note: 'Renames at this object (#8902): expected_configuration_version → expected_config_version, configuration → config.'
+  - location: protocol/sync-principal-request.json#
+    keyword: properties
+    new:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          type:
+            - object
+          properties:
+            async_adcp_versions:
+              maxItems: 8
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/principal-declarations.json#/properties/async_adcp_versions/items
+            experimental_features:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/experimental-feature-id.json#
+            webhook_signing_algorithms:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/principal-declarations.json#/properties/webhook_signing_algorithms/items
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-notification-config.json#
+              - $at: core/agent-notification-config.json#
+              - $at: protocol/sync-principal-request.json#/properties/config/properties/notification_configs/items/allOf/1
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            oneOf:
+              - $at: core/agent-reporting-destination.json#/oneOf/0
+              - $at: core/agent-reporting-destination.json#/oneOf/1
+              - $at: core/agent-reporting-destination.json#/oneOf/2
+        reporting_subscriptions:
+          maxItems: 32
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription.json#/allOf/0
+              - $at: core/reporting-subscription.json#/allOf/0
+              - $at: core/reporting-subscription.json#/allOf/1
+              - $at: core/reporting-subscription.json#/allOf/2
+              - $at: core/reporting-subscription.json#/allOf/3
+              - $at: core/reporting-subscription.json#/allOf/4
+              - $at: core/reporting-subscription.json#/allOf/5
+              - $at: core/reporting-subscription.json#/allOf/6
+              - $at: core/reporting-subscription.json#/allOf/7
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): expected_configuration_version → expected_config_version, configuration → config.'
+  - location: protocol/sync-principal-request.json#
+    keyword: properties
+    old:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          type:
+            - object
+          properties:
+            async_adcp_versions:
+              maxItems: 8
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/principal-declarations.json#/properties/async_adcp_versions/items
+            experimental_features:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/experimental-feature-id.json#
+            webhook_signing_algorithms:
+              maxItems: 32
+              minItems: 1
+              type:
+                - array
+              uniqueItems: true
+              items:
+                $at: core/principal-declarations.json#/properties/webhook_signing_algorithms/items
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-notification-config.json#
+              - $at: core/agent-notification-config.json#
+              - $at: protocol/sync-principal-request.json#/properties/configuration/properties/notification_configs/items/allOf/1
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            oneOf:
+              - $at: core/agent-reporting-destination.json#/oneOf/0
+              - $at: core/agent-reporting-destination.json#/oneOf/1
+              - $at: core/agent-reporting-destination.json#/oneOf/2
+        reporting_subscriptions:
+          maxItems: 32
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription.json#/allOf/0
+              - $at: core/reporting-subscription.json#/allOf/0
+              - $at: core/reporting-subscription.json#/allOf/1
+              - $at: core/reporting-subscription.json#/allOf/2
+              - $at: core/reporting-subscription.json#/allOf/3
+              - $at: core/reporting-subscription.json#/allOf/4
+              - $at: core/reporting-subscription.json#/allOf/5
+              - $at: core/reporting-subscription.json#/allOf/6
+              - $at: core/reporting-subscription.json#/allOf/7
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): expected_configuration_version → expected_config_version, configuration → config.'
+  - location: protocol/sync-principal-request.json#
+    keyword: properties
+    new:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: tighten
+    side: request
+    note: 'Renames at this object (#8902): expected_configuration_version → expected_config_version, configuration → config.'
+    witness:
+      root: protocol/sync-principal-request.json
+      instance:
+        idempotency_key: example-0000000001
+        configuration:
+          notification_configs:
+            - subscriber_id: subscriber_1
+              url: https://example.com/a
+              event_types:
+                - reporting.delivery_ready
+        expected_configuration_version: example
+        config:
+          notification_configs:
+            - subscriber_id: subscriber_1
+              url: https://example.com/a
+              event_types:
+                - reporting.delivery_ready
+        expected_config_version: 12345
+  - location: protocol/sync-principal-request.json#
+    keyword: properties
+    old:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: loosen
+    side: request
+    note: 'Renames at this object (#8902): expected_configuration_version → expected_config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/0
+    keyword: required
+    old:
+      - action
+      - configuration
+      - configuration_version
+      - dry_run
+      - kind
+      - principal_id
+      - principal_kind
+    new:
+      - action
+      - config
+      - config_version
+      - dry_run
+      - kind
+      - principal_id
+      - principal_kind
+    direction: both
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    new:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          required:
+            - accepted
+            - declared
+          type:
+            - object
+          properties:
+            accepted:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            declared:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            exclusions:
+              maxItems: 64
+              type:
+                - array
+              items:
+                $at: core/principal-declarations-state.json#/properties/exclusions/items
+            selected_async_adcp_version:
+              maxLength: 64
+              pattern: ^\d+\.\d+$
+              type:
+                - string
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            properties:
+              active:
+                $at: core/agent-notification-config-state.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
+              authentication:
+                $at: core/agent-notification-config-state.json#/properties/authentication
+              event_types:
+                $at: core/agent-notification-config-state.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config-state.json#/properties/include_future_event_types
+              subscriber_id:
+                $at: core/agent-notification-config-state.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config-state.json#/properties/url
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/1
+              - $at: core/agent-reporting-destination-state.json#/allOf/2
+        reporting_subscriptions:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/1
+        retired_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            required:
+              - destination_id
+              - destination_refs
+            type:
+              - object
+            properties:
+              destination_id:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_id
+              destination_refs:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_refs
+              revoked_at:
+                $at: core/timestamp.json#
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    new:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    old:
+      minProperties: 1
+      type:
+        - object
+      properties:
+        declarations:
+          required:
+            - accepted
+            - declared
+          type:
+            - object
+          properties:
+            accepted:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            declared:
+              type:
+                - object
+              properties:
+                async_adcp_versions:
+                  $at: core/principal-declarations.json#/properties/async_adcp_versions
+                experimental_features:
+                  $at: core/principal-declarations.json#/properties/experimental_features
+                webhook_signing_algorithms:
+                  $at: core/principal-declarations.json#/properties/webhook_signing_algorithms
+            exclusions:
+              maxItems: 64
+              type:
+                - array
+              items:
+                $at: core/principal-declarations-state.json#/properties/exclusions/items
+            selected_async_adcp_version:
+              maxLength: 64
+              pattern: ^\d+\.\d+$
+              type:
+                - string
+        notification_configs:
+          maxItems: 16
+          type:
+            - array
+          items:
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            properties:
+              active:
+                $at: core/agent-notification-config-state.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
+              authentication:
+                $at: core/agent-notification-config-state.json#/properties/authentication
+              event_types:
+                $at: core/agent-notification-config-state.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config-state.json#/properties/include_future_event_types
+              subscriber_id:
+                $at: core/agent-notification-config-state.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config-state.json#/properties/url
+        reporting_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/0
+              - $at: core/agent-reporting-destination-state.json#/allOf/1
+              - $at: core/agent-reporting-destination-state.json#/allOf/2
+        reporting_subscriptions:
+          maxItems: 64
+          type:
+            - array
+          items:
+            allOf:
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/0
+              - $at: core/reporting-subscription-state.json#/allOf/1
+        retired_destinations:
+          maxItems: 64
+          type:
+            - array
+          items:
+            required:
+              - destination_id
+              - destination_refs
+            type:
+              - object
+            properties:
+              destination_id:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_id
+              destination_refs:
+                $at: core/principal-state.json#/properties/retired_destinations/items/properties/destination_refs
+              revoked_at:
+                $at: core/timestamp.json#
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/0
+    keyword: properties
+    old:
+      maxLength: 255
+      minLength: 1
+      type:
+        - string
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): configuration_version → config_version, configuration → config.'
+  - location: protocol/sync-principal-response.json#/properties/result/oneOf/1/not/anyOf/1
+    keyword: required
+    old:
+      - configuration_version
+    new:
+      - config_version
+    direction: both
+    side: response
+    note: Reached through a renamed object (#8902).
+  - location: signals/get-signals-async-response-working.json#
+    keyword: properties
+    new:
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: signals/get-signals-async-response-working.json#
+    keyword: properties
+    old:
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_steps → step_count.'
+  - location: signals/get-signals-request.json#/properties/fields/items
+    keyword: enum
+    old:
+      - age_determination_bases
+      - art9_basis
+      - audience_expansion
+      - categories
+      - consent_basis
+      - countries
+      - coverage_percentage
+      - criteria_url
+      - data_provider
+      - data_sources
+      - data_subject_rights
+      - demographic_predicate
+      - deployments
+      - description
+      - device_expansion
+      - last_updated
+      - lookback_window
+      - methodology
+      - modeling
+      - name
+      - onboarder
+      - policy_categories
+      - pricing_options
+      - range
+      - refresh_cadence
+      - restricted_attributes
+      - segmentation_criteria
+      - signal_agent_segment_id
+      - signal_id
+      - signal_ref
+      - signal_status
+      - signal_type
+      - source_audience_id
+      - taxonomy
+      - value_type
+    new:
+      - age_determination_bases
+      - art9_basis
+      - audience_expansion
+      - categories
+      - consent_basis
+      - countries
+      - coverage_percentage
+      - criteria_url
+      - data_provider
+      - data_sources
+      - data_subject_rights
+      - demographic_predicate
+      - deployments
+      - description
+      - device_expansion
+      - lookback_window
+      - methodology
+      - modeling
+      - name
+      - onboarder
+      - policy_categories
+      - pricing_options
+      - range
+      - refresh_cadence
+      - restricted_attributes
+      - segmentation_criteria
+      - signal_agent_segment_id
+      - signal_id
+      - signal_ref
+      - signal_status
+      - signal_type
+      - source_audience_id
+      - taxonomy
+      - updated_at
+      - value_type
+    direction: both
+    side: request
+    note: 'Renames at this object (#8902): the value last_updated → updated_at, following the field.'
+  - location: sponsored-intelligence/si-get-offering-response.json#
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: sponsored-intelligence/si-get-offering-response.json#
+    keyword: properties
+    old:
+      minimum: 0
+      type:
+        - integer
+    direction: loosen
+    side: response
+    note: 'Renames at this object (#8902): total_matching → total_count.'
+  - location: trust/v1/trust.json#/definitions/acknowledgement
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: trust/v1/trust-acknowledgements.json#
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: tighten
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: trust/v1/trust.json#/definitions/agent
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: trust/v1/trust.json#/definitions/grant
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): valid_until → expires_at, last_updated → updated_at.'
+  - location: trust/v1/trust.json#/oneOf/1
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
+  - location: trust/v1/trust.json#/oneOf/0
+    keyword: properties
+    new:
+      format: date-time
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$
+      type:
+        - string
+    direction: loosen
+    side: none
+    note: 'Renames at this object (#8902): last_updated → updated_at.'
