@@ -407,6 +407,13 @@
           "description": "Product categories available in the catalog"
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "When the product catalog was last updated"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json",
           "description": "When the product catalog was last updated"
         },
@@ -891,6 +898,13 @@
           "description": "ISO 8601 timestamp when this operator authorization starts. Omit when authorization is already active or the start date is not tracked."
         },
         "valid_until": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "ISO 8601 timestamp when this operator authorization expires. Consumers MUST treat entries at or after this timestamp as inactive for authorization decisions."
+        },
+        "expires_at": {
           "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when this operator authorization expires. Consumers MUST treat entries at or after this timestamp as inactive for authorization decisions."
         }
@@ -1092,7 +1106,8 @@
             "md": { "type": "string", "description": "Medium spacing (e.g., '16px')" },
             "lg": { "type": "string", "description": "Large spacing (e.g., '24px')" },
             "xl": { "type": "string", "description": "Extra large spacing (e.g., '32px')" },
-            "2xl": { "type": "string", "description": "Section-level spacing (e.g., '48px', '64px')" }
+            "2xl": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "type": "string", "description": "Section-level spacing (e.g., '48px', '64px')" },
+            "xxl": { "type": "string", "description": "Section-level spacing (e.g., '48px', '64px')" }
           },
           "additionalProperties": {
             "type": "string"
@@ -1332,6 +1347,18 @@
           "description": "Canonical renderer slots where this rule applies. Use this for deterministic logo-card, profile-mark, end-card, and lockup selection."
         },
         "minimum_size": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "type": "object",
+          "description": "Minimum rendered size needed for legibility.",
+          "properties": {
+            "width": { "type": "string", "description": "Minimum width, such as 48px or 12mm." },
+            "height": { "type": "string", "description": "Minimum height, such as 18px or 6mm." }
+          },
+          "additionalProperties": true
+        },
+        "min_size": {
           "type": "object",
           "description": "Minimum rendered size needed for legibility.",
           "properties": {
@@ -1725,7 +1752,8 @@
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
+        "last_updated": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "$ref": "/schemas/core/timestamp.json" },
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["authoritative_location"],
       "additionalProperties": false
@@ -1758,7 +1786,8 @@
           "type": "string",
           "description": "Optional human-readable rationale for the redirect."
         },
-        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
+        "last_updated": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "$ref": "/schemas/core/timestamp.json" },
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "additionalProperties": false
@@ -1779,7 +1808,8 @@
         "data_subject_contestation": {
           "$ref": "#/definitions/data_subject_contestation"
         },
-        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
+        "last_updated": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "$ref": "/schemas/core/timestamp.json" },
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "anyOf": [
         { "required": ["agents"] },
@@ -1819,7 +1849,8 @@
           "items": { "$ref": "#/definitions/trademark" },
           "description": "House-level (corporate) registered trademarks. Brand-level marks live on individual brand entries; resolution is union."
         },
-        "last_updated": { "$ref": "/schemas/core/timestamp.json" }
+        "last_updated": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "$ref": "/schemas/core/timestamp.json" },
+        "updated_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["house"],
       "anyOf": [
@@ -1843,7 +1874,8 @@
               "$ref": "#/definitions/domain",
               "description": "Optional pointer to the corporate house this brand belongs to. The named house's brand_refs[] MUST reciprocate for mutual-assertion trust. Single-hop only — a brand cannot itself declare brand_refs[]. Omit for standalone brands (no house)."
             },
-            "last_updated": { "$ref": "/schemas/core/timestamp.json" }
+            "last_updated": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "$ref": "/schemas/core/timestamp.json" },
+            "updated_at": { "$ref": "/schemas/core/timestamp.json" }
           },
           "not": {
             "anyOf": [

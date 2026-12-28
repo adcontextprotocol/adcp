@@ -18,7 +18,7 @@
           "type": "object",
           "description": "Summary counts across all records",
           "properties": {
-            "total_records": {
+            "record_count": {
               "type": "integer"
             },
             "passed_records": {
@@ -29,7 +29,7 @@
             }
           },
           "required": [
-            "total_records",
+            "record_count",
             "passed_records",
             "failed_records"
           ]

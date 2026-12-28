@@ -69,7 +69,7 @@
           "type": "string",
           "description": "Current step or phase of the operation"
         },
-        "total_steps": {
+        "step_count": {
           "type": "integer",
           "minimum": 1,
           "description": "Total number of steps in the operation"

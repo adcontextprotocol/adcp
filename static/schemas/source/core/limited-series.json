@@ -6,19 +6,41 @@
   "type": "object",
   "properties": {
     "total_installments": {
+      "deprecated": true,
+      "x-deprecated-in": "4.0.0",
+      "x-removed-in": "5.0.0",
+      "type": "integer",
+      "minimum": 1,
+      "description": "Planned number of installments in the series"
+    },
+    "installment_count": {
       "type": "integer",
       "minimum": 1,
       "description": "Planned number of installments in the series"
     },
     "starts": {
+      "deprecated": true,
+      "x-deprecated-in": "4.0.0",
+      "x-removed-in": "5.0.0",
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "When the series begins (ISO 8601)"
+    },
+    "start_time": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the series begins (ISO 8601)"
     },
     "ends": {
+      "deprecated": true,
+      "x-deprecated-in": "4.0.0",
+      "x-removed-in": "5.0.0",
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "When the series ends (ISO 8601)"
+    },
+    "end_time": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the series ends (ISO 8601)"
     }
   },
-  "required": ["total_installments"],
+  "required": ["installment_count"],
   "additionalProperties": true
 }

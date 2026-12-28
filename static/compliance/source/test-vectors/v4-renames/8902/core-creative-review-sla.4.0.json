@@ -1,0 +1,6 @@
+[
+  {
+    "max_completion_duration": "PT24H",
+    "max_response_duration": "PT5M"
+  }
+]

@@ -1,0 +1,15 @@
+[
+  {
+    "field": "headline",
+    "type": "string",
+    "value_source": "free_text",
+    "max_length": 90
+  },
+  {
+    "field": "duration",
+    "type": "number",
+    "value_source": "range",
+    "minimum": 6,
+    "maximum": 30
+  }
+]

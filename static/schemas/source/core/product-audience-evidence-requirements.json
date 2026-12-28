@@ -47,8 +47,8 @@
       "minItems": 1,
       "uniqueItems": true
     },
-    "minimum_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-    "maximum_age": {
+    "min_confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+    "max_age": {
       "allOf": [
         { "$ref": "/schemas/core/duration.json" },
         { "properties": { "unit": { "enum": ["seconds", "minutes", "hours", "days"] } } }

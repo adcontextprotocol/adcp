@@ -19,7 +19,7 @@
       "enum": ["inline", "range", "enumerable", "free_text"],
       "description": "Where the legal values come from. `inline` — a small closed set listed in `allowed_values` (e.g. mastering_preset). `range` — a numeric interval bounded by `minimum`/`maximum` (e.g. speaking_rate). `enumerable` — an account-scoped, dynamic set (e.g. voices, including custom/cloned ones) resolved per-credential; values appear in `options[]` only when expanded. `free_text` — an open buyer-authored string with no closed/enumerable set (e.g. a negative_prompt or style note for a generative agent); `type` MUST be `string` and `allowed_values`/`minimum`/`maximum`/`options`/`options_cursor` MUST be absent. NOTE: a transformer-param MUST NOT be a generation-count knob (sample_count/n/num_images/count) — output count is owned by `max_variants`/`max_creatives`, never config."
     },
-    "max_length": {
+    "max_chars": {
       "type": "integer",
       "minimum": 1,
       "description": "Optional maximum character length for a `free_text` param. Omit for no declared limit."
@@ -30,11 +30,11 @@
       "items": {},
       "minItems": 1
     },
-    "minimum": {
+    "min": {
       "type": "number",
       "description": "Inclusive lower bound. Present when `value_source` is `range`."
     },
-    "maximum": {
+    "max": {
       "type": "number",
       "description": "Inclusive upper bound. Present when `value_source` is `range`."
     },
@@ -87,7 +87,7 @@
     },
     {
       "if": { "properties": { "value_source": { "const": "range" } }, "required": ["value_source"] },
-      "then": { "required": ["minimum", "maximum"] }
+      "then": { "required": ["min", "max"] }
     },
     {
       "if": { "properties": { "value_source": { "const": "free_text" } }, "required": ["value_source"] },
@@ -96,8 +96,8 @@
         "not": {
           "anyOf": [
             { "required": ["allowed_values"] },
-            { "required": ["minimum"] },
-            { "required": ["maximum"] },
+            { "required": ["min"] },
+            { "required": ["max"] },
             { "required": ["options"] },
             { "required": ["options_cursor"] }
           ]

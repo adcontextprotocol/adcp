@@ -14,7 +14,7 @@
       "type": "object",
       "description": "Summary of the query that was executed",
       "properties": {
-        "total_matching": {
+        "total_count": {
           "type": "integer",
           "description": "Total number of tasks matching filters (across all pages)",
           "minimum": 0

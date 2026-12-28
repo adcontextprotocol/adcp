@@ -1163,7 +1163,7 @@
               "minLength": 1,
               "maxLength": 255
             },
-            "last_modified": {
+            "updated_at": {
               "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when the seller last changed the advertised capability document. This is the scoped replacement for legacy top-level `last_updated` when buyers need cache validation semantics."
             },
@@ -2519,7 +2519,7 @@
               "minItems": 1,
               "x-max-items-4.0": 32
             },
-            "minimum_audience_size": {
+            "min_audience_size": {
               "type": "integer",
               "description": "Minimum matched audience size required for targeting. Audiences below this threshold will have status: too_small. Varies by platform (100–1000 is typical). Required when the seller accepts inline member push, that is when supported_activation_methods is absent or includes the sync_audiences pattern. A seller without inline member push MAY still declare it.",
               "minimum": 1
@@ -2569,7 +2569,7 @@
             ]
           },
           "then": {
-            "required": ["supported_identifier_types", "minimum_audience_size"]
+            "required": ["supported_identifier_types", "min_audience_size"]
           },
           "additionalProperties": true
         },
@@ -4344,7 +4344,7 @@
       },
       "required": ["supported"]
     },
-    "last_updated": {
+    "updated_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp of when capabilities were last updated. Buyers can use this for cache invalidation."
     },

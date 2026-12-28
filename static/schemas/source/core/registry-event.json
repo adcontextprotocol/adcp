@@ -749,7 +749,7 @@
         "current_status",
         "tracks",
         "storyboards_passing",
-        "storyboards_total"
+        "storyboard_count"
       ],
       "properties": {
         "agent_url": { "type": "string", "format": "uri" },
@@ -775,7 +775,8 @@
           }
         },
         "storyboards_passing": { "type": "integer", "minimum": 0 },
-        "storyboards_total": { "type": "integer", "minimum": 0 },
+        "storyboards_total": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "type": "integer", "minimum": 0 },
+        "storyboard_count": { "type": "integer", "minimum": 0 },
         "storyboards": {
           "type": "array",
           "items": {
@@ -785,7 +786,8 @@
               "storyboard_id": { "type": "string" },
               "status": { "$ref": "#/$defs/storyboardStatus" },
               "steps_passed": { "type": "integer", "minimum": 0 },
-              "steps_total": { "type": "integer", "minimum": 0 }
+              "steps_total": { "deprecated": true, "x-deprecated-in": "4.0.0", "x-removed-in": "5.0.0", "type": "integer", "minimum": 0 },
+              "step_count": { "type": "integer", "minimum": 0 }
             },
             "additionalProperties": true
           }

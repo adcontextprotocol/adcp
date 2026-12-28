@@ -1,0 +1,7 @@
+[
+  {
+    "finality_policy_id": "example",
+    "basis": "contractual_cutoff",
+    "duration_after_period_end": "PT1H"
+  }
+]

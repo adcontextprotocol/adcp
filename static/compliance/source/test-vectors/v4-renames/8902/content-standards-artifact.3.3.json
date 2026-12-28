@@ -1,0 +1,13 @@
+[
+  {
+    "property_rid": "example",
+    "artifact_id": "example",
+    "assets": [
+      {
+        "type": "text",
+        "content": "example"
+      }
+    ],
+    "last_update_time": "2026-03-01T00:00:00Z"
+  }
+]

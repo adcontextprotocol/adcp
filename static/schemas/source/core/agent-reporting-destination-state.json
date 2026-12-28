@@ -34,7 +34,7 @@
       "$ref": "/schemas/enums/reporting-destination-setup-state.json",
       "description": "Validation and setup state; see the enum for the per-pattern ready definition."
     },
-    "configuration": {
+    "config": {
       "$ref": "/schemas/core/agent-reporting-destination.json",
       "description": "Credential-free desired configuration currently associated with this destination reference."
     },
@@ -80,7 +80,7 @@
     "destination_id",
     "destination_ref",
     "state",
-    "configuration"
+    "config"
   ],
   "allOf": [
     {
@@ -113,7 +113,7 @@
       },
       "then": {
         "properties": {
-          "configuration": {
+          "config": {
             "properties": {
               "active": {
                 "const": false
@@ -126,7 +126,7 @@
     {
       "if": {
         "properties": {
-          "configuration": {
+          "config": {
             "properties": {
               "active": {
                 "const": false
@@ -138,7 +138,7 @@
           }
         },
         "required": [
-          "configuration"
+          "config"
         ]
       },
       "then": {

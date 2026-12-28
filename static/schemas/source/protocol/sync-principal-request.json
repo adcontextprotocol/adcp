@@ -46,7 +46,7 @@
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
     },
-    "expected_configuration_version": {
+    "expected_config_version": {
       "type": "string",
       "minLength": 1,
       "maxLength": 255,
@@ -58,7 +58,7 @@
       "x-deprecated-in": "3.3.0",
       "description": "Deprecated in 3.3. Optional assertion fence, not identity input: the caller states which party kind it believes it is authenticating as. When present and different from the seller-resolved principal_kind, the seller rejects the whole request with CONFLICT before mutation. The field never influences resolution."
     },
-    "configuration": {
+    "config": {
       "type": "object",
       "description": "Sections to replace atomically. At least one section is required. A present array is complete desired state for that section; [] clears it; omission leaves it unchanged.",
       "properties": {
@@ -130,7 +130,7 @@
   },
   "required": [
     "idempotency_key",
-    "configuration"
+    "config"
   ],
   "additionalProperties": true,
   "x-adcp-validation": {

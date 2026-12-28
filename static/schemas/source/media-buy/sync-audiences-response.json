@@ -174,7 +174,7 @@
                 "required": ["kind", "vendor"],
                 "additionalProperties": true
               },
-              "minimum_size": {
+              "min_size": {
                 "type": "integer",
                 "description": "Minimum matched audience size required for targeting on this platform. Populated when status is 'too_small'. Helps agents know how many more members are needed.",
                 "minimum": 1

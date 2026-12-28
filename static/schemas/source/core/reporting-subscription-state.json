@@ -22,7 +22,7 @@
           "$ref": "/schemas/core/timestamp.json",
           "description": "The next version's accepted_at, the cutover instant: this version owes its periods that start before it, in full."
         },
-        "configuration": {
+        "config": {
           "$ref": "/schemas/core/reporting-subscription.json",
           "description": "The configuration this version had: its scope, selector, destination, and reconciliation_mode. Sellers MUST include it, so a buyer that lost local state can recompute this version's owed periods."
         }
@@ -163,7 +163,7 @@
       "x-entity": "reporting_destination",
       "description": "Destination generation currently bound. Present when and only when the configuration names a destination."
     },
-    "configuration": {
+    "config": {
       "$ref": "/schemas/core/reporting-subscription.json",
       "description": "Desired configuration currently associated with this subscription."
     },
@@ -203,7 +203,7 @@
       "maxItems": 1000
     }
   },
-  "required": ["subscription_id", "subscription_version", "state", "accepted_at", "configuration"],
+  "required": ["subscription_id", "subscription_version", "state", "accepted_at", "config"],
   "dependencies": {
     "prior_versions": ["prior_versions_count"],
     "accounts_with_exceptions": ["accounts_with_exceptions_count"],

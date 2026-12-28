@@ -19,7 +19,7 @@
       "type": "string",
       "description": "Current step in the signal discovery process, such as `querying_providers`, `ranking_signals`, or `checking_deployments`."
     },
-    "total_steps": {
+    "step_count": {
       "type": "integer",
       "description": "Total number of steps in the signal discovery process."
     },

@@ -1,0 +1,38 @@
+[
+  {
+    "method": "estimate",
+    "forecast_range_unit": "availability",
+    "scope": {
+      "kind": "inventory",
+      "label": "network inventory"
+    },
+    "bucket_semantics": "exclusive",
+    "bucket_completeness": "partial",
+    "points": [
+      {
+        "label": "hot",
+        "dimensions": [
+          {
+            "kind": "signal",
+            "signal_ref": {
+              "scope": "data_provider",
+              "data_provider_domain": "weather-data.example",
+              "signal_id": "weather"
+            },
+            "signal_value": "hot",
+            "presence": "present"
+          }
+        ],
+        "metrics": {
+          "impressions": {
+            "mid": 180000
+          },
+          "coverage_rate": {
+            "mid": 0.18
+          }
+        }
+      }
+    ],
+    "valid_until": "2026-03-02T00:00:00Z"
+  }
+]

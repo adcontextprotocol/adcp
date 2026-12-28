@@ -38,7 +38,7 @@
       "type": "string",
       "description": "Category of the product or content"
     },
-    "num_items": {
+    "item_count": {
       "type": "integer",
       "description": "Number of items in the event",
       "minimum": 0
@@ -47,7 +47,7 @@
       "type": "string",
       "description": "Search query for search events"
     },
-    "progress_percent": {
+    "progress_percentage": {
       "type": "number",
       "minimum": 0,
       "maximum": 100,

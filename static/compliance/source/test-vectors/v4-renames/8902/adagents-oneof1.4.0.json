@@ -1,0 +1,15 @@
+[
+  {
+    "authorized_agents": [
+      {
+        "authorization_type": "property_ids",
+        "property_ids": [
+          "cnn_ctv_app"
+        ],
+        "url": "https://example.com/a",
+        "authorized_for": "example"
+      }
+    ],
+    "updated_at": "2026-03-01T00:00:00Z"
+  }
+]

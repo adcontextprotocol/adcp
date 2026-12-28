@@ -35,7 +35,7 @@
       },
       "description": "Accepted intrinsic-pixel densities for this image slot. One submitted image matching any listed ratio satisfies the slot; the array does not require one asset per ratio. Absence imposes no density constraint beyond the existing dimension requirements."
     },
-    "parameters_from_format_id": {
+    "params_from_format_id": {
       "type": "boolean",
       "description": "When true on a legacy template format, logical width, logical height, and pixel ratio are supplied by the parameterized format_id. The image asset's intrinsic dimensions MUST equal logical dimensions multiplied by pixel_ratio (which defaults to 1 when omitted)."
     },

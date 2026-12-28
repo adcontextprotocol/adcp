@@ -211,6 +211,12 @@
           ]
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json"
         }
       },
@@ -273,6 +279,13 @@
           "description": "Consumers MUST ignore the grant before this time."
         },
         "valid_until": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Consumers MUST treat the grant as inactive at or after this time, on every check."
+        },
+        "expires_at": {
           "$ref": "/schemas/core/timestamp.json",
           "description": "Consumers MUST treat the grant as inactive at or after this time, on every check."
         },
@@ -306,6 +319,12 @@
           ]
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json"
         }
       },
@@ -359,6 +378,12 @@
           ]
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json"
         }
       },
@@ -416,6 +441,12 @@
           "description": "HTTPS URL of the authoritative trust.json for this host."
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json"
         }
       },
@@ -437,6 +468,12 @@
           "maxLength": 64
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json"
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json"
         },
         "agents": {

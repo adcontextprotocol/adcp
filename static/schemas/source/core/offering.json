@@ -26,7 +26,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering becomes available. If not specified, offering is immediately available."
     },
-    "valid_to": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering expires. If not specified, offering has no expiration."
     },

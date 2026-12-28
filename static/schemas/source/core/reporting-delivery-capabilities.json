@@ -31,7 +31,7 @@
       "deprecated": true,
       "description": "Deprecated in 3.3: 3.3 clients use configuration_tasks. Present when and only when configuration_tasks lists sync_accounts, or configuration_tasks is absent. Callers pinned below 3.3 know only this field, so a seller MUST serve sync_accounts registration to them; a seller listing only sync_principal serves reporting registration to 3.3 callers only."
     },
-    "configuration_tasks": {
+    "config_tasks": {
       "type": "array",
       "x-added-in": "3.3.0",
       "items": { "type": "string", "enum": ["sync_principal", "sync_accounts"] },
@@ -166,23 +166,23 @@
   ],
   "allOf": [
     {
-      "if": { "not": { "required": ["configuration_tasks"] } },
+      "if": { "not": { "required": ["config_tasks"] } },
       "then": { "required": ["configuration_task"] }
     },
     {
-      "if": { "properties": { "configuration_tasks": { "contains": { "const": "sync_accounts" } } }, "required": ["configuration_tasks"] },
+      "if": { "properties": { "config_tasks": { "contains": { "const": "sync_accounts" } } }, "required": ["config_tasks"] },
       "then": { "required": ["configuration_task"] }
     },
     {
-      "if": { "properties": { "configuration_tasks": { "not": { "contains": { "const": "sync_accounts" } } } }, "required": ["configuration_tasks"] },
+      "if": { "properties": { "config_tasks": { "not": { "contains": { "const": "sync_accounts" } } } }, "required": ["config_tasks"] },
       "then": { "not": { "required": ["configuration_task"] } }
     },
     {
       "if": { "required": ["subscriptions"] },
-      "then": { "required": ["configuration_tasks"], "properties": { "configuration_tasks": { "contains": { "const": "sync_principal" } } } }
+      "then": { "required": ["config_tasks"], "properties": { "config_tasks": { "contains": { "const": "sync_principal" } } } }
     },
     {
-      "if": { "properties": { "configuration_tasks": { "contains": { "const": "sync_principal" } } }, "required": ["configuration_tasks"] },
+      "if": { "properties": { "config_tasks": { "contains": { "const": "sync_principal" } } }, "required": ["config_tasks"] },
       "then": { "required": ["subscriptions"] }
     },
     {

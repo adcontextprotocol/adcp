@@ -49,7 +49,7 @@
       "uniqueItems": true,
       "description": "Replacement identifiers in the same system and response system_version."
     },
-    "valid_until": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "Known time after which the identifier must no longer be accepted for new targeting."
     },

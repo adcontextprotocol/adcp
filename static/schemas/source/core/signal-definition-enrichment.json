@@ -331,7 +331,7 @@
       "required": ["channels"],
       "additionalProperties": true
     },
-    "last_updated": {
+    "updated_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When this definition record was last updated. This indicates freshness of the definition record, not an attestation that the underlying data or model was refreshed at that time."
     },

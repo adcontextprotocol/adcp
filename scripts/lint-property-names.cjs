@@ -33,6 +33,12 @@
  * groups, permanent exemptions with a reason each (the A2UI mirror schemas,
  * JSON Schema keywords), and the word lists the plural rules use. Existing
  * findings are in lint-property-names-baseline.json. A new finding fails.
+ *
+ * --baseline-ref <git-ref> (default $ADCP_PROPERTY_NAMES_BASELINE_REF) also
+ * fails when the baseline has an entry that the baseline at <git-ref> lacks,
+ * so the baseline only shrinks. An entry at a site a 4.0 rename moved (the
+ * `renames` list of static/compliance/source/universal/v4-compatibility.yaml)
+ * counts as the same entry under its new name.
  */
 
 'use strict';
@@ -40,9 +46,11 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {
+  REPO_ROOT,
   escapePointerToken,
   isSchema,
   loadSchemaTree,
+  readArg,
   resolveRef,
   runCli,
   walkSchema,
@@ -565,7 +573,84 @@ function lintPropertyNames({ schemasDir, registryPath = DEFAULT_REGISTRY_PATH } 
   };
 }
 
+const BASELINE_REPO_PATH = 'scripts/lint-property-names-baseline.json';
+const REGISTRY_REPO_PATH = 'static/compliance/source/universal/v4-compatibility.yaml';
+const BASELINE_REF_ENV = 'ADCP_PROPERTY_NAMES_BASELINE_REF';
+
+/**
+ * Translates a baseline key through 4.0 property renames: a site at or below
+ * a renamed property takes its 4.0 path, and a one-type name entry takes the
+ * new name when the registry gives the old name one new name.
+ */
+function renameTranslator(renames) {
+  const prefixes = [];
+  const names = new Map();
+  for (const entry of renames || []) {
+    if (!entry || !entry.properties || typeof entry.properties !== 'object') continue;
+    for (const [oldName, newName] of Object.entries(entry.properties)) {
+      prefixes.push([`${entry.site_3_3}/properties/${oldName}`, `${entry.site_4_0}/properties/${newName}`]);
+      if (!names.has(oldName)) names.set(oldName, new Set());
+      names.get(oldName).add(newName);
+    }
+  }
+  return (entry) => {
+    let { site } = entry;
+    if (site.startsWith('name:')) {
+      const match = /^name:([^ ]+)( .*)?$/.exec(site);
+      const news = match && names.get(match[1]);
+      if (news && news.size === 1) site = `name:${[...news][0]}${match[2] || ''}`;
+    } else {
+      for (const [from, to] of prefixes) {
+        if (site === from || site.startsWith(`${from}/`)) {
+          site = to + site.slice(from.length);
+          break;
+        }
+      }
+    }
+    return `${entry.rule} ${site}`;
+  };
+}
+
+/** Entries in `entries` that the baseline at `previousEntries` lacks, after renames. */
+function baselineGrowth(entries, previousEntries, renames) {
+  // A site whose old name 4.0 keeps (documents read without version
+  // negotiation) may stay under its old key as well.
+  const translate = renameTranslator(renames);
+  const previous = new Set(previousEntries.flatMap((entry) => [`${entry.rule} ${entry.site}`, translate(entry)]));
+  return entries.filter((entry) => !previous.has(`${entry.rule} ${entry.site}`));
+}
+
+function gitShow(ref, repoPath) {
+  const { execFileSync } = require('node:child_process');
+  try {
+    return execFileSync('git', ['show', `${ref}:${repoPath}`], { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+}
+
+function checkShrinkOnly(baselinePath, ref) {
+  const before = gitShow(ref, BASELINE_REPO_PATH);
+  if (before === null) {
+    console.log(`No property-name baseline at ${ref}; skipping the shrink-only check.`);
+    return 0;
+  }
+  const yaml = require('js-yaml');
+  const registry = yaml.load(fs.readFileSync(path.join(REPO_ROOT, REGISTRY_REPO_PATH), 'utf8')) || {};
+  const current = JSON.parse(fs.readFileSync(baselinePath, 'utf8')).entries;
+  const grown = baselineGrowth(current, JSON.parse(before).entries, registry.renames);
+  if (grown.length === 0) {
+    console.log(`✓ property-name baseline: no entry beyond ${ref}`);
+    return 0;
+  }
+  console.error(`✗ property-name baseline grew beyond ${ref}:`);
+  for (const entry of grown) console.error(`  - [${entry.rule}] ${entry.site}`);
+  return 1;
+}
+
 module.exports = {
+  baselineGrowth,
+  renameTranslator,
   DEFAULT_BASELINE_PATH,
   RULES,
   SNAKE_CASE,
@@ -582,10 +667,14 @@ if (require.main === module) {
   const args = process.argv.slice(2);
   const registryIndex = args.indexOf('--registry');
   const registryPath = registryIndex !== -1 ? path.resolve(args[registryIndex + 1]) : DEFAULT_REGISTRY_PATH;
-  process.exitCode = runCli({
+  const code = runCli({
     name: 'property-name lint',
     defaultBaselinePath: DEFAULT_BASELINE_PATH,
     baselineComment: 'Property names that break the naming convention (scripts/lint-property-names.cjs, #8902). A new finding fails. Renames are 4.0 changes; reviewed permanent exceptions belong in lint-property-names-registry.json, not here.',
     lint: (options) => lintPropertyNames({ ...options, registryPath }),
   });
+  const baselineRef = readArg(args, '--baseline-ref', process.env[BASELINE_REF_ENV] || '');
+  const baselinePath = path.resolve(readArg(args, '--baseline', DEFAULT_BASELINE_PATH));
+  const shrink = baselineRef && !args.includes('--update-baseline') ? checkShrinkOnly(baselinePath, baselineRef) : 0;
+  process.exitCode = code || shrink;
 }

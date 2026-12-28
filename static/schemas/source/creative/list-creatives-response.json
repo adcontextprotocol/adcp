@@ -14,7 +14,7 @@
       "type": "object",
       "description": "Summary of the query that was executed",
       "properties": {
-        "total_matching": {
+        "total_count": {
           "type": "integer",
           "description": "Total number of creatives matching filters (across all pages)",
           "minimum": 0
@@ -45,7 +45,7 @@
         }
       },
       "required": [
-        "total_matching",
+        "total_count",
         "returned"
       ],
       "additionalProperties": true

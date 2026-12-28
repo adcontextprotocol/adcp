@@ -1,0 +1,7 @@
+[
+  {
+    "audience_id": "example",
+    "action": "created",
+    "min_size": 1
+  }
+]

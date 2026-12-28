@@ -1,0 +1,10 @@
+[
+  {
+    "pricing_option_id": "example",
+    "pricing_model": "time",
+    "currency": "USD",
+    "parameters": {
+      "time_unit": "hour"
+    }
+  }
+]

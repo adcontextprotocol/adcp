@@ -40,7 +40,7 @@
       "description": "Optional pricing guidance for auction-based bidding",
       "$ref": "/schemas/pricing-options/price-guidance.json"
     },
-    "parameters": {
+    "params": {
       "type": "object",
       "description": "CPV-specific parameters defining the view threshold",
       "properties": {
@@ -89,6 +89,6 @@
       "uniqueItems": true
     }
   },
-  "required": ["pricing_option_id", "pricing_model", "currency", "parameters"],
+  "required": ["pricing_option_id", "pricing_model", "currency", "params"],
   "additionalProperties": true
 }

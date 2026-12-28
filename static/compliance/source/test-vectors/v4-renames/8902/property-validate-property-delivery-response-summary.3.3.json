@@ -1,0 +1,14 @@
+[
+  {
+    "total_records": 1,
+    "total_impressions": 1,
+    "compliant_records": 1,
+    "compliant_impressions": 1,
+    "non_compliant_records": 1,
+    "non_compliant_impressions": 1,
+    "not_covered_records": 1,
+    "not_covered_impressions": 1,
+    "unidentified_records": 1,
+    "unidentified_impressions": 1
+  }
+]

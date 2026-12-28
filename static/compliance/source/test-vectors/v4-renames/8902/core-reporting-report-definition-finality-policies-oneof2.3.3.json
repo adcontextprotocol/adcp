@@ -1,0 +1,8 @@
+[
+  {
+    "finality_policy_id": "example",
+    "basis": "stabilized",
+    "minimum_age": "PT1H",
+    "unchanged_for": "PT1H"
+  }
+]

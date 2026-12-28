@@ -73,7 +73,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the evaluator last checked authoritative revocation state. Its freshness is governed by proof format and evaluator policy."
     },
-    "valid_until": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "Upper bound on reuse of this evaluation, considering credential expiry, revocation-cache TTL, and evaluator policy. Consumers MUST re-evaluate after this time."
     },

@@ -1,0 +1,13 @@
+[
+  {
+    "kind": "flight",
+    "max_change": {
+      "interval": 1,
+      "unit": "seconds"
+    },
+    "minimum_notice": {
+      "interval": 1,
+      "unit": "seconds"
+    }
+  }
+]

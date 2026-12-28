@@ -1,0 +1,9 @@
+[
+  {
+    "kind": "effective_timing",
+    "min_notice": {
+      "interval": 1,
+      "unit": "seconds"
+    }
+  }
+]

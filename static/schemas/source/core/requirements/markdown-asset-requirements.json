@@ -5,7 +5,7 @@
   "description": "Requirements for markdown creative assets.",
   "type": "object",
   "properties": {
-    "max_length": {
+    "max_chars": {
       "type": "integer",
       "minimum": 1,
       "description": "Maximum character length"

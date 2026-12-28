@@ -64,7 +64,7 @@
               "type": "number",
               "description": "Remaining credit available (credit_limit minus outstanding balance)"
             },
-            "utilization_percent": {
+            "utilization_percentage": {
               "type": "number",
               "minimum": 0,
               "maximum": 100,

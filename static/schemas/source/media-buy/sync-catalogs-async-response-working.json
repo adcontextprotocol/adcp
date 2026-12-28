@@ -19,7 +19,7 @@
       "type": "string",
       "description": "Current step or phase of the operation (e.g., 'Fetching product feed', 'Validating items', 'Platform review')"
     },
-    "total_steps": {
+    "step_count": {
       "type": "integer",
       "minimum": 1,
       "description": "Total number of steps in the operation"
@@ -34,7 +34,7 @@
       "minimum": 0,
       "description": "Number of catalogs processed so far"
     },
-    "catalogs_total": {
+    "catalog_count": {
       "type": "integer",
       "minimum": 0,
       "description": "Total number of catalogs to process"
@@ -44,7 +44,7 @@
       "minimum": 0,
       "description": "Total number of catalog items processed across all catalogs"
     },
-    "items_total": {
+    "item_count": {
       "type": "integer",
       "minimum": 0,
       "description": "Total number of catalog items to process across all catalogs"

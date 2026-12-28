@@ -1,0 +1,8 @@
+[
+  {
+    "minimum_audience_size": 1,
+    "supported_identifier_types": [
+      "hashed_email"
+    ]
+  }
+]

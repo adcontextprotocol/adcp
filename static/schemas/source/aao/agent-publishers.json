@@ -42,7 +42,7 @@
         "publisher_domain",
         "discovery_method",
         "properties_authorized",
-        "properties_total",
+        "property_count",
         "status",
         "last_verified_at"
       ],
@@ -73,6 +73,14 @@
           "description": "Count of properties under THIS `publisher_domain` only that the agent's selectors resolve to. Never a network-wide count. The directory computes this by applying the publisher's `adagents.json` selector predicates against the publisher's own properties (federated) OR against the parent file's inline properties carrying matching `publisher_domain` (inline, per adcp#4825 resolution rule)."
         },
         "properties_total": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count of properties under THIS `publisher_domain` only — total inventory the publisher's file declares. Never a network-wide count. On managed-network-shape parent files (per adcp#4825 inline resolution), this is the count of inline `properties[]` entries whose `publisher_domain` field matches this row's domain."
+        },
+        "property_count": {
           "type": "integer",
           "minimum": 0,
           "description": "Count of properties under THIS `publisher_domain` only — total inventory the publisher's file declares. Never a network-wide count. On managed-network-shape parent files (per adcp#4825 inline resolution), this is the count of inline `properties[]` entries whose `publisher_domain` field matches this row's domain."

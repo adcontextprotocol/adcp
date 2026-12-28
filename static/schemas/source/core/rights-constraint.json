@@ -33,7 +33,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "Start of the rights validity period"
     },
-    "valid_until": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "End of the rights validity period. Creative should not be served after this time."
     },

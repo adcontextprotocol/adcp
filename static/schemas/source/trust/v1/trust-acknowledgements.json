@@ -12,6 +12,12 @@
       "maxLength": 2048
     },
     "last_updated": {
+      "deprecated": true,
+      "x-deprecated-in": "4.0.0",
+      "x-removed-in": "5.0.0",
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "updated_at": {
       "$ref": "/schemas/core/timestamp.json"
     },
     "acknowledgements": {

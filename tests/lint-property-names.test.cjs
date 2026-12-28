@@ -115,3 +115,33 @@ test('an absolute $ref on the schema origin resolves', () => {
 test('an absolute $ref on a host that only starts with the schema origin does not resolve', () => {
   assert.deepEqual(travelTimeTypes('https://adcontextprotocol.org.evil.example/core/c.json'), []);
 });
+
+// Shrink-only against the target branch's baseline, through 4.0 renames.
+const { baselineGrowth } = require('../scripts/lint-property-names.cjs');
+const RENAMES = [
+  { issue: 8902, change: 'rename', site_3_3: 'core/a.json#', site_4_0: 'core/a.json#', properties: { parameters: 'params', minimum_size: 'min_size' } },
+];
+const PREVIOUS = [
+  { rule: 'suffix-type', site: 'core/a.json#/properties/parameters/properties/min_duration' },
+  { rule: 'one-type', site: 'name:minimum_size (number,object)' },
+  { rule: 'synonym', site: 'core/a.json#/properties/minimum_size' },
+];
+
+test('baseline growth: entries the target baseline has, under their renamed sites, are not growth', () => {
+  const current = [
+    { rule: 'suffix-type', site: 'core/a.json#/properties/params/properties/min_duration' },
+    { rule: 'one-type', site: 'name:min_size (number,object)' },
+    { rule: 'synonym', site: 'core/a.json#/properties/minimum_size' },
+  ];
+  assert.deepEqual(baselineGrowth(current, PREVIOUS, RENAMES), []);
+});
+
+test('baseline growth: an entry the target baseline lacks is growth', () => {
+  const added = { rule: 'casing', site: 'core/a.json#/properties/Thing' };
+  assert.deepEqual(baselineGrowth([...PREVIOUS, added], PREVIOUS, RENAMES), [added]);
+});
+
+test('baseline growth: without the rename, a moved site is growth', () => {
+  const moved = { rule: 'suffix-type', site: 'core/a.json#/properties/params/properties/min_duration' };
+  assert.deepEqual(baselineGrowth([moved], PREVIOUS, []), [moved]);
+});

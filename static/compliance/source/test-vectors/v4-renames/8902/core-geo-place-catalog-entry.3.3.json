@@ -1,0 +1,14 @@
+[
+  {
+    "value": "example",
+    "country": "US",
+    "place_type": "airport",
+    "label": "example",
+    "canonical_name": "example",
+    "parent_labels": [
+      "example"
+    ],
+    "status": "active",
+    "valid_until": "2026-03-01T00:00:00Z"
+  }
+]

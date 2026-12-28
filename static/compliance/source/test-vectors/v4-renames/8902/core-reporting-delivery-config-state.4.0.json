@@ -1,0 +1,25 @@
+[
+  {
+    "config": {
+      "delivery_config_id": "example",
+      "delivery_config_version": 1,
+      "offering_id": "example",
+      "active": true,
+      "feed_purpose": "pacing",
+      "report_definition_id": "example",
+      "reporting_profile": "example",
+      "scope": {
+        "all_media_buys": true
+      },
+      "coverage_requirement": "full",
+      "required_finality": "snapshot",
+      "reconciliation_mode": "delivery_only",
+      "schedule": {
+        "period_duration": "PT1H",
+        "alignment": "utc",
+        "delivery_sla_duration": "PT1H"
+      }
+    },
+    "state": "pending_validation"
+  }
+]

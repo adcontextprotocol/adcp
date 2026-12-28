@@ -1,0 +1,8 @@
+[
+  {
+    "grantor": "example.com",
+    "agent_url": "https://example.com/a",
+    "via": "09:00",
+    "updated_at": "2026-03-01T00:00:00Z"
+  }
+]

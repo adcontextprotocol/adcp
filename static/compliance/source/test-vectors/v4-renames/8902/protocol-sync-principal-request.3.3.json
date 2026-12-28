@@ -1,0 +1,17 @@
+[
+  {
+    "idempotency_key": "example-0000000001",
+    "configuration": {
+      "notification_configs": [
+        {
+          "subscriber_id": "subscriber_1",
+          "url": "https://example.com/a",
+          "event_types": [
+            "reporting.delivery_ready"
+          ]
+        }
+      ]
+    },
+    "expected_configuration_version": "example"
+  }
+]

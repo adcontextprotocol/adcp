@@ -1,0 +1,23 @@
+[
+  {
+    "transition_id": "collapse",
+    "from_state_id": "expanded",
+    "to_state_id": "collapsed",
+    "trigger": "scroll_threshold",
+    "input": "scroll",
+    "scroll_reference": "document_progress",
+    "transition_mode": "instant",
+    "scroll_threshold_percent": 25
+  },
+  {
+    "transition_id": "parallax",
+    "from_state_id": "expanded",
+    "to_state_id": "collapsed",
+    "trigger": "scroll_progress",
+    "input": "scroll",
+    "scroll_reference": "document_progress",
+    "transition_mode": "scroll_linked",
+    "scroll_start_percent": 10,
+    "scroll_end_percent": 60
+  }
+]

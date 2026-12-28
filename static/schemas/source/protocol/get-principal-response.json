@@ -39,13 +39,13 @@
               "x-deprecated-in": "3.3.0",
               "description": "Deprecated in 3.3. Seller-resolved party kind of the authenticated principal: a buyer-agent workload, or an operator-side identity such as a person at the operator. Resolved solely from the seller's authorization system, never from request content, so per-party policy such as billing gates can rely on it."
             },
-            "configuration_version": {
+            "config_version": {
               "type": "string",
               "minLength": 1,
               "maxLength": 255,
               "description": "Opaque version of the persisted configuration. Compare only for equality and pass it as expected_configuration_version on a later guarded sync_principal replacement."
             },
-            "configuration": {
+            "config": {
               "$ref": "/schemas/core/principal-state.json"
             },
             "reporting_subscription_page": {
@@ -70,7 +70,7 @@
               "additionalProperties": true
             }
           },
-          "required": ["kind", "principal_id", "principal_kind", "configuration_version", "configuration"],
+          "required": ["kind", "principal_id", "principal_kind", "config_version", "config"],
           "additionalProperties": true
         },
         {

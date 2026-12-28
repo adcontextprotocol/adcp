@@ -1,0 +1,11 @@
+[
+  {
+    "requirement_mode": "required",
+    "evidence_presence": "required",
+    "min_confidence": 0,
+    "max_age": {
+      "interval": 1,
+      "unit": "seconds"
+    }
+  }
+]
