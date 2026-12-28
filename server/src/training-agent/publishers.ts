@@ -6,7 +6,22 @@
  * factory uses these to generate schema-compliant products.
  */
 
-import type { PublisherProfile, ShowDefinition } from './types.js';
+import type { PublisherProfile } from './types.js';
+import { CREATOR_PUBLISHER } from './creators.js';
+
+const dma = (...codes: string[]) => codes.map(code => ({ system: 'nielsen_dma' as const, code }));
+
+// Nielsen DMA codes, plus the London and North West England ITL1 regions.
+const STREETLEVEL_METROS = [
+  ...dma('501', '803', '602', '504', '623', '807', '511', '618', '506', '524',
+    '539', '753', '505', '819', '613', '528', '751', '534', '862', '820'),
+  { system: 'uk_itl1' as const, code: 'TLI' },
+  { system: 'uk_itl1' as const, code: 'TLD' },
+];
+
+// The 20 Nielsen DMAs the group's 35 stations broadcast in.
+const CRESTLINE_METROS = dma('524', '517', '560', '659', '640', '630', '618', '641', '635', '623',
+  '609', '616', '515', '510', '535', '527', '617', '528', '534', '539');
 
 export const PUBLISHERS: PublisherProfile[] = [
   {
@@ -17,6 +32,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/pinnacle-news/600/300',
     audienceSummary: 'Adults 25-54, 8M monthly uniques',
     estimatedVolume: '~12M impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'DE', 'FR'] },
     channels: ['display', 'olv', 'ctv', 'email'],
     deliveryTypes: ['guaranteed', 'non_guaranteed'],
     pricingTemplates: [
@@ -129,6 +145,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/wavelength-audio/600/300',
     audienceSummary: 'Adults 18-44, 40M monthly listeners',
     estimatedVolume: '~60M audio impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'AU'] },
     channels: ['streaming_audio', 'podcast'],
     deliveryTypes: ['guaranteed', 'non_guaranteed'],
     pricingTemplates: [
@@ -216,6 +233,8 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/streetlevel-dooh/600/300',
     audienceSummary: 'Urban commuters 18-49, 50 metro areas',
     estimatedVolume: '~200M impressions/month',
+    // The network's largest markets; the catalogue lists these rather than all 50.
+    coverage: { countries: ['US', 'GB'], metros: STREETLEVEL_METROS },
     channels: ['dooh', 'ooh'],
     deliveryTypes: ['guaranteed'],
     pricingTemplates: [
@@ -270,6 +289,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/playfield-gaming/600/300',
     audienceSummary: 'Gamers 13-34, 85M monthly players',
     estimatedVolume: '~500M in-game impressions/month',
+    coverage: { countries: ['US', 'CA', 'MX', 'BR', 'GB', 'DE', 'FR', 'JP', 'KR', 'AU'] },
     channels: ['gaming', 'display'],
     deliveryTypes: ['non_guaranteed'],
     pricingTemplates: [
@@ -308,6 +328,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/shopgrid-retail/600/300',
     audienceSummary: 'Online shoppers 25-54, 200M monthly visitors',
     estimatedVolume: '~1B retail media impressions/month',
+    coverage: { countries: ['US'] },
     channels: ['retail_media', 'display'],
     deliveryTypes: ['non_guaranteed'],
     catalogTypes: ['product', 'store'],
@@ -348,6 +369,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/viewpoint-sports/600/300',
     audienceSummary: 'Sports fans 18-49, 25M concurrent peak',
     estimatedVolume: '~80M video impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'DE', 'FR', 'ES', 'IT'] },
     channels: ['ctv', 'olv', 'linear_tv'],
     deliveryTypes: ['guaranteed'],
     pricingTemplates: [
@@ -478,6 +500,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/sparq-social/600/300',
     audienceSummary: 'Adults 18-34, 300M monthly active users',
     estimatedVolume: '~2B social impressions/month',
+    coverage: { countries: ['US', 'CA', 'MX', 'BR', 'GB', 'DE', 'FR', 'ES', 'IT', 'IN', 'JP', 'AU'] },
     channels: ['social', 'display', 'influencer'],
     deliveryTypes: ['non_guaranteed'],
     pricingTemplates: [
@@ -517,6 +540,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/trendsettr-creators/600/300',
     audienceSummary: 'Lifestyle enthusiasts 18-35, 50K+ creators',
     estimatedVolume: '~150M influencer impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'AU'] },
     channels: ['influencer', 'social'],
     deliveryTypes: ['guaranteed'],
     pricingTemplates: [
@@ -547,6 +571,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/beacon-search/600/300',
     audienceSummary: 'High-intent shoppers, 180M monthly queries',
     estimatedVolume: '~400M search impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'DE', 'FR', 'AU'] },
     channels: ['search'],
     deliveryTypes: ['non_guaranteed'],
     catalogTypes: ['product'],
@@ -586,6 +611,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/novamind-ai/600/300',
     audienceSummary: 'Knowledge workers 25-54, 15M daily users',
     estimatedVolume: '~45M conversational impressions/month',
+    coverage: { countries: ['US', 'CA', 'GB', 'DE', 'FR', 'AU'] },
     channels: ['display'],
     deliveryTypes: ['non_guaranteed', 'guaranteed'],
     pricingTemplates: [
@@ -651,6 +677,7 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/crestline-radio/600/300',
     audienceSummary: 'Adults 25-54, 12M weekly listeners',
     estimatedVolume: '~30M radio impressions/month',
+    coverage: { countries: ['US'], metros: CRESTLINE_METROS },
     channels: ['radio', 'streaming_audio'],
     deliveryTypes: ['guaranteed'],
     pricingTemplates: [
@@ -690,17 +717,19 @@ export const PUBLISHERS: PublisherProfile[] = [
     heroImageUrl: 'https://picsum.photos/seed/meridian-print/600/300',
     audienceSummary: 'Affluent adults 35-64, 4M print + 25M digital',
     estimatedVolume: '~50M digital impressions/month',
+    coverage: { countries: ['US', 'CA'] },
     channels: ['print', 'display'],
     deliveryTypes: ['guaranteed'],
     pricingTemplates: [
-      { model: 'flat_rate', currency: 'USD', fixedPrice: 35000, minSpendPerPackage: 15000 },
       { model: 'cpm', currency: 'USD', fixedPrice: 22, minSpendPerPackage: 5000 },
+      { model: 'flat_rate', currency: 'USD', fixedPrice: 35000, minSpendPerPackage: 15000 },
       { model: 'time', currency: 'USD', fixedPrice: 12000, timeParameters: { time_unit: 'month', min_duration: 1, max_duration: 12 } },
     ],
     measurementProvider: 'Alliance for Audited Media (AAM) with comScore digital',
     measurementNotes: 'AAM-audited print circulation. comScore digital measurement. Print ad recall studies available quarterly. Digital viewability via IAS.',
     reportingFrequencies: ['monthly'],
     reportingMetrics: ['impressions', 'spend', 'reach'],
+    propertyListTargeting: true,
     properties: [
       {
         propertyId: 'meridian_magazines',
@@ -718,6 +747,73 @@ export const PUBLISHERS: PublisherProfile[] = [
         channels: ['display'],
         tags: ['print', 'digital', 'companion'],
       },
+      // Outdoor-lifestyle digital titles. The identifiers match the
+      // `acme_outdoor_*` property lists of the compliance test kit, so a
+      // buyer list can narrow this display inventory.
+      {
+        propertyId: 'meridian_outdoor_magazine',
+        name: 'Meridian Outdoor Magazine',
+        identifierType: 'domain',
+        identifierValue: 'outdoormagazine.example',
+        channels: ['display'],
+        tags: ['outdoor', 'lifestyle', 'magazine'],
+      },
+      {
+        propertyId: 'meridian_hiking_trails',
+        name: 'Meridian Hiking Trails',
+        identifierType: 'domain',
+        identifierValue: 'hikingtrails.example',
+        channels: ['display'],
+        tags: ['outdoor', 'lifestyle', 'hiking'],
+      },
+      {
+        propertyId: 'meridian_camping_gear',
+        name: 'Meridian Camping Gear',
+        identifierType: 'domain',
+        identifierValue: 'campinggear.example',
+        channels: ['display'],
+        tags: ['outdoor', 'lifestyle', 'camping'],
+      },
+      {
+        propertyId: 'meridian_mountaineering',
+        name: 'Meridian Mountaineering',
+        identifierType: 'domain',
+        identifierValue: 'mountaineering.example',
+        channels: ['display'],
+        tags: ['outdoor', 'lifestyle', 'climbing'],
+      },
     ],
   },
+  CREATOR_PUBLISHER,
 ];
+
+type VendorMetricOptimizationEntry = NonNullable<PublisherProfile['vendorMetricOptimization']>['supported_metrics'][number];
+
+/**
+ * Seller-level media_buy.vendor_metric_optimization rollup, derived from the
+ * publishers' product-level declarations so it cannot drift from the catalog.
+ * Pairs are keyed on (vendor.domain, vendor.brand_id, metric_id), the match
+ * key the schema defines, so vendor.countries is ignored. Per-pair
+ * supported_targets and the object-level supported_targets are the union
+ * across products. Returns undefined when no product declares a pair.
+ */
+export function buildVendorMetricOptimizationCapability(
+  publishers: readonly PublisherProfile[] = PUBLISHERS,
+): { supported_targets?: Array<'cost_per' | 'threshold_rate'>; supported_metrics: VendorMetricOptimizationEntry[] } | undefined {
+  const rollup = new Map<string, VendorMetricOptimizationEntry>();
+  for (const pub of publishers) {
+    for (const entry of pub.vendorMetricOptimization?.supported_metrics ?? []) {
+      const key = JSON.stringify([entry.vendor.domain, entry.vendor.brand_id ?? null, entry.metric_id]);
+      const existing = rollup.get(key);
+      if (!existing) {
+        rollup.set(key, structuredClone(entry));
+      } else if (entry.supported_targets) {
+        existing.supported_targets = [...new Set([...(existing.supported_targets ?? []), ...entry.supported_targets])];
+      }
+    }
+  }
+  if (rollup.size === 0) return undefined;
+  const supported_metrics = [...rollup.values()];
+  const supported_targets = [...new Set(supported_metrics.flatMap(entry => entry.supported_targets ?? []))];
+  return { ...(supported_targets.length > 0 && { supported_targets }), supported_metrics };
+}

@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -28,13 +25,11 @@
       "$ref": "/schemas/core/pagination-response.json"
     },
     "resolved_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the list was resolved"
     },
     "cache_valid_until": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Cache expiration timestamp. Re-fetch the list after this time to get updated identifiers."
     },
     "coverage_gaps": {

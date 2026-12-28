@@ -31,10 +31,25 @@ primary_region = 'iad'
   BASE_URL = "https://agenticadvertising.org"
   # Disabled - migrations now run via release_command
   RUN_MIGRATIONS = "false"
+  # Let the first connection finish after cold documentation indexing.
+  # The startup probe adds five seconds of query headroom to this timeout.
+  DATABASE_CONNECTION_TIMEOUT_MS = "10000"
+  # Enable only after the private GCS canary gates in the reporting runbook pass.
+  TRAINING_REPORTING_GCS_ENABLED = "false"
+  TRAINING_REPORTING_GCS_CREDENTIALS_FILE = "/run/training-reporting-gcp.json"
+  # The dedicated external_account configuration obtains short-lived Fly OIDC.
+  GOOGLE_EXTERNAL_ACCOUNT_ALLOW_EXECUTABLES = "1"
+  # Enable after WorkOS Connect setup and real buyer sign-in qualification.
+  TRAINING_BUYER_OAUTH_ENABLED = "false"
   # Global response policy, including existing threads and every delivery channel.
   # Roll back with ADDIE_RESPONSE_PROVIDER=sonnet; fallback is a separate opt-in.
   ADDIE_RESPONSE_PROVIDER = "gemini"
   ADDIE_RESPONSE_AUTOMATIC_FALLBACK = "true"
+  # Hydrogen response canary (docs/runbooks/addie-gemini-direct.md). The share
+  # of conversations, bucketed by thread, that request gemini-4-hydrogen. At 0
+  # every conversation stays on gemini-3.8-flash; set 0 to roll the canary back.
+  ADDIE_GEMINI_RESPONSE_CANARY_MODEL = "gemini-4-hydrogen"
+  ADDIE_GEMINI_RESPONSE_CANARY_PERCENT = "25"
   # Historical experiment enrollment settings do not override the global policy.
   ADDIE_GEMINI_DIRECT_MODE = "eligible"
   ADDIE_GEMINI_DIRECT_PERCENT = "100"
@@ -54,6 +69,12 @@ primary_region = 'iad'
   ADDIE_ROUTER_LUNA_SHADOW_HMAC_KEY_VERSION = "governance-pilot-v1"
   # AdCP 3.2 beta is public; expose the deterministic proposal-negotiation labs.
   ENABLE_ADCP_3_2_PROPOSAL_PROFILES = "true"
+  # Experimental AdCP 3.3 identity lab on the training agent: Web Bot Auth,
+  # open sandbox onboarding, and demand-side trust.json grants at
+  # /sales/identity/mcp. Only its fictional fixture identities resolve.
+  ENABLE_ADCP_3_3_IDENTITY_ROUTE = "true"
+  # Isolated, synchronous creative buyer lab on the frozen 3.3 beta contract.
+  ENABLE_ADCP_3_3_CREATIVE_ROUTE = "true"
   # Deployment-time ceiling for the issue #6827 read-only authorization canary.
   # The database runtime gate remains independently disabled until explicitly armed.
   ORG_AUTHORIZATION_ENFORCEMENT_ENABLED = "true"
@@ -127,3 +148,9 @@ primary_region = 'iad'
   memory = "8gb"
   cpu_kind = "performance"
   cpus = 2
+
+# Provisioned external_account configuration; no service-account private key.
+# Stage this secret before deploying the credential-file materialization.
+[[files]]
+  guest_path = "/run/training-reporting-gcp.json"
+  secret_name = "TRAINING_REPORTING_GCS_CREDENTIALS_BASE64"

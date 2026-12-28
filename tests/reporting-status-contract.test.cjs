@@ -7,6 +7,9 @@ const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 
 const SCHEMA_ROOT = path.join(__dirname, '..', 'static', 'schemas', 'source');
+const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+
+ensureBuiltSchemas();
 
 function readSchema(uri) {
   assert.match(uri, /^\/schemas\//);
@@ -14,9 +17,9 @@ function readSchema(uri) {
 }
 
 async function compile(uri) {
-  const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readSchema(ref) });
+  const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
   addFormats(ajv);
-  return ajv.compileAsync(readSchema(uri));
+  return ajv.compileAsync(readBuiltSchema(uri));
 }
 
 function assertSelfContainedReportingSchema(schema) {
@@ -846,6 +849,20 @@ describe('managed reporting status contract', () => {
     };
     assert.equal(validateReportDefinition(definition), true, JSON.stringify(validateReportDefinition.errors));
     assert.match(readSchema('/schemas/core/reporting-report-definition.json')['x-adcp-validation'].binding, /official revision/);
+
+    // custody is optional, so a definition without it stays valid and keeps its digest.
+    const custodyEnum = readSchema('/schemas/enums/reporting-custody.json');
+    assert.deepEqual(custodyEnum.enum, ['system_of_record', 'upstream_derived']);
+    assert.deepEqual(Object.keys(custodyEnum.enumDescriptions), custodyEnum.enum);
+    assert.equal(custodyEnum['x-added-in'], '3.3.0');
+    const sourceCustody = readSchema('/schemas/core/reporting-report-definition.json').properties.source.properties.custody;
+    assert.equal(sourceCustody.$ref, '/schemas/enums/reporting-custody.json');
+    assert.equal(sourceCustody['x-added-in'], '3.3.0');
+    for (const custody of custodyEnum.enum) {
+      const withCustody = { ...definition, source: { ...definition.source, custody } };
+      assert.equal(validateReportDefinition(withCustody), true, JSON.stringify(validateReportDefinition.errors));
+    }
+    assert.equal(validateReportDefinition({ ...definition, source: { ...definition.source, custody: 'shared' } }), false);
   });
 
   it('returns auditable summary scope and does not allow complete on an open scope', () => {
@@ -937,7 +954,8 @@ describe('managed reporting status contract', () => {
       `the count stays optional for sellers that do not advertise consumer_status_task: ${JSON.stringify(validateResponse.errors)}`,
     );
     response.obligation_counts.consumer_status_overdue = 4;
-    assert.equal(validateResponse(response), false, 'obligation_counts stays a closed object');
+    // Open by default (DR-0036): an unknown count key validates.
+    assert.equal(validateResponse(response), true, 'obligation_counts accepts an unknown key');
     assert.match(
       readSchema('/schemas/media-buy/get-reporting-status-response.json')['x-adcp-validation'].incremental_repair,
       /requires obligation_counts.consumer_status_pending on the summary view/,
@@ -1157,7 +1175,49 @@ describe('managed reporting status contract', () => {
       recommended_action: 'wait_for_retry',
     }), true, JSON.stringify(validateStatusIssue.errors));
 
+    // A retained revision that cannot be served names the exact revision and
+    // obligation, and is always the seller's to repair.
+    const unreadableIssue = {
+      issue_id: 'issue_revision_unreadable_20260826',
+      code: 'REVISION_UNREADABLE',
+      severity: 'delayed',
+      responsible_party: 'seller',
+      recommended_action: 'wait_for_retry',
+      reporting_obligation_id: 'obl_daily_share_20260826',
+      reporting_revision_id: 'rev_daily_share_20260826_snapshot_3',
+    };
+    assert.equal(validateStatusIssue(unreadableIssue), true, JSON.stringify(validateStatusIssue.errors));
+    assert.equal(validateStatusIssue({ ...unreadableIssue, severity: 'action_required', recommended_action: 'contact_seller' }), true, JSON.stringify(validateStatusIssue.errors));
+    const { reporting_revision_id: _revisionId, ...unreadableWithoutRevision } = unreadableIssue;
+    assert.equal(validateStatusIssue(unreadableWithoutRevision), false);
+    const { reporting_obligation_id: _obligationId, ...unreadableWithoutObligation } = unreadableIssue;
+    assert.equal(validateStatusIssue(unreadableWithoutObligation), false);
+    assert.equal(validateStatusIssue({ ...unreadableIssue, responsible_party: 'provider' }), false);
+    assert.equal(validateStatusIssue({ ...unreadableIssue, recommended_action: 'repair_access' }), false);
+    // Severity and action move together so buyers stop retrying once repair stops.
+    assert.equal(validateStatusIssue({ ...unreadableIssue, recommended_action: 'contact_seller' }), false);
+    assert.equal(validateStatusIssue({ ...unreadableIssue, severity: 'action_required' }), false);
+
     const issueSchema = readSchema('/schemas/core/reporting-status-issue.json');
+    // Superseded snapshot content may compact, but never content a buyer is
+    // still likely to read.
+    const contentRetention = readSchema('/schemas/core/reporting-revision.json')['x-adcp-validation'].content_retention;
+    assert.match(contentRetention, /Once a later revision names it in supersedes_reporting_revision_id, the window runs from that successor's created_at instead/);
+    assert.match(contentRetention, /An official revision's window runs from the latest created_at among the revision and the reporting adjustments/);
+    assert.match(contentRetention, /\(b\) the revision that the current revision names in supersedes_reporting_revision_id/);
+    assert.match(contentRetention, /\(c\) a superseded snapshot within its recovery grace, which runs from its successor's created_at for automated_recovery_window_seconds or one hour, whichever is longer/);
+    assert.match(contentRetention, /\(d\) named, for the requesting caller, by that caller's own reporting receipt in any status or by its current consumer status statement/);
+    assert.match(contentRetention, /MAY compact any other superseded snapshot revision to metadata only/);
+    assert.match(contentRetention, /is REVISION_UNREADABLE, never REFERENCE_NOT_FOUND/);
+    assert.match(contentRetention, /takes effect only in the next eligible minor release after November 20, 2026/);
+    assert.match(contentRetention, /outside retained coverage \(scope.ledger_retained_from\), never as complete/);
+    assert.match(issueSchema['x-adcp-validation'].revision_unreadable, /MUST return SERVICE_UNAVAILABLE\. It MUST NOT return REFERENCE_NOT_FOUND/);
+    assert.match(issueSchema['x-adcp-validation'].revision_unreadable, /Unauthorized callers still receive the nondisclosing REFERENCE_NOT_FOUND/);
+    assert.match(issueSchema['x-adcp-validation'].revision_unreadable, /obligation whose official revision is lost does not become complete/);
+    assert.match(
+      readSchema('/schemas/core/reporting-obligation.json')['x-adcp-validation'].core_readability,
+      /open REVISION_UNREADABLE issue for any revision of the obligation also blocks healthy and complete/,
+    );
     assert.match(issueSchema['x-adcp-validation'].issue_lifecycle, /MUST NOT advance while the same issue_id is re-emitted/);
     assert.match(issueSchema['x-adcp-validation'].consumer_mismatch_escalation, /recommended_action in the contact_ family/);
     assert.match(issueSchema['x-adcp-validation'].consumer_mismatch_escalation, /wait_for_retry MUST NOT survive the escalation boundary/);
@@ -1352,8 +1412,15 @@ describe('managed reporting status contract', () => {
       /at most one statement for each logical chain/,
     );
     const syncRequestSchema = readSchema('/schemas/media-buy/sync-reporting-status-request.json');
-    assert.equal(syncRequestSchema.additionalProperties, false);
-    assert.equal(syncRequestSchema.allOf, undefined, 'closed request inlines version properties instead of composing a permissive envelope');
+    // Open by default (DR-0036).
+    assert.equal(syncRequestSchema.additionalProperties, true);
+    assert.ok(
+      (syncRequestSchema.allOf || []).some((arm) => arm.$ref === '/schemas/core/version-envelope.json'),
+      'closed request composes the version envelope via root allOf',
+    );
+    for (const field of ['adcp_version', 'adcp_major_version']) {
+      assert.ok(syncRequestSchema.properties[field], `closed request keeps ${field} declared locally for draft-07 additionalProperties`);
+    }
   });
 
   it('rejects unverified, mutable, and method-mismatched ready materializations while allowing native controls', () => {
@@ -1667,6 +1734,65 @@ describe('managed reporting status contract', () => {
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
   });
 
+  it('drives the empty-first-snapshot ledger recommendation from conformance vectors', () => {
+    const validation = readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot;
+    assert.match(validation, /SHOULD NOT fire this event/);
+    assert.match(validation, /no earlier revision of the logical slice was ever committed/);
+    assert.match(validation, /row_count is 0/);
+    assert.doesNotMatch(validation, /control_totals.*zero/i);
+
+    const vectors = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'reporting-subscriptions', 'vectors.json'),
+      'utf8',
+    )).ledger_notification_cases;
+    const recommendation = ({ slice_commit_count_before: priorCommits, record }) => {
+      if (record.kind === 'adjustment') return 'fire';
+      return priorCommits === 0 && record.finality === 'snapshot' && record.row_count === 0
+        ? 'should_not_fire'
+        : 'fire';
+    };
+    assert.equal(new Set(vectors.map(vector => vector.id)).size, vectors.length, 'vector ids are unique');
+    for (const vector of vectors) {
+      assert.ok(vector.rule, `${vector.id}: rule`);
+      assert.deepEqual(vector.spec_refs, [
+        'static/schemas/source/core/reporting-ledger-changed-webhook.json#/x-adcp-validation/empty_first_snapshot',
+      ], `${vector.id}: spec_refs`);
+      assert.equal(recommendation(vector), vector.expected, vector.id);
+    }
+  });
+
+  it('drives the empty-first-snapshot status recommendation from conformance vectors', () => {
+    const validation = readSchema('/schemas/core/reporting-status-changed-webhook.json')['x-adcp-validation'].empty_first_snapshot;
+    assert.match(validation, /SHOULD NOT fire this event/);
+    assert.match(validation, /no earlier revision of the logical slice was ever committed/);
+    assert.match(validation, /row_count is 0/);
+    assert.match(validation, /waiting to healthy or complete/);
+    assert.doesNotMatch(validation, /control_totals.*zero/i);
+
+    const vectors = JSON.parse(fs.readFileSync(
+      path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'reporting-subscriptions', 'vectors.json'),
+      'utf8',
+    )).status_notification_cases;
+    const recommendation = ({ slice_commit_count_before: priorCommits, transition, cause }) => {
+      const emptyFirstSnapshotCompletion = transition.scope === 'obligation'
+        && transition.previous_health === 'waiting'
+        && ['healthy', 'complete'].includes(transition.health)
+        && cause.kind === 'revision'
+        && priorCommits === 0
+        && cause.finality === 'snapshot'
+        && cause.row_count === 0;
+      return emptyFirstSnapshotCompletion ? 'should_not_fire' : 'fire';
+    };
+    assert.equal(new Set(vectors.map(vector => vector.id)).size, vectors.length, 'vector ids are unique');
+    for (const vector of vectors) {
+      assert.ok(vector.rule, `${vector.id}: rule`);
+      assert.deepEqual(vector.spec_refs, [
+        'static/schemas/source/core/reporting-status-changed-webhook.json#/x-adcp-validation/empty_first_snapshot',
+      ], `${vector.id}: spec_refs`);
+      assert.equal(recommendation(vector), vector.expected, vector.id);
+    }
+  });
+
   it('uses readiness as a secret-free account doorbell repaired through status', () => {
     assert.equal(validateNotificationConfig({
       subscriber_id: 'reporting-ingest',
@@ -1729,7 +1855,6 @@ describe('managed reporting status contract', () => {
       status: 'completed',
       adcp: {
         supported_versions: ['3.2'],
-        major_versions: [3],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
       },
       supported_protocols: ['media_buy'],
@@ -1849,11 +1974,19 @@ describe('managed reporting status contract', () => {
     ledgerOnly.media_buy.reporting_delivery.ledger_notification = 'reporting.ledger_changed';
     delete ledgerOnly.webhook_signing;
     assert.equal(validateCapabilities(ledgerOnly), false, 'ledger notifications require webhook signing');
+    // The document URIs check the scheme only (#8398). An IP literal is refused
+    // at fetch time by safe_schema_fetch, not by the schema.
     capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.schema_uri = 'https://127.0.0.1/admin';
+    assert.equal(validateCapabilities(capabilities), true, JSON.stringify(validateCapabilities.errors));
+    capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.schema_uri = 'http://schemas.example/media-buy-delivery/v1.json';
     assert.equal(validateCapabilities(capabilities), false);
     capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.schema_uri = 'https://schemas.example/media-buy-delivery/v1.json';
-    capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.canonicalization_uri = 'https://127.0.0.1/canonicalization.json';
+    capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.canonicalization_uri = 'http://schemas.example/canonicalization.json';
     assert.equal(validateCapabilities(capabilities), false);
+    assert.match(
+      readSchema('/schemas/core/reporting-delivery-offering.json')['x-adcp-validation'].safe_schema_fetch,
+      /Reject userinfo, IP literals, localhost, private\/reserved DNS results, redirects/,
+    );
     capabilities.media_buy.reporting_delivery.offerings[0].reporting_profile.canonicalization_uri = 'https://schemas.example/reporting-canonicalization/v1.json';
     assert.match(readSchema('/schemas/core/reporting-delivery-capabilities.json')['x-adcp-validation'].unique_offerings, /provider, access_mode, format/);
     delete capabilities.webhook_signing;

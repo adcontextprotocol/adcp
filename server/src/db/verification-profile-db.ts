@@ -1,4 +1,5 @@
 import { getClient, query } from './client.js';
+import { agentIdentityContainment } from './agent-identity-match.js';
 import type { BadgeRole } from './compliance-db.js';
 import {
   API_ACCESS_TIERS,
@@ -10,6 +11,7 @@ import {
   type GradingStatus,
 } from '../services/verification-profile-assessment.js';
 import { advertisesStableBadgeLine, SUPPORTED_BADGE_VERSIONS } from '../services/adcp-taxonomy.js';
+import { badgeWithheldReasonForRun } from '../compliance/auth-refusal.js';
 
 export type SelectableGradingProfile = Exclude<GradingProfile, 'sandbox'>;
 export type PublicProfileEffect = 'unchanged' | 'issue' | 'restore' | 'regrade' | 'degrade' | 'revoke';
@@ -391,26 +393,33 @@ export async function selectGradingProfile(input: {
     // Repeat the ownership and role check under row locks. Route-level checks
     // provide a fast denial, while these locks make membership deletion, role
     // downgrade, and agent removal serialize with the mutation itself.
+    // The agent is matched by its registry identity, not by one spelling of
+    // its URL (#8322): `input.agentUrl` is the folded key, the owner's
+    // profile may hold `/mcp/`, and an exact match denied the owner their own
+    // agent here with `authorization_changed`. The org and role scoping
+    // (`mp.workos_organization_id = $1`, `om.role IN …`) is unchanged, so an
+    // actor still reaches only their own organization's profile.
+    const ownerAgents = agentIdentityContainment('mp.agents', input.agentUrl, 2);
     const authorization = input.actorKind === 'organization'
       ? await client.query(
           `SELECT 1 FROM member_profiles mp
            JOIN organization_memberships om
              ON om.workos_organization_id = mp.workos_organization_id
            WHERE mp.workos_organization_id = $1
-             AND mp.agents @> $2::jsonb
-             AND om.workos_user_id = $3
+             AND ${ownerAgents.sql}
+             AND om.workos_user_id = $${ownerAgents.nextPlaceholder}
              AND om.role IN ('owner', 'admin')
            LIMIT 1
            FOR SHARE OF mp, om`,
-          [input.actorOrgId, JSON.stringify([{ url: input.agentUrl }]), input.actorUserId],
+          [input.actorOrgId, ...ownerAgents.params, input.actorUserId],
         )
       : await client.query(
           `SELECT 1 FROM member_profiles mp
            WHERE mp.workos_organization_id = $1
-             AND mp.agents @> $2::jsonb
+             AND ${ownerAgents.sql}
            LIMIT 1
            FOR SHARE OF mp`,
-          [input.actorOrgId, JSON.stringify([{ url: input.agentUrl }])],
+          [input.actorOrgId, ...ownerAgents.params],
         );
     if (authorization.rowCount !== 1) {
       throw new GradingProfileConflictError(
@@ -420,7 +429,8 @@ export async function selectGradingProfile(input: {
     }
 
     const assessmentResult = await client.query<StoredRoleAssessment>(
-      `SELECT a.*, r.agent_profile_json AS source_agent_profile_json
+      `SELECT a.*, r.agent_profile_json AS source_agent_profile_json,
+              r.notices_json AS source_notices_json
        FROM verification_profile_role_assessments a
        JOIN agent_compliance_runs r ON r.id = a.source_run_id
        WHERE a.id = $1 AND a.agent_url = $2 AND a.role = $3
@@ -558,9 +568,18 @@ export async function selectGradingProfile(input: {
        FROM agent_registry_metadata WHERE agent_url = $1`,
       [input.agentUrl],
     );
+    // A source run that skipped any step for lack of a credential cannot award
+    // or upgrade a badge: the selection is recorded, but neither the issue /
+    // restore projection nor a regrade of an active badge is written from it.
+    const sourceBadgeWithheld = badgeWithheldReasonForRun({
+      notices_json: (assessment as StoredRoleAssessment & {
+        source_notices_json?: ReadonlyArray<{ code?: unknown } | null> | null;
+      }).source_notices_json,
+    }) !== undefined;
     const badgeWritesAllowed = eligibleOrg.rowCount === 1
       && metadata.rows[0]?.compliance_opt_out !== true
-      && metadata.rows[0]?.badge_requalification_required !== true;
+      && metadata.rows[0]?.badge_requalification_required !== true
+      && !sourceBadgeWithheld;
     const specialisms = Array.isArray(assessment.evidence?.specialisms)
       ? assessment.evidence.specialisms.filter((value): value is string => typeof value === 'string')
       : [];
@@ -573,10 +592,11 @@ export async function selectGradingProfile(input: {
            verification_modes, membership_org_id, status, verified_at,
            grading_profile, grading_policy_version, grading_source_run_id,
            grading_assessment_id, grading_profile_revision, degraded_at,
-           verification_token, token_expires_at, updated_at
+           verification_token, token_expires_at, updated_at, renewed_at
          ) VALUES (
            $1, $2, $3, $4, ARRAY['spec']::text[], $5, 'active', NOW(),
-           $6, $7, $8, $9, $10, NULL, NULL, NULL, NOW()
+           $6, $7, $8, $9, $10, NULL, NULL, NULL, NOW(),
+           LEAST($11::timestamptz, NOW())
          )
          ON CONFLICT (agent_url, role, adcp_version) DO UPDATE SET
            verified_specialisms = EXCLUDED.verified_specialisms,
@@ -593,6 +613,9 @@ export async function selectGradingProfile(input: {
            grading_assessment_id = EXCLUDED.grading_assessment_id,
            grading_profile_revision = EXCLUDED.grading_profile_revision,
            degraded_at = NULL, verification_token = NULL, token_expires_at = NULL,
+           -- Renewed as of the assessed run, never later than now and never
+           -- backwards, so a retried projection cannot extend the window.
+           renewed_at = GREATEST(agent_verification_badges.renewed_at, EXCLUDED.renewed_at),
            updated_at = NOW()
          RETURNING status`,
         [
@@ -606,6 +629,7 @@ export async function selectGradingProfile(input: {
           assessment.source_run_id,
           assessment.id,
           nextRevision,
+          assessment.source_tested_at,
         ],
       );
       if (projection.rowCount === 1) actualEffect = predictedEffect;
@@ -613,13 +637,16 @@ export async function selectGradingProfile(input: {
       assessment.status === 'passing'
       && badge?.status === 'active'
       && predictedEffect === 'regrade'
+      && !sourceBadgeWithheld
     ) {
       const projection = await client.query(
         `UPDATE agent_verification_badges SET
            grading_profile = $4, grading_policy_version = $5,
            grading_source_run_id = $6, grading_assessment_id = $7,
            grading_profile_revision = $8,
-           verification_token = NULL, token_expires_at = NULL, updated_at = NOW()
+           verification_token = NULL, token_expires_at = NULL,
+           renewed_at = GREATEST(renewed_at, LEAST($9::timestamptz, NOW())),
+           updated_at = NOW()
          WHERE agent_url = $1 AND role = $2 AND adcp_version = $3
            AND status = 'active'
          RETURNING status`,
@@ -632,6 +659,7 @@ export async function selectGradingProfile(input: {
           assessment.source_run_id,
           assessment.id,
           nextRevision,
+          assessment.source_tested_at,
         ],
       );
       if (projection.rowCount === 1) actualEffect = 'regrade';

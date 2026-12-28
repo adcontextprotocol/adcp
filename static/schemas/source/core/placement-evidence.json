@@ -4,6 +4,7 @@
   "title": "Placement Evidence",
   "x-status": "experimental",
   "description": "Seller-attested evidence artifact proving a physical placement ran — a posting photograph for an OOH face, a tearsheet page for a print insertion. Channel-neutral: this record carries the artifact facts; what the artifact proves (posting, rotation, insertion) is declared by the containing record's event semantics. Third-party audit convention: the artifact should be geotagged and timestamped within the placement period, with the creative legible.",
+  "x-added-in": "3.2.0",
   "type": "object",
   "properties": {
     "url": {
@@ -12,8 +13,7 @@
       "description": "The evidence artifact — photograph, scanned tearsheet, or evidence package"
     },
     "captured_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was captured"
     },
     "latitude": {
@@ -30,6 +30,7 @@
     },
     "notes": {
       "type": "string",
+      "maxLength": 2000,
       "description": "Context that doesn't fit the structured fields (e.g., 'shot from the eastbound approach at 40mph equivalent')"
     }
   },

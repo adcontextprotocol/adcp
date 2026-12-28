@@ -4,6 +4,9 @@ title: "Dependency impairment end-to-end — resource transition propagates to m
 category: media_buy_seller
 summary: "Forces a creative from approved → rejected on a non-terminal media buy, verifies the buy reflects health: impaired with a matching impairments[] entry, and recovers via assignment swap to a different creative (canonical recovery vector — re-approval of the same creative_id is uncommon in production)."
 track: media_buy
+requires:
+  - controller
+
 required_tools:
   - get_products
   - create_media_buy
@@ -92,6 +95,12 @@ narrative: |
   here and on the webhook contract separately. See lifecycle.mdx §
   Compliance for the surface declaration.
 
+  **Format gating.** The creatives are a fixed 300x250 image, sent against the
+  first product's first format option. When that option is not an `image`
+  format (for example `display_tag` or `video_vast`), the creative phases are
+  skipped rather than failing a seller that correctly refuses an image it
+  does not accept (adcp#8770).
+
   Audience-track and catalog-track variants are out of scope here — the
   comply test controller only ships force_creative_status today; the
   force_audience_status / force_catalog_item_status surface lands in a
@@ -143,11 +152,11 @@ fixtures:
 
 phases:
   - id: setup
-    title: "Create an active buy with a creative assignment"
+    title: "Create an active buy"
     narrative: |
-      Discover a product, create a media buy, sync one creative into the library
-      with an inline assignment to the buy's first package. The buy's `health`
-      starts as `ok` (default) and `impairments[]` is empty.
+      Discover a product and create a media buy. The next phase syncs one
+      creative into the library and assigns it to the buy's first package. The
+      buy's `health` starts as `ok` (default) and `impairments[]` is empty.
 
     steps:
       - id: get_products_brief
@@ -164,14 +173,13 @@ phases:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_dependency_impairment_setup_get_products_brief"
           buying_mode: "brief"
           brief: "Display inventory on outdoor lifestyle content for dependency-impairment testing."
-          filters:
-            is_fixed_price: true
           account:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           context:
             correlation_id: "dependency_impairment--get_products"
         context_outputs:
@@ -190,8 +198,8 @@ phases:
             path: "products[0].format_options[0].format_option_id"
             description: "Product exposes at least one canonical format option for creative sync"
           - check: field_present
-            path: "products[0].pricing_options[0].fixed_price"
-            description: "The captured pricing option is fixed-price; fixed-price storyboards do not send bid_price"
+            path: "products[0].pricing_options[0].pricing_option_id"
+            description: "Product exposes a selectable pricing option; auction and fixed pricing are both valid"
 
       - id: create_buy
         title: "Create an active media buy"
@@ -214,6 +222,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#dependency_impairment_create_buy"
           start_time: "asap"
           end_time: "2099-11-30T23:59:59Z"
@@ -238,6 +247,23 @@ phases:
             path: "packages[0].package_id"
             description: "Seller returns package_id"
 
+  # The creatives below are a fixed 300x250 image. That manifest is valid only
+  # when the selected format option is an image format. A seller whose first
+  # format option is a display tag, VAST or any other non-image kind correctly
+  # refuses it, so every creative-dependent phase is skipped for that seller
+  # instead of failing it (adcp#8770). Building the manifest from the seller's
+  # own params with $build_assets_from_format needs runner support for
+  # canonical default slots and tag/VAST fixtures first: today a params object
+  # without explicit `slots` leaves the directive unresolved.
+  - id: assign_creative
+    title: "Sync an image creative and assign it to the package"
+    skip_if: "context.format_kind != 'image'"
+    narrative: |
+      Sync one image creative into the library, bind it to the buy's first
+      package, and force it to approved. Runs only when the selected format
+      option is an image format.
+
+    steps:
       - id: sync_creative
         title: "Sync a creative into the library"
         narrative: |
@@ -261,6 +287,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           creatives:
             - creative_id: "acme_dep_banner_001"
               name: "Acme Outdoor dependency-test banner"
@@ -270,11 +297,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-dep-banner.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-dep-banner.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_sync_creative"
           context:
             correlation_id: "dependency_impairment--sync_creative"
@@ -315,6 +342,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           packages:
             - package_id: "$context.package_id"
@@ -375,6 +403,7 @@ phases:
 
   - id: baseline_healthy
     title: "Baseline: buy reads as healthy, no impairments"
+    skip_if: "context.format_kind != 'image'"
     narrative: |
       With the creative at approved and assigned, the buy MUST report
       `health: ok` and an empty (or absent) `impairments[]`. This is the
@@ -399,6 +428,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
           context:
@@ -421,6 +451,7 @@ phases:
 
   - id: transition_offline
     title: "Force the creative to rejected"
+    skip_if: "context.format_kind != 'image'"
     narrative: |
       The seller transitions the creative from approved → rejected via
       comply_test_controller. This is the resource-state transition that the
@@ -460,6 +491,7 @@ phases:
 
   - id: verify_impaired
     title: "Buy reads as impaired with a matching impairments[] entry"
+    skip_if: "context.format_kind != 'image'"
     narrative: |
       After the rejection, the buy MUST report `health: impaired` and
       `impairments[]` MUST contain an entry whose resource_type is `creative`,
@@ -496,6 +528,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           filters:
             creative_ids:
               - "acme_dep_banner_001"
@@ -535,6 +568,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
           context:
@@ -562,6 +596,7 @@ phases:
 
   - id: swap_recovery
     title: "Recover via assignment swap — different creative replaces the rejected one"
+    skip_if: "context.format_kind != 'image'"
     narrative: |
       Sync a second creative (B) into the library as approved, then use
       update_media_buy to swap the package's creative_assignments from
@@ -601,6 +636,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           creatives:
             - creative_id: "acme_dep_banner_002"
               name: "Acme Outdoor dependency-test replacement banner"
@@ -610,11 +646,11 @@ phases:
                 format_option_id: "$context.format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/acme-dep-banner-replacement.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/acme-dep-banner-replacement.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#dependency_impairment_sync_replacement"
           context:
             correlation_id: "dependency_impairment--sync_replacement_creative"
@@ -683,6 +719,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           packages:
             - package_id: "$context.package_id"
@@ -730,6 +767,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_dependency_impairme-9d2b9b70"
+            sandbox: true
           media_buy_ids:
             - "$context.media_buy_id"
           context:

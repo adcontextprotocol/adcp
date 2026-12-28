@@ -1,9 +1,12 @@
 id: media_buy_seller/creative_reception
-version: "1.0.0"
+version: "1.0.1"
 title: "Sales agent with creative capabilities"
 category: media_buy_seller
 summary: "Stateful sales agent that accepts pushed creative assets and renders them in its environment."
 track: creative
+requires:
+  - controller
+
 required_tools:
   - sync_creatives
 
@@ -137,22 +140,23 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_creative_reception-aa5b36ef"
+            sandbox: true
           creatives:
             - creative_id: "acme_summer_native_001"
               name: "Acme Summer Sale — native 2026"
               format_kind: "native_in_feed"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Summer Sale — 40% Off All Gear"
+                  - asset_type: "text"
+                    content: "Summer Sale — 40% Off All Gear"
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                  width: 1200
-                  height: 628
+                  - asset_type: "image"
+                    url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                    width: 1200
+                    height: 628
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/summer-sale"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/summer-sale"
 
           idempotency_key: "$generate:uuid_v4#media_buy_seller_creative_reception_push_creatives_sync_creatives"
           context:
@@ -206,25 +210,26 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_creative_reception-aa5b36ef"
+            sandbox: true
           request_type: "single"
           creative_manifest:
             creative_id: "acme_summer_native_001"
             format_kind: "native_in_feed"
             assets:
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off"
               body:
-                asset_type: "text"
-                content: "Top-rated outdoor gear. This weekend only."
+                - asset_type: "text"
+                  content: "Top-rated outdoor gear. This weekend only."
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
-                width: 1200
-                height: 628
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
+                  width: 1200
+                  height: 628
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
           output_format: "url"
           quality: "draft"
 

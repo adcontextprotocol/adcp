@@ -25,6 +25,7 @@ import {
   atLeastAdcpVersion,
   REPORTING_STATUS_ADCP_VERSION,
   supportsAccountChangeFeed,
+  TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33,
 } from '../types.js';
 
 export const TOOL_CATALOG: Readonly<Record<string, readonly string[]>> = {
@@ -37,6 +38,7 @@ export const TOOL_CATALOG: Readonly<Record<string, readonly string[]>> = {
   sync_accounts: ['sales', 'signals', 'governance', 'creative', 'creative-builder', 'brand', 'si'],
   list_accounts: ['sales', 'signals', 'governance', 'creative', 'creative-builder', 'brand', 'si'],
   list_account_changes: ['sales'],
+  request_account: ['sales'],
 
   // sales
   sync_catalogs: ['sales', 'si'],
@@ -45,6 +47,7 @@ export const TOOL_CATALOG: Readonly<Record<string, readonly string[]>> = {
   request_proposals: ['sales'],
   refine_proposals: ['sales'],
   decline_proposals: ['sales'],
+  list_collections: ['sales'],
   buy_products: ['sales'],
   accept_proposal: ['sales'],
   control_media_buy: ['sales'],
@@ -65,6 +68,8 @@ export const TOOL_CATALOG: Readonly<Record<string, readonly string[]>> = {
   // it. Catalog mirrors that advertisement so the drift test stays green.
   list_creative_formats: ['sales', 'creative', 'creative-builder'],
   sync_agent_notification_configs: ['sales'],
+  sync_principal: ['sales'],
+  get_principal: ['sales'],
 
   // creative — exposed on multiple tenants
   // list_creatives / get_creative_delivery are sales-side / ad-server-side
@@ -122,6 +127,7 @@ export const TOOL_CATALOG: Readonly<Record<string, readonly string[]>> = {
   list_content_standards: ['governance'],
   get_content_standards: ['governance'],
   calibrate_content: ['governance'],
+  get_creative_features: ['governance'],
 
   // brand
   search_brands: ['brand'],
@@ -144,6 +150,8 @@ export function toolsForTenant(
     .map(([tool]) => tool)
     .filter(tool => {
       const negotiatedVersion = options.storyboardCompat?.version ?? options.adcpVersion;
+      if (tool === 'request_account' && !TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33) return false;
+      if (tool === 'list_collections' && !TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33) return false;
       if (
         tool === 'list_account_changes'
         && !supportsAccountChangeFeed(negotiatedVersion ?? '3.2-beta.5')
@@ -169,11 +177,13 @@ export function toolsForTenant(
         || tool === 'accept_proposal'
         || tool === 'control_media_buy'
         || tool === 'list_account_changes'
+        || tool === 'request_account'
+        || tool === 'list_collections'
       ) return false;
       if (tool === 'validate_input' || tool === 'list_transformers') return false;
       if (
         tenantId === 'sales'
-        && ['sync_agent_notification_configs', 'build_creative', 'preview_creative'].includes(tool)
+        && ['sync_agent_notification_configs', 'sync_principal', 'get_principal', 'build_creative', 'preview_creative'].includes(tool)
       ) return false;
       if (tool === 'sync_governance' && tenantId !== 'signals') return false;
       return true;

@@ -158,7 +158,9 @@ async function startGatedSeller(): Promise<{ url: string; seen: Seen[]; server: 
     } else if (msg.method === 'tools/call') {
       let structured: Record<string, unknown>;
       if (msg.params?.name === 'get_adcp_capabilities') {
-        structured = { adcp: { major_versions: [3], supported_versions: ['3.2'] }, supported_protocols: ['media_buy'] };
+        // SDK 17 sends a prerelease-pinned request only to a seller that
+        // advertises that exact prerelease, so list the bundle's rc.7 release.
+        structured = { adcp: { major_versions: [3], supported_versions: ['3.2-rc.7', '3.2'] }, supported_protocols: ['media_buy'] };
       } else if (args.scenario === 'list_scenarios') {
         structured = { success: true, scenarios: ['force_creative_status'] };
       } else if (bearer === LIVE_KEY) {
@@ -175,6 +177,10 @@ async function startGatedSeller(): Promise<{ url: string; seen: Seen[]; server: 
     }
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result }));
   });
+  // SDK schema initialization can block this shared event loop longer than
+  // Node's default idle-socket lifetime; retain fixture connections for the
+  // entire bounded compliance run instead of racing a pooled-socket reset.
+  server.keepAliveTimeout = 90_000;
   await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
   const { port } = server.address() as AddressInfo;
   return { url: `http://127.0.0.1:${port}/mcp`, seen, server };

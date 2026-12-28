@@ -6,30 +6,15 @@
   "x-adcp-validation": {
     "verifier_constraints": {
       "row_currency_consistency": "When media_buy_deliveries[].currency is present, every present by_package[].currency and windows[].by_package[].currency MUST equal it",
-      "legacy_currency_consistency": "When deprecated response-wide currency is present, every present media-buy and package currency MUST equal it",
-      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and both the media-buy row currency and deprecated response-wide currency are absent, that package MUST include currency",
-      "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values at row or window-total grain MUST be omitted; daily_breakdown MUST also be omitted"
+      "package_currency_presence": "When a package has spend or another currency-denominated monetary value and the media-buy row currency is absent, that package MUST include currency",
+      "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values at row or window-total grain MUST be omitted; daily_breakdown MUST also be omitted",
+      "multi_qualifier_totals": "When the buy's packages report a metric_id under more than one qualifier set (in by_package[].metric_values or a package's flat carrier), that metric's flat carrier (the whole nested object) MUST be omitted from per-buy totals and from totals in every window slice of that buy; the identity key is (scope, metric_id, qualifier)"
     }
   },
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
-    },
-    {
-      "if": {
-        "required": [
-          "aggregated_totals"
-        ]
-      },
-      "then": {
-        "required": [
-          "currency"
-        ]
-      }
     },
     {
       "if": {
@@ -72,8 +57,7 @@
       "description": "Sequential notification number (only present in webhook deliveries, starts at 1)"
     },
     "next_expected_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp for next expected notification (only present in webhook deliveries when notification_type is not 'final')"
     },
     "reporting_period": {
@@ -81,14 +65,12 @@
       "description": "Half-open period for the report: start is inclusive and end is exclusive. Both are instants. For a date-bounded request they are the instants at which start_date and end_date begin in the reporting timezone (the in-scope products' reporting_capabilities.timezone, echoed in timezone). They fall on UTC midnight only when that timezone is UTC. An exact reporting_revision_id read returns the revision's period instead, whose source_timezone names its calendar.",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Inclusive RFC 3339 start instant. For a date-bounded request, the start of start_date in the reporting timezone, written with that zone's UTC offset or as the equivalent UTC instant (e.g., 2026-04-15T00:00:00-04:00 or 2026-04-15T04:00:00Z for America/New_York; 2026-04-15T00:00:00Z for UTC)."
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Inclusive RFC 3339 start instant. For a date-bounded request, the start of start_date in the reporting timezone, written as the equivalent UTC instant (e.g., 2026-04-15T04:00:00Z for America/New_York; 2026-04-15T00:00:00Z for UTC)."
         },
         "end": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Exclusive RFC 3339 end instant. For a date-bounded request, the start of end_date in the reporting timezone (e.g., 2026-04-16T00:00:00-04:00 for a report covering 2026-04-15 in America/New_York)."
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Exclusive RFC 3339 end instant. For a date-bounded request, the start of end_date in the reporting timezone (e.g., 2026-04-16T04:00:00Z for a report covering 2026-04-15 in America/New_York)."
         },
         "timezone": {
           "type": "string",
@@ -116,188 +98,14 @@
         "content_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "SHA-256 of RFC 8785 JCS of {reporting_revision_id,row_count,control_totals,reporting_rows}, where reporting_rows is the complete ordered sequence concatenated across every cursor page; identical to reporting_revision.revision_content_sha256." }
       },
       "required": ["reporting_revision_id", "row_count", "control_totals", "content_sha256"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "reporting_revision": { "$ref": "/schemas/core/reporting-revision.json", "description": "Full immutable revision metadata, identical to the get_reporting_status revision record." },
     "reporting_rows": { "type": "array", "items": { "type": "object" }, "description": "One page of authoritative logical rows for an exact reporting_revision_id read. Validate every row against the revision's digest-pinned schema; concatenate pages in cursor order before verifying the binding digest." },
     "pagination": { "$ref": "/schemas/core/pagination-response.json", "description": "Exact revision pages are frozen for the cursor walk. total_count is mandatory for reporting_revision_id and equals reporting_revision.row_count and reporting_revision_binding.row_count; it counts the complete ordered row sequence, not this page." },
-    "currency": {
-      "type": "string",
-      "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. Optional legacy response-wide ISO 4217 currency code. It may be used only when every monetary value in the response has that denomination. A delivery response can contain media buys with different currencies, so buyers MUST NOT interpret this field as an aggregation currency or evidence of currency conversion. Prefer media_buy_deliveries[].currency when present and package-level currency otherwise.",
-      "deprecated": true,
-      "pattern": "^[A-Z]{3}$"
-    },
     "attribution_window": {
       "$ref": "/schemas/core/attribution-window.json",
       "description": "Attribution methodology and lookback windows used for conversion metrics in this response. All media buys from a single seller share the same attribution methodology. Enables cross-platform comparison (e.g., Amazon 14-day click vs. Criteo 30-day click)."
-    },
-    "aggregated_totals": {
-      "type": "object",
-      "description": "Deprecated in AdCP 3.2 and removed in AdCP 4.0. Legacy combined metrics across all returned media buys. When this field is present, the deprecated response-wide currency is required and denominates its spend. Cross-buy totals are unsafe when currencies, metric qualifiers, measurement windows, finality, or deduplication semantics differ. Sellers SHOULD omit this field; buyers SHOULD aggregate media_buy_deliveries[] only when the relevant row semantics are compatible.",
-      "deprecated": true,
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "reach_aggregation": {
-                "const": "sum_of_constituent_reach"
-              }
-            },
-            "required": [
-              "reach_aggregation"
-            ]
-          },
-          "then": {
-            "not": {
-              "required": [
-                "frequency"
-              ]
-            }
-          }
-        }
-      ],
-      "properties": {
-        "impressions": {
-          "type": "number",
-          "description": "Total impressions delivered across all media buys",
-          "minimum": 0
-        },
-        "spend": {
-          "type": "number",
-          "description": "Total amount spent across all media buys",
-          "minimum": 0
-        },
-        "clicks": {
-          "type": "number",
-          "description": "Total clicks across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "completed_views": {
-          "type": "number",
-          "description": "Total audio/video completions across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "views": {
-          "type": "number",
-          "description": "Total views across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "conversions": {
-          "type": "number",
-          "description": "Total conversions across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "conversion_value": {
-          "type": "number",
-          "description": "Total conversion value across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "commissionable_value": {
-          "type": "number",
-          "description": "Total settled conversion value eligible for revenue-share commission across all media buys (if applicable)",
-          "minimum": 0
-        },
-        "roas": {
-          "type": "number",
-          "description": "Aggregate return on ad spend across all media buys (total conversion_value / total spend)",
-          "minimum": 0
-        },
-        "new_to_brand_rate": {
-          "type": "number",
-          "description": "Fraction of total conversions across all media buys from first-time brand buyers (weighted by conversion volume, not a simple average of per-buy rates)",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "cost_per_acquisition": {
-          "type": "number",
-          "description": "Aggregate cost per conversion across all media buys (total spend / total conversions)",
-          "minimum": 0
-        },
-        "completion_rate": {
-          "type": ["number", "null"],
-          "description": "Aggregate completion rate across all media buys (weighted by impressions, not a simple average of per-buy rates). Null indicates the metric is not applicable to the aggregated buys (e.g. all non-video inventory).",
-          "minimum": 0,
-          "maximum": 1
-        },
-        "reach": {
-          "type": "number",
-          "description": "Reach across all media buys. Only present when all media buys share the same reach_unit. Omitted when reach units are heterogeneous — use per-buy reach values instead. The optional reach_aggregation field declares whether this value is deduplicated across buys or is a sum of constituent reach values.",
-          "minimum": 0
-        },
-        "reach_aggregation": {
-          "allOf": [
-            {
-              "$ref": "/schemas/enums/reach-aggregation.json"
-            }
-          ],
-          "description": "How reach was combined across the media buys in this aggregate. When omitted, legacy reach semantics are unknown and consumers MUST NOT use reach as the denominator for frequency."
-        },
-        "reach_unit": {
-          "allOf": [
-            {
-              "$ref": "/schemas/enums/reach-unit.json"
-            }
-          ],
-          "description": "Unit of measurement for reach. Only present when all aggregated media buys use the same reach_unit."
-        },
-        "frequency": {
-          "type": "number",
-          "description": "Average frequency per reach unit across all media buys (impressions / reach). In new payloads, only present when reach is present and reach_aggregation is deduplicated. MUST be omitted when reach_aggregation is sum_of_constituent_reach. Legacy payloads that omit reach_aggregation remain schema-valid, but consumers MUST NOT treat their reach as a safe frequency denominator.",
-          "minimum": 0
-        },
-        "media_buy_count": {
-          "type": "integer",
-          "description": "Number of media buys included in the response",
-          "minimum": 0
-        },
-        "metric_aggregates": {
-          "type": "array",
-          "description": "Cross-buy delivery aggregates partitioned by qualifier. Row-symmetric with `package.committed_metrics` and `by_package[].missing_metrics` — same atomic unit `(scope, metric_id, qualifier)` — so reconciliation collapses to a row-level join on the tuple. Granularity rule: one row per `(metric_id, full-qualifier-set)`, reported at the finest available granularity; buyers re-aggregate up if they want a coarser view. Used only for metrics with non-empty qualifier sets — unqualified metrics (`impressions`, `spend`, `media_buy_count`, etc.) remain at the top of `aggregated_totals`. **Mutual exclusion MUST**: for any `metric_id` appearing in `metric_aggregates`, the corresponding top-level scalar in `aggregated_totals` MUST be omitted (not zeroed) — avoids duplicate sources of truth. The qualifier vocabulary on this delivery surface is closed today (`additionalProperties: false`, same content as `committed_metrics.qualifier`) but is expected to **diverge from contract qualifier in future minors** as transparency disclosures buyers don't commit to ship delivery-only (e.g., `tracker_firing` pending #3832 resolution). Each row carries a `value` plus inlined per-metric component fields (e.g., `measurable_impressions` and `viewable_impressions` for `viewable_rate`; `spend` and `conversions` for `cost_per_acquisition`). Per-buy `totals` keeps its flat shape — each buy is single-qualifier by definition; only the aggregate spans qualifiers. **Qualifier-set drift across reports**: when a campaign gains a new qualifier mid-flight (e.g., adds `tracker_firing` partitioning in week 2), prior periods' rows remain valid at their original granularity; buyers SHOULD NOT retroactively repartition.",
-          "items": {
-            "$ref": "/schemas/core/delivery-metric-aggregate.json"
-          },
-          "examples": [
-            [
-              {
-                "scope": "standard",
-                "metric_id": "viewable_rate",
-                "qualifier": {
-                  "viewability_standard": "mrc"
-                },
-                "value": 0.7286,
-                "measurable_impressions": 700000,
-                "viewable_impressions": 510000
-              },
-              {
-                "scope": "standard",
-                "metric_id": "viewable_rate",
-                "qualifier": {
-                  "viewability_standard": "groupm"
-                },
-                "value": 0.55,
-                "measurable_impressions": 180000,
-                "viewable_impressions": 99000
-              },
-              {
-                "scope": "vendor",
-                "vendor": {
-                  "domain": "attentionvendor.example"
-                },
-                "metric_id": "attention_units",
-                "qualifier": {},
-                "value": 4.2,
-                "measurable_impressions": 800000
-              }
-            ]
-          ]
-        }
-      },
-      "required": [
-        "impressions",
-        "spend",
-        "media_buy_count"
-      ],
-      "additionalProperties": true
     },
     "media_buy_deliveries": {
       "type": "array",
@@ -332,8 +140,7 @@
             ]
           },
           "expected_availability": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When delayed data is expected to be available (only present when status is reporting_delayed)"
           },
           "is_adjusted": {
@@ -345,8 +152,7 @@
             "description": "Whether this row's delivery data is final for the reporting period. The row does not carry its own `measurement_window` — that lives on each `by_package[*]` entry. Reconciliation joins on per-package `measurement_window`; this row-level flag is a convenience roll-up. Sellers MUST NOT emit `is_final: true` at the row level unless every entry in `by_package` has `is_final: true` for the same `measurement_window` as the buy's `measurement_terms.billing_measurement.measurement_window` (or for the row's natural window when no `billing_measurement.measurement_window` is set). On any disagreement between row-level and package-level finality, package-level is authoritative. When true, the seller considers these numbers closed and is willing to invoice on them subject to `measurement_terms.billing_measurement`. When false, numbers may still move as measurement matures (broadcast C3 → C7) or processing completes (IVT scrubbing, dedup). When absent, the seller does not distinguish provisional from final at the row level — consult per-package `is_final`."
           },
           "finalized_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "ISO 8601 timestamp at which this row became final. Present only when `is_final: true`. Anchors the buyer's reconciliation and (when later defined) dispute-window clocks against the buy's `measurement_terms.billing_measurement`. Computed as the latest `finalized_at` across the row's packages for the reconciliation window."
           },
           "pricing_model": {
@@ -365,7 +171,7 @@
               },
               {
                 "type": "object",
-                "description": "Aggregate metrics for this media buy across all packages",
+                "description": "Aggregate metrics for this media buy across all packages. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from these totals rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key.",
                 "properties": {
                   "effective_rate": {
                     "type": "number",
@@ -379,7 +185,7 @@
           },
           "by_package": {
             "type": "array",
-            "description": "Metrics broken down by package",
+            "description": "Metrics broken down by package. Every media buy has at least one package, so sellers SHOULD return at least one row, one per package in the media buy. A seller that cannot report a buy SHOULD omit its delivery row and return an error rather than return an empty array. AdCP 4.0 is expected to require at least one row (adcp#8973).",
             "items": {
               "allOf": [
                 {
@@ -397,6 +203,12 @@
                       "type": "number",
                       "description": "Package delivery pace relative to its package-level pacing plan (1.0 = on track, <1.0 = behind, >1.0 = ahead). In seller-optimized mode this is a subordinate diagnostic and may be absent when no package pacing preference exists.",
                       "minimum": 0
+                    },
+                    "projection": {
+                      "$ref": "/schemas/core/delivery-projection.json",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "Optional seller projection of where this package's delivery will end up at flight end. Forward-looking counterpart to the backward-looking `pacing_index`, and the numeric counterpart to the categorical `pacing_risk` indicator on `get_media_buys`. Experimental: sellers that emit it MUST list `media_buy.delivery_projection` in `experimental_features`. An advisory forecast, not a delivery record: it carries no contractual meaning on its own, and any commercial use is governed by the parties' terms. Defined on top-level `by_package[]` rows of GET responses; it is not part of the `windows[].by_package` or exact `reporting_revision_id` contracts, and this field does not define webhook use. Sellers that do not project omit it; absence carries no meaning."
                     },
                     "pricing_model": {
                       "$ref": "/schemas/enums/pricing-model.json",
@@ -425,8 +237,7 @@
                       "description": "Whether this delivery data is final for the reporting period. When false, the data may be updated as measurement matures (e.g., broadcast C7 window accumulating DVR playback) or as processing completes (e.g., IVT filtering, deduplication). When true, the seller considers this data closed — no further updates for this period — and is willing to invoice on it subject to the buy's `measurement_terms.billing_measurement`. Absent means the seller does not distinguish provisional from final data."
                     },
                     "finalized_at": {
-                      "type": "string",
-                      "format": "date-time",
+                      "$ref": "/schemas/core/timestamp.json",
                       "description": "ISO 8601 timestamp at which this package's data became final. Present only when `is_final: true`. Anchors reconciliation and (when later defined) dispute-window clocks against the buy's `measurement_terms.billing_measurement.measurement_window`."
                     },
                     "measurement_window": {
@@ -528,7 +339,6 @@
                             },
                             "required": [
                               "format_kind",
-                              "impressions",
                               "spend"
                             ]
                           }
@@ -615,7 +425,6 @@
                             },
                             "required": [
                               "device_type",
-                              "impressions",
                               "spend"
                             ]
                           }
@@ -656,7 +465,6 @@
                             },
                             "required": [
                               "device_platform",
-                              "impressions",
                               "spend"
                             ]
                           }
@@ -681,7 +489,7 @@
                     },
                     "by_audience": {
                       "type": "array",
-                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. Only 'synced' audiences are directly targetable via the targeting overlay; other sources are informational.",
+                      "description": "Delivery by audience segment within this package. Available when the buyer requests audience breakdown via reporting_dimensions and the seller supports it. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. A package whose delivery cannot be split between the signals it targets reports no signal rows; a seller MUST NOT report one row per signal that each repeats the package's delivery.",
                       "items": {
                         "allOf": [
                           {
@@ -697,7 +505,12 @@
                               },
                               "audience_source": {
                                 "$ref": "/schemas/enums/audience-source.json",
-                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, unknown)"
+                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
+                              },
+                              "signal_ref": {
+                                "$ref": "/schemas/core/signal-ref.json",
+                                "x-added-in": "4.0.0",
+                                "description": "The signal this row reports, as targeting referenced it. Sellers SHOULD include it on every row with audience_source signal, because it is how a buyer matches the row to its targeting. Only with audience_source signal. Readers match rows to targeting by this reference."
                               },
                               "audience_name": {
                                 "type": "string",
@@ -707,9 +520,11 @@
                             "required": [
                               "audience_id",
                               "audience_source",
-                              "impressions",
                               "spend"
-                            ]
+                            ],
+                            "dependencies": {
+                              "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+                            }
                           }
                         ]
                       }
@@ -759,7 +574,6 @@
                             "required": [
                               "demographic",
                               "demographic_system",
-                              "impressions",
                               "spend"
                             ]
                           }
@@ -845,7 +659,7 @@
                     },
                     "by_installment": {
                       "type": "array",
-                      "description": "Delivery by canonically identified installment within this package.",
+                      "description": "Delivery by canonically identified installment within this package. Experimental in AdCP 3.3: rows may carry installment_status and publication (proof of publication). Rows without installment_status are delivery rows, as in AdCP 3.2. Sellers MUST NOT send scheduled, tentative, postponed, or cancelled rows to callers pinned below AdCP 3.3, and a caller with no declared pin counts as below 3.3. A seller that declares cancelled in available_installment_statuses MUST report a sold installment that will not run as cancelled rather than drop the row.",
                       "items": { "$ref": "/schemas/core/installment-delivery-metrics.json" }
                     },
                     "by_installment_truncated": {
@@ -925,7 +739,7 @@
                     },
                     "by_spot": {
                       "type": "array",
-                      "description": "Spot-level as-run airing records for broadcast TV, radio, or other scheduled inventory. Available when the buyer requests spot breakdown and the product declares supports_spot_breakdown. Sellers MUST order rows by aired_at ascending. The same spot_id is reused when a later package measurement_window adds or revises metrics. Network and station are optional so station-direct radio and network-level TV records use the same channel-neutral shape. Sellers SHOULD populate creative_id whenever they can associate a specific airing with a creative, particularly when the package could serve more than one creative during any part of the reporting period, including a mid-period replacement. Sellers that cannot make that association MUST omit creative_id rather than emit a default or placeholder. Buyers MUST NOT aggregate by_spot rows by creative_id and expect the result to equal by_creative impressions for the same creative: the two dimensions are independently produced at different granularities and are subject to different metric-maturation and attribution semantics within the package measurement_window. by_creative is the authoritative creative-performance aggregate; creative_id on a by_spot row identifies which creative aired, not an independent metric roll-up source.",
+                      "description": "Spot-level as-run airing records for broadcast TV, radio, or other scheduled inventory. Available when the buyer requests spot breakdown and the product declares supports_spot_breakdown. Sellers MUST order rows ascending by aired_at when present, otherwise by scheduled_at. Rows with equal sort keys have no defined relative order. Experimental in AdCP 3.3: spot_status, scheduled_at, replaces_spot_id and break_position extend this item so one spot_id tracks from plan to as-run; a seller declares which of them it populates in supports_spot_breakdown. Rows without spot_status are aired rows, as in AdCP 3.2. Delivery metrics on a scheduled row, such as grps, are expectations for the planned airing, not actuals; buyers MUST NOT add them to actuals or treat them as delivered, and the same field carries the measured value once the row is aired. A preempted row delivered nothing and SHOULD omit delivery metrics. Sellers MUST NOT send scheduled or preempted rows to callers pinned below AdCP 3.3, because AdCP 3.2 validators require aired_at on every row. A caller with no declared pin is treated as pinned below AdCP 3.3. Rows are selected for a reporting period by aired_at, else scheduled_at, and a seller MUST NOT silently drop a scheduled spot: one that will not air is reported as preempted, and one that moves keeps its spot_id with a new scheduled_at. The same spot_id is reused when a later package measurement_window adds or revises metrics. Network and station are optional so station-direct radio and network-level TV records use the same channel-neutral shape. Sellers SHOULD populate creative_id whenever they can associate a specific airing with a creative, particularly when the package could serve more than one creative during any part of the reporting period, including a mid-period replacement. Sellers that cannot make that association MUST omit creative_id rather than emit a default or placeholder. Buyers MUST NOT aggregate by_spot rows by creative_id and expect the result to equal by_creative impressions for the same creative: the two dimensions are independently produced at different granularities and are subject to different metric-maturation and attribution semantics within the package measurement_window. by_creative is the authoritative creative-performance aggregate; creative_id on a by_spot row identifies which creative aired, not an independent metric roll-up source.",
                       "items": {
                         "allOf": [
                           {
@@ -937,7 +751,7 @@
                               "spot_id": {
                                 "type": "string",
                                 "minLength": 1,
-                                "description": "Stable seller-scoped identifier for this scheduled spot occurrence. Reused across measurement-window updates and available to later preemption or makegood workflows. Distinct from creative_id.",
+                                "description": "Stable seller-scoped identifier for this scheduled spot occurrence. Reused across measurement-window updates and across the scheduled-to-aired or scheduled-to-preempted transition, and the target of replaces_spot_id on makegood rows. Distinct from creative_id.",
                                 "x-entity": "spot_airing"
                               },
                               "creative_id": {
@@ -946,10 +760,58 @@
                                 "description": "Optional identifier for the creative that aired in this spot occurrence, matching the package's creative asset or assignment. For library-backed sellers this is the sync_creatives identifier; inline-only sellers use the packages[].creatives creative_id.",
                                 "x-entity": "creative"
                               },
+                              "spot_status": {
+                                "x-added-in": "3.3.0",
+                                "$ref": "/schemas/enums/spot-status.json",
+                                "x-status": "experimental",
+                                "description": "Lifecycle status of this row. Absent means aired, which preserves AdCP 3.2 behavior. A scheduled row later becomes aired (same spot_id) or preempted. A makegood row is a separate airing, with its own spot_id, that carries replaces_spot_id; a planned replacement is a scheduled row that already carries it. Sellers declare the statuses they report in supports_spot_breakdown.available_statuses; a status not declared there is not reported, which is different from no spot having that status."
+                              },
                               "aired_at": {
+                                "$ref": "/schemas/core/timestamp.json",
+                                "description": "RFC 3339 timestamp when the spot actually aired. Its presence proves an airing; it is not inferred from impressions. Required when spot_status is aired or makegood, or when spot_status is absent. MUST be absent when spot_status is scheduled or preempted."
+                              },
+                              "scheduled_at": {
+                                "x-added-in": "3.3.0",
+                                "$ref": "/schemas/core/timestamp.json",
+                                "x-status": "experimental",
+                                "description": "RFC 3339 timestamp of the planned airing slot. Required when spot_status is scheduled or preempted (for a preempted row, the last slot that was scheduled). The seller may move a scheduled spot until it airs, so the value can change between reports while spot_id does not; a buyer that needs the original slot compares reports. Optional on aired and makegood rows, where it records the last slot scheduled before airing."
+                              },
+                              "replaces_spot_id": {
+                                "x-added-in": "3.3.0",
                                 "type": "string",
-                                "format": "date-time",
-                                "description": "RFC 3339 timestamp when the spot actually aired. Its presence proves an airing; it is not inferred from impressions."
+                                "maxLength": 255,
+                                "minLength": 1,
+                                "x-status": "experimental",
+                                "description": "The spot_id of the preempted spot that this replacement airing replaces. Required when spot_status is makegood. A planned replacement carries it from the time it is scheduled, so the buyer sees the link before the spot airs; it keeps the value if it is then preempted, which preserves the chain back to the original spot. MUST be absent on aired rows and on rows without spot_status. The replaced spot_id SHOULD appear in the same response as a preempted row when it falls in the reporting period.",
+                                "x-entity": "spot_airing"
+                              },
+                              "break_position": {
+                                "x-added-in": "3.3.0",
+                                "type": "object",
+                                "x-status": "experimental",
+                                "description": "Where the spot ran inside its commercial break. Sellers declare support in supports_spot_breakdown.supports_break_position; omission means the position is not reported. On a scheduled row the value is the planned position and may change before airing.",
+                                "properties": {
+                                  "position_in_break": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "1-based position of the spot in its break; 1 is the first spot."
+                                  },
+                                  "spots_in_break": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "description": "Total number of spots in the break. Expected to be at least position_in_break; JSON Schema cannot enforce this, so receivers SHOULD check it."
+                                  },
+                                  "break_id": {
+                                    "type": "string",
+                                    "maxLength": 255,
+                                    "minLength": 1,
+                                    "description": "Optional seller-scoped identifier for the break. Spots that share a break_id ran in the same break."
+                                  }
+                                },
+                                "required": [
+                                  "position_in_break",
+                                  "spots_in_break"
+                                ]
                               },
                               "network": {
                                 "type": "string",
@@ -968,8 +830,56 @@
                               }
                             },
                             "required": [
-                              "spot_id",
-                              "aired_at"
+                              "spot_id"
+                            ],
+                            "allOf": [
+                              {
+                                "if": {
+                                  "properties": {
+                                    "spot_status": {
+                                      "enum": ["scheduled", "preempted"]
+                                    }
+                                  },
+                                  "required": ["spot_status"]
+                                },
+                                "then": {
+                                  "required": ["scheduled_at"],
+                                  "not": {
+                                    "required": ["aired_at"]
+                                  }
+                                },
+                                "else": {
+                                  "required": ["aired_at"]
+                                }
+                              },
+                              {
+                                "if": {
+                                  "properties": {
+                                    "spot_status": {
+                                      "const": "makegood"
+                                    }
+                                  },
+                                  "required": ["spot_status"]
+                                },
+                                "then": {
+                                  "required": ["replaces_spot_id"]
+                                }
+                              },
+                              {
+                                "if": {
+                                  "properties": {
+                                    "spot_status": {
+                                      "enum": ["scheduled", "preempted", "makegood"]
+                                    }
+                                  },
+                                  "required": ["spot_status"]
+                                },
+                                "else": {
+                                  "not": {
+                                    "required": ["replaces_spot_id"]
+                                  }
+                                }
+                              }
                             ]
                           }
                         ]
@@ -981,7 +891,7 @@
                     },
                     "daily_breakdown": {
                       "type": "array",
-                      "description": "Day-by-day delivery for this package. Only present when include_package_daily_breakdown is true in the request. Enables per-package pacing analysis and line-item monitoring.",
+                      "description": "Day-by-day delivery for this package. Only present when include_package_daily_breakdown is true in the request. Enables per-package pacing analysis and line-item monitoring. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -1025,11 +935,16 @@
                             "description": "Daily fraction of conversions from first-time brand buyers (0 = none, 1 = all)",
                             "minimum": 0,
                             "maximum": 1
+                          },
+                          "grps": {
+                            "type": "number",
+                            "x-added-in": "4.0.0",
+                            "description": "Gross Rating Points this package delivered on this day, against the package's priced demographic. Uses the measurement_window of the enclosing by_package row, and that row's is_final covers it: daily points on a provisional row MAY change when a later report supersedes it. Daily points for one package and demographic add up to the row's grps for the same window when every day of the period is reported; they are not additive across packages that price different demographics. Sellers MUST omit the field, never send 0, when the package is not rated or daily points are not yet available.",
+                            "minimum": 0
                           }
                         },
                         "required": [
                           "date",
-                          "impressions",
                           "spend"
                         ],
                         "additionalProperties": true
@@ -1054,13 +969,11 @@
               "type": "object",
               "properties": {
                 "window_start": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 start of the window slice (inclusive). Daily, weekly, monthly, and quarterly slices start on reporting-timezone calendar boundaries (see reporting_period.timezone), which are UTC midnights only when that timezone is UTC. Weekly slices start Monday 00:00 in the reporting timezone (ISO 8601 weeks). Quarterly slices start on 1 January, 1 April, 1 July and 1 October."
                 },
                 "window_end": {
-                  "type": "string",
-                  "format": "date-time",
+                  "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 end of the window slice (exclusive). The next row's window_start equals this value when slices are contiguous."
                 },
                 "totals": {
@@ -1069,7 +982,7 @@
                       "$ref": "/schemas/core/delivery-metrics.json"
                     }
                   ],
-                  "description": "Aggregate metrics for this window slice across all packages. Shape-aligned with reporting_webhook fire payloads at the same granularity."
+                  "description": "Aggregate metrics for this window slice across all packages. Shape-aligned with reporting_webhook fire payloads at the same granularity. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from totals in every window slice of that buy rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key."
                 },
                 "by_package": {
                   "type": "array",
@@ -1089,7 +1002,7 @@
                           },
                           "currency": {
                             "type": "string",
-                            "description": "ISO 4217 denomination for this package window's monetary values. Required by the runtime currency-coherence rule when neither the parent media-buy row nor deprecated response-wide field supplies a currency and this package window contains monetary values; otherwise it MUST match the row or response currency when present.",
+                            "description": "ISO 4217 denomination for this package window's monetary values. Required by the runtime currency-coherence rule when the parent media-buy row supplies no currency and this package window contains monetary values; otherwise it MUST match the row currency when present.",
                             "pattern": "^[A-Z]{3}$"
                           }
                         },
@@ -1119,7 +1032,7 @@
           },
           "daily_breakdown": {
             "type": "array",
-            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone.",
+            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
             "items": {
               "type": "object",
               "properties": {
@@ -1167,7 +1080,6 @@
               },
               "required": [
                 "date",
-                "impressions",
                 "spend"
               ],
               "additionalProperties": true

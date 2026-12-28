@@ -55,7 +55,7 @@
         "description": { "type": "string" }
       },
       "required": ["system", "population_id", "version"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "evidence_type": {
       "type": "string",
@@ -91,8 +91,7 @@
       "description": "Provider-defined confidence score in [0,1]. Consumers MUST compare scores only when the provider's methodology makes them comparable."
     },
     "last_updated": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the provider last produced or refreshed this immutable snapshot."
     },
     "methodology_url": {
@@ -147,5 +146,5 @@
       "then": { "properties": { "unit": { "const": "count" }, "value": { "type": "integer" } } }
     }
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

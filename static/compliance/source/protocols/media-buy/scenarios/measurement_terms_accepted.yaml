@@ -4,6 +4,9 @@ title: "Seller accepts supported measurement_terms"
 category: media_buy_seller
 summary: "A seller that advertises measurement-term acceptance accepts a supported configuration and returns the confirmed terms."
 track: media_buy
+requires:
+  - controller
+
 required_tools:
   - get_products
   - create_media_buy
@@ -40,7 +43,10 @@ prerequisites:
   controller_seeding: true
   description: |
     Seller advertises media_buy.measurement_terms_acceptance and returns a product carrying
-    default measurement_terms for a measurement-specific brief.
+    default measurement_terms for a measurement-specific brief. The storyboard replays those
+    advertised terms verbatim on create_media_buy. A seller MUST NOT advertise a
+    measurement_window (or other term value) it would reject with TERMS_REJECTED, so a
+    rejection of the replayed terms is a seller conformance failure, not a storyboard defect.
   test_kit: "test-kits/acme-outdoor.yaml"
 
 fixtures:
@@ -85,14 +91,13 @@ phases:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_measurement_terms_accepted_discover_products_get_products_brief"
           buying_mode: "brief"
           brief: "Return a product with default measurement terms you can accept unchanged. Premium video inventory, Q3 flight, $50K."
-          filters:
-            is_fixed_price: true
           account:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_measurement_terms_a-8dd74fb2"
+            sandbox: true
         context_outputs:
           - path: "products[0].product_id"
             key: "product_id"
@@ -107,8 +112,8 @@ phases:
             path: "products[0].product_id"
             description: "At least one product returned"
           - check: field_present
-            path: "products[0].pricing_options[0].fixed_price"
-            description: "The captured pricing option is fixed-price; fixed-price storyboards do not send bid_price"
+            path: "products[0].pricing_options[0].pricing_option_id"
+            description: "The captured pricing option identifies either fixed pricing or an auction option; the runner supplies the auction bid from discovery"
           - check: field_present
             path: "products[0].measurement_terms"
             description: "The product declares the default measurement terms replayed by the purchase"
@@ -141,6 +146,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_measurement_terms_a-8dd74fb2"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#media_buy_seller_measurement_terms_accepted_accept_terms_create_media_buy_supported_terms"
           start_time: "asap"
           end_time: "2099-09-30T23:59:59Z"

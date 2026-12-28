@@ -32,7 +32,7 @@ For hands-on authoring practice, use the [S2 creative specialist module](/docs/l
 | **`ProductFormatDeclaration`** | Inline format declaration: required `format_kind` + required `params` + optional `format_option_id` (REQUIRED when entries share `format_kind`; SHOULD be set on every entry per 3.1 so V2 buyers can author against the product via `PackageRequest.format_option_refs[]`) + optional `publisher_domain` for publisher-catalog-backed options + optional human-facing `sample_render_url` + optional `applies_to_channels` + optional `locale_policy` + optional `experimental` + optional `v1_format_ref[]` (always array — see below). Even when catalog-backed, the product still carries the full declaration. |
 | **`v1_format_ref`** | Array of `{agent_url, id}` references linking a v2 declaration to one or more v1 named formats. Always array; single-ref is `[{...}]`. Multi-size declarations carry one ref per size (see "Multi-size fan-out" below). |
 | **`canonical:` annotation** | The v1 catalog entry's projection annotation. Always object form — `{ kind: "image" }` minimum, `{ kind, asset_source, slots_override }` rich form for entries whose v1 shape doesn't follow the canonical's defaults (generative, brief-driven). Never bare-string. |
-| **Sibling refinement principle** | Before reaching for a new canonical, check whether `asset_source` + `slots_override` + `applies_to_channels` + event_log surface covers the case. Applied to generative (`image` + `asset_source: agent_synthesized`), published-post references (`video_hosted` / `image` / `native_in_feed` + `asset_source: publisher_owned_reference` + a `published_post` slot), broadcast TV (`video_hosted` + `applies_to_channels: ["linear_tv"]`), and DOOH (`image` + `applies_to_channels: ["dooh"]`). In-feed native has its own `native_in_feed` canonical because its assembled slot shape is distinct. |
+| **Sibling refinement principle** | Before reaching for a new canonical, check whether `asset_source` + `params.slots` + `applies_to_channels` + event_log surface covers the case. Applied to generative (`image` + `asset_source: agent_synthesized`), published-post references (`video_hosted` / `image` / `native_in_feed` + `asset_source: publisher_owned_reference` + a `published_post` slot), broadcast TV (`video_hosted` + `applies_to_channels: ["linear_tv"]`), and DOOH (`image` + `applies_to_channels: ["dooh"]`). In-feed native has its own `native_in_feed` canonical because its assembled slot shape is distinct. |
 | **`format_option_id`** | Stable identifier for a format declaration within its namespace. REQUIRED when `format_options` carries multiple declarations sharing the same `format_kind` (to disambiguate) and SHOULD be set on every entry. Publisher-catalog-backed declarations carry `publisher_domain`; product-local declarations omit it. When a product has one declaration for a given `format_kind`, buyers can route by kind without an option ID. New 3.2 workflows never fall back to a named format merely because an optional ID is absent. |
 | **`FormatOptionRef`** | Discriminated buyer-facing selector for a product format option, used in requests such as `PackageRequest.format_option_refs[]` and manifests. Use `{scope: "publisher", publisher_domain, format_option_id}` for publisher-catalog-backed options; use `{scope: "product", format_option_id}` for product-local options. Product-scoped refs resolve only inside the target product/package, not a seller-wide, cross-product, or cross-publisher namespace. This is the request-side reference shape; it is not the product declaration shape. |
 | **`applies_to_channels`** | Subset of the product's declared channels this format declaration applies to. Lets multi-channel products carry per-channel format options. |
@@ -55,7 +55,7 @@ For hands-on authoring practice, use the [S2 creative specialist module](/docs/l
 | **`presentation_ref`** | URI+digest reference on a publisher placement to a versioned declarative placement-presentation document. It belongs to the placement, never the shared format. |
 | **`preview_provider`** | Publisher placement delegation to an AdCP creative agent for specific `format_option_id` → `capability_id` preview routes. It is authoritative only for that publisher placement. |
 | **`BrandRef`** | `{domain, brand_id?}` reference. Resolves brand context (logos, colors, voice) from `brand.json` automatically. |
-| **`brand_kit_override`** | Inline override on `BrandRef` for per-call brand-kit tweaks (logo, colors, voice, tagline) where `brand.json` is missing, stale, or inappropriate. Same pattern as `industries` and `data_subject_contestation` on BrandRef. |
+| **`brand_kit_override`** | Inline override on `BrandRef` for per-call brand-kit tweaks (logo, colors, fonts, voice, tagline) where `brand.json` is missing, stale, or inappropriate. Same pattern as `industries` and `data_subject_contestation` on BrandRef. |
 | **`fanout_mode`** | On `sponsored_placement`: how items map to delivery — `per_item`, `multi_item_in_creative`, `single_item`. |
 | **`item_production_model`** | On `sponsored_placement`: how each per-item creative is produced. Captures multi-output generative (1 brief × N items → N creatives). |
 | **`format_kind: "custom"`** | Adopter-defined shape that doesn't fit the 15 canonicals (branded content, AR lens, etc.). Requires `format_shape` (registry classifier) and `format_schema` (URI+digest reference to a fetchable schema). |
@@ -81,11 +81,11 @@ Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model
 |---|---|---|
 | `image` | Static image, file or hosted URL redirect | Impression pixel + click URL via `universal_macros` |
 | `html5` | Interactive HTML5 banner (zip asset) | MRAID + OM-SDK + click-tag macro + backup image |
-| `display_tag` | Third-party JS/iframe tag URL | Opaque to seller |
+| `display_tag` | Third-party tag: ad-request URL, inline markup, or paired redirect | Opaque to seller |
 | `image_carousel` | Multi-card swipe (polymorphic image/video items) | Per-card pixels + carousel engagement |
-| `video_hosted` | Direct video file, orientation parameter | OM-SDK + external impression/click/quartile trackers |
+| `video_hosted` | Direct video file, orientation parameter | OM-SDK + external impression/click trackers + playback `pixel_tracker` events (`start`, `first_quartile`, `midpoint`, `third_quartile`, `complete`; 3.3) |
 | `video_vast` | VAST tag (URL or inline XML), VAST 2-4.x | Inherent VAST events |
-| `audio_hosted` | Direct audio file (or host-read produced via build_creative) | Standard audio impression/completion |
+| `audio_hosted` | Direct audio file (or host-read produced via build_creative) | Impression, playback (`start`, quartiles, `complete`; 3.3) and companion-click pixels |
 | `audio_vast` | VAST audio tag (URL or inline XML); 4.1+ recommended, older versions only when seller-declared | Inherent VAST audio events |
 | `audio_daast` | DAAST tag | Inherent DAAST events |
 | `sponsored_placement` | Retail-media catalog-driven (Amazon SP, Criteo SP, CitrusAd SP) — REQUIRES `source_catalog` slot. Not for IAB in-feed native, content-recommendation, or PMax-style algorithmic surfaces. | Per-item catalog-keyed events |
@@ -196,11 +196,11 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "flex_frame_components" },
   "assets": {
-    "logo": { "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] },
-    "headline": { "asset_type": "text", "content": "Premiere night is here" },
-    "cta": { "asset_type": "text", "content": "Watch now" },
-    "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "logo": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] }],
+    "headline": [{ "asset_type": "text", "content": "Premiere night is here" }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }],
+    "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] }],
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -212,8 +212,8 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "topscroll_reveal" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 }],
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -235,7 +235,7 @@ Each archetype below is a full worked product declaration under `static/examples
       { "asset_type": "url", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
       { "asset_type": "url", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -247,22 +247,22 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "coordinated_placements",
   "format_option_ref": { "scope": "product", "format_option_id": "sequenced_takeover" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 },
-    "cta": { "asset_type": "text", "content": "Watch now" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }]
   },
   "component_assets": {
     "skin": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }]
     },
     "leaderboard": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 },
-      "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 }],
+      "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
     },
     "message_a": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }]
     },
     "message_b": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -280,7 +280,7 @@ The original two-state expandable leaderboard — [`streamhaus_expandable_sticky
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-desktop.png", "state_id": "collapsed", "breakpoint_id": "desktop", "width": 640, "height": 70 },
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-mobile.png", "state_id": "collapsed", "breakpoint_id": "mobile", "width": 320, "height": 70 }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -316,14 +316,14 @@ Two orthogonal patterns govern how a creative is produced and how it serves. Con
 
 **Production source** — `asset_source` describes **who renders or owns the source asset, and when**:
 - `asset_source` on `image`, `video_hosted`, `audio_hosted` — shared enum: `buyer_uploaded | publisher_host_recorded | seller_pre_rendered_from_brief | seller_human_designed | agent_synthesized | publisher_owned_reference`. `publisher_host_recorded` is audio-specific (podcast host-read pattern) and meaningful only on `audio_hosted`. `publisher_owned_reference` is meaningful when the product's slots accept a reference asset such as `published_post`.
-- `required_connections` on any canonical declaration — downstream platform connections or grants the seller needs in addition to the single AdCP caller credential. Use it for products that require multiple platform-side connections, such as an advertiser account plus a publisher identity for published-post references.
+- `required_connections` on any canonical declaration — downstream platform connections or grants the seller needs in addition to the single AdCP caller credential. Use it for products that require multiple platform-side connections, such as an advertiser account plus an advertiser identity for published-post references.
 - `item_production_model` on `sponsored_placement` — same axis, 4-value subset (drops `publisher_host_recorded`), applied per catalog item (the multi-output generative case: 1 brief × N catalog items → N rendered creatives)
 
 The two axes don't collapse. A generative DSP that produces ONE rendered image from a brief is `composition_model: deterministic` (the surface serves what it received) + `asset_source: seller_pre_rendered_from_brief` (seller produced it from inputs at sync_creatives time). A retail-media surface that runs an AI synthesis pipeline per catalog item is `composition_model: deterministic` + `item_production_model: agent_synthesized`. Google PMax is `composition_model: algorithmic` + (production-source unspecified — buyer ships a pool of pre-rendered assets so the production-source question doesn't apply at the format level).
 
 The production-source enums are informational, not the binding contract. The format's `slots` declaration is the contract — what the buyer ships, in what shape. The `asset_source` field tells the buyer "here's how this product produces or resolves the rendered creative" so they can pick products whose production model fits their workflow (in-house pre-rendered vs upstream creative agent vs seller-driven generative vs existing post reference).
 
-Downstream platform authorization is separate from production source. If a format requires platform-side connections, declare them with `required_connections[]`. For example, a published-post reference product can require both `advertiser_account` and `publisher_identity`; the buyer still authenticates to the seller once, while the seller manages those downstream grants. Missing grants surface as `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`, not as a new format family or identity-discovery task.
+Downstream platform authorization is separate from production source. If a format requires platform-side connections, declare them with `required_connections[]`. For example, a published-post reference product can require both `advertiser_account` and `advertiser_identity`; the buyer still authenticates to the seller once, while the seller manages those downstream grants. Missing grants surface as `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`, not as a new format family or identity-discovery task.
 
 ### Tracker assembly under seller-rendered sources
 
@@ -342,26 +342,64 @@ When `asset_source` is `buyer_uploaded`, the buyer ships rendered assets and any
 |---|---|---|
 | `format_kind: "broadcast_video"` | `format_kind: "video_hosted"` + `applies_to_channels: ["tv"]` | The video asset is the same shape. Broadcast vs streaming is a delivery / measurement difference, not a creative-shape difference. |
 | `format_kind: "dooh_image"` | `format_kind: "image"` + `applies_to_channels: ["dooh"]` | The image asset is the same shape. DOOH's location-keyed measurement and no-click model live on `sync_event_sources` / `event_log`, not on the format. |
-| `format_kind: "image_generative"` | `format_kind: "image"` + `asset_source: "agent_synthesized"` + `slots_override: [{ generation_prompt: text }]` | Same canonical TYPE; different production SOURCE. The two-axis model already separates them. |
-| `format_kind: "published_post_video"` | `format_kind: "video_hosted"` + `asset_source: "publisher_owned_reference"` + `slots_override: [{ published_post: published_post }]` | Same canonical TYPE; the buyer ships a reference to an existing post instead of uploaded bytes. Authorization/review state lives on the creative lifecycle, not in a new format family. |
+| `format_kind: "image_generative"` | `format_kind: "image"` + `params.asset_source: "agent_synthesized"` + a `generation_prompt` text slot in `params.slots` | Same canonical TYPE; different production SOURCE. The two-axis model already separates them. |
+| `format_kind: "published_post_video"` | `format_kind: "video_hosted"` + `params.asset_source: "publisher_owned_reference"` + a `published_post` slot in `params.slots` | Same canonical TYPE; the buyer ships a reference to an existing post instead of uploaded bytes. Authorization/review state lives on the creative lifecycle, not in a new format family. |
 
 **Rule of thumb.** Before reaching for a new `format_kind`, check whether the difference is:
 1. **Creative contract** (image vs video vs html5 vs a bounded multi-component coordination graph) → `format_kind`.
 2. **Production model** (who renders, when) → `asset_source` on the format declaration.
-3. **Slot shape** (what assets the buyer ships) → `slots_override` on the projection ref (catalog side) or on the v2 product's `format_options[]` declaration.
+3. **Slot shape** (what assets the buyer ships) → `params.slots` on the product's `format_options[]` declaration. Only a legacy catalog's `canonical:` projection ref uses `slots_override`; projection translates it to `params.slots`.
 4. **Delivery medium / channel** (TV vs streaming vs DOOH vs social) → `applies_to_channels` on the v2 product.
 5. **Measurement / tracking / event model.** Splits two ways:
    - **Renderer-fired trackers** (the renderer hits a URL when serving / viewing / clicking) → `pixel_tracker` asset (or `vast_tracker` / `daast_tracker` on those formats). Lives on the creative manifest as a typed slot. Buyer's measurement vendor URLs the seller's renderer fires at serve time. See `docs/creative/asset-types.mdx#pixel-tracker-asset`.
    - **Conversion pixels** (fire on the advertiser's site post-click — Meta Pixel, GA4 server-side, custom postbacks) → `sync_event_sources` / `event_log`. Campaign-scoped, NOT creative-asset-scoped. The same pixel fires for every ad in the campaign.
 6. **Targeting context** (audience vs geo vs daypart) → media-buy targeting overlay, not the format.
 
-Add a new `format_kind` only when the buyer-facing asset contract or bounded renderer assembly is structurally different. Broadcast TV, DOOH, and generative production stay on existing canonicals because channel and production source do not change that contract. `native_in_feed`, `seller_rendered_stateful_display`, and `coordinated_placements` clear the higher bar: each requires distinct assembly and validation logic that cannot be expressed as sibling refinement through `applies_to_channels`, `asset_source`, or `slots_override`. This is not precedent for every channel to request its own canonical.
+Add a new `format_kind` only when the buyer-facing asset contract or bounded renderer assembly is structurally different. Broadcast TV, DOOH, and generative production stay on existing canonicals because channel and production source do not change that contract. `native_in_feed`, `seller_rendered_stateful_display`, and `coordinated_placements` clear the higher bar: each requires distinct assembly and validation logic that cannot be expressed as sibling refinement through `applies_to_channels`, `asset_source`, or `params.slots`. This is not precedent for every channel to request its own canonical.
 
-## When to use `slots_override` (and when to leave it off)
+## Declaring a different slot contract with `params.slots`
 
-`slots_override` (on the catalog's `canonical:` projection ref OR on a v2 product's `format_options[]` declaration) replaces the canonical's default slot set with a custom list. Use it sparingly — most formats inherit defaults cleanly.
+Canonical product declarations publish their complete asset-slot contract in `format_options[].params.slots`. Each entry declares an `asset_group_id`, an `asset_type`, and any requiredness, count, or technical constraints. A supplied list replaces the default slot set rather than adding to it; include every slot the buyer must or may supply. `slots_override` belongs only to a legacy catalog's `canonical:` projection annotation and is translated to `params.slots` when projecting that catalog. It is not a product-authoring field.
 
-**Decision rule.** Would a buyer composing a creative manifest list **different assets** in this case vs the canonical's default? If yes, `slots_override`. If no, leave it off.
+**Decision rule.** Would a buyer composing a creative manifest list **different assets** in this case vs the canonical's default? If yes, declare that different contract in `params.slots`. If no, use the canonical slots and narrow their applicable parameters. A slot type must be materializable as an asset of that type: use `card` for carousel cards and `video_brief` for a structured video brief, rather than an untyped `object`.
+
+A video-from-brief declaration replaces the uploaded-video slot with a typed production input starting in AdCP 3.3:
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/product-format-declaration.json",
+  "format_option_id": "video_from_brief",
+  "format_kind": "video_hosted",
+  "params": {
+    "asset_source": "agent_synthesized",
+    "slots": [
+      {
+        "asset_group_id": "video_brief",
+        "asset_type": "video_brief",
+        "required": true,
+        "consumed_for_production": true
+      }
+    ]
+  }
+}
+```
+
+The matching manifest supplies the declared asset type. Its brief is consumed to produce video; it does not pretend to contain a finished video asset:
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
+  "format_kind": "video_hosted",
+  "assets": {
+    "video_brief": [{
+      "asset_type": "video_brief",
+      "segments": [
+        { "order": 1, "duration_ms": 6000, "prompt": "Show Acme's trail boot crossing a mountain stream." }
+      ]
+    }]
+  }
+}
+```
 
 | Case | Default vs Override |
 |---|---|
@@ -373,7 +411,7 @@ Add a new `format_kind` only when the buyer-facing asset contract or bounded ren
 | Podcast host-read (script text instead of audio) | **Override.** Replaces `audio_main: audio, required` with `script: text, required` + `asset_source: publisher_host_recorded`. |
 | Published post reference (existing social/publisher post instead of uploaded video) | **Override.** Replaces `video_main: video, required` with `published_post: published_post, required` + `asset_source: publisher_owned_reference`. |
 
-The rule applies symmetrically: if you're tempted to add `slots_override` only to declare measurement pixels, delivery-medium flags, or targeting context, you're using it wrong — those don't belong in slots at all (see "What `format_kind` is NOT for" above).
+Delivery-medium flags, targeting context, and advertiser-site conversion pixels do not belong in `params.slots`. Renderer-fired measurement trackers do belong there as explicit `pixel_tracker`, `vast_tracker`, or `daast_tracker` assets; their execution requires the separate tracker commitment described above.
 
 ## Custom formats — shapes the 15 canonicals don't cover
 
@@ -413,7 +451,7 @@ Three required pieces when `format_kind: "custom"`:
 
 ### `format_schema` fetch contract (normative)
 
-`format_schema` gates validation — without the schema, a buyer cannot reason about the custom shape. The **transport** rules below apply identically to BOTH `format_schema` and `platform_extensions` (any SDK fetching a `platform-extension-ref.json` URI applies the same rules — a shared fetch path that drops to the weakest bar undermines `format_schema`'s hardening). The **consumption** distinction (`format_schema` is load-bearing, `platform_extensions` is informational) is about *what the body means*, not about how it's fetched.
+`format_schema` gates validation — without the schema, a buyer cannot reason about the custom shape. Referenced `platform_extensions` likewise carry acceptance constraints and MUST NOT be discarded as informational metadata. The **transport** rules below apply identically to BOTH `format_schema` and `platform_extensions` (any SDK fetching a `platform-extension-ref.json` URI applies the same rules — a shared fetch path that drops to the weakest bar undermines `format_schema`'s hardening).
 
 - **Transport**: `https://` only. `http://`, `file://`, `data:`, and other schemes MUST be rejected.
 - **SSRF protection**: resolved hostname MUST NOT land on RFC 1918 (10/8, 172.16/12, 192.168/16), loopback (127/8, ::1), link-local (169.254/16, fe80::/10), CGNAT (100.64/10), or RFC 6761 special-use names (`.local`, `.localhost`, `.internal`, `.test`, `.example`, `.invalid`). Cloud metadata endpoints (`169.254.169.254`, `metadata.google.internal`, `kubernetes.default.svc`) are explicitly forbidden — these are credential-leak primitives. Connection MUST be pinned to the resolved IP (or re-resolved and re-validated per request) to defeat DNS rebinding.
@@ -452,7 +490,7 @@ Same governance pattern that produced the original 12 canonicals from the v1 aud
 3. **`promotion_status` lifecycle**: the registry entry's `promotion_status` updates from `tracking — see adcp#3666` to `promoted to <format_kind> in <version>; transition ends <date>` when the working group schedules promotion. SDKs MAY read this at codegen / runtime.
 4. **Post-transition**: sellers SHOULD drop the legacy `format_kind: "custom"` declaration. Buyers MAY then assume `format_kind == "custom"` is a long-tail / non-promoted shape.
 
-The producer must project the response to the negotiated protocol version; open-enum parsing in generated SDKs is a resilience recommendation, not permission to send 3.2 kinds in a 3.1 response. Within 3.2, the deprecation warning is the early migration signal during the transition window.
+The producer must project the response to the negotiated protocol version. In a product format declaration, `format_kind` is the discriminator, so open-enum parsing in generated SDKs is a resilience recommendation, not permission to send a declaration with a 3.2 kind in a 3.1 response. Everywhere else, a newer `format_kind` is a new enum value: it is exempt from projection ([Serving an older pin](/docs/reference/versioning#serving-an-older-pin)), and clients tolerate it under the [Enums](/docs/reference/versioning#3-x-stability-guarantees) rule. Within 3.2, the deprecation warning is the early migration signal during the transition window.
 
 ## Asset group vocabulary
 
@@ -474,7 +512,7 @@ Format `slots` reference canonical `asset_group_id` values from the [vocabulary 
 | `audio` / `audio_main` | audio | audio_file, hero_audio, audio_asset |
 | `companion_image` / `companion_banner` | image | — |
 | `brand_name` / `body_text` | text | — |
-| `cards` | object | carousel_cards, slides, carousel_items, carousel_slides |
+| `cards` | card | carousel_cards, slides, carousel_items, carousel_slides |
 | `cta` | text | cta_text, call_to_action, action_text, button_text |
 | `price` / `phone_number` / `promo_code` / `disclaimer` | text | (various) |
 | `subtitle_file` | url | caption_file, captions, subtitles |
@@ -484,7 +522,7 @@ Format `slots` reference canonical `asset_group_id` values from the [vocabulary 
 | `hero_asset` | image | hero_banner, collection_hero |
 | `script` | text | script_text, host_script, voiceover_script |
 | `creative_brief` | brief | brief, creative_direction, talking_points |
-| `video_brief` | object | scenes, storyboard, shot_brief |
+| `video_brief` | video_brief | scenes, storyboard, shot_brief |
 | `voice_id` / `offering_ref` | text | — |
 | `style_reference` | image | reference_image, style_image, inspiration_image |
 | `starter_assets` | object | — |
@@ -547,7 +585,25 @@ Technical constraints are explicit; canonical prose, examples, common practice, 
 
 Completeness is not general creative approval. Policy, legal, security, malware, transport/fetch failure, corrupt bytes, or a material mismatch between declared metadata and inspected content can still cause rejection. For custom formats and platform extensions, a completeness assertion includes the technical constraints in the referenced schema artifacts.
 
+Completeness governs what an option leaves undeclared. It never weakens what the option declares:
+
+- A declared parameter is the whole constraint for its slot. A seller MUST NOT refuse, with a conformance code, a creative on the grounds of a declared parameter that the creative satisfies, and MUST NOT enforce a narrower value. An option declaring `main_image_sizes: [{ "width": 600, "height": 400 }]` accepts a 600×400 `main_image`.
+- A closed set narrows a slot only when declared. With no `cta_values`, the `cta` slot takes free text within any declared `cta_max_chars`, and `CREATIVE_VALUE_NOT_ALLOWED` does not apply.
+- Any other narrowing parameter the option omits sets no limit through that parameter. Under `technical_requirements_complete: true` the seller holds no undeclared limit either, so a creative that conforms to every parameter is not refused with a conformance code. Without the assertion, the omitted constraint is undeclared as described above.
+
+The task-level rule, including how sellers code refusals outside format conformance, is in [`sync_creatives`: format conformance](/docs/creative/task-reference/sync_creatives#format-conformance).
+
 Creative file-size units are decimal and exact throughout AdCP: a field ending in `_kb` uses **1 KB = 1,000 bytes**, a field ending in `_mb` uses **1 MB = 1,000,000 bytes**, and a field ending in `_bytes` is an exact byte count. Implementations MUST NOT substitute binary KiB/MiB units for these fields.
+
+### Responsive bounds and effective acceptance
+
+Responsive size bounds are inclusive and may be one-sided. Within each declaration, a declared `min_width` MUST be less than or equal to a declared `max_width`, and a declared `min_height` MUST be less than or equal to a declared `max_height`. Equality is valid. A reversed pair makes the declaration invalid; validators MUST NOT swap its endpoints, ignore one bound, or silently replace it with an unconstrained range. JSON Schema validates the individual positive integers and size-mode exclusivity; semantic validators perform this cross-field ordering check.
+
+Resolve size constraints by intersecting every applicable product, publisher, and placement layer, including any referenced narrowing artifacts. Fixed and discrete sizes remain complete width/height pairs: a width from one pair and a height from another cannot be combined. Responsive lower bounds combine by taking the greatest lower bound, and upper bounds by taking the least upper bound. Filter fixed or discrete candidate pairs against every layer's bounds and pairs. An empty intersection means that option cannot serve on that placement, even when each layer is individually valid. Neither declaration order nor a broader seller option overrides a narrower publisher or placement constraint.
+
+Omitted bounds or a missing size mode mean no additional constraint only at a layer asserting `technical_requirements_complete: true`. Otherwise the acceptance envelope remains undeclared. An intersection of published constraints can rule a creative out, but cannot establish full technical acceptance while an applicable layer or required artifact remains unresolved. Buyers can use another independently resolved option or obtain authoritative seller validation of the full effective contract; they MUST NOT manufacture compatibility by discarding the unresolved layer.
+
+The [display acceptance reference vectors](https://github.com/adcontextprotocol/adcp/blob/main/static/test-vectors/canonical-display-acceptance.json) cover bound ordering, layer intersection, technical completeness, executable size selection, required backup coverage, and legacy projection ambiguity. They exercise semantic decisions separately from structural schema validation.
 
 Classification follows the buyer deliverable and who renders it, not the behavioral richness of the placement. For example, a buyer-uploaded MP4 in a docking player is `video_hosted`; an opaque third-party tag that produces the same experience is `display_tag`. Maintainers and catalog encoders can verify these boundaries against the [AdCP 3.2 classification vectors](https://github.com/adcontextprotocol/adcp/blob/main/static/test-vectors/canonical-format-classification.json).
 
@@ -869,7 +925,7 @@ The `{publisher_domain, format_option_id}` pair lets buyer agents recognize this
 - **Canonical params** — fields the canonical already defines (dimensions, durations, codecs, CTA enum, char limits). Sellers narrow values; SDKs validate. Tight, codegen-clean.
 - **Canonical slots** — content the manifest carries. `video_hosted` inherits `video_main`, `headline`, `primary_text`, `cta`, `brand_name`, `companion_banner`, `landing_page_url`. Products can override (remove slots the surface doesn't use; mark required; narrow values).
 - **`platform_extensions`** — net-new fields the canonical doesn't recognize, scoped to one platform's renderer (e.g., a hypothetical Reels music overlay carrying track_id + licensing flags). Bundled by URI+digest in `get_products` so buyers fetch once and cache.
-- **`BrandRef` + `brand_kit_override`** — brand context (logo, colors, voice, tagline) consumed by formats whose **seller-side renderer** overlays brand. Host-read podcasts, CTV bumpers, publisher-direct display do consume it. Meta auto-overlays from the linked Page (auth context outside AdCP), so brand_kit_override has no effect for Meta Reels — it's still the right schema location for the cases that DO consume it.
+- **`BrandRef` + `brand_kit_override`** — brand context (logo, colors, fonts, voice, tagline) consumed by formats whose **seller-side renderer** overlays brand. Host-read podcasts, CTV bumpers, publisher-direct display do consume it. Meta auto-overlays from the linked Page (auth context outside AdCP), so brand_kit_override has no effect for Meta Reels — it's still the right schema location for the cases that DO consume it.
 - **Campaign / event-log surfaces** — conversion tracking (Meta Pixel, GA4, server-side events). These belong on `sync_event_sources` / `event_log` (campaign-scoped, fires per impression regardless of creative). Format declarations carry creative shape; event-log declarations carry tracking configuration. Don't put `pixel_id` in `platform_extensions` on a creative format.
 - **Media-buy surfaces** — placement selection (Feed vs Reels vs Stories). Pick the right format on the publisher catalog (`meta_reels` vs `meta_stories_video` vs `meta_feed_image`); not a per-creative extension knob.
 
@@ -880,10 +936,12 @@ This separation — canonical params + canonical slots + extensions only for net
 A real IAB display placement isn't a single 300×250 image slot — it's a flexible slot that accepts multiple **creative types** (image, HTML5, third-party tag, sometimes native or video-in-banner) at multiple **sizes** (300×250 MREC, 728×90 leaderboard, 970×250 billboard, responsive). The canonical-formats vocabulary models this with two orthogonal mechanisms:
 
 - **`format_kind`** is the creative TYPE — one of `image`, `html5`, `display_tag`, `native_in_feed`, `video_hosted` — and never carries dimensional identity.
-- **Size lives in `params`** as one of three modes (mutually exclusive):
+- **Size lives in `params`** as one of three explicit modes (mutually exclusive):
   - **Fixed**: `width` + `height` integers — single accepted size (e.g., a 300×250-only legacy slot).
   - **Multi-size**: `sizes: [{width, height}, ...]` — list of accepted sizes for a flexible slot. Mirrors OpenRTB `banner.format[]`.
-  - **Responsive**: `min_width`/`max_width` + `min_height`/`max_height` — accepted dimensional ranges for slots that adapt to viewport.
+  - **Responsive**: any of `min_width`/`max_width`/`min_height`/`max_height` — inclusive accepted dimensional bounds for slots that adapt to viewport. One-sided bounds are valid; omitted bounds follow the declaration's technical completeness assertion.
+
+Declaring no size mode is also structurally valid. It accepts any size only at a layer asserting `technical_requirements_complete: true`; otherwise the size envelope is undeclared.
 
 A flexible publisher slot becomes **one product with N format_options** — one per creative type — each carrying the appropriate size declaration. Buyers pick the creative type they ship; the size matches one of the listed pairs (or falls within the responsive range).
 
@@ -951,7 +1009,7 @@ The example below is the NYTimes Homepage above-the-fold slot: accepts image, HT
 
 **What's happening:** one product, three `format_options` entries (one per creative type), each with `sizes[]` carrying the three accepted IAB sizes. Buyer agents read this as "the slot accepts `image` OR `html5` OR `display_tag` at any of `300×250` / `728×90` / `970×250`." The buyer ships ONE creative — they pick which type and which size — and validation checks the manifest's slot `width`/`height` against the appropriate `sizes[]` list for the chosen format_kind.
 
-**Responsive variant.** A responsive slot replaces `sizes[]` with min/max ranges — `min_width: 300, max_width: 970, min_height: 50, max_height: 250` — and accepts any dimensions within the box. Same multi-format pattern; different size declaration. Exactly one size mode (fixed `width`+`height` / multi-size `sizes[]` / responsive ranges) per format_options entry, enforced at the schema layer.
+**Responsive variant.** A responsive slot replaces `sizes[]` with min/max ranges — `min_width: 300, max_width: 970, min_height: 50, max_height: 250` — and its published size bounds accept dimensions within the box. Same multi-format pattern; different size declaration. Fixed `width`+`height`, multi-size `sizes[]`, and responsive bounds are mutually exclusive per format_options entry, enforced at the schema layer; a declaration may also leave its size mode undeclared. The [effective acceptance rules](#responsive-bounds-and-effective-acceptance) govern ordering, omitted bounds, and intersection with other layers.
 
 **Seller preference.** When a multi-format product has several `format_options` at the same price, sellers MAY set `seller_preference: "preferred" | "accepted" | "discouraged"` on each entry to hint which the seller would prefer the buyer ship (often because of viewability / measurement / render-quality differences). Soft routing signal — buyer agents respect it when their own constraints don't override.
 
@@ -1163,7 +1221,7 @@ CanvasForge renders an MREC PNG and returns a canonical manifest:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -1275,7 +1333,7 @@ Buyer's manifest, targeting the html5 option:
 **Routing rule for multi-element `format_options`** (normative):
 
 - `format_kind` selects the canonical and its slot vocabulary.
-- `format_option_ref` is **REQUIRED** on the manifest when the target product's `format_options` contains two or more declarations sharing the same `format_kind` — without it, the seller can't disambiguate which option the buyer is shipping against.
+- `format_option_ref` is **REQUIRED** on the manifest when the target product's `format_options` contains two or more declarations sharing the same `format_kind` — without it, the seller can't disambiguate which option the buyer is shipping against. This holds however many of those declarations the manifest's assets would satisfy. A seller MUST NOT infer the option from which declaration the assets fit.
 - `format_option_ref` is **OPTIONAL** when each `format_kind` in the product's `format_options` is unique (the example above: one html5 entry, one display_tag entry) — `format_kind` alone routes the manifest. Buyers MAY still send `format_option_ref` as a clarity hint.
 
 In this example each option carries a distinct `format_kind`, so `format_option_ref` is optional. Including it (as shown) is a recommended habit — it makes the manifest unambiguous to logs, replays, and downstream tooling, and it keeps the buyer-side codepath identical regardless of whether the seller's product has one or many options sharing a kind.
@@ -1338,13 +1396,13 @@ Buyers can preflight a manifest against canonicals and/or specific products with
   "manifest": {
     "format_kind": "video_hosted",
     "assets": {
-      "video_main": {
+      "video_main": [{
         "asset_type": "video",
         "url": "https://cdn.acme.example/spring-95s.mp4",
         "duration_ms": 95000,
         "width": 1080,
         "height": 1920
-      }
+      }]
     },
     "brand": { "domain": "acme.example" }
   },
@@ -1543,20 +1601,21 @@ For the case where brand.json is missing or stale, the BrandRef itself carries a
 {
   "format_kind": "image",
   "assets": {
-    "image_main": { "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }
+    "image_main": [{ "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }]
   },
   "brand": {
     "domain": "acme.example",
     "brand_kit_override": {
       "logo": { "asset_type": "image", "url": "https://cdn.acme.example/logo-2026.png", "width": 200, "height": 100 },
       "colors": { "primary": "#0066CC", "accent": "#FF6600" },
+      "fonts": { "primary": "Brand Sans, sans-serif" },
       "tagline": "Spring savings, all season"
     }
   }
 }
 ```
 
-Override fields take precedence over `brand.json` for the call carrying this BrandRef. The pattern matches BrandRef's existing inline overrides (`industries`, `data_subject_contestation`) — brand.json is canonical; inline overrides are per-call. Adopters needing to override brand-kit fields outside this subset (`voice_attributes`, `prohibited_terms`) MUST publish a different brand.json and reference it via a different `domain`.
+Override fields take precedence over `brand.json` for the call carrying this BrandRef. `fonts` overrides only the `primary` and `secondary` roles, with at most 8 `files[]` per role, and merges by role: an override `fonts.primary` replaces brand.json's `primary` entry and leaves `secondary` alone. A consumer should load font files named in `files[].url` only from a host it controls, since the URL is a fetch target. The pattern matches BrandRef's existing inline overrides (`industries`, `data_subject_contestation`) — brand.json is canonical; inline overrides are per-call. Adopters needing to override brand-kit fields outside this subset (for example the brand-wide `prohibited_terms` list, or more than the `primary` and `secondary` font roles) MUST publish a different brand.json and reference it via a different `domain`.
 
 ## Platform extensions — distribution
 
@@ -1572,11 +1631,11 @@ Each extension's response carries the schema, the canonical pattern or slot it e
 
 **Hosting paths — two separate flows.** v2 supports two hosting models, depending on whether the canonical URI's owner participates in the open AdCP ecosystem or operates as a closed platform that AAO translates on its behalf.
 
-*Open-ecosystem path (publisher-hosted)*. Used when the publisher owning the URI subdomain participates directly in AdCP — independent publishers, SSPs, retail-media networks running their own canonical extensions. The publisher hosts the artifact at the canonical URI on their subdomain. Because URIs are digest-pinned (`uri@sha256:…`), responses are immutable per digest — publishers SHOULD serve them with `Cache-Control: public, max-age=31536000, immutable` and target ≥99.9% / 30-day availability. SDKs cache aggressively by `uri@digest`; a hit is always correct. On 404 or resolution failure, buyers MUST degrade gracefully (treat as unavailable, skip platform-specific narrowing, don't fail the buy).
+*Open-ecosystem path (publisher-hosted)*. Used when the publisher owning the URI subdomain participates directly in AdCP — independent publishers, SSPs, retail-media networks running their own canonical extensions. The publisher hosts the artifact at the canonical URI on their subdomain. Because URIs are digest-pinned (`uri@sha256:…`), responses are immutable per digest — publishers SHOULD serve them with `Cache-Control: public, max-age=31536000, immutable` and target ≥99.9% / 30-day availability. SDKs cache aggressively by `uri@digest`. On 404, digest mismatch, or resolution failure without a verified cached or bundled body, buyers MUST preserve the referenced narrowing and treat the affected declaration as unresolved. They MUST NOT validate against a weakened contract with the extension removed. Surface the failure, skip that declaration, and continue with other independently resolvable options; the whole `get_products` response need not fail. A buyer may instead obtain authoritative seller validation of the complete effective contract, including the unresolved extension, before relying on compatibility.
 
 *Closed-platform path (AAO-translated)*. Used for walled gardens (Meta, Google, Amazon, TikTok, Snap, Pinterest). These platforms are unlikely to host AdCP-shaped extension artifacts on their own subdomains (they have native SDKs and APIs that protect their revenue model; serving an immutable extension CDN gives them no benefit). Instead, AAO runs a translator that maps closed-platform format documentation into AdCP extension artifacts and hosts them under an AAO mirror namespace (e.g., `https://creative.adcontextprotocol.org/translated/<platform>/<artifact>@<digest>`). Worked-example fixtures in this repo that reference `https://creative.adcontextprotocol.org/translated/meta/extensions/...` are illustrative — production usage of those extensions should resolve through the AAO mirror until/unless Meta participates directly. AAO commits to the same digest-pinning + immutability contract; refresh cadence and translation methodology are documented at `https://adcontextprotocol.org/registry/translated-extensions`. Buyers cache and resolve identically across both paths — `uri@digest` is the cache key, regardless of who hosts.
 
-The two paths share the digest-pinned cache and graceful-degradation semantics. They differ only in the resolution authority. The mirror is normative for closed-platform extensions (not "best effort") because there is no other path; for open-ecosystem extensions, the mirror is opt-in fallback.
+The two paths share the digest-pinned cache and unresolved-declaration handling. They differ only in the resolution authority. A mirror or alternate fetch location is usable only when its bytes verify against the declared digest; availability does not waive narrowing. The mirror is normative for closed-platform extensions (not "best effort") because there is no other path; for open-ecosystem extensions, the mirror is opt-in fallback.
 
 **Distribution path: bundled in `get_products`.** The sales agent's response includes definitions for every extension referenced by any product in the response, keyed by `uri@digest`:
 
@@ -1600,7 +1659,7 @@ Buyer's SDK caches by URI@digest. Subsequent `get_products` responses can refere
 
 ## Deprecated named-format compatibility projection (normative)
 
-AdCP 3.2 products are authored with canonical `format_options`. A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
+AdCP 3.2 products are authored with canonical `format_options`, and 4.0 removes `format_ids` from the product ([#7629](https://github.com/adcontextprotocol/adcp/issues/7629)). A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
 
 ### Producer rules
 
@@ -1702,6 +1761,23 @@ When the seller asserts fewer refs than sizes (`v1_format_ref[].length < sizes[]
 
 **Inter-SDK convergence rule.** Two SDKs processing the same input MAY produce different `format_ids[]` (one fans out, one doesn't), but both MUST emit `FORMAT_DECLARATION_V1_LOSSY_MULTI_SIZE` with consistent `declared_sizes` / `covered_sizes` / `dropped_sizes`. Buyer agents reading the response stream can reconcile divergent `format_ids[]` against the advisory.
 
+#### HTML-markup legacy formats (normative)
+
+The reference catalog's HTML-markup formats (`display_html` and every `display_<width>x<height>_html`) require one `html_creative` asset of type `html`. The seller renders that markup verbatim. These formats project to `display_tag` with inline-markup delivery, not to `html5`:
+
+```json
+"canonical": {
+  "kind": "display_tag",
+  "asset_source": "buyer_uploaded",
+  "slots_override": [{ "asset_group_id": "html_creative", "asset_type": "display_tag", "required": true }],
+  "supported_delivery_types": ["inline_markup"]
+}
+```
+
+The projected declaration carries the format's fixed `width`/`height` (none for `display_html`), `supported_delivery_types: ["inline_markup"]`, and the `html_creative` slot. `html5` remains reserved for seller-hosted zip bundles. A buyer-supplied HTML5 zip can reach these sellers only as buyer-served markup.
+
+The slot keeps the legacy `asset_id` as its `asset_group_id`, so the round trip is lossless. When projecting a `display_tag` creative to a legacy ref, select the exact `display_<width>x<height>_html` whose size equals the `html_creative` asset's `width`/`height`. Emit the markup byte-for-byte as the legacy `html` asset's `content` under `html_creative`. `delivery_type` and `markup_type` have no legacy field and are dropped. When reading a legacy `html_creative` asset back into a canonical manifest, use `markup_type: "standard"` unless the sender supplied a markup type. An unsized creative cannot prove a fixed size and matches only `display_html`. `html5` zip creatives and `tag_url` or `paired_redirect` display tags do not match these formats. The [HTML-markup legacy projection vectors](https://github.com/adcontextprotocol/adcp/blob/main/static/test-vectors/html-markup-legacy-projection.json) cover these cases. `display_js` keeps its bare `display_tag` annotation and the default `tag_url` slot contract.
+
 #### Pixel-density projection (normative)
 
 **Unversioned legacy reference-catalog bridge.** For each of the seven fixed image sizes (300x250, 728x90, 320x50, 160x600, 336x280, 300x600, and 970x250), the reference catalog publishes three distinct legacy contracts: the existing `display_<width>x<height>_image` requires a 1x asset only; `display_<width>x<height>_image_2x` requires a 2x asset only; and `display_<width>x<height>_image_1x_2x` requires both 1x and 2x assets. All keep the logical size in `renders[].dimensions`, while ordinary v1 asset requirements carry the exact intrinsic dimensions. Sellers select the contract their delivery system actually needs; GAM-style device-density selection uses `_image_1x_2x`, while a renderer that accepts Retina alone may use `_image_2x`. The live legacy catalog is identified by `(agent_url, id)` and `list_creative_formats` exposes no catalog version or digest, so these additive IDs become discoverable across 3.x when the reference agent deploys; they do not require a 3.0.x or 3.1.x protocol backport. This remains legacy-format support only: canonical pixel-density and rendition-set semantics begin in AdCP 3.2, and permissive JSON acceptance does not give unknown properties protocol meaning. Density and coverage values under `canonical_parameters` are opaque forward-projection metadata that 3.2-aware SDKs may use when projecting the legacy ID into the 3.2 canonical model.
@@ -1729,7 +1805,7 @@ SDKs project `width` and `height` as canonical logical dimensions and project a 
 }
 ```
 
-This replaces the earlier `canonical_parameters` field on v1 `format.json` files (which is deprecated in 3.1 and removed at 4.0). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
+This replaces the `canonical_parameters` field that v1 `format.json` files carried through 3.x; 4.0 removes it ([#8377](https://github.com/adcontextprotocol/adcp/issues/8377)). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
 
 `v1_format_ref` is mutually exclusive with `canonical_formats_only: true` — a declaration either has a v1 home (linked via `v1_format_ref`) or doesn't (asserted via `canonical_formats_only: true`). For `format_kind: "custom"` declarations, exactly one of the two MUST be set.
 
@@ -1758,11 +1834,11 @@ By design, v2 doesn't introduce new vocabulary for things AdCP already handles o
 
 ### Channels covered by sibling refinement (no new canonical)
 
-The 15 canonicals cover display, seller-rendered stateful display, coordinated placements, video, audio, native in-feed, retail-media, AI-surface, and responsive-creative archetypes. Several channels look like they want their own canonical but don't — they're covered by **sibling refinement**: the same canonical's `asset_source`, `slots_override`, or `applies_to_channels` axis handles the difference.
+The 15 canonicals cover display, seller-rendered stateful display, coordinated placements, video, audio, native in-feed, retail-media, AI-surface, and responsive-creative archetypes. Several channels look like they want their own canonical but don't — they're covered by **sibling refinement**: the same canonical's `asset_source`, `params.slots`, or `applies_to_channels` axis handles the difference.
 
 - **Linear / addressable TV** — `video_hosted` + `applies_to_channels: ["linear_tv"]`. Asset is still a video file with size/codec/duration constraints. The GRP/spot transaction model and addressable household targeting are media-buy + measurement concerns, not creative-format concerns.
 - **OOH / DOOH** — `image` (or `video_hosted`) + `applies_to_channels: ["dooh"]`. Asset is still a still image (or short video) with size constraints. Location-keyed measurement (Geopath, COMMB) belongs on `sync_event_sources` / `event_log`, not on the format.
-- **Generative-from-prompt** — same `format_kind` as the buyer-uploaded equivalent (image, video_hosted, audio_hosted) + `asset_source: agent_synthesized` + `slots_override` declaring the input shape (`generation_prompt: text`, `creative_brief: brief`, `video_brief: object`). v2-aware buyers see "this format wants a text prompt or structured brief, not image bytes."
+- **Generative-from-prompt** — same `format_kind` as the buyer-uploaded equivalent (image, video_hosted, audio_hosted) + `params.asset_source: agent_synthesized` + `params.slots` declaring the input shape (`generation_prompt: text`, `creative_brief: brief`, `video_brief: video_brief`). Buyers see "this format wants a text prompt or structured brief, not image bytes."
 - **In-feed video** — `video_hosted`, narrowed to the product's actual channel such as `social` when applicable. The asset is still a hosted video file; placement metadata captures its in-feed position. For title + image + body assembled by the renderer, use the dedicated `native_in_feed` canonical.
 
 Channels that DO need their own canonical (genuinely different shape, deferred):

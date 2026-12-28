@@ -5,6 +5,9 @@ protocol: creative
 category: creative_template
 summary: "Stateless creative agent that takes assets in, applies templates, and produces tags or rendered output."
 track: creative
+requires:
+  - controller
+
 required_tools:
   - build_creative
 
@@ -174,21 +177,22 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_template-1543a3c3"
+            sandbox: true
           request_type: "single"
           creative_manifest:
             format_kind: "image"
             assets:
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg"
+                  width: 300
+                  height: 250
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
           output_format: "url"
           quality: "draft"
 
@@ -252,16 +256,16 @@ phases:
             format_kind: "image"
             assets:
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-300x250.jpg"
+                  width: 300
+                  height: 250
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
           target_capability_id: "display_300x250"
           account:
             brand:
@@ -269,6 +273,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_template-1543a3c3"
+            sandbox: true
 
           idempotency_key: "$generate:uuid_v4#creative_template_build_build_creative"
           context:
@@ -315,16 +320,16 @@ phases:
             format_kind: "image"
             assets:
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
-                width: 1200
-                height: 628
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero-master.jpg"
+                  width: 1200
+                  height: 628
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
               headline:
-                asset_type: "text"
-                content: "Summer Sale — 40% Off All Gear"
+                - asset_type: "text"
+                  content: "Summer Sale — 40% Off All Gear"
           target_capability_ids:
             - "display_300x250"
             - "display_728x90"
@@ -335,6 +340,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_template-1543a3c3"
+            sandbox: true
 
           idempotency_key: "$generate:uuid_v4#creative_template_build_build_multi_format"
           context:
@@ -399,14 +405,14 @@ phases:
             format_kind: "audio_hosted"
             assets:
               script:
-                asset_type: "text"
-                content: "Built for the trail. Acme Outdoor — premium gear for every adventure."
+                - asset_type: "text"
+                  content: "Built for the trail. Acme Outdoor — premium gear for every adventure."
               voice:
-                asset_type: "text"
-                content: "narrator-warm"
+                - asset_type: "text"
+                  content: "narrator-warm"
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/summer-sale"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/summer-sale"
           target_capability_id: "audio_30s"
           account:
             brand:
@@ -414,6 +420,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_template-1543a3c3"
+            sandbox: true
 
           idempotency_key: "$generate:uuid_v4#creative_template_audio_build_build_audio_creative"
           context:

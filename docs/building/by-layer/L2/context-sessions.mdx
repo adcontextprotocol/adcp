@@ -153,6 +153,15 @@ Extensions MUST use an owner-controlled namespace. Vendor/platform keys identify
 }
 ```
 
+### AdCP extension bindings
+
+The `ext.adcp` namespace has these documented bindings:
+
+| Binding | Carried on | Applies to | Notes |
+|---|---|---|---|
+| `opportunity` | `get_products` request `ext` | AdCP 3.2 | See [AdCP opportunity extension](#adcp-opportunity-extension). Declared through `extensions_supported`. |
+| `age_determination_bases` | Signal-listing entry `ext` (for example `Product.included_signals[]`) | AdCP 3.2 interim; a core field in 3.3 | Interim carrier for the 3.3 field of the same name. Same array and matching rule; migrating is a rename. See [Migrating from 3.2 to 3.3](/docs/reference/migration/3-2-to-3-3#age_determination_bases-on-signals). |
+
 ### AdCP opportunity extension
 
 The AdCP-owned `ext.adcp.opportunity` binding supplies planning-cycle context on the AdCP 3.2 [`get_products`](/docs/media-buy/task-reference/get_products) compatibility task. It reuses the complete [published 3.2.1 OpportunityContext](https://adcontextprotocol.org/schemas/3.2.1/core/opportunity-context.json) object and its seller/account scope. This is an optional extension agreement; it adds no requirement to baseline 3.2 implementations.
@@ -161,7 +170,7 @@ The seller declares `adcp` in `get_adcp_capabilities.extensions_supported` when 
 
 {/* Using latest because this new extension schema is not in a released artifact.
     Update the schema link after its first release; stable 3.2.1 remains immutable. */}
-The [typed namespace schema](https://adcontextprotocol.org/schemas/latest/extensions/adcp.json) describes the value under `ext.adcp`. Its `valid_from: "3.2"` records compatibility; it does not add the entry to an existing release's immutable extension registry. The base request's open `ext` schema does not automatically validate the inner opportunity object, so adopting sellers validate it explicitly against the published 3.2.1 shape.
+The [typed namespace schema](https://adcontextprotocol.org/schemas/v3/extensions/adcp.json) describes the value under `ext.adcp`. Its `valid_from: "3.2"` records compatibility; it does not add the entry to an existing release's immutable extension registry. The base request's open `ext` schema does not automatically validate the inner opportunity object, so adopting sellers validate it explicitly against the published 3.2.1 shape.
 
 For example, use a seller-issued account ID discovered or agreed during onboarding:
 

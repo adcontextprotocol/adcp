@@ -38,7 +38,7 @@ The base request's open `ext` schema admits the namespace without validating the
 </Info>
 
 <Info>
-**Why this shape.** Targeting, pricing, and curation are folded into one round-trip — the brief drives discovery, the publisher curates against it, and `pricing_options` carry firm prices the buyer commits against via `pricing_option_id`. We rejected a separate `get_price_quote` step between products and buy creation: it splits one expert decision into two underspecified ones and breaks the brief→curation contract. Iteration is `buying_mode: "refine"` with a typed change array — not a new task. → [Design principle: the brief drives discovery](/docs/protocol/design-principles#3-the-brief-drives-discovery-targeting-is-an-input-not-a-step).
+**Why this shape.** Targeting, pricing, and curation are folded into one round-trip — the brief drives discovery, the publisher curates against it, and `pricing_options` carry firm prices the buyer commits against via `pricing_option_id`. We rejected a separate `get_price_quote` step between products and buy creation: it splits one expert decision into two underspecified ones and breaks the brief→curation contract. Iteration is `buying_mode: "refine"` with a typed change array — not a new task. → [Design principle: the brief drives discovery](/docs/protocol/design-principles#3-discovery-and-planning-are-distinct-targeting-is-an-input-to-both).
 </Info>
 
 **Authentication**: Optional (returns limited results without credentials)
@@ -286,8 +286,13 @@ declaration before the subset test, and a requested window or suppression unit
 matches when the resolved unit list contains it; exact count and interval
 acceptance is tested by supplying the concrete cap in discovery. For dayparts,
 legacy `daypart_targets: true`
-satisfies only `inventory_local` requirements; structured support is required
-for `iana`. For `geo_places` and `geo_places_exclude`,
+satisfies only `inventory_local`, whole-hour requirements; structured support is
+required for `iana`. The experimental `time_granularity` requirement is ordered
+(`hour` < `quarter_hour` < `minute`): product support matches when it is at least
+as fine as the requested value. For demographics, send the object form
+on both sides. 4.0 removes the boolean `demographics: true`, the 3.2 shorthand
+for `{ "age": true }`. Only support with `gender: true` satisfies a `gender`
+requirement. For `geo_places` and `geo_places_exclude`,
 every requested identifier system and country key must exist, and requested
 place-type and catalog-version arrays must be subsets of the corresponding
 product support arrays. Unrequested object fields and numeric seller limits do
@@ -417,7 +422,6 @@ targeting filter and the legacy top-level `property_list`.
 | `pricing_currencies` | string[] | Filter by ISO 4217 currencies the buyer can use for the media product transaction (e.g., `["USD"]`). Products match when they offer at least one product-level `pricing_options` entry in one of the requested currencies and any seller-applied or otherwise mandatory product-scoped signal charges are satisfiable in one of those currencies or have no incremental price. Sellers MUST return only matching product `pricing_options` so buyers can select deterministically from discovery. Optional signal or vendor add-on pricing is not pruned by this filter. |
 | `format_kinds` | string[] | Filter by canonical format kinds |
 | `format_option_refs` | FormatOptionRef[] | Filter by exact publisher- or product-scoped canonical format options |
-| `format_ids` | FormatID[] | Deprecated 3.x named-format compatibility filter |
 | `standard_formats_only` | boolean | Only return products accepting IAB standard formats |
 | `min_exposures` | integer | Minimum exposures needed for measurement validity |
 | `start_date` | string | Campaign start date in ISO 8601 format (YYYY-MM-DD) for availability checks |
@@ -475,6 +479,11 @@ Seller behavior is normative:
 - Buyers inspect `media_buy.audience_evidence` capabilities first. Sellers MUST NOT silently ignore unsupported hard requirement or presence modes; they return a structured unsupported/invalid-request error. A preferred mode the seller does not support may be omitted by the buyer or explicitly rejected by the seller, but is never misrepresented as applied.
 
 Audience evidence does not populate `targeting_overlay`, `demographic_targeting`, or an age-verification field. If the buyer also needs exact execution, it requests that independently through the corresponding product and package targeting surfaces.
+
+<a id="target-audiences-experimental"></a>
+#### Target audiences (withdrawn)
+
+The experimental `filters.target_audiences[]` (`media_buy.audience_evidence_targets`, [#8215](https://github.com/adcontextprotocol/adcp/pull/8215)) shipped on `get_products` in `3.3.0-beta.1` through `3.3.0-beta.5` and is withdrawn from this deprecated task ([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)). Its package copy on `create_media_buy` and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) is withdrawn too, so it has no 3.3 wire form and sellers do not list the feature id. Buyers do not send it. `filters` accepts unknown fields, so a seller may ignore it rather than reject it, and a hard requirement in it would go unenforced. Its home is [`list_products`](/docs/media-buy/task-reference/list_products) `offer_filters` and [`buy_products`](/docs/media-buy/task-reference/buy_products) purchases in 4.0, and its matching rules are kept with that check ([purchase_target_audiences_required_in_4_0](/docs/reference/migration/v4-compatibility#purchase_target_audiences_required_in_4_0)). Until then, express the audience preference in `audience_evidence_requirements` and the brief, and check the returned `audience_evidence_selections[]` yourself.
 
 Known place IDs belong in `targeting_overlay`, so the returned product's
 availability, pricing, and forecast are scoped to the effective place
@@ -667,6 +676,13 @@ When the seller receives a `refine` array, the response includes `refinement_app
 | `status` | string | Yes | `"applied"`: ask fulfilled. `"partial"`: partially fulfilled. `"unable"`: could not fulfill. |
 | `notes` | string | No | Seller explanation. Recommended when status is `"partial"` or `"unable"`. |
 
+A product entry does not carry an exact package. The 3.3 betas added
+`refine[].package` for a read-only exact-package forecast, with
+`result_product_id`, `resolved_start_time` and `resolved_end_time` on the
+outcome. They are withdrawn from this deprecated task
+([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)), and every
+`refine[]` entry rejects `package`.
+
 ### Catalog discovery
 
 Pass a `catalog` to find advertising products that can promote your catalog items. The seller matches your catalog items against its inventory and returns products where matches exist. Supports all catalog types — a product catalog finds sponsored product slots, a job catalog finds job ad products, a flight catalog finds dynamic travel ads.
@@ -701,13 +717,13 @@ result set. Otherwise confirmation remains a best practice.
 | `is_custom` | boolean | `true` for a request-specific configured offer. Products issued through targeting-aware discovery include `expires_at`, including exact targeting configurations with no Product resolution echo. Legacy custom products remain schema-valid when expiry is absent. |
 | `name` | string | Human-readable product name |
 | `description` | string | Detailed product description |
-| `publisher_properties` | PublisherProperty[] | Array of publisher entries, each with `publisher_domain` and either `property_ids` or `property_tags` |
+| `publisher_properties` | PublisherProperty[] | Array of publisher entries, each with `publisher_domain` and either `property_ids` or `property_tags`. A non-empty array is the complete roster; an empty array means the seller does not disclose it. A seller serving a release below 3.3 MUST NOT return a product with an empty array. See [Roster coverage](/docs/media-buy/product-discovery/media-products#roster-coverage) |
+| `channels` | MediaChannel[] | (Optional in 3.x) Buying contexts this product is sold as. Sellers SHOULD explicitly declare at least one channel on every product; existing 3.x property-based inheritance remains unchanged. Buyers should request `channels` in a `fields` projection before classification; omission from an unrequested projection does not establish an absent seller declaration. Creative formats and seller-wide capabilities do not independently declare product channels. See [Product channel declarations](/docs/media-buy/product-discovery/media-products#product-channel-declarations). |
 | `format_options` | ProductFormatDeclaration[] | Closed canonical creative contracts this product can deliver, including optional seller-enforced `locale_policy.accepted_language_ranges` that buyers use to preflight planned creative languages before purchase. |
-| `format_ids` | FormatID[] | Deprecated 3.x compatibility projection, when emitted. Locale-constrained options cannot be represented on this path. |
 | `delivery_type` | string | `"guaranteed"` or `"non_guaranteed"` |
 | `delivery_measurement` | DeliveryMeasurement | (Optional) How delivery is measured (impressions, views, etc.) |
 | `pricing_options` | PricingOption[] | Available pricing models (CPM, CPCV, etc.). Auction options may include `floor_price` and optional `price_guidance`. Bid-based auction models (CPM, vCPM, CPC, CPCV, CPV) may also include optional `max_bid` (boolean). |
-| `collections` | CollectionSelector[] | (Optional) Collections available in this product. Each entry has `publisher_domain` and `collection_ids`. The publisher domain may be an external channel owner's — buyers resolve full collection objects from the referenced `adagents.json`. See [Collections and installments](/docs/media-buy/product-discovery/collections-and-installments). |
+| `collections` | CollectionSelector[] | (Optional) Collections available in this product. A non-empty array is the complete roster; an empty array means the seller does not disclose it, and absence makes no collection declaration. A seller serving a release below 3.3 MUST NOT return a product with an empty array. See [Roster coverage](/docs/media-buy/product-discovery/media-products#roster-coverage). Each entry has `publisher_domain` and `collection_ids`. The publisher domain may be an external channel owner's. Buyers resolve full collection objects from the referenced `adagents.json`. See [Collections and installments](/docs/media-buy/product-discovery/collections-and-installments). |
 | `collection_targeting_allowed` | boolean | (Optional, default: false) Whether buyers can target a subset of this product's `collections`. When false, the product is a bundle. |
 | `identity` | ProductIdentity | (Optional, experimental) Product-scoped persistent-identifier and custom reach-methodology facts. Request explicitly in a sparse response. |
 | `execution_requirements` | ProductExecutionRequirement[] | (Optional, experimental) Account resources a package on this product needs before [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) succeeds: `event_source`, `catalog`, or `downstream_connection`. Account-independent, so it does not change `cache_scope`. See [Product execution requirements](/docs/media-buy/specification#product-execution-requirements-experimental). Request explicitly in a sparse response. |
@@ -721,12 +737,18 @@ result set. Otherwise confirmation remains a best practice.
 | `signal_targeting_allowed` | boolean | (Optional, default: false) Whether this product has a package-level signal targeting surface. Editability is controlled by `signal_targeting_rules`; fixed/default-only products still set this to true when applied signal groups are echoed. |
 | `signal_targeting_options` | ProductSignalTargetingOption[] | (Optional) Inline product-scoped signal options the buyer may select, or the seller may apply when fixed/default, through `packages[].targeting_overlay.signal_targeting_groups`. May include per-signal `pricing_options`; product-scoped prices are authoritative for this product. Data-provider and signal-source refs may be reference-only; product-local refs include inline `name` and `value_type`. |
 | `signal_targeting_rules` | SignalTargetingRules | (Optional) Product-scoped composition rules for selectable signals, such as direct vs seller-planned resolution, optional, required, maximum, mutually exclusive, fixed selections, and group size limits. These limits belong on the product, not seller-wide [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities), because products may be backed by different ad servers or seller planning layers. Fixed/default selections are applied by the seller and echoed on the resulting package state. |
-| `demographic_targeting` | DemographicTargetingCapability | (Optional) Product-scoped exact execution for canonical demographic intent. `age.execution_modes` declares continuous bounds, enumerated seller intervals, and/or signal-backed resolution; continuous mode explicitly declares `supports_unbounded_min` and `supports_unbounded_max`, while `unknown_handling` states whether unknown age is selectable, always excluded, or always included. Buyers must inspect this field before sending `targeting_overlay.demographics`. |
+| `demographic_targeting` | DemographicTargetingCapability | (Optional) Product-scoped exact execution for canonical demographic intent. `age.execution_modes` declares continuous bounds, seller intervals, and/or signals; continuous mode declares both unbounded flags. In the 3.3 development contract, `gender` declares supported `values`, `execution_modes` (`native`/`signals`), and independent `unknown_handling`. Either dimension may be declared alone. Inspect the selected product before requesting demographics; a seller-wide rollup is insufficient. |
 | `brief_relevance` | string | Why this product matches the brief (when brief provided) |
 | `measurement_readiness` | [MeasurementReadiness](/docs/media-buy/conversion-tracking/#measurement-readiness) | (Optional) Whether the buyer's event setup is sufficient for this product's optimization. Only present when the seller can evaluate the buyer's account context. |
 | `measurement_terms` | [MeasurementTerms](/docs/media-buy/advanced-topics/pricing-models#measurement-terms-and-performance-standards) | (Optional) Seller's default billing measurement and makegood terms. Buyers may propose different terms at [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy). |
 | `performance_standards` | [PerformanceStandard[]](/docs/media-buy/advanced-topics/pricing-models#measurement-terms-and-performance-standards) | (Optional) Seller's default performance standards (viewability, IVT, completion rate, brand safety, attention score). Buyers may propose different standards at `create_media_buy`. |
 | `cancellation_policy` | [CancellationPolicy](/docs/media-buy/advanced-topics/pricing-models#cancellation-policy) | (Optional) Cancellation notice period and penalties for guaranteed products. Buyers accept these terms by creating a media buy against the product. |
+| `hold_policy` | HoldPolicy | (Optional, experimental) Whether finalizing a proposal that allocates this product places an inventory hold, and its promised minimum, initial maximum, extension flag, and total ceiling as ISO 8601 durations, plus whether the hold may be ranked behind other buyers' holds (`rankable`). Planning information, not a reservation; proposals on this surface carry no `hold_policy`, so it binds nothing here. Absent, the agent's `hold_semantics` default applies. See [Hold policy](/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental). |
+
+### Advertise only what you accept
+
+A seller MUST NOT advertise, in a product's `measurement_terms`, a `measurement_window` (or other term value) that it would reject with [`TERMS_REJECTED`](/docs/building/verification/compliance-catalog#error-code-terms-rejected) when a buyer replays those terms unchanged on [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy). The window MUST reference a `window_id` declared in the product's `reporting_capabilities.measurement_windows`. The rule applies to an otherwise valid request for the product: failures unrelated to terms (budget, flight dates, account) use their own error codes. It does not limit rejecting buyer-modified terms. Sellers that declare `media_buy.measurement_terms_acceptance: true` are additionally graded on replaying advertised terms by the `measurement_terms_accepted` storyboard.
+
 
 ### Publisher properties for non-URL inventory
 
@@ -836,6 +858,8 @@ When the seller can attribute exclusions to specific filters, the response MAY i
 
 ```json
 {
+  "status": "completed",
+  "cache_scope": "public",
   "products": [],
   "filter_diagnostics": {
     "semantics": "only",
@@ -898,6 +922,7 @@ Response (wholesale product feed changed — full payload returned, abbreviated)
 
 ```json test=false
 {
+  "status": "completed",
   "message": "Returning 50 of 312 products (wholesale feed version advanced).",
   "context_id": "ctx-abc-790",
   "wholesale_feed_version": "v2026-05-18T10:15:00Z-acme-rev415",
@@ -1038,6 +1063,8 @@ A response with incomplete data — products are returned but some scopes are mi
 
 ```json test=false
 {
+  "status": "completed",
+  "cache_scope": "public",
   "products": [
     {
       "product_id": "prog-display-ros",
@@ -1876,10 +1903,7 @@ POST /api/mcp/call_tool
     "brand": { "domain": "acmecorp.com" },
     "push_notification_config": {
       "url": "https://buyer.com/webhooks/adcp/get_products",
-      "authentication": {
-        "schemes": ["Bearer"],
-        "credentials": "secret_token_32_chars"
-      }
+      "operation_id": "op_get_products_550e8400"
     }
   }
 }

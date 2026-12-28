@@ -105,19 +105,34 @@ NODE
       fi
       if git -C "${REPO_ROOT}" cat-file -e "${RELEASE_GIT_REF}:dist/compliance/${latest_3_0}/index.json" 2>/dev/null; then
         bundle_tmp=$(mktemp -d -t "storyboards-3-0-compat.XXXXXX")
-        git -C "${REPO_ROOT}" archive "${RELEASE_GIT_REF}" "dist/compliance/${latest_3_0}" | tar -x -C "${bundle_tmp}"
+        git -C "${REPO_ROOT}" archive "${RELEASE_GIT_REF}" "dist/compliance/${latest_3_0}" | tar -x -C "${bundle_tmp}" || {
+          echo "::error::Failed to extract dist/compliance/${latest_3_0} from ${RELEASE_GIT_REF}"
+          exit 1
+        }
         COMPLIANCE_DIR="${bundle_tmp}/dist/compliance/${latest_3_0}"
-        node "${SCRIPT_DIR}/patch-3-0-compat-bundle.cjs" "${COMPLIANCE_DIR}"
+        node "${SCRIPT_DIR}/patch-3-0-compat-bundle.cjs" "${COMPLIANCE_DIR}" || {
+          echo "::error::Failed to patch the 3.0 compliance bundle at ${COMPLIANCE_DIR}"
+          exit 1
+        }
         if git -C "${REPO_ROOT}" cat-file -e "${RELEASE_GIT_REF}:dist/schemas/${latest_3_0}/index.json" 2>/dev/null; then
-          git -C "${REPO_ROOT}" archive "${RELEASE_GIT_REF}" "dist/schemas/${latest_3_0}" | tar -x -C "${bundle_tmp}"
+          git -C "${REPO_ROOT}" archive "${RELEASE_GIT_REF}" "dist/schemas/${latest_3_0}" | tar -x -C "${bundle_tmp}" || {
+            echo "::error::Failed to extract dist/schemas/${latest_3_0} from ${RELEASE_GIT_REF}"
+            exit 1
+          }
           SCHEMA_ROOT="${bundle_tmp}/dist/schemas/${latest_3_0}"
         fi
       else
         bundle_tmp=$(mktemp -d -t "storyboards-3-0-compat.XXXXXX")
         mkdir -p "${bundle_tmp}/dist/compliance"
-        cp -R "${REPO_ROOT}/dist/compliance/${latest_3_0}" "${bundle_tmp}/dist/compliance/${latest_3_0}"
+        cp -R "${REPO_ROOT}/dist/compliance/${latest_3_0}" "${bundle_tmp}/dist/compliance/${latest_3_0}" || {
+          echo "::error::Failed to copy dist/compliance/${latest_3_0} into ${bundle_tmp}"
+          exit 1
+        }
         COMPLIANCE_DIR="${bundle_tmp}/dist/compliance/${latest_3_0}"
-        node "${SCRIPT_DIR}/patch-3-0-compat-bundle.cjs" "${COMPLIANCE_DIR}"
+        node "${SCRIPT_DIR}/patch-3-0-compat-bundle.cjs" "${COMPLIANCE_DIR}" || {
+          echo "::error::Failed to patch the 3.0 compliance bundle at ${COMPLIANCE_DIR}"
+          exit 1
+        }
         if [ -f "${REPO_ROOT}/dist/schemas/${latest_3_0}/index.json" ]; then
           SCHEMA_ROOT="${REPO_ROOT}/dist/schemas/${latest_3_0}"
         fi
@@ -145,8 +160,16 @@ done
 
 if [ "${CURRENT_SOURCE}" -eq 1 ]; then
   echo "Building current compliance and schema bundles."
-  node "${REPO_ROOT}/scripts/build-schemas.cjs"
-  node "${REPO_ROOT}/scripts/build-compliance.cjs"
+  # A failed build leaves incomplete bundles behind; testing against them
+  # would grade the wrong inputs, so stop here.
+  node "${REPO_ROOT}/scripts/build-schemas.cjs" || {
+    echo "::error::The schema build failed; not running storyboards against incomplete schemas"
+    exit 1
+  }
+  node "${REPO_ROOT}/scripts/build-compliance.cjs" || {
+    echo "::error::The compliance build failed; not running storyboards against an incomplete bundle"
+    exit 1
+  }
   COMPLIANCE_DIR="${REPO_ROOT}/dist/compliance/latest"
   if [ -z "${SCHEMA_ROOT}" ]; then
     # Snapshot the freshly built schema bundle. The SDK's schema loader
@@ -190,7 +213,10 @@ const dir = process.argv[2];
 const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
 process.stdout.write(index.adcp_version || '');
 NODE
-)
+) || {
+    echo "::error::Cannot read adcp_version from ${COMPLIANCE_DIR}/index.json"
+    exit 1
+  }
   if [ -z "${SCHEMA_ROOT}" ]; then
     SCHEMA_ROOT=$(node - <<'NODE' "${COMPLIANCE_DIR}" "${bundle_version}" "${REPO_ROOT}"
 const fs = require('node:fs');
@@ -252,12 +278,17 @@ if [ "${FLOOR_SET}" = "3.0-compat" ]; then
   TENANTS=(
     # Capability-resolved 3.0.26 replay. N/A storyboards are selection rows,
     # not synthetic clean results, so these floors grade only executed rows.
-    "signals:24:98"
+    # SDK 15.9.5 skips webhook_emission/get_capabilities (http loopback
+    # brand_json_url under the echoed 3.2 schema): one step fewer for
+    # signals, governance and creative.
+    "signals:24:97"
     # SDK 14 beta.12 marks unsigned signing-required functional steps N/A for
     # immutable bundles that predate the functional_dispatch contract.
     "sales:39:219"
-    "governance:27:147"
-    "creative:22:109"
+    # SDK 17.2.0 stops sending the 3.2 field target_agent at 3.0; the
+    # training agent still requires it (#9524): one step fewer, 146 -> 145.
+    "governance:27:145"
+    "creative:22:108"
     "creative-builder:24:112"
     "brand:22:76"
     "si:21:72"
@@ -267,12 +298,18 @@ else
     # Ratcheted from the first capability-resolved replay. The runner reports
     # declared-scope applicability and quarantines separately from these
     # clean-result-row and passing-step regression floors.
+    # /brand and /governance do not implement validate_input. The corrected
+    # CTV + premium-display gates remove 14 + 18 controller seed passes; all
+    # validator checks previously skipped. Only subtract those 32 false-coverage
+    # steps (115 -> 83, 160 -> 128); retain every clean/other/3.0-compat floor.
     "signals:45:80"
-    "sales:133:632"
-    "governance:47:160"
+    # /sales ratcheted from the candidate-mode replay with the 3.3 hold
+    # storyboards (#8182).
+    "sales:191:1400"
+    "governance:47:128"
     "creative:49:209"
     "creative-builder:50:184"
-    "brand:45:115"
+    "brand:45:83"
     "si:42:50"
   )
 fi
@@ -296,13 +333,15 @@ REQUIRED_CLEAN_CURRENT_SALES=(
   "wholesale_feed_bulk_webhooks"
 )
 REQUIRED_EXACT_CURRENT_SALES=(
-  "media_buy_seller/compact_direct_buy_lifecycle:8:0"
-  "media_buy_seller/compact_product_lifecycle:10:0"
+  # 13 steps since 1.3.0 added the retry-after-a-later-change phase.
+  "media_buy_seller/compact_direct_buy_lifecycle:13:0"
+  # 11 steps since 1.3.0 added the terms-digest mismatch refusal (#9168).
+  "media_buy_seller/compact_product_lifecycle:11:0"
   "media_buy_seller/declined_proposal_refinement:7:0"
   "media_buy_seller/declined_proposal_execution:9:0"
   "media_buy_seller/expired_proposal_execution:9:0"
   "media_buy_seller/change_rights_state_projection:8:0"
-  "media_buy_seller/acceptance_policy_discovery:3:0"
+  "media_buy_seller/acceptance_policy_discovery:4:0"
   "media_buy_seller/governance_agent_binding_acceptance:5:0"
   "media_buy_seller/external_audience_source_binding:9:0"
   "media_buy_seller/get_products_async:11:0"
@@ -312,10 +351,27 @@ REQUIRED_EXACT_CURRENT_SALES=(
   "media_buy_seller/governance_approved:13:0"
   "media_buy_seller/governance_conditions:12:0"
   "media_buy_seller/governance_denied:11:0"
-  "media_buy_seller/governance_denied_recovery:9:0"
+  "media_buy_seller/governance_denied_recovery:10:0"
+  # Experimental 3.3 account requests: exact counts pin the training agent's
+  # deterministic branches (separate-account refusal, matched, buyer sign-up).
+  "account_requests:36:3"
+  # Experimental 3.3 reporting subscriptions over the sandbox clock.
+  "media_buy_seller/reporting_subscription_coverage:46:1"
+  "media_buy_seller/reporting_subscription_capacity:16:0"
+  # Experimental 3.3 holds over seeded hold policies. hold_extension runs
+  # every step: the @adcp/sdk runner sends extend_hold from 17.0.0-beta.33
+  # (adcontextprotocol/adcp-client#3601).
+  "media_buy_seller/hold_policy_bounds:18:0"
+  "media_buy_seller/hold_policy_terms_only:19:4"
+  "media_buy_seller/hold_policy_version_gate:11:0"
+  "media_buy_seller/hold_unavailable_batch:12:0"
+  "media_buy_seller/hold_extension:32:0"
+  "media_buy_seller/hold_ranking:11:0"
 )
 REQUIRED_EXACT_CURRENT_GOVERNANCE=(
   "governance/failed_outcome_audit_persistence:4:0"
+  "governance/budget_periods:7:0"
+  "governance/human_review_downgrade:4:0"
 )
 REQUIRED_CLEAN_CURRENT_SIGNALS=(
   "wholesale_feed_signals"

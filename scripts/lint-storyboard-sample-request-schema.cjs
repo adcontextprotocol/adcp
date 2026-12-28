@@ -51,7 +51,7 @@ function loadSchema(ref) {
   const full = schemaRefToPath(ref);
   if (!full) return null;
   if (schemaCache.has(full)) return schemaCache.get(full);
-  let doc = null;
+  let doc;
   try {
     doc = JSON.parse(fs.readFileSync(full, 'utf8'));
   } catch {
@@ -167,6 +167,17 @@ const SHA256_DIGEST_PLACEHOLDER = `sha256:${'A'.repeat(43)}`;
  * The `depth` guard prevents infinite recursion on self-referential schemas.
  */
 function placeholderFor(schema, depth = 0) {
+  // Whole-value witnesses can contain selectors composed with allOf. Merge
+  // required object fields for placeholders only; AJV validates the full schema.
+  if (Array.isArray(schema?.allOf)) {
+    const branches = schema.allOf.map(branch => resolveSchemaNode(branch));
+    if (branches.every(branch => branch && (branch.type === 'object' || branch.properties || branch.required))) {
+      return synthesizeObject({
+        required: [...new Set(branches.flatMap(branch => branch.required ?? []))],
+        properties: Object.assign({}, ...branches.map(branch => branch.properties ?? {})),
+      }, depth);
+    }
+  }
   const resolved = resolveSchemaNode(schema);
   if (!resolved) return STRING_PLACEHOLDER;
   const types = Array.isArray(resolved.type) ? resolved.type : [resolved.type];
@@ -193,8 +204,19 @@ function placeholderFor(schema, depth = 0) {
   if (types.includes('integer')) return resolved.minimum ?? 1;
   if (types.includes('number')) return resolved.minimum ?? 0;
   if (types.includes('boolean')) return true;
-  if (types.includes('array')) return [];
-  if (types.includes('object')) return synthesizeObject(resolved, depth);
+  if (types.includes('array')) {
+    if (depth > 4) return [];
+    return Array.from({ length: resolved.minItems ?? 0 }, () => placeholderFor(resolved.items, depth + 1));
+  }
+  if (types.includes('object')) {
+    // A discriminated union written as `{ type: "object", discriminator, oneOf: [...] }`
+    // (e.g. core/format-option-ref.json) carries no top-level `properties`, so
+    // synthesizing it directly yields `{}` and ajv then reports the discriminator tag
+    // as missing. Fall back to a concrete branch only in that case; nodes that do
+    // declare `properties` keep their existing resolution untouched.
+    const branch = resolved.properties ? null : firstObjectBranch(resolved);
+    return synthesizeObject(branch ?? resolved, depth);
+  }
   if (types.includes('null')) return null;
   return STRING_PLACEHOLDER;
 }
@@ -224,6 +246,18 @@ function synthesizeObject(schema, depth) {
 }
 
 /**
+ * Different substitutions resolve to different values at runtime, so two
+ * `$context.*` IDs in one array (a multi-entry `refinements` batch) must not
+ * collide under `uniqueItems`. The generic UUID placeholder is varied by a
+ * digest of the token; every other placeholder is returned unchanged.
+ */
+function distinctPlaceholder(placeholder, token) {
+  if (placeholder !== STRING_PLACEHOLDER) return placeholder;
+  const digest = require('node:crypto').createHash('sha256').update(token).digest('hex');
+  return `${digest.slice(0, 8)}-${digest.slice(8, 12)}-4${digest.slice(13, 16)}-8${digest.slice(17, 20)}-${digest.slice(20, 32)}`;
+}
+
+/**
  * Walk the payload in parallel with the schema, replacing substitution strings
  * with schema-typed placeholders. Descends into object properties, array items,
  * and follows $ref / oneOf / anyOf. Unknown property paths fall back to a
@@ -233,7 +267,7 @@ function normalizeSubstitutions(value, schema) {
   const discriminator = discriminatorFor(value, schema);
   const resolved = resolveSchemaNode(schema, discriminator);
   if (typeof value === 'string' && SUBSTITUTION_RE.test(value)) {
-    return placeholderFor(resolved);
+    return distinctPlaceholder(placeholderFor(resolved), value);
   }
   if (Array.isArray(value)) {
     const itemSchema = resolved?.items;
@@ -263,6 +297,86 @@ function normalizeSubstitutions(value, schema) {
     return out;
   }
   return value;
+}
+
+/**
+ * A well-formed creative-asset directive is runner syntax, not an asset slot.
+ * Exclude only that instruction from the static authoring view: its format is
+ * captured during execution, and the runner expands and validates the concrete
+ * assets before transport (storyboard-schema.yaml, Creative asset expansion).
+ * Keep ordinary slots, malformed instructions, and every other request field
+ * visible to schema validation. Direct validateStep calls remain wire-strict.
+ */
+function normalizeExecutionOnlyAssetDirectives(value, isAssetMap = false, allowTestKitCatalog = false) {
+  if (Array.isArray(value)) return value.map(item => normalizeExecutionOnlyAssetDirectives(item, false, allowTestKitCatalog));
+  if (!value || typeof value !== 'object') return value;
+  const out = {};
+  for (const [key, item] of Object.entries(value)) {
+    const contextRef = candidate => typeof candidate === 'string'
+      && /^\$context\.[A-Za-z_][A-Za-z0-9_]*$/.test(candidate);
+    const catalogDirective = allowTestKitCatalog && item && typeof item === 'object' && !Array.isArray(item)
+      && Object.keys(item).length === 2 && item.catalog === 'test_kit' && contextRef(item.format_id);
+    if (isAssetMap && key === '$build_assets_from_format' && (contextRef(item) || catalogDirective)) {
+      continue;
+    }
+    out[key] = normalizeExecutionOnlyAssetDirectives(item, key === 'assets', allowTestKitCatalog);
+  }
+  return out;
+}
+
+/**
+ * Materialize the opt-in build probe's context inputs before static schema
+ * checks, just as the runner does before dispatch. This synthetic catalog is
+ * only a representative authoring fixture, never a live producer prerequisite.
+ * Runtime/catalog applicability and other input modes have executable runner
+ * coverage; this lint must still catch broken bindings and authored payloads.
+ */
+function normalizeStoryboardSampleRequests(storyboard, step, schema) {
+  const sampleRequest = normalizeExecutionOnlyAssetDirectives(step.sample_request, false,
+    Array.isArray(storyboard.requires) && storyboard.requires.includes('test_kit_format_catalog_runner'));
+  if (!storyboard.creative_build_probe || step.task !== 'build_creative'
+      || step.requires_contract !== 'creative_build_probe_runner') {
+    return [normalizeSubstitutions(sampleRequest, schema)];
+  }
+  const { resolveCreativeBuildProbe } = require('@adcp/sdk/testing');
+  // Exercise every bound source key and both selector paths, without assuming
+  // a particular live agent supports any of these representative modes.
+  const inputs = [
+    undefined, // The resolver's bounded automatic generation recipe.
+    { creative_manifest: { format_kind: 'image', assets: {} } },
+    { creative_id: 'schema-lint-creative' },
+    { transformer_id: 'schema-lint-transformer', config: {} },
+    { creative_id: 'schema-lint-creative', target_format_id: { agent_url: 'https://formats.example', id: 'schema-lint-format' } },
+  ];
+  return inputs.map(input => {
+    const resolution = resolveCreativeBuildProbe({
+      supports_generation: true,
+      supports_transformation: true,
+      has_creative_library: true,
+      supports_transformers: true,
+      supported_formats: [{
+        capability_id: 'schema-lint-build',
+        operations: ['build'],
+        format: { format_kind: 'image', params: {}, technical_requirements_complete: true },
+      }],
+    }, storyboard.creative_build_probe, input && {
+      creative_build_probes: [{ match: [{ path: '/capability_id', operator: 'equals', value: 'schema-lint-build' }], input }],
+    });
+    if (resolution.status !== 'resolved') {
+      throw new Error(`Cannot prepare creative build authoring fixture: ${resolution.detail}`);
+    }
+    const request = structuredClone(sampleRequest);
+    for (const binding of step.context_inputs || []) {
+      if (!Object.hasOwn(resolution.context, binding.key)) continue;
+      // This contract binds top-level build request fields. Do not silently
+      // flatten a malformed injection path or change any other lint contract.
+      if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(binding.inject_at)) {
+        throw new Error(`Invalid creative build authoring fixture path: ${binding.inject_at}`);
+      }
+      request[binding.inject_at] = structuredClone(resolution.context[binding.key]);
+    }
+    return normalizeSubstitutions(request, schema);
+  });
 }
 
 // One shared ajv instance + compile cache keyed by schema_ref. Each schema
@@ -387,9 +501,13 @@ async function lintFile(file) {
       if (!schemaRef || schemaRef.startsWith('$test_kit.')) continue;
       if (!sampleRequest || typeof sampleRequest !== 'object') continue;
       if (isNegativeStep(step)) continue;
-      const result = await validateStep({ schemaRef, payload: sampleRequest });
-      if (!result.ok) {
-        violations.push({ file, phaseId, stepId, schemaRef, errors: result.errors });
+      const schema = loadSchema(schemaRef);
+      const payloads = schema ? normalizeStoryboardSampleRequests(doc, step, schema) : [sampleRequest];
+      for (const payload of payloads) {
+        const result = await validateStep({ schemaRef, payload });
+        if (!result.ok) {
+          violations.push({ file, phaseId, stepId, schemaRef, errors: result.errors });
+        }
       }
     }
   }
@@ -615,6 +733,7 @@ module.exports = {
   lintFile,
   validateStep,
   normalizeSubstitutions,
+  normalizeStoryboardSampleRequests,
   loadSchema,
   formatViolation,
   fingerprintError,

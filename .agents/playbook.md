@@ -94,6 +94,21 @@ user-facing strings where ambiguity causes misdiagnosis and bad escalations.
 - The brand seed data in migrations may list real domains for discovery purposes
 - Enum values that reference industry standards (e.g., `"groupm"` viewability standard) are protocol terms, not examples
 
+### Agent-drafted external comms
+Anything an agent drafts for people outside the repo (announcements,
+release-note leads, Slack or LinkedIn posts, blog posts, member emails)
+leads with the reader, not the schema:
+- Open with a one-line hook.
+- Give one plain-language benefit per core constituency, as relevant:
+  brands/advertisers, agencies/buyers, publishers/sellers, platforms
+  (including social), and agent/SDK builders.
+- Back it with real-world proof (production fixes, certification). Never
+  invent numbers; leave a placeholder instead.
+- Keep field names and schema mechanics out of the lead. They go in an
+  implementers section or the docs.
+- Never disparage other frameworks.
+- Show the draft to Brian before anything is posted externally.
+
 ### Schema Compliance
 All documentation and examples MUST match JSON schemas in `static/schemas/source/`:
 - Verify fields exist in schema before documenting
@@ -119,15 +134,59 @@ When running expert agents against documentation changes, test both:
 Conceptual reviews miss workflow gaps. Workflow reviews miss framing errors. Run both.
 
 ### Discriminated Union Error Handling
-Always check for errors before accessing success fields:
+Dispatch on the presence of the success payload, not on `errors`. Some
+success branches (for example `build_creative`) carry non-terminal advisory
+`errors[]` beside the payload, so `if (result.errors)` misreads them as failure:
 ```javascript
 const result = await agent.syncCreatives({...});
-if (result.errors) {
-  console.error('Failed:', result.errors);
-} else {
+if (result.creatives) {
   console.log(`Success: ${result.creatives.length} items`);
+  if (result.errors) console.warn('Advisories:', result.errors);
+} else {
+  console.error('Failed:', result.errors);
 }
 ```
+
+### Slack and notification text: fixed templates, sanitized fields
+
+Slack renders a DM's `text` and every `mrkdwn` block as markup, so
+`<!channel>`, `<@U…>` and `<url|label>` in interpolated text ping or
+phish the reader, and a newline forges a line that reads as ours.
+Recipients treat these surfaces — an owner's DM, a moderator channel —
+as platform-authored, which is exactly what makes a planted string
+effective.
+
+The rule (#8320, #4754, #2726):
+
+- **Titles are fixed templates plus short sanitized identifiers.** Never
+  interpolate free text an agent, member, or model produced into a
+  notification title or a channel message's `text` fallback.
+- **Free text we did not author goes in the body**, flattened to one
+  line, capped, and escaped.
+- **A link target is not text.** `<url|label>` can't be escaped — a `>`
+  closes the link and a `|` adds a field — so check the target and drop
+  the link when it fails, rather than rendering a broken one.
+- Use the shared helpers in `server/src/utils/slack-escape.ts`. Don't
+  write another local escaper:
+  - `flattenToSingleLine(raw, max)` — collapse control characters and
+    whitespace runs, then truncate. For values a later stage escapes for
+    its own surface (a stored notification `title`/`body`, a stored
+    compliance `headline`).
+  - `sanitizeSlackLine(raw, max)` — flatten, escape, and zero-width-space
+    the `!channel` / `!here` / `!everyone` tokens. For text you are
+    writing straight into a Slack message.
+  - `sanitizeSlackLinkLabel(raw, max)` — also drops `|`, which otherwise
+    restructures a `<url|label>` link even after escaping.
+  - `isSafeSlackLinkTarget(url)` — for the target half of a link.
+  - `isSafeNotificationPath(url)` (`server/src/db/notification-db.ts`) —
+    for a stored notification link, which is rendered both as an HTML
+    `href` and as a Slack link target.
+- `notifyUser` (`server/src/notifications/notification-service.ts`) takes
+  `title` and `body` and escapes both on the Slack hop;
+  `NotificationDatabase.createNotification` flattens, caps, and drops
+  non-site-relative links at the write seam, so direct callers get the
+  same bound. Pass plain text — escaping at the call site double-encodes
+  the stored row, which the web list then renders literally.
 
 ### Design System
 All HTML files in `server/public/` MUST use CSS variables from `/server/public/design-system.css`:
@@ -465,8 +524,12 @@ Default flow when a fix is needed in both lines:
    - `package.json` / `package-lock.json` → preserve main's (main may carry structural changes and 3.2 prerelease metadata)
    - `.changeset/*.md` / `.changeset/pre.json` → preserve main's (independent pre-mode pool)
    - `static/schemas/source/index.json` / `static/schemas/source/registry/index.yaml` → preserve main's (branch-local package/version metadata must stay aligned with main)
-   - `CHANGELOG.md` → take 3.1.x's (main's next Version Packages cut prepends its own entries)
+   - `CHANGELOG.md` → main's file plus each 3.1.x release block it lacks, in semver order (taking 3.1.x's copy would delete main's own prerelease sections)
+   - `static/compliance/published-versions.json` → union of both lines' registered versions; each new one must have its compliance bundle in the merged tree
    - `dist/{schemas,compliance,protocol,docs}/*` → take 3.1.x's (immutable release artifacts; main only adds versions)
+   - `dist/schemas/index.json` / `latest.json` → regenerated from the merged release directories after every merge, clean or conflicted
+
+   `scripts/forward-merge-release-records.cjs` implements the CHANGELOG, manifest, and schema-discovery rules for the 3.0, 3.1 and 3.2 workflows.
 
    **Fails loud (everything else):** every other conflict is a real decision
    about whether the stable patch belongs on the 3.2 line. Never resolve a
@@ -483,11 +546,11 @@ Default flow when a fix is needed in both lines:
    ```
    Branch name **must** start with `forward-merge/` — the changeset-check workflow skips on this prefix (the merge brings package-changing commits whose changesets were already consumed by 3.1.x's Version Packages cut).
 
-4. **Skip rules for release-machinery PRs.** The changeset-check workflow (`.github/workflows/changeset-check.yml`) skips PRs whose `head_ref` starts with:
+4. **Skip rules for release-machinery PRs.** The changeset-check workflow (`.github/workflows/changeset-check.yml`) skips PRs from a branch in this repository whose `head_ref` starts with:
    - `changeset-release/` — Version Packages PRs (changesets already consumed)
    - `forward-merge/` — forward-merge PRs (changesets explained by source branch's CHANGELOG, not by a new file on main)
 
-   Any other PR head triggers the check normally. Don't bypass via empty changeset padding — the skip is the right primitive.
+   Any other PR head, and every fork PR, triggers the check normally. Don't bypass via empty changeset padding — the skip is the right primitive.
 
 #### Patch eligibility
 
@@ -516,6 +579,13 @@ bis test.)
 
 These are version-level concerns. Security fixes ship as out-of-band advisories or in the next minor.
 
+**Security errata exception.** A confirmed security fix may ship in a patch, alongside its advisory, when:
+1. the spec contradicts itself, or is ambiguous, about whether a security control applies;
+2. the fix resolves it toward the fail-closed reading another normative passage already requires; and
+3. the signature format, covered components, algorithms and wire shapes stay unchanged.
+
+The only implementations that fail the corrected text are the vulnerable ones, so the "any conformant implementation already satisfies it" test above is waived for this case. New fields or capability markers that come with the fix still ship in the next minor. Example: #7820 (GHSA-2pm6-6mc8-8xcm). `security.mdx` said `required_for` matched only MCP `tools/call`, but the A2A profile required the same signing rules over A2A. The A2A operation-resolution fix shipped as 3.2.3 errata; the new `operation_sources` marker shipped in 3.3.
+
 If unsure, default to no changeset and discuss whether the change belongs on
 `3.1.x` at all. New protocol surface stays on `main` for 3.2.
 
@@ -535,6 +605,15 @@ git commit -m "chore(release): enter pre mode for 3.2 beta"
 The pre-mode file and pending 3.2 changesets belong only on `main`; the
 forward-merge workflow preserves main's copies. Do not cherry-pick them to
 `3.1.x`.
+
+Each prerelease cut moves the changesets it consumes into `.changeset/pre/`.
+The stable cut consumes that archive again into the GA changelog, so treat it
+as release history. Only Version Packages (`changeset-release/`) adds, moves
+or deletes archive files as part of a cut. To correct one before GA, open a PR
+from a `release-audit/<version>` branch in this repository that only edits or
+deletes existing `.changeset/*.md` and `.changeset/pre/*.md` files. The
+changeset scope check rejects any other change to the archive
+(`.agents/shortcuts/cut-beta.md`).
 
 After the latest accepted beta has landed, prepare the beta-to-RC phase
 transition with the guarded release command documented in `RELEASING.md`:
@@ -597,14 +676,26 @@ This creates a new Addie config version, allowing performance comparison before/
 ## Deployment
 
 Production deploys to **Fly.io** (not Vercel). Migrations run automatically on startup.
+Before the first deployment to a fresh database, or staging/disaster recovery,
+complete the [database bootstrap prerequisite](../docs/runbooks/training-agent-gcs-reporting.md#database-bootstrap-prerequisite).
+Migration 620 requires its namespace even with GCS reporting disabled. Verify
+an existing namespace's owner and installation authority; preserve its state.
 - Deploy logs: `fly logs -a <app-name>`
 - SSH access: `fly ssh console -a <app-name>`
 
 ## Local Development
 
 **Always use Docker for local testing:**
+
+Start PostgreSQL and complete the required
+[local bootstrap](../docs/runbooks/training-agent-gcs-reporting.md#local-bootstrap)
+before starting the app's auto-migrations. Do this for a new volume and after
+every reset; the reporting feature flag does not skip migration 620.
+
 ```bash
-docker compose up --build  # Start postgres + app with auto-migrations
+docker compose up -d --wait postgres
+# Complete the linked local bootstrap before the next command.
+docker compose up --build  # Start app with auto-migrations after bootstrap
 docker compose down -v     # Reset database
 ```
 
@@ -651,6 +742,8 @@ JSON examples with `$schema` field are validated against schemas in CI.
 ## Format Conventions
 
 ### Field Naming
+- `platform_id` = An object's ID assigned by the seller's ad platform (creative, catalog, event source, or audience).
+- `seller_id` = The seller's identity (for example, IAB sellers.json or publisher identifiers). The deprecated `seller_id` aliases on `sync_event_sources` and `sync_audiences` results retain their object-platform-ID semantics throughout 3.x; do not repurpose them. When reporting a platform ID in 3.3 and later 3.x responses, emit both names with identical values; buyers prefer `platform_id` and fall back to `seller_id` only when absent.
 - `formats` = Array of full format objects
 - `format_ids` = Array of format ID references
 
@@ -678,7 +771,7 @@ Visual formats use `renders` array with structured dimensions:
 
 ### Useful Commands
 ```bash
-docker compose up --build  # Local dev server (preferred)
+docker compose up --build  # Local dev server, after required database bootstrap
 npm run build              # Build TypeScript
 npm test                   # Run tests
 npm run lint               # Lint
@@ -815,37 +908,42 @@ Apply this pattern when restructuring protocol sections.
 
 ## Local Hooks
 
-`.husky/pre-commit` runs `npm run precommit` (root unit tests, dynamic-import
-and format-identity guards, the staged-file-scoped server unit suite, and
-`typecheck`). It must pass on a clean checkout of `main` in any shell:
+The commit hooks run only fast checks. CI runs every suite and is the gate,
+so a hook never re-runs a whole suite on a shared, loaded machine.
 
+`.husky/pre-commit` runs `scripts/check-image-quality.sh` and
+`npm run precommit`: the dynamic-import, format-identity and callApi
+state-change guards, then `typecheck`. It takes well under a minute.
+
+`.husky/pre-push` checks version sync, the changeset policy, and, when docs
+changed, schema links and Mintlify navigation.
+
+To run tests before pushing, use `npm run verify:local`:
+
+- By default it runs the root and server unit tests affected by your changes
+  since `origin/main` (vitest follows the import graph), then `typecheck`.
+  `--since <ref>` changes the base.
+- `npm run verify:local -- --full` runs the full root and server unit suites.
+  The server suite runs as parallel shards and re-runs any file that failed
+  under load serially, once.
 - `server/tests/setup/revenue-tracking-env.ts` scrubs `DEV_USER_EMAIL`,
   `DEV_USER_ID`, `ALLOW_DEV_MODE_IN_PROD`, `ADMIN_API_KEY`, and `ADMIN_EMAILS`
-  before every server unit file. Conductor's `.env.local` exports these, and the auth middleware reads
-  them at module load, so without the scrub the auth boundary tests pass in
-  CI and fail locally. Tests that exercise those boundaries set the variables
-  explicitly in `vi.hoisted()`.
-- Staging anything under `docs/`, `static/schemas/source/`, `.agents/`, or
-  `server/src/` runs the **full** server unit suite (see
-  `FULL_SERVER_UNIT_PATTERNS` in `scripts/precommit-server-unit.cjs`). The
-  suite is sequential by design (`fileParallelism: false`) and took ~1020s
-  for 612 files on an idle Vercel sandbox, so the `with-timeout` budget in
-  the `precommit` script is 1500s (raised from 600s in #7478, as #6644 raised
-  it from 240s). A `⏰ TIMEOUT` marker means budget, not a failing test.
+  before every server unit file. Conductor's `.env.local` exports these, and
+  the auth middleware reads them at module load, so without the scrub the
+  auth boundary tests pass in CI and fail locally. Tests that exercise those
+  boundaries set the variables explicitly in `vi.hoisted()`.
 - Live-model router scenarios in `server/tests/unit/addie-router.test.ts`
   are opt-in: `ADDIE_ROUTER_LIVE_TESTS=1` plus `ANTHROPIC_API_KEY`. Having the
   key in your shell is not enough on its own; they are an eval, not a gate.
 
-`.husky/pre-push` runs the storyboard matrix
-(`scripts/run-storyboards-matrix.sh`) when training-agent or compliance
-source changed. Treat the local run as **advisory**: the
-`training-agent-storyboards.yml` workflow is the authoritative gate.
+The storyboard matrix (`scripts/run-storyboards-matrix.sh`) is opt-in
+locally. The `training-agent-storyboards.yml` workflow runs it on every PR
+and is the gate. Run it with `ADCP_RUN_STORYBOARD_MATRIX=1 git push`, or run
+the script directly.
 
 - The matrix grades the working tree, not the pushed ref. The hook skips it
   when tracked files have uncommitted changes and says so; commit or stash to
-  run it against HEAD, or run the script directly.
-- `ADCP_SKIP_STORYBOARD_MATRIX=1 git push` skips it explicitly (for example
-  on a loaded sandbox where the ~3 minute run stretches to tens of minutes).
+  run it against HEAD.
 - The matrix snapshots the freshly built `dist/schemas/latest` into a
   temporary directory before running tenants, so a concurrent
   `npm run build:schemas` in the same tree cannot fail the SDK's schema-root
@@ -870,15 +968,23 @@ Before creating or updating a PR, always:
 
 ## Triage Routine — Manual Nudge
 
-The `Claude Issue Triage` routine fires automatically when an issue
+The GitHub triage launchers were manually disabled on 2026-10-09. See
+`.agents/routines/README.md` for the pause scope and re-enable conditions.
+When enabled, the `Claude Issue Triage` routine fires when an issue
 opens or reopens, when a member comments `/triage` (slash-command), or
 when a non-bot, non-self, non-`/triage`, non-PR-conversation comment
-lands on an open issue. To poke the routine yourself:
+lands on an open issue. Triage is routing-only: it classifies, asks
+clarifying questions, detects duplicates and existing owners, flags human
+decisions, and writes implementation briefs. It never creates branches,
+edits implementation code, opens or updates PRs, or pushes commits.
+`/triage execute` is kept for backward compatibility and yields a
+Ready-to-implement brief (or the relevant defer/flag outcome); it does not
+authorize code or PR work. To poke the routine yourself:
 
 | What you want | How |
 |---|---|
 | Re-trigger triage on a missed issue | Comment `/triage` |
-| Authorize first draft PR when safe | Comment `/triage execute` |
+| Get a ready-to-implement brief (compatibility alias; grants no code or PR execution) | Comment `/triage execute` |
 | Force a clarifying-question comment | Comment `/triage clarify` |
 | Force defer | Comment `/triage defer` |
 | Add new info / refine a stuck Clarify | Plain comment with the new info — fires the routine in `comment.created` mode |
@@ -891,9 +997,10 @@ lands on an open issue. To poke the routine yourself:
   the routine via the `issue_comment.created` path, but only if the
   comment is substantive (the routine itself filters "+1", emoji,
   "thanks!", and bare pings as non-substantive).
-- Comments on **PR conversations** (review threads or general PR
-  comments) — those route to the **auto-fix** feature, not triage.
-  PR feedback handling is a different role.
+- Fix pushes on **PR conversations**. PR comments may reach the routine in
+  read/respond `MODE: PR-feedback`, where it answers questions or links a
+  scoped handoff brief to the existing PR; it never pushes commits to it.
+  Fixes are made by the PR author or another accountable implementer.
 - Comments by bots, the routine itself (anything containing the
   `Triaged by Claude Code` footer), or anyone with `[bot]` suffix —
   filtered at the workflow level to prevent loops.
@@ -901,9 +1008,10 @@ lands on an open issue. To poke the routine yourself:
 **How to know if triage is on it:**
 
 - Label `claude-triaging` on the issue → routine is actively working
-  on it right now (1–3 minutes typical). Do not start a parallel PR.
+  on it right now (1–3 minutes typical). It is routing the issue, not
+  implementing it.
 - Label `claude-triaged` (without `claude-triaging`) → routine has
-  finished. The triage comment, implementation brief, draft PR link,
+  finished. The triage comment, implementation brief, existing-PR link,
   or silent-defer state is the outcome.
 - Neither label, no `## Triage` comment, **and** the issue is more
   than a few minutes old → triage didn't fire. Webhook miss is the

@@ -8,6 +8,9 @@ const fs = require('fs');
 const path = require('path');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
+const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+
+ensureBuiltSchemas();
 
 const SCHEMA_BASE_DIR = path.join(__dirname, '../static/schemas/source');
 
@@ -35,8 +38,9 @@ async function loadExternalSchema(uri) {
   if (uri.startsWith('/schemas/')) {
     const schemaPath = path.join(SCHEMA_BASE_DIR, uri.replace('/schemas/', '').split('#', 1)[0]);
     try {
-      const content = fs.readFileSync(schemaPath, 'utf8');
-      return JSON.parse(content);
+      // Validation runs against the published schemas (dist/schemas/latest),
+      // the one tree every response validator reads.
+      return readBuiltSchema(schemaPath);
     } catch (error) {
       throw new Error(`Failed to load referenced schema ${uri}: ${error.message}`);
     }
@@ -99,6 +103,44 @@ function findDuplicateAgentUrls(manifest) {
   }
 
   return [...duplicates];
+}
+
+const SUBSCHEMA_MAPS = ['properties', 'patternProperties', 'definitions', '$defs', 'dependencies'];
+const SUBSCHEMA_SINGLES = ['additionalProperties', 'additionalItems', 'items', 'contains', 'propertyNames', 'not', 'if', 'then', 'else'];
+const SUBSCHEMA_LISTS = ['allOf', 'anyOf', 'oneOf', 'items'];
+
+// Every schema position that carries an `examples` array, as a JSON pointer.
+function findExampleSites(node, pointer = '', sites = []) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return sites;
+  if (Array.isArray(node.examples)) sites.push({ pointer, node });
+  const escape = (key) => key.replace(/~/g, '~0').replace(/\//g, '~1');
+  for (const keyword of SUBSCHEMA_MAPS) {
+    if (node[keyword] && typeof node[keyword] === 'object') {
+      for (const [key, child] of Object.entries(node[keyword])) {
+        findExampleSites(child, `${pointer}/${keyword}/${escape(key)}`, sites);
+      }
+    }
+  }
+  for (const keyword of SUBSCHEMA_SINGLES) {
+    if (node[keyword] && typeof node[keyword] === 'object' && !Array.isArray(node[keyword])) {
+      findExampleSites(node[keyword], `${pointer}/${keyword}`, sites);
+    }
+  }
+  for (const keyword of SUBSCHEMA_LISTS) {
+    if (Array.isArray(node[keyword])) {
+      node[keyword].forEach((child, i) => findExampleSites(child, `${pointer}/${keyword}/${i}`, sites));
+    }
+  }
+  return sites;
+}
+
+// A `{description, data}` object in `examples` of a schema that declares
+// neither property is a labelled wrapper, not an instance.
+function isExampleWrapper(example, schema) {
+  if (!example || typeof example !== 'object' || Array.isArray(example)) return false;
+  if (Object.keys(example).sort().join(',') !== 'data,description') return false;
+  const declared = schema.properties || {};
+  return !('data' in declared) && !('description' in declared);
 }
 
 function findAllSchemas(dir) {
@@ -620,6 +662,7 @@ async function runTests() {
     }
 
     const approved = {
+      status: 'completed',
       check_id: 'check_1',
       check_type: 'intent',
       verdict: 'approved',
@@ -628,6 +671,7 @@ async function runTests() {
       governance_context: 'signed.context.token'
     };
     const conditions = {
+      status: 'completed',
       check_id: 'check_2',
       check_type: 'intent',
       verdict: 'conditions',
@@ -639,6 +683,7 @@ async function runTests() {
       return `valid governance response rejected: ${testAjv.errorsText(validateResponse.errors)}`;
     }
     const legacyConditions = {
+      status: 'completed',
       check_id: 'legacy_check',
       plan_id: 'legacy_plan',
       verdict: 'conditions',
@@ -656,13 +701,14 @@ async function runTests() {
     if (validateResponse({ ...conditions, check_type: 'execution' })) {
       return 'execution checks must not return conditions';
     }
-    if (validateResponse({ check_id: 'check_3', check_type: 'intent', verdict: 'approved', explanation: 'Allowed' })) {
+    if (validateResponse({ status: 'completed', check_id: 'check_3', check_type: 'intent', verdict: 'approved', explanation: 'Allowed' })) {
       return 'approved must carry expires_at and governance_context';
     }
     if (validateResponse({ ...approved, conditions: [{ field: 'payload.total_budget', reason: 'Adjust' }] })) {
       return 'approved must not carry unresolved conditions';
     }
     const denied = {
+      status: 'completed',
       check_id: 'check_4',
       check_type: 'execution',
       verdict: 'denied',
@@ -715,6 +761,7 @@ async function runTests() {
       return 'governance period closure must be boolean';
     }
     if (!validateOutcomeResponse({
+      status: 'completed',
       outcome_id: 'outcome_close_1',
       outcome_state: 'findings',
       delivery_reconciliation_status: 'closed_unresolved',
@@ -723,6 +770,7 @@ async function runTests() {
       return `closed unresolved outcome response rejected: ${testAjv.errorsText(validateOutcomeResponse.errors)}`;
     }
     if (!validateOutcomeResponse({
+      status: 'completed',
       outcome_id: 'outcome_variance_1',
       outcome_state: 'findings',
       delivery_reconciliation_status: 'measurement_variance',
@@ -877,6 +925,7 @@ async function runTests() {
     }
 
     const verifiedResponse = {
+      status: 'completed',
       adjustment_id: 'adj_1',
       adjustment_state: 'verified',
       adjustment_type: 'decommitment',
@@ -901,12 +950,20 @@ async function runTests() {
   });
 
   // Test 5: Validate enum schemas
-  await test('All enum schemas have proper enum values', () => {
+  await test('All vocabulary schemas have finite values or constrained parameterized names', () => {
     const enumSchemas = schemas.filter(([path]) => path.includes('/enums/'));
+    const isFiniteEnum = branch => Array.isArray(branch.enum) && branch.enum.length > 0;
+    const isParameterizedName = branch => typeof branch.pattern === 'string' &&
+      branch.pattern.startsWith('^') && branch.pattern.endsWith('$');
 
     for (const [schemaPath, schema] of enumSchemas) {
-      if (!schema.enum || !Array.isArray(schema.enum) || schema.enum.length === 0) {
+      const branches = schema.anyOf || [schema];
+      if (!branches.some(isFiniteEnum)) {
         return `${path.basename(schemaPath)}: Missing or empty enum values`;
+      }
+      if (branches.some(branch => !isFiniteEnum(branch) &&
+        !(schema.type === 'string' && isParameterizedName(branch)))) {
+        return `${path.basename(schemaPath)}: Unconstrained vocabulary branch`;
       }
     }
     return true;
@@ -916,9 +973,9 @@ async function runTests() {
   await test('Core schemas have appropriate required fields', () => {
     const coreSchemas = schemas.filter(([path]) => path.includes('/core/'));
     const requiredFieldChecks = {
-      // product.json: format_ids OR format_options is required (v1 OR v2 path) — checked separately below
       // creative-asset.json: format_id OR format_kind is required (v1 OR v2 path) — checked separately below
-      'product.json': ['product_id', 'name', 'description', 'delivery_type'],
+      // product.json: 4.0 removes format_ids (#7629), so format_options is required outright
+      'product.json': ['product_id', 'name', 'description', 'format_options', 'delivery_type'],
       'media-buy.json': ['media_buy_id', 'status', 'confirmed_at', 'revision', 'total_budget', 'packages'],
       'package.json': ['package_id'],
       'creative-asset.json': ['creative_id', 'name', 'assets'],
@@ -939,23 +996,17 @@ async function runTests() {
       }
     }
 
-    // product.json: assert v1 (format_ids) OR v2 (format_options) is required via anyOf — at-least-one,
-    // BOTH allowed during the migration window (per RFC #3305 amendment #3765). The previous oneOf-with-not
-    // shape required exactly one and forbade dual emission, which broke the seller migration story.
+    // product.json: 4.0 removes format_ids and the named-format anyOf branch (#7629). A leftover
+    // anyOf that still offers a format_ids branch would let a product skip format_options again.
     const productEntry = coreSchemas.find(([p]) => path.basename(p) === 'product.json');
     if (productEntry) {
       const [, productSchema] = productEntry;
-      const anyOf = productSchema.anyOf || [];
-      const hasNamedFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_ids'));
-      const hasCanonicalFormatBranch = anyOf.some((branch) => (branch.required || []).includes('format_options'));
-      if (!hasNamedFormatBranch || !hasCanonicalFormatBranch) {
-        return `product.json: must have an anyOf with a named-format branch (required: ["format_ids"]) and canonical-format branch (required: ["format_options"]); found named-format=${hasNamedFormatBranch}, canonical-format=${hasCanonicalFormatBranch}`;
+      if (productSchema.properties?.format_ids) {
+        return 'product.json: format_ids is removed in 4.0 (#7629)';
       }
-      // No-not invariant: branches MUST NOT carry `not` clauses excluding the other branch — that would
-      // be the old oneOf behavior. anyOf with no negative constraints lets dual-emission products validate.
-      const hasForbiddenNotClause = anyOf.some((branch) => branch.not && branch.not.required);
-      if (hasForbiddenNotClause) {
-        return `product.json: anyOf branches must not carry 'not: required' clauses — dual emission of format_ids + format_options is legal during migration. See #3765.`;
+      const namedFormatBranch = (productSchema.anyOf || []).some((branch) => (branch.required || []).includes('format_ids'));
+      if (namedFormatBranch) {
+        return 'product.json: the named-format anyOf branch (required: ["format_ids"]) is removed in 4.0 (#7629)';
       }
     }
 
@@ -994,8 +1045,8 @@ async function runTests() {
           creative_id: 'creative_1',
           name: 'Canonical image',
           status: 'approved',
-          created_date: '2026-07-27T00:00:00Z',
-          updated_date: '2026-07-27T00:00:00Z'
+          created_at: '2026-07-27T00:00:00Z',
+          updated_at: '2026-07-27T00:00:00Z'
         }
       ]
     };
@@ -1457,7 +1508,7 @@ async function runTests() {
     const customScenarioCapabilities = {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: {
           supported: false
         }
@@ -1497,7 +1548,7 @@ async function runTests() {
     const validateCapabilities = await testAjv.compileAsync(capabilitiesSchema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy', 'signals']
     };
 
@@ -1608,6 +1659,24 @@ async function runTests() {
     );
     if (result !== true) return result;
 
+    for (const [system, value] of [['pc4', '1012'], ['full', '1012 AB'], ['postal_code', '1012 AB']]) {
+      result = assertValid(
+        validateTargeting,
+        { geo_postal_areas: [{ country: 'NL', system, values: [value] }] },
+        `targeting overlay with NL ${system}`
+      );
+      if (result !== true) return result;
+    }
+
+    for (const [country, system] of [['NL', 'zip'], ['BE', 'pc4']]) {
+      result = assertInvalid(
+        validateTargeting,
+        { geo_postal_areas: [{ country, system, values: ['1012'] }] },
+        `targeting overlay with ${country} ${system}`
+      );
+      if (result !== true) return result;
+    }
+
     result = assertInvalid(
       validateTargeting,
       {
@@ -1680,7 +1749,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1705,7 +1774,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1726,7 +1795,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1747,7 +1816,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1768,7 +1837,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1880,7 +1949,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1901,7 +1970,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -1922,7 +1991,7 @@ async function runTests() {
       {
         status: 'completed',
         adcp: {
-          major_versions: [3],
+          supported_versions: ['4.0'],
           idempotency: { supported: false }
         },
         supported_protocols: ['media_buy'],
@@ -2023,7 +2092,7 @@ async function runTests() {
 
     const capabilityBase = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['media_buy'],
       media_buy: { execution: { targeting: {} } }
     };
@@ -2110,7 +2179,29 @@ async function runTests() {
       return 'semantic value_labels validation must reject labels for absent values';
     }
 
+    const metroSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/geo-metro.json'));
+    const metroLabelRule = metroSchema['x-adcp-validation']?.map_keys_subset_of_array;
+    if (metroLabelRule?.map_field !== 'value_labels' || metroLabelRule?.array_field !== 'values') {
+      return 'geo-metro must declare value_labels key membership validation';
+    }
+
     const targetingSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json'));
+    const excludeMetroLabelRule = targetingSchema.properties.geo_metros_exclude.items['x-adcp-validation']?.map_keys_subset_of_array;
+    if (excludeMetroLabelRule?.map_field !== 'value_labels' || excludeMetroLabelRule?.array_field !== 'values') {
+      return 'geo_metros_exclude entries must declare value_labels key membership validation';
+    }
+    const isoLabelRule = targetingSchema.properties.geo_value_labels?.['x-adcp-validation']?.map_keys_subset_of_arrays;
+    if (JSON.stringify(isoLabelRule?.array_fields) !== JSON.stringify(['geo_countries', 'geo_countries_exclude', 'geo_regions', 'geo_regions_exclude'])) {
+      return 'geo_value_labels must declare key membership across the ISO country and region arrays';
+    }
+    const isoLabelsAreSubset = (overlay) => Object.keys(overlay.geo_value_labels || {}).every(code =>
+      isoLabelRule.array_fields.some(field => (overlay[field] || []).includes(code)));
+    if (!isoLabelsAreSubset({ geo_countries: ['DE'], geo_regions_exclude: ['US-CA'], geo_value_labels: { DE: 'Germany', 'US-CA': 'California' } })) {
+      return 'semantic geo_value_labels validation must accept labels for codes in any labelled array';
+    }
+    if (isoLabelsAreSubset({ geo_countries: ['DE'], geo_value_labels: { FR: 'France' } })) {
+      return 'semantic geo_value_labels validation must reject labels for absent codes';
+    }
     const disjointRule = targetingSchema['x-adcp-validation']?.disjoint_place_fields;
     if (disjointRule?.include !== 'geo_places' || disjointRule?.exclude !== 'geo_places_exclude') {
       return 'targeting schema must declare geo place include/exclude disjointness validation';
@@ -2250,9 +2341,9 @@ async function runTests() {
   // Test 12: Validate ForecastPoint dimension and viewability compatibility gates
   await test('ForecastPoint dimension and viewability compatibility gates behave as intended', async () => {
     const dimensionsSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/forecast-point-dimensions.json'));
-    const uniqueProps = dimensionsSchema['x-adcp-validation']?.unique_item_properties || [];
-    if (!uniqueProps.includes('kind')) {
-      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_item_properties: ["kind"]';
+    const uniqueRules = dimensionsSchema['x-adcp-validation']?.unique_items || [];
+    if (!uniqueRules.some((rule) => !rule.arrays && rule.key.length === 1 && rule.key[0] === 'kind')) {
+      return 'forecast-point-dimensions.json must declare x-adcp-validation.unique_items: [{ "key": ["kind"] }]';
     }
 
     const testAjv = new Ajv({
@@ -2639,17 +2730,44 @@ async function runTests() {
     return true;
   });
 
-  // Test 12B: VAST/DAAST tag URLs accept unsubstituted ad-server macros
-  await test('VAST and DAAST tag URLs accept [MACRO] and ${MACRO} placeholders', async () => {
-    // Real-world IAS-wrapped CTV tag: [OMIDPARTNER]-style VAST macros and
-    // ${GDPR_CONSENT}-style privacy macros are illegal in strict RFC 3986 URIs
-    // but valid RFC 6570 templates. format: "uri" rejected these; the tag
-    // asset URLs must use format: "uri-template" (same convention as url-asset).
-    const macroUrl = 'https://unified.adsafeprotected.com/v2/2816045/94180721?mon=94180722&omidPartner=[OMIDPARTNER]&apiframeworks=[APIFRAMEWORKS]&bundleId=[BUNDLEID]&blockedAdTracking=${DC_BLOCKED_AD}&ias_dts=atw&ias_xappb=[ctv_appid]&originalVast=https://vast.extremereach.io/v/16115077?us_privacy=${US_PRIVACY}&gdpr=${GDPR}&gdpr_consent=${GDPR_CONSENT_1002}&gpp=${GPP_STRING_1002}&gpp_sid=${GPP_SID}&er_did=[INSERT_DEVICE_ID_HERE]&ba_cb=[INSERT_CACHEBREAKER_HERE]';
-
+  // Test 12B: Preserve ad-server macro bytes with real AJV format validation.
+  await test('Creative and tracker URLs accept ad-server macros and preserve URI-template compatibility', async () => {
+    const validUrls = [
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%%',
+      'https://ads.acme.example/vast?u=%%PATTERN:url%%',
+      'https://ads.acme.example/vast?click=%%CLICK_URL_UNESC%%',
+      'https://ads.acme.example/vast?omid=[OMIDPARTNER]&gdpr=${GDPR}&cb=%%CACHEBUSTER%%',
+      'https://ads.acme.example/vast?omid=[OMIDPARTNER]&gdpr=${GDPR}',
+      'https://ads.acme.example/vast?cb={CACHEBUSTER}',
+      'https://ads.acme.example/vast?url=https%3A%2F%2Fexample.test&cb=%%CACHEBUSTER%%',
+      'http://ads.acme.example:8080/vast?cb=%%CACHEBUSTER%%#tracking',
+      'https://[::1]:8080/vast?cb=%%CACHEBUSTER%%',
+      "https://ads.acme.example/o'clock",
+      'myapp://creative/launch',
+      '//cdn.acme.example/creative.js',
+      'https://{PUB}.ads.acme.example/vast',
+      'https://ads.acme.example/vast'
+    ];
+    const invalidUrls = [
+      'not a valid uri template',
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%%&bad=%zz',
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%%&bad=%2',
+      'https://ads.acme.example/vast?cb=%%CACHE BUSTER%%',
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%',
+      'https://ads.acme.example/vast?cb=%%%%',
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%%\n',
+      'https://ads.acme.example/vast?cb=%%CACHEBUSTER%%&bad=\\path',
+      'https:///vast?cb=%%CACHEBUSTER%%',
+      'https://?cb=%%CACHEBUSTER%%',
+      'ftp://ads.acme.example/vast?cb=%%CACHEBUSTER%%'
+    ];
     const cases = [
-      ['core/assets/vast-asset.json', { asset_type: 'vast', delivery_type: 'url', url: macroUrl }],
-      ['core/assets/daast-asset.json', { asset_type: 'daast', delivery_type: 'url', url: macroUrl }]
+      ['core/assets/vast-asset.json', { asset_type: 'vast', delivery_type: 'url' }],
+      ['core/assets/daast-asset.json', { asset_type: 'daast', delivery_type: 'url' }],
+      ['core/assets/url-asset.json', { asset_type: 'url', url_type: 'clickthrough' }],
+      ['core/assets/vast-tracker-asset.json', { asset_type: 'vast_tracker', vast_event: 'start' }],
+      ['core/assets/daast-tracker-asset.json', { asset_type: 'daast_tracker', daast_event: 'start' }],
+      ['core/assets/pixel-tracker-asset.json', { asset_type: 'pixel_tracker', event: 'impression' }]
     ];
 
     for (const [schemaFile, asset] of cases) {
@@ -2664,14 +2782,53 @@ async function runTests() {
       addFormats(testAjv);
 
       const validate = await testAjv.compileAsync(assetSchema);
-      if (!validate(asset)) {
-        const errors = validate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ');
-        return `${schemaFile}: macro-laden tag URL must validate: ${errors}`;
+      for (const url of validUrls) {
+        const candidate = { ...asset, url };
+        if (!validate(candidate)) {
+          return `${schemaFile}: URL ${url} must validate: ${testAjv.errorsText(validate.errors)}`;
+        }
+        if (candidate.url !== url) return `${schemaFile}: validation must preserve macro bytes`;
       }
+      for (const url of invalidUrls) {
+        if (validate({ ...asset, url })) return `${schemaFile}: malformed URL ${JSON.stringify(url)} must be rejected`;
+      }
+    }
+    return true;
+  });
 
-      const malformed = { ...asset, url: 'not a valid uri template' };
-      if (validate(malformed)) {
-        return `${schemaFile}: url with raw spaces must still be rejected`;
+  await test('sync_creatives and create_media_buy accept inline VAST/DAAST percent macros', async () => {
+    const testAjv = new Ajv({ allErrors: true, strict: false, discriminator: true, loadSchema: loadExternalSchema });
+    addFormats(testAjv);
+    const validateSync = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'creative/sync-creatives-request.json')));
+    const validateBuy = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json')));
+    for (const [assetType, formatKind] of [['vast', 'video_vast'], ['daast', 'audio_daast']]) {
+      for (const url of [
+        'https://ads.acme.example/tag?cb=%%CACHEBUSTER%%',
+        'https://ads.acme.example/tag?u=%%PATTERN:url%%&click=%%CLICK_URL_UNESC%%'
+      ]) {
+        const creative = {
+          creative_id: 'creative_macro_test',
+          name: 'Acme macro tag',
+          format_kind: formatKind,
+          assets: { tag: { asset_type: assetType, delivery_type: 'url', url } }
+        };
+        const common = { idempotency_key: 'macro-backport-test-7993', account: { account_id: 'account_acme' } };
+        const requests = [
+          [validateSync, { ...common, creatives: [creative] }],
+          [validateBuy, {
+            ...common,
+            brand: { domain: 'acme.example' },
+            start_time: '2026-10-10T00:00:00Z',
+            end_time: '2026-10-11T00:00:00Z',
+            packages: [{ product_id: 'product_acme', pricing_option_id: 'cpm_acme', budget: 100, creatives: [creative] }]
+          }]
+        ];
+        for (const [validate, request] of requests) {
+          if (!validate(request)) return `${assetType}: ${testAjv.errorsText(validate.errors)}`;
+          creative.assets.tag.url = 'https://ads.acme.example/tag?cb=%%CACHE BUSTER%%';
+          if (validate(request)) return `${assetType}: malformed inline macro must fail request validation`;
+          creative.assets.tag.url = url;
+        }
       }
     }
     return true;
@@ -2832,7 +2989,7 @@ async function runTests() {
     const manifest = {
       format_kind: 'image',
       assets: {
-        image_main: { asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }
+        image_main: [{ asset_type: 'image', url: 'https://cdn.acme.example/banner.png', width: 300, height: 250 }]
       }
     };
 
@@ -2931,7 +3088,7 @@ async function runTests() {
     const validate = await testAjv.compileAsync(schema);
     const base = {
       status: 'completed',
-      adcp: { major_versions: [3], idempotency: { supported: false } },
+      adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
       supported_protocols: ['creative']
     };
 
@@ -3035,52 +3192,51 @@ async function runTests() {
     return true;
   });
 
-  // Test 13: Validate schema examples against their schemas
+  // Test 13: Every `examples` value is an instance of the schema that declares it.
+  // Draft-07 `examples` holds instances, so each one is validated as written,
+  // at the root and at every nested schema position, against the published
+  // composition. A `{description, data}` wrapper is not an instance.
   await test('Schema examples validate against their own schemas', async () => {
-    // Skip schemas that require format-aware validation (creative manifests need format context)
-    const FORMAT_AWARE_SCHEMAS = ['sync-creatives-request.json', 'list-creatives-response.json'];
-
-    const schemasWithExamples = schemas.filter(([schemaPath, schema]) => {
-      if (!schema.examples || schema.examples.length === 0) return false;
-      const filename = path.basename(schemaPath);
-      return !FORMAT_AWARE_SCHEMAS.includes(filename);
+    const exampleAjv = new Ajv({
+      allErrors: true,
+      strict: false,
+      discriminator: true,
+      loadSchema: loadExternalSchema
     });
+    addFormats(exampleAjv);
 
-    for (const [schemaPath, schema] of schemasWithExamples) {
-      const filename = path.basename(schemaPath);
+    const failures = [];
+    let checked = 0;
+    for (const [schemaPath] of schemas) {
+      const built = readBuiltSchema(schemaPath);
+      const sites = findExampleSites(built);
+      if (sites.length === 0) continue;
+      const relative = path.relative(SCHEMA_BASE_DIR, schemaPath);
 
-      // Compile the schema
-      const testAjv = new Ajv({
-        allErrors: true,
-        verbose: true,
-        strict: false,
-        discriminator: true,
-        loadSchema: loadExternalSchema
-      });
-      addFormats(testAjv);
-
-      let validate;
+      let root;
       try {
-        validate = await testAjv.compileAsync(schema);
+        root = exampleAjv.getSchema(built.$id) || await exampleAjv.compileAsync(built);
       } catch (error) {
-        return `${filename}: Failed to compile schema for example validation: ${error.message}`;
+        failures.push(`${relative}: failed to compile for example validation: ${error.message}`);
+        continue;
       }
 
-      // Validate each example
-      for (let i = 0; i < schema.examples.length; i++) {
-        const example = schema.examples[i];
-        const exampleData = example.data || example;
-
-        const valid = validate(exampleData);
-        if (!valid) {
-          const errors = validate.errors.map(err =>
-            `${err.instancePath} ${err.message}`
-          ).join('; ');
-          return `${filename}: Example ${i + 1} ${example.description ? `"${example.description}" ` : ''}failed validation: ${errors}`;
-        }
+      for (const { pointer, node } of sites) {
+        const validate = pointer === '' ? root : exampleAjv.getSchema(`${built.$id}#${pointer}`);
+        node.examples.forEach((example, i) => {
+          checked++;
+          const location = `${relative}#${pointer}/examples/${i}`;
+          if (isExampleWrapper(example, node)) {
+            failures.push(`${location}: is a {description, data} wrapper; write the instance itself`);
+          } else if (!validate(example)) {
+            const errors = validate.errors.map(err => `${err.instancePath || '/'} ${err.message}`).join('; ');
+            failures.push(`${location}: ${errors}`);
+          }
+        });
       }
     }
-    return true;
+    if (checked === 0) return 'no schema examples found';
+    return failures.length === 0 || `${failures.length} of ${checked} examples fail:\n  ${failures.join('\n  ')}`;
   });
 
   // Print results

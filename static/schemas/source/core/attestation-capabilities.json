@@ -13,7 +13,8 @@
         "format": "uri"
       },
       "minItems": 1,
-      "uniqueItems": true
+      "uniqueItems": true,
+      "x-max-items-4.0": 32
     },
     "accepted_proof_formats": {
       "type": "array",
@@ -23,7 +24,8 @@
         "format": "uri"
       },
       "minItems": 1,
-      "uniqueItems": true
+      "uniqueItems": true,
+      "x-max-items-4.0": 32
     },
     "supported_delivery_methods": {
       "type": "array",
@@ -52,7 +54,8 @@
               "format": "uri"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-max-items-4.0": 32
           },
           "proof_formats": {
             "type": "array",
@@ -62,7 +65,8 @@
               "format": "uri"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-max-items-4.0": 32
           },
           "credential_origins": {
             "type": "array",
@@ -73,7 +77,8 @@
               "pattern": "^https://[^/?#@]+$"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-max-items-4.0": 32
           },
           "resolvers": {
             "type": "array",
@@ -90,8 +95,8 @@
                 "url": {
                   "type": "string",
                   "format": "uri",
-                  "pattern": "^https://[^/?#@]+(?:/[^?#]*)?(?:\\?[^#]*)?$",
-                  "description": "Evaluator-configured HTTPS resolver endpoint. Calls use POST with Content-Type application/json and a body containing only credential_id; query-string and path interpolation are forbidden. The evaluator still applies the attestation fetch contract before every call."
+                  "pattern": "^https://",
+                  "description": "Evaluator-configured HTTPS resolver endpoint. Calls use POST with Content-Type application/json and a body containing only credential_id; query-string and path interpolation are forbidden. It never carries userinfo; resolver credentials stay in the evaluator's own secret store. The evaluator still applies the attestation fetch contract before every call."
                 },
                 "authentication": {
                   "type": "string",
@@ -100,18 +105,20 @@
                 }
               },
               "required": ["resolver_id", "url", "authentication"],
-              "additionalProperties": false
+              "additionalProperties": true
             },
-            "minItems": 1
+            "minItems": 1,
+            "x-max-items-4.0": 8
           },
           "ext": {
             "$ref": "/schemas/core/ext.json"
           }
         },
         "required": ["issuer"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-max-items-4.0": 32
     },
     "accepted_verifiers": {
       "type": "array",
@@ -122,7 +129,7 @@
           "agent_url": {
             "type": "string",
             "format": "uri",
-            "pattern": "^https://[^/?#@]+(?:/[^?#]*)?(?:\\?[^#]*)?$"
+            "pattern": "^https://"
           },
           "claim_types": {
             "type": "array",
@@ -131,7 +138,8 @@
               "format": "uri"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-max-items-4.0": 32
           },
           "proof_formats": {
             "type": "array",
@@ -140,16 +148,18 @@
               "format": "uri"
             },
             "minItems": 1,
-            "uniqueItems": true
+            "uniqueItems": true,
+            "x-max-items-4.0": 32
           },
           "ext": {
             "$ref": "/schemas/core/ext.json"
           }
         },
         "required": ["agent_url"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
-      "minItems": 1
+      "minItems": 1,
+      "x-max-items-4.0": 16
     },
     "max_embedded_credential_bytes": {
       "type": "integer",
@@ -184,7 +194,7 @@
       }
     }
   ],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "examples": [
     {
       "accepted_claim_types": [

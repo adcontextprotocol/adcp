@@ -4,6 +4,9 @@ title: "Seller rejects illegal state transitions and unknown references"
 category: media_buy_seller
 summary: "Validates that the seller returns structured AdCP errors (MEDIA_BUY_NOT_FOUND, PACKAGE_NOT_FOUND, NOT_CANCELLABLE) rather than 500s or undefined behavior when the buyer references missing entities or attempts forbidden state transitions."
 track: media_buy
+requires:
+  - controller
+
 required_tools:
   - get_products
   - create_media_buy
@@ -97,6 +100,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
           media_buy_id: "does-not-exist-invalid-transitions-v1"
           paused: true
           idempotency_key: "$generate:uuid_v4#update_unknown_media_buy"
@@ -136,14 +140,13 @@ phases:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_invalid_transitions_setup_get_products_brief"
           buying_mode: "brief"
           brief: "Display inventory on outdoor lifestyle content. Q3 flight."
-          filters:
-            is_fixed_price: true
           account:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
         context_outputs:
           - path: "products[0].product_id"
             key: "product_id"
@@ -153,8 +156,8 @@ phases:
           - check: response_schema
             description: "Response matches get-products-response.json schema"
           - check: field_present
-            path: "products[0].pricing_options[0].fixed_price"
-            description: "The captured pricing option is fixed-price; fixed-price storyboards do not send bid_price"
+            path: "products[0].pricing_options[0].pricing_option_id"
+            description: "Product exposes a selectable pricing option; auction and fixed pricing are both valid"
 
       - id: create_buy
         title: "Create a buy for the error probes"
@@ -176,6 +179,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#invalid_transitions_create_buy"
           start_time: "asap"
           end_time: "2099-08-31T23:59:59Z"
@@ -228,6 +232,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           idempotency_key: "$generate:uuid_v4#update_unknown_package"
           packages:
@@ -274,6 +279,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           canceled: true
           cancellation_reason: "Testing NOT_CANCELLABLE on re-cancel"
@@ -307,6 +313,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_invalid_transitions-adb17ad2"
+            sandbox: true
           media_buy_id: "$context.media_buy_id"
           canceled: true
           cancellation_reason: "Deliberate re-cancel to force NOT_CANCELLABLE"

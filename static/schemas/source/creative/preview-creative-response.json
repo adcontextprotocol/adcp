@@ -5,9 +5,6 @@
   "description": "Response containing preview links for one or more creatives. Format matches the request: single preview response for single requests, batch results for batch requests, or an async submitted envelope only when the request explicitly set allow_async to true.",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -86,8 +83,7 @@
           "description": "Optional URL to an interactive testing page that shows all preview variants with controls to switch between them, modify macro values, and test different scenarios."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when preview links expire. **Optional.** Omit when preview URLs do not expire (some creative agents serve perpetually-valid preview URLs — e.g., signed asset URLs with no TTL, or session-scoped previews that the agent retires explicitly via revocation). When present, consumers MUST treat the URLs as invalid after this timestamp; when omitted, consumers MAY assume the preview URLs are valid until the creative agent revokes them out-of-band (no protocol-level revocation signal exists in 3.x — buyers requiring expiry guarantees SHOULD require sellers that publish `expires_at`)."
         },
         "context": {
@@ -196,8 +192,7 @@
                     "format": "uri"
                   },
                   "expires_at": {
-                    "type": "string",
-                    "format": "date-time",
+                    "$ref": "/schemas/core/timestamp.json",
                     "description": "When the preview URLs expire. **Optional** — omit for non-expiring preview URLs. See the single-preview branch's `expires_at` description for the full convention."
                   }
                 },
@@ -323,8 +318,7 @@
           "description": "The rendered creative manifest for this variant — the actual output that was served, not the input assets"
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when preview links expire. **Optional** — omit for non-expiring preview URLs. See the top-level `PreviewCreativeResponse` branch for the full convention."
         },
         "context": {
@@ -352,6 +346,7 @@
       }
     },
     {
+      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
       "title": "PreviewCreativeSubmitted",
       "type": "object",
       "description": "Async task envelope returned only when the preview_creative request set allow_async to true and rendering cannot complete inline. The buyer polls get_task_status with task_id; the completed preview response is the task result.",
@@ -361,21 +356,6 @@
           "const": "submitted",
           "description": "Preview-response discriminator for the asynchronous arm."
         },
-        "status": {
-          "type": "string",
-          "const": "submitted",
-          "description": "Discriminates this opt-in async envelope from synchronous preview responses."
-        },
-        "task_id": {
-          "type": "string",
-          "description": "Task handle used to poll get_task_status for the completed preview response.",
-          "x-entity": "task"
-        },
-        "message": {
-          "type": "string",
-          "maxLength": 2000,
-          "description": "Optional human-readable explanation of why preview rendering was queued. Plain text only; buyers MUST treat this as untrusted agent input."
-        },
         "context": {
           "$ref": "/schemas/core/context.json"
         },
@@ -383,11 +363,7 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": [
-        "response_type",
-        "status",
-        "task_id"
-      ],
+      "required": ["response_type"],
       "additionalProperties": true
     }
   ],

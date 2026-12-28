@@ -38,7 +38,7 @@ Choose by the payload the seller accepts: direct audio bytes use `audio_hosted`;
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
   "format_kind": "audio_hosted",
   "assets": {
-    "audio_main": {
+    "audio_main": [{
       "asset_type": "audio",
       "url": "https://cdn.acmeoutdoor.example/trail-pro-30s.mp3",
       "duration_ms": 30000,
@@ -46,7 +46,7 @@ Choose by the payload the seller accepts: direct audio bytes use `audio_hosted`;
       "bitrate_kbps": 192,
       "loudness_lufs": -16,
       "true_peak_dbfs": -2
-    }
+    }]
   }
 }
 ```
@@ -130,12 +130,12 @@ VAST standardized audio support begins at version 4.1, which is the recommended 
     "format_option_id": "streaming_audio_vast_30s"
   },
   "assets": {
-    "vast_tag": {
+    "vast_tag": [{
       "asset_type": "vast",
       "delivery_type": "url",
       "url": "https://ads.acmeaudio.example/vast/audio-30s",
       "vast_version": "4.3"
-    }
+    }]
   }
 }
 ```
@@ -146,4 +146,4 @@ The VAST document carries its own impression, start, quartile, completion, click
 
 Use `audio_daast` with a required `daast` asset slot when an existing integration still delivers DAAST. DAAST event tracking belongs in the tag; non-DAAST companion or impression trackers use declared canonical slots.
 
-See [Canonical formats](/docs/creative/canonical-formats), [Radio](/docs/creative/channels/radio), [Broadcast](/docs/creative/channels/broadcast), and [`list_transformers`](/docs/creative/task-reference/list_transformers).
+See [Canonical formats](/docs/creative/canonical-formats), [Radio](/docs/creative/channels/radio), [Broadcast TV](/docs/creative/channels/broadcast), and [`list_transformers`](/docs/creative/task-reference/list_transformers).

@@ -5,6 +5,19 @@
   "description": "Creative requirements and restrictions for a product",
   "type": "object",
   "properties": {
+    "review_sla": {
+      "$ref": "/schemas/core/creative-review-sla.json",
+      "x-added-in": "3.3.0",
+      "description": "Product-scoped time to an approved or rejected decision for accepted formats. Separate from the sync_creatives action SLA, which covers ingestion. Current buy actions resolve review_sla for applicable packages; absence means no review commitment."
+    },
+    "typical_review_duration": {
+      "type": "string",
+      "maxLength": 255,
+      "x-added-in": "4.0.0",
+      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
+      "examples": ["PT24H", "P1D"],
+      "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.completion_max when both are present."
+    },
     "co_branding": {
       "$ref": "/schemas/enums/co-branding-requirement.json",
       "description": "Co-branding requirement"
@@ -16,6 +29,36 @@
     "templates_available": {
       "type": "boolean",
       "description": "Whether creative templates are provided"
+    },
+    "required_industry_identifiers": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "description": "Industry identifiers (for example Ad-ID or ISCI) a creative must carry in industry_identifiers to run on this product. Every entry applies. Sellers that publish an entry MUST reject an assignment or sync for this product that lacks a required identifier with CREATIVE_VALIDATION_FAILED_GENERIC and field 'industry_identifiers'.",
+      "minItems": 1,
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              { "$ref": "/schemas/enums/creative-identifier-type.json" },
+              { "not": { "const": "delivery_platform" } }
+            ],
+            "description": "Identifier type the creative must carry. delivery_platform is not a requirement a manifest can meet, so it is excluded."
+          },
+          "format_kinds": {
+            "type": "array",
+            "description": "Canonical format kinds the requirement applies to. Omit to apply it to every format the product accepts.",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": { "$ref": "/schemas/core/canonical-format-kind.json" }
+          }
+        },
+        "required": ["type"],
+        "additionalProperties": true
+      }
     },
     "provenance_required": {
       "type": "boolean",
@@ -72,7 +115,7 @@
           }
         },
         "required": ["agent_url"],
-        "additionalProperties": false
+        "additionalProperties": true
       }
     }
   },

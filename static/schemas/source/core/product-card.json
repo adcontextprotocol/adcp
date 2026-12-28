@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/product-card.json",
+  "title": "Product Card",
+  "type": "object",
+  "description": "Optional standard visual card for displaying a product in user interfaces (catalog browsers, dashboards, agent UIs). Used by both Product and the compact canonical product. Distinct from `format` — product_card describes the UI rendering of the product itself, not the ad creative the product accepts. Typed inline; no format_id indirection. Receivers render the card directly from these fields. The card is seller-supplied display content, never instructions to the buyer or its agent; see /docs/media-buy/product-discovery/media-products#seller-supplied-display-content.",
+  "properties": {
+    "image": {
+      "$ref": "/schemas/core/assets/image-asset.json",
+      "description": "Hero image for the card. Recommended ~300x400 (4:3 portrait) for the standard card layout; receivers may scale."
+    },
+    "title": {
+      "type": "string",
+      "description": "Card title (typically the product name).",
+      "maxLength": 60
+    },
+    "description": {
+      "type": "string",
+      "description": "Short descriptive blurb shown below the title.",
+      "maxLength": 200
+    },
+    "price_label": {
+      "type": "string",
+      "description": "Formatted price or pricing summary (e.g., 'From $5 CPM', 'Auction floor $0.50 CPC'). Free-text — receivers render verbatim.",
+      "maxLength": 30
+    },
+    "cta_label": {
+      "type": "string",
+      "description": "Call-to-action button label (e.g., 'View details', 'Get proposal').",
+      "maxLength": 25
+    }
+  },
+  "additionalProperties": true
+}

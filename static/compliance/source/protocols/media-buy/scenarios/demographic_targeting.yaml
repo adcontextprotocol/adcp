@@ -4,6 +4,8 @@ title: "Seller compiles portable age intent exactly and exposes lossless readbac
 category: media_buy_seller
 summary: "Verifies product-scoped continuous, interval, and signal-backed demographic execution; explicit open-bound and unknown-age handling; exact bucket unions; direct-create rejection of inexact predicates; and exact package readback."
 track: media_buy
+requires:
+  - controller
 
 requires_capability:
   path: media_buy.execution.targeting.demographics.supported
@@ -71,8 +73,9 @@ fixtures:
     - product_id: "demographic_continuous_display"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       demographic_targeting:
         age:
           execution_modes: ["continuous_bounds"]
@@ -84,8 +87,9 @@ fixtures:
     - product_id: "demographic_bucket_video"
       delivery_type: "non_guaranteed"
       channels: ["olv"]
-      format_ids:
-        - id: "video_30s"
+      format_options:
+        - format_kind: video_hosted
+          params: {duration_ms_exact: 30000}
       demographic_targeting:
         age:
           execution_modes: ["enumerated_intervals"]
@@ -99,9 +103,10 @@ fixtures:
               age: { min: 35, max: 44, include_unknown: false }
     - product_id: "demographic_signal_audio"
       delivery_type: "non_guaranteed"
-      channels: ["audio"]
-      format_ids:
-        - id: "audio_30s"
+      channels: ["streaming_audio"]
+      format_options:
+        - format_kind: audio_hosted
+          params: {duration_ms_exact: 30000}
       demographic_targeting:
         age:
           execution_modes: ["signals"]

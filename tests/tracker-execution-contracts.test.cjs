@@ -233,6 +233,65 @@ test('pixel selector rejects invalid method, custom shape, actor, and path', () 
   assert.doesNotMatch(eventSemantics, /audible_video_complete` \(IAB type 500\)/);
 });
 
+test('pixel tracking event enum carries the 3.3 playback events after audible_video_complete', () => {
+  const eventEnum = JSON.parse(fs.readFileSync(
+    path.join(SCHEMAS, 'enums/pixel-tracking-event.json'),
+    'utf8'
+  ));
+  const playback = ['start', 'first_quartile', 'midpoint', 'third_quartile', 'complete'];
+  assert.deepEqual(eventEnum.enum, [
+    'impression', 'viewable_mrc_50', 'viewable_mrc_100', 'viewable_video_50',
+    'audible_video_complete', ...playback, 'click', 'custom'
+  ]);
+  for (const value of eventEnum.enum) {
+    assert.ok(eventEnum.enumDescriptions[value], `${value} needs an enumDescriptions entry`);
+  }
+  for (const value of playback) {
+    assert.match(eventEnum.enumDescriptions[value], /Added in 3\.3\.0/, `${value} must note its 3.3.0 addition`);
+  }
+  assert.match(eventEnum.enumDescriptions.complete, /audible_video_complete/);
+
+  const validate = ajv.getSchema('/schemas/core/tracker-execution-selector.json');
+  for (const event of playback) {
+    assert.equal(validate(pixelSelector({ event })), true,
+      `${event} must be a valid pixel selector event: ${JSON.stringify(validate.errors)}`);
+    assert.equal(validate(pixelSelector({ event, custom_event_name: event })), false,
+      `${event} must forbid custom_event_name`);
+  }
+  assert.equal(validate(pixelSelector({ event: 'firstQuartile' })), false,
+    'pixel events are snake_case; VAST camelCase belongs to vast_tracker');
+});
+
+test('v2 to v1 pixel_tracker downgrade drops playback events and never emits them as impression_tracker', () => {
+  const pixelAsset = JSON.parse(fs.readFileSync(
+    path.join(SCHEMAS, 'core/assets/pixel-tracker-asset.json'),
+    'utf8'
+  ));
+  const row = pixelAsset.description.split('\n').find(line => line.includes('{event: start / first_quartile'));
+  assert.ok(row, 'downgrade table must have a playback event row');
+  assert.match(row, /dropped/);
+  assert.match(row, /PIXEL_TRACKER_LOSSY_DOWNGRADE/);
+  assert.doesNotMatch(row, /asset_id: impression_tracker/,
+    'a playback tracker emitted as impression_tracker would fire at impression time');
+  for (const value of ['start', 'first_quartile', 'midpoint', 'third_quartile', 'complete']) {
+    assert.ok(row.includes(value), `${value} missing from the downgrade row`);
+  }
+
+  const errorCodes = JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'enums/error-code.json'), 'utf8'));
+  const rules = errorCodes.enumDescriptions.PIXEL_TRACKER_LOSSY_DOWNGRADE;
+  assert.match(rules, /`event: start` \/ `first_quartile`[^\n]*\*\*drop\*\*/,
+    'error-code downgrade rules must drop playback events');
+  const customRow = pixelAsset.description.split('\n').find(line => line.includes('custom_event_name: <start / first_quartile'));
+  assert.ok(customRow, 'downgrade table must cover the 3.2 interim custom form of a playback event');
+  assert.match(customRow, /dropped/);
+  assert.doesNotMatch(customRow, /asset_id: impression_tracker/);
+  assert.match(rules, /`event: custom` with `custom_event_name` equal to one of those five names/);
+  assert.match(pixelAsset.properties.event.description, /`first_quartile` \(AdCP-defined, added in 3\.3\.0\)/);
+  assert.match(pixelAsset.properties.event.description, /ignored/);
+  assert.ok(pixelAsset.examples.some(example => example.event === 'first_quartile'),
+    'pixel-tracker-asset needs a quartile example');
+});
+
 test('VAST selector enforces event, target, progress, and per-version constraints', () => {
   const validate = ajv.getSchema('/schemas/core/tracker-execution-selector.json');
   assert.equal(validate(vastSelector({ vast_event: 'creativeView' })), true,
@@ -560,6 +619,91 @@ test('package snapshot digests bind the contract, product, format, placement, an
       .verifier_constraints.snapshot_identity,
     /product_snapshot_digest is unique/
   );
+});
+
+// The guide's "Snapshot digest preimage" section is normative. This test builds the
+// preimage from the documented steps and checks it against both the guide's worked
+// example and the published vector, so the docs, vector, and schema cannot drift.
+const SNAPSHOT_PACKAGE_LEVEL_MEMBERS = [
+  'product_id',
+  'placement_refs',
+  'execution_vast_version',
+  'execution_daast_version',
+  'tracker_execution_contract_digest',
+  'product_snapshot_digest'
+];
+
+function snapshotDigestPreimage(snapshot) {
+  const format = {};
+  for (const [key, value] of Object.entries(snapshot)) {
+    if (!SNAPSHOT_PACKAGE_LEVEL_MEMBERS.includes(key)) format[key] = value;
+  }
+  const preimage = { product_id: snapshot.product_id, format };
+  for (const key of [
+    'placement_refs',
+    'execution_vast_version',
+    'execution_daast_version',
+    'tracker_execution_contract_digest'
+  ]) {
+    if (Object.hasOwn(snapshot, key)) preimage[key] = snapshot[key];
+  }
+  return preimage;
+}
+
+test('guide defines the product_snapshot_digest preimage that reproduces the vector', async () => {
+  const canonicalize = (await import('canonicalize')).default;
+  const sha256 = text => `sha256:${crypto.createHash('sha256').update(text, 'utf8').digest('hex')}`;
+  const snapshot = JSON.parse(fs.readFileSync(VECTORS, 'utf8')).package_snapshot;
+  const guide = fs.readFileSync(path.join(ROOT, 'docs/creative/tracker-execution-contracts.mdx'), 'utf8');
+
+  const sectionStart = guide.indexOf('## Immutable package snapshots');
+  const sectionEnd = guide.indexOf('\n## ', sectionStart + 1);
+  assert.ok(sectionStart >= 0 && sectionEnd > sectionStart, 'guide keeps its package snapshot section');
+  const section = guide.slice(sectionStart, sectionEnd);
+  const blocks = [...section.matchAll(/```(json|text)\n([\s\S]*?)\n```/g)]
+    .map(([, lang, body]) => ({ lang, body }));
+  const [snapshotBlock, preimageBlock, canonicalBlock, digestBlock] = blocks;
+  assert.deepEqual(blocks.map(block => block.lang), ['json', 'json', 'text', 'text'],
+    'snapshot, preimage, canonical JSON, and digest blocks appear in that order');
+
+  const documentedMembers = section
+    .match(/The six package-level members are ([^.]+)\./)[1]
+    .match(/`[a-z_]+`/g)
+    .map(name => name.slice(1, -1));
+  assert.deepEqual(documentedMembers, SNAPSHOT_PACKAGE_LEVEL_MEMBERS);
+
+  assert.deepEqual(JSON.parse(snapshotBlock.body), snapshot, 'worked example is the vector snapshot');
+  const preimage = snapshotDigestPreimage(snapshot);
+  assert.deepEqual(JSON.parse(preimageBlock.body), preimage);
+  const canonical = canonicalize(preimage);
+  assert.equal(canonicalBlock.body, canonical);
+  assert.equal(sha256(canonical), snapshot.product_snapshot_digest);
+  assert.equal(digestBlock.body, snapshot.product_snapshot_digest);
+
+  const { product_snapshot_digest: _snapshotDigest, ...flat } = snapshot;
+  const { tracker_execution_contract_digest: _contractDigest, ...flatWithoutDigests } = flat;
+  assert.notEqual(sha256(canonicalize(flat)), snapshot.product_snapshot_digest,
+    'the flat snapshot as returned is not the preimage');
+  assert.notEqual(sha256(canonicalize(flatWithoutDigests)), snapshot.product_snapshot_digest);
+
+  const minimal = snapshotDigestPreimage({
+    product_id: 'prod-acme-display',
+    format_kind: 'image',
+    params: { width: 300, height: 250 },
+    display_name: 'Medium rectangle',
+    macro_resolution_capabilities: [{ example: true }],
+    product_snapshot_digest: `sha256:${'0'.repeat(64)}`
+  });
+  assert.deepEqual(Object.keys(minimal), ['product_id', 'format'],
+    'absent optional package-level members are omitted, not encoded as null');
+  assert.deepEqual(Object.keys(minimal.format),
+    ['format_kind', 'params', 'display_name', 'macro_resolution_capabilities'],
+    'every non-package-level member is kept in format');
+
+  const constraint = ajv.getSchema('/schemas/core/package-format-snapshot.json')
+    .schema['x-adcp-validation'].verifier_constraints.product_snapshot_digest;
+  assert.match(constraint,
+    /\{product_id, format, placement_refs\?, execution_vast_version\?, execution_daast_version\?, tracker_execution_contract_digest\?\}/);
 });
 
 test('representation resolution carries exact tracker execution versions and distinct mismatch reasons', () => {

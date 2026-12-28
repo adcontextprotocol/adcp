@@ -4,6 +4,8 @@ title: "Seller proves exhaustive country-level ISO subdivision support"
 category: media_buy_seller
 summary: "Verifies that all_values is an exhaustive country claim that contains finite future region requirements."
 track: media_buy
+requires:
+  - controller
 
 requires_capability:
   path: media_buy.execution.targeting.geo_regions.countries.FR.all_values
@@ -58,8 +60,9 @@ fixtures:
     - product_id: "geo_region_all_fr"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         geo_regions:
           countries:

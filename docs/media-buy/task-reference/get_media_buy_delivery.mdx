@@ -39,8 +39,16 @@ in returned order, then compute SHA-256 of RFC 8785/JCS
 page is not verification. `pagination` is available only with
 `reporting_revision_id`; exact mode rejects every other delivery/filter selector.
 When `account` is omitted, the seller searches all accounts accessible to the
-authenticated caller. Unknown and unauthorized revision/account combinations return
-the same nondisclosing `REPORTING_REVISION_NOT_FOUND` result.
+authenticated caller. Unknown and unauthorized revision/account combinations, and
+revisions whose content has expired or been compacted under
+[revision retention](/docs/media-buy/task-reference/get_reporting_status#reliability-model), return
+the same nondisclosing [`REFERENCE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-reference-not-found) result.
+A revision the seller still owes within `status_retention_days` but cannot currently
+serve or verify — for example, its stored rows are missing or fail the binding —
+returns [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable)
+to an authorized caller, never `REFERENCE_NOT_FOUND`, and
+[`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) reports
+a `REVISION_UNREADABLE` issue for each affected obligation.
 
 **Request Schema**: [`/schemas/v3/media-buy/get-media-buy-delivery-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-request.json)
 **Response Schema**: [`/schemas/v3/media-buy/get-media-buy-delivery-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json)
@@ -51,11 +59,12 @@ the same nondisclosing `REPORTING_REVISION_NOT_FOUND` result.
 |-----------|------|----------|-------------|
 | `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Only returns media buys belonging to this account. When omitted, returns data across all accessible accounts. |
 | `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
-| `status_filter` | string \| string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
+| `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
 | `start_date` | string | No | Report start date (YYYY-MM-DD), inclusive, as a calendar date in the product's reporting timezone (`reporting_capabilities.timezone`). Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `end_date` | string | No | Report end date (YYYY-MM-DD), **exclusive**, in the same reporting timezone as `start_date`. Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
-| `reporting_dimensions` | object | No | Request dimensional breakdowns within `by_package`. Include a key as an empty object (e.g., `"device_type": {}`) to activate with defaults. Keys: `geo`, `device_type`, `device_platform`, `format`, `audience`, `demographic`, `placement`, `property`, `collection`, `installment`, `collection_property`, `installment_property`, `placement_property`, `spot`, `creative`, `keyword`, `catalog_item`. Most accept optional `limit`, `sort_by`, and `sort_direction`. `format` groups rows by canonical `format_kind`, not duration or other format-option parameters. Demographic also accepts canonical `age_ranges`, each of which must match the product's independent demographic reporting capability exactly. `spot` accepts only `limit`, returns rows by `aired_at` ascending, and defaults to the complete log for the reporting period. Geo requires `geo_level`; include `system` for metro/postal levels. `creative`, `keyword`, and `catalog_item` are returned automatically when the seller supports them, even when omitted from this object — including one of their keys is optional and upgrades that breakdown to a negotiated contract (`limit`, `sort_by`, `sort_direction`, and a binding truncation/sort-echo disclosure) without changing the automatic default. Unsupported dimensions are silently omitted. When a requested dimension is supported, the seller returns its array (possibly empty) and truncation flag. Metric-sorted dimensions also return applied-sort echoes; demographic and property-grain arrays also return suppression flags. Spot has no sort echoes. Unsupported requested demographic ranges return [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature); malformed requests return a validation error. |
+| `reporting_dimensions` | object | No | Request dimensional breakdowns within `by_package`. Include a key as an empty object (e.g., `"device_type": {}`) to activate with defaults. Keys: `geo`, `device_type`, `device_platform`, `format`, `audience`, `demographic`, `placement`, `property`, `collection`, `installment`, `collection_property`, `installment_property`, `placement_property`, `spot`, `creative`, `keyword`, `catalog_item`. Most accept optional `limit`, `sort_by`, and `sort_direction`. `format` groups rows by canonical `format_kind`, not duration or other format-option parameters. Demographic also accepts canonical `age_ranges`, each of which must match the product's independent demographic reporting capability exactly. `spot` accepts only `limit`, returns rows ascending by `aired_at` (or `scheduled_at` when there is none), and defaults to the complete log for the reporting period. Geo requires `geo_level`; include `system` for metro/postal levels. `creative`, `keyword`, and `catalog_item` are returned automatically when the seller supports them, even when omitted from this object — including one of their keys is optional and upgrades that breakdown to a negotiated contract (`limit`, `sort_by`, `sort_direction`, and a binding truncation/sort-echo disclosure) without changing the automatic default. Unsupported dimensions are silently omitted. When a requested dimension is supported, the seller returns its array (possibly empty) and truncation flag. Metric-sorted dimensions also return applied-sort echoes; demographic and property-grain arrays also return suppression flags. Spot has no sort echoes. Unsupported requested demographic ranges return [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature); malformed requests return a validation error. |
 | `time_granularity` | string | No | Per-window slice granularity for pull recovery, matching `reporting_webhook.reporting_frequency` vocabulary (`hourly`, `daily`, `weekly`, `monthly`, `quarterly`, `post_campaign`). When set, the response includes `windows[]` slices shape-aligned with webhook fires at the same granularity. Capability-scoped — value MUST be in the product's `reporting_capabilities.windowed_pull_granularities`. See [Windowed pull recovery](#windowed-pull-recovery). |
+| `include_daily_breakdown` | boolean | No | When true, the seller MUST return `media_buy_deliveries[].daily_breakdown` over the requested range. It is still omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, sellers may leave `daily_breakdown` out. Default: false. |
 | `include_window_breakdown` | boolean | No | When `true` (and `time_granularity` is set), include the `windows[]` array on each media buy. Defaults to `false`. Ignored when `time_granularity` is omitted. |
 | `requested_metrics` | string[] | No | Narrow the response to a subset of metrics — same semantics as `reporting_webhook.requested_metrics`. Applies to `totals`, `by_package`, daily/window slices, and breakdown rows. When omitted, all available metrics are included (unchanged behavior). See [Requesting a metric subset](#requesting-a-metric-subset). |
 
@@ -78,10 +87,9 @@ For an accepted `start_date` and `end_date`, `reporting_period.start` and
 reporting timezone. All aggregates, per-buy totals, daily rows, and requested
 window slices MUST be computed only from delivery in that start-inclusive,
 end-exclusive interval. Delivery outside that interval MUST NOT contribute to
-the response. The boundaries stay RFC 3339 instants. For a product reporting in
-`America/New_York`, `start_date: "2026-04-15"` begins at
-`2026-04-15T00:00:00-04:00`, which can also be written as
-`2026-04-15T04:00:00Z`. Sellers SHOULD echo the reporting timezone in
+the response. The boundaries stay instants, written in UTC. For a product
+reporting in `America/New_York`, `start_date: "2026-04-15"` begins at
+midnight Eastern Daylight Time, written `2026-04-15T04:00:00Z`. Sellers SHOULD echo the reporting timezone in
 `reporting_period.timezone`. `daily_breakdown[].date` labels and daily, weekly,
 monthly, and quarterly `windows[]` use the same timezone. A reporting-timezone day can be 23
 or 25 hours long across a DST change.
@@ -124,9 +132,7 @@ Returns delivery data as per-media-buy rows:
 | Field | Description |
 |-------|-------------|
 | `reporting_period` | Half-open report period: `start`/`end` instants on reporting-timezone day boundaries, plus `timezone`, the reporting timezone applied (sellers SHOULD return it; exact-revision reads carry the revision's `source_timezone` instead) |
-| `currency` | **Deprecated in 3.2; removed in 4.0.** Optional legacy response-wide currency for reports whose monetary values all share one denomination. Do not treat it as an aggregation currency. Prefer row or package currency. |
 | `attribution_window` | Attribution methodology: `post_click` and `post_view` (duration objects), and `model` (last_touch, first_touch, linear, time_decay, data_driven) |
-| `aggregated_totals` | **Deprecated in 3.2; removed in 4.0.** Legacy cross-buy aggregate. When present, the deprecated response-wide `currency` is required and denominates its spend. Optional `reach_aggregation` distinguishes cross-buy deduplicated reach from a sum of constituent reach values. Sellers should omit this aggregate and buyers should calculate only aggregates whose row currencies and metric semantics are compatible. |
 | `media_buy_deliveries` | Array of delivery data per media buy |
 
 ### Media Buy Delivery Object
@@ -140,9 +146,11 @@ Returns delivery data as per-media-buy rows:
 | `media_buy_id` | Media buy identifier |
 | `currency` | ISO 4217 denomination for monetary values in this row. Sellers SHOULD populate it when the row has one currency. Every package currency in an AdCP-authored buy MUST match it. Legacy or external mixed-currency buys omit it and report monetary values only at package level. |
 | `status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`). In webhook context, may also be `reporting_delayed` or `failed`. Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
-| `totals` | Metrics aggregated within this media buy. Legacy or external mixed-currency buys omit monetary totals such as `spend`. |
-| `by_package` | Package-level breakdowns with delivery_status, paused state, and pacing_index |
-| `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain. |
+| `totals` | Metrics aggregated within this media buy. Legacy or external mixed-currency buys omit monetary totals such as `spend`. When the buy's packages report a `metric_id` under more than one qualifier set (in `by_package[].metric_values` or a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, such as `viewability` or `brand_lift`) from `totals` and from every window slice's `totals` rather than combine rows; read the package rows instead. One row is one `(scope, metric_id, qualifier)` key. |
+| `by_package` | Sellers SHOULD return at least one row, one per package; 4.0 is expected to require it (adcp#8973). Package-level breakdowns with delivery_status, paused state, pacing_index, and an optional forward-looking `projection` |
+| `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Returned when `include_daily_breakdown` is true; otherwise the seller may leave it out. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain, and for buys whose packages span more than one reporting timezone. |
+
+When `include_package_daily_breakdown` is true, each `by_package[].daily_breakdown` row can also carry `grps`, the Gross Rating Points the package delivered that day against its priced demographic, so a buyer can pace a cost-per-point package through its flight. Daily points follow the package row's `measurement_window` and `is_final`. Sellers omit `grps` when the package is not rated or daily points are not yet available.
 
 See the pinned [3.2.1 schema](https://adcontextprotocol.org/schemas/3.2.1/media-buy/get-media-buy-delivery-response.json) for the released field list, including exact-revision reads.
 
@@ -172,7 +180,7 @@ See [Billing authority](/docs/media-buy/advanced-topics/billing-authority) for t
 
 ### Currency and cross-buy aggregation
 
-The response-wide `currency` and `aggregated_totals` fields are deprecated in AdCP 3.2 and removed in 4.0. When legacy `aggregated_totals` is present, the response-wide currency is required solely to denominate its spend. One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority. The response-wide currency therefore MUST NOT otherwise be interpreted as an aggregation currency or as evidence that the seller converted package spend.
+4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` rollup, which 3.2 deprecated ([#8379](https://github.com/adcontextprotocol/adcp/issues/8379)). One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority. Sellers report totals per media buy, and a buyer that needs a cross-buy total computes it as described below.
 
 Sellers SHOULD populate `media_buy_deliveries[].currency` whenever a row has one denomination. It denominates that row's monetary `totals` and every package monetary value. For an AdCP-authored buy, every `by_package[].currency` MUST equal the row currency and the media-buy currency. For a legacy or externally created mixed-currency buy, sellers omit row currency, `daily_breakdown`, and all monetary or money-derived values from row and window totals. They report those values only on package rows (including window package rows) with each package's own currency.
 
@@ -187,8 +195,6 @@ if (!delivery.currency) {
 ```
 
 Buyers that need cross-buy totals calculate them from `media_buy_deliveries[]`. They MUST first verify that currencies, metric qualifiers, measurement windows, finality, and deduplication semantics are compatible. Counts such as impressions are not automatically safe to add merely because they are non-monetary; reach may be deduplicated differently, and rates require their component-weighted calculation rather than summing or averaging row values.
-
-For the deprecated `aggregated_totals.reach` field, sellers producing AdCP 3.2 payloads SHOULD include `reach_aggregation` whenever aggregate reach is present. `reach_aggregation: "deduplicated"` means the seller deduplicated uniques across every included media buy. `reach_aggregation: "sum_of_constituent_reach"` means the seller added the independently unique reach values from each buy, so the same reach unit may be counted more than once. Sellers MUST omit aggregate `frequency` for `sum_of_constituent_reach`. Legacy payloads without `reach_aggregation` remain valid, but their aggregation semantics are unknown; consumers MUST NOT use that reach as a frequency denominator.
 
 ## Common Scenarios
 
@@ -269,7 +275,7 @@ import { GetMediaBuyDeliveryResponseSchema } from '@adcp/sdk';
 
 // Get all active media buys from context
 const result = await testAgent.getMediaBuyDelivery({
-  status_filter: 'active',
+  status_filter: ['active'],
   start_date: '2024-02-01',
   end_date: '2024-02-07'
 });
@@ -304,7 +310,7 @@ async def main():
     # Get all active media buys from context
     result = await test_agent.get_media_buy_delivery(
         GetMediaBuyDeliveryRequest(
-            status_filter='active',
+            status_filter=['active'],
             start_date='2024-02-01',
             end_date='2024-02-07'
         )
@@ -361,11 +367,14 @@ if (validated.media_buy_deliveries.length > 0) {
   if (dailyBreakdown && dailyBreakdown.length > 0) {
     console.log(`Daily average: ${Math.round(validated.media_buy_deliveries[0].totals.impressions / dailyBreakdown.length).toLocaleString()} impressions`);
 
-    // Find peak day
-    const peakDay = dailyBreakdown.reduce((max, day) =>
-      day.impressions > max.impressions ? day : max
-    );
-    console.log(`Peak day: ${peakDay.date} with ${peakDay.impressions.toLocaleString()} impressions`);
+    // Find peak day. Rows may omit impressions (not measured, not zero), so skip them.
+    const measuredDays = dailyBreakdown.filter(day => day.impressions !== undefined);
+    if (measuredDays.length > 0) {
+      const peakDay = measuredDays.reduce((max, day) =>
+        day.impressions > max.impressions ? day : max
+      );
+      console.log(`Peak day: ${peakDay.date} with ${peakDay.impressions.toLocaleString()} impressions`);
+    }
   }
 }
 ```
@@ -399,9 +408,11 @@ async def main():
             daily_avg = result.media_buy_deliveries[0].totals.impressions // len(daily_breakdown)
             print(f"Daily average: {daily_avg:,} impressions")
 
-            # Find peak day
-            peak_day = max(daily_breakdown, key=lambda d: d.impressions)
-            print(f"Peak day: {peak_day.date} with {peak_day.impressions:,} impressions")
+            # Find peak day. Rows may omit impressions (not measured, not zero), so skip them.
+            measured_days = [d for d in daily_breakdown if getattr(d, 'impressions', None) is not None]
+            if measured_days:
+                peak_day = max(measured_days, key=lambda d: d.impressions)
+                print(f"Peak day: {peak_day.date} with {peak_day.impressions:,} impressions")
 
 asyncio.run(main())
 ```
@@ -565,7 +576,7 @@ import { GetMediaBuyDeliveryResponseSchema } from '@adcp/sdk';
 // Get delivery for a specific advertiser account
 const result = await testAgent.getMediaBuyDelivery({
   account: { account_id: 'acc_acme_pinnacle' },
-  status_filter: 'active',
+  status_filter: ['active'],
   start_date: '2024-02-01',
   end_date: '2024-02-07'
 });
@@ -597,7 +608,7 @@ async def main():
     result = await test_agent.get_media_buy_delivery(
         GetMediaBuyDeliveryRequest(
             account={'account_id': 'acc_acme_pinnacle'},
-            status_filter='active',
+            status_filter=['active'],
             start_date='2024-02-01',
             end_date='2024-02-07'
         )
@@ -674,7 +685,7 @@ asyncio.run(main())
 
 ### Requesting a metric subset
 
-`requested_metrics` narrows the response to a specific list of metrics — the same field and semantics as `reporting_webhook.requested_metrics`, now also available on the GET path. It applies to every metrics-bearing object in the response: `totals`, `by_package`, daily and window slices, and breakdown rows. `impressions` and `spend` are always included regardless of what the list contains, except that a legacy or externally created mixed-currency buy omits monetary values from media-buy and window totals, omits `daily_breakdown`, and reports monetary values only on currency-qualified package rows. Requesting a leaf metric identity (e.g. `viewable_rate`, `quartile_75`) returns its canonical nested carrier (`viewability`, `quartile_data`) rather than a flat duplicate field. A metric requested but not available for the buy is simply omitted — no error — and `missing_metrics` is unaffected by that omission: it still reconciles solely against `committed_metrics`, and sellers MUST NOT list a metric there just because the buyer excluded it via `requested_metrics`. Values outside the product's `reporting_capabilities.available_metrics` are ignored. Omitting the field preserves current behavior — all available metrics are returned.
+`requested_metrics` narrows the response to a specific list of metrics — the same field and semantics as `reporting_webhook.requested_metrics`, now also available on the GET path. It applies to every metrics-bearing object in the response: `totals`, `by_package`, daily and window slices, and breakdown rows. `impressions` (when the seller measured it for the row) and `spend` are always included regardless of what the list contains, except that a legacy or externally created mixed-currency buy omits monetary values from media-buy and window totals, omits `daily_breakdown`, and reports monetary values only on currency-qualified package rows. Requesting a leaf metric identity (e.g. `viewable_rate`, `quartile_75`) returns its canonical nested carrier (`viewability`, `quartile_data`) rather than a flat duplicate field. A metric requested but not available for the buy is simply omitted — no error — and `missing_metrics` is unaffected by that omission: it still reconciles solely against `committed_metrics`, and sellers MUST NOT list a metric there just because the buyer excluded it via `requested_metrics`. Values outside the product's `reporting_capabilities.available_metrics` are ignored. Omitting the field preserves current behavior — all available metrics are returned.
 
 ## Data Freshness
 
@@ -695,6 +706,8 @@ asyncio.run(main())
 | [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) | Only one date is present, `end_date` is not after `start_date`, or a dated request spans products with different reporting timezones | Supply both dates with `start_date < end_date`. Narrow `media_buy_ids` to buys sharing one reporting timezone, or omit both dates for lifetime delivery |
 | [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Product only supports lifetime reporting | Omit `start_date` and `end_date`. Check `reporting_capabilities.date_range_support` on the product. |
 | [`UNSUPPORTED_GRANULARITY`](/docs/building/verification/compliance-catalog#error-code-unsupported-granularity) | Requested `time_granularity` is not in the product's `windowed_pull_granularities` | Re-issue with a granularity from `error.details.supported_granularities`, or omit `time_granularity` to fall back to cumulative date-range pulls. See [Windowed pull recovery](#windowed-pull-recovery). |
+| [`REFERENCE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-reference-not-found) | Unknown or unauthorized `reporting_revision_id` + account combination (nondisclosing — expired, compacted, inaccessible, and absent revisions return the same response) | Verify the revision ID exists and is accessible to the authenticated account |
+| [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable) | A retained `reporting_revision_id` whose content cannot currently be served or verified | Retry within the standard retry budget; if the open revision issue in [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) says `contact_seller`, stop retrying and escalate |
 
 A valid query with no matching media buys succeeds with an empty `media_buy_deliveries` array.
 
@@ -716,16 +729,60 @@ The `by_package` array provides per-package delivery details with these key fiel
 
 **Performance**:
 - **`pacing_index`**: Delivery pace (1.0 = on track, below 1.0 = behind, above 1.0 = ahead)
+- **`projection`**: Optional seller projection of where the package is headed by flight end; see [Delivery projection](#delivery-projection)
 - **`rate`**: Effective pricing rate (e.g., CPM)
 - **`pricing_model`**: How the package is billed (cpm, cpcv, cpp, revenue_share, etc.)
 - **`commissionable_value`**: For `revenue_share`, the settled attributed value to which the selected `commission_rate` applies. Verify `spend = round_currency(commissionable_value × commission_rate)`.
 
 **Accountability**:
 - **`metric_values`**: Qualified standard values actually delivered for this package. Each row uses `{ scope: "standard", metric_id, qualifier, value, ...components }`, matching standard-scope `package.committed_metrics` and `missing_metrics` on `(scope, metric_id, qualifier)`. Sellers report the finest available qualifier set at package grain. When a metric appears here, its flat package scalar MUST be omitted to prevent two sources of truth. Vendor-scope values remain in `vendor_metric_values`, and buyers perform only semantically compatible cross-package aggregation.
-- **`missing_metrics`**: Metrics the binding reporting contract advertised but that are not populated in this report. Each entry uses an explicit `scope` discriminator: `{ "scope": "standard", "metric_id": "completed_views" }` for entries from the closed `available-metric.json` enum, `{ "scope": "vendor", "vendor": { "domain": "..." }, "metric_id": "attention_units" }` for vendor-defined metrics. Standard entries MAY carry a `qualifier` mirroring the `committed_metrics` qualifier (e.g., `{ "scope": "standard", "metric_id": "viewable_rate", "qualifier": { "viewability_standard": "mrc" } }` flags a missing MRC commitment even when GroupM viewability was reported, or `{ "scope": "standard", "metric_id": "completion_rate", "qualifier": { "completion_source": "vendor_attested" } }` flags a missing vendor-attested commitment even when seller-attested completion was reported — the paths are not interchangeable). Reconciled against `package.committed_metrics` (filtered to entries where `committed_at < reporting_period.end`) when present; falls back to the product's current `reporting_capabilities.available_metrics` and `vendor_metrics` when absent. Empty array (or absent) indicates clean delivery against the contract; non-empty signals an accountability breach. Sellers MUST exclude metrics that are not yet measurable for the current `measurement_window` (e.g., post-IVT counts during the live window) — those will appear (or not) when a wider window supersedes this report via `supersedes_window`.
+- **`missing_metrics`**: Metrics the binding reporting contract advertised but that are not populated in this report. Each entry uses an explicit `scope` discriminator: `{ "scope": "standard", "metric_id": "completed_views" }` for entries from the closed `available-metric.json` enum, `{ "scope": "vendor", "vendor": { "domain": "..." }, "metric_id": "attention_units" }` for vendor-defined metrics. Standard entries MAY carry a `qualifier` mirroring the `committed_metrics` qualifier (e.g., `{ "scope": "standard", "metric_id": "viewable_rate", "qualifier": { "viewability_standard": "mrc" } }` flags a missing MRC commitment even when GroupM viewability was reported, or `{ "scope": "standard", "metric_id": "completion_rate", "qualifier": { "completion_source": "vendor_attested" } }` flags a missing vendor-attested commitment even when seller-attested completion was reported — the paths are not interchangeable). Reconciled against `package.committed_metrics` (filtered to entries where `committed_at < reporting_period.end`) when present; falls back to the product's current `reporting_capabilities.available_metrics` and `vendor_metrics` when absent. Empty array (or absent) indicates clean delivery against the contract; non-empty signals an accountability breach. A `reason` is informative only and does not change that: an entry with one is still a missing metric. An entry MAY carry `reason`, an open snake_case code such as `provider_limitation` (the platform cannot give this metric for the requested window, for example reach over a long range), so a buyer can tell a platform limit from a seller gap. Sellers MUST exclude metrics that are not yet measurable for the current `measurement_window` (e.g., post-IVT counts during the live window) — those will appear (or not) when a wider window supersedes this report via `supersedes_window`.
 - **`vendor_metric_values`**: Reported values for vendor-defined metrics that the product's `reporting_capabilities.vendor_metrics` declared (proprietary attention, emissions, panel demographics, brand-lift surveys, etc.). Each entry carries `{ vendor, metric_id, value, unit?, measurable_impressions?, measurable_plays?, measurable_play_seconds?, vendor_relationship?, qualifier?, breakdown? }`. The `measurable_impressions` field is the coverage denominator — vendor measurement is rarely 100% of delivery, since vendors only score impressions where their SDK fires or their panel matches. Buyers compute coverage as `measurable_impressions / impressions`. When `measurable_impressions` is absent, coverage is unspecified — buyers MUST NOT compute a coverage rate or assume full coverage. For play-based channels (DOOH, cinema, place-based) where `impressions` is itself modelled from `plays`, the row carries `measurable_plays` (coverage = `measurable_plays / plays`) or `measurable_play_seconds` (coverage = `measurable_play_seconds / dooh_metrics.screen_time_seconds` on screen networks, or against the seller's reported playout seconds on place-based audio) instead; a row SHOULD carry exactly one denominator. `vendor_relationship` (`first_party` / `affiliated` / `third_party`) MAY echo the product's `reporting_capabilities.vendor_metrics[].vendor_relationship` so the row states the seller–vendor relationship without a join back to the product; when present it MUST equal the declared value, and absence is undeclared, never `third_party`. Distinct from the row-level `measurement_source` provider slug used by measured channels (radio, broadcast, OOH). When a declared vendor metric is omitted entirely from this array, infer no measurement happened (no integration). JIC or panel-based co-viewing adjustments, claim reconciliation, confidence intervals, and panel sizes belong here, usually in `breakdown`, rather than in buy-time signal targeting definitions.
 
 **Key Distinction**: `paused` reflects buyer control, while `delivery_status` reflects system reality. A package can be not paused but have `delivery_status: "budget_exhausted"`.
+
+## Delivery projection
+
+<Note>
+**Experimental.** `projection` (`x-status: experimental`) has one production adopter so far, and the `complete` / `early_exhaustion` split is new in this surface. A seller that emits it MUST list `media_buy.delivery_projection` in `experimental_features` on [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities). Per [Experimental status](/docs/reference/experimental-status), the surface MAY change between 3.x releases with notice.
+</Note>
+
+`pacing_index` says how a package's delivery **has** tracked against its plan. `projection` says where it is **going**. Without a standard shape, each buyer re-derives a projection from `daily_breakdown` with its own assumptions, and a seller with better inputs (hourly data, seasonality, inventory availability) has no way to share its own. A seller that projects adds an optional `projection` object to a top-level `by_package[]` row. Here a package with a 1,500,000-impression goal is projected to end at 1,180,000:
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/delivery-projection.json",
+  "projected_impressions": 1180000,
+  "projected_spend": 9440.00,
+  "projected_end_state": "under_delivery",
+  "basis": "trailing_daily_avg",
+  "as_of": "2026-10-01T00:00:00Z"
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `projected_end_state` | Required. One package-level judgment against the package's binding constraint, whichever of goal or budget it would reach first. `on_pace`: reaches it at flight end, within the seller's tolerance. `complete` (a projected early finish, unrelated to `delivery_status: completed`): reaches it before flight end, with the undelivered share of the flight below the seller's materiality threshold, so it simply finishes early. `early_exhaustion`: reaches it before flight end, with the undelivered share at or above the materiality threshold. `under_delivery`: falls short at flight end by more than tolerance. There is no over-delivery state: a package projected to exceed its constraint is projected to reach it early. |
+| `projected_impressions`, `projected_spend` | Optional supporting numbers. Projected **lifetime** totals when delivery ends, counted from the package's start rather than `reporting_period.start`, so they include delivery already reported and are not comparable to the row's period `impressions` and `spend` unless the period covers the flight to date. Spend is in the package row's `currency`. A seller omits a volume it does not project; a projection with only an end state is valid. |
+| `basis` | Required. The method class: `trailing_daily_avg`, `trailing_hourly_avg`, `platform_model`, or `seller_defined`. It names the class, not the parameters. Window length, model name, and seasonality inputs belong in the projection's `ext`. `basis` is how the projection was sampled or modeled. It is not the commitment tier of [`forecast_method`](https://adcontextprotocol.org/schemas/v3/enums/forecast-method.json) (`estimate`, `modeled`, `guaranteed`), and a projection from actuals carries no delivery commitment at any `basis`. A client on an older schema version treats an unrecognized value like `seller_defined`. |
+| `as_of` | Required. The latest delivery data the projection was computed from. It is independent of `reporting_period` and can precede the response time because reporting lags. |
+
+Tolerance and materiality are the seller's own thresholds, which it SHOULD also use for `pacing_risk` when it emits that indicator. They are not exposed, so buyers should not compare end states across sellers as if the thresholds matched. The projection may be recomputed when a row is superseded by a wider `measurement_window`, and `is_final` describes the actuals, not the projection. Sellers SHOULD omit `projection` for a package whose `delivery_status` is `completed`, `flight_ended`, `goal_met`, or `budget_exhausted`, because the actuals are then the answer. Discovery is by presence on the response; there is no capability flag.
+
+**Advisory, not a record.** Projections are advisory forecasts, not delivery records. They carry no contractual meaning on their own, and any commercial use of a projection is governed by the parties' terms. Reported actuals (`impressions`, `spend`, and the other delivery metrics) remain the delivery record.
+
+**Scope.** `projection` is defined on top-level `by_package[]` rows of this response. It is not part of the `windows[].by_package` contract, exact `reporting_revision_id` reads (whose `reporting_rows` are immutable revision evidence), or the [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) snapshot, and this field does not define webhook use. The latest projection is a property of the buy now, not of a historical window. There is no buy-level roll-up, because no rule exists for aggregating packages whose `projected_end_state` differs. Confidence ranges and delivery-shaping controls are not part of this field. Sellers that do not project omit `projection`, and buyers MUST NOT read its absence as `on_pace`.
+
+**How it composes with `pacing_risk`.** [`pacing_risk`](/docs/media-buy/media-buys/indicators) on `get_media_buys` is the seller's categorical judgment that material over- or under-delivery is projected by flight end absent intervention. `projection` is the numeric counterpart on delivery reporting. They describe the same forward-looking question at different grain and on different reads, and a seller that emits both SHOULD keep them coherent:
+
+| `projection.projected_end_state` | Expected `pacing_risk` on the same package |
+|---|---|
+| `on_pace`, `complete` | Not present |
+| `under_delivery`, `early_exhaustion` | Present when the seller's tolerance treats the gap as material |
+
+A seller MAY emit `projection` without advertising `pacing_risk`, and the reverse. The two share the seller's tolerance, so neither is a substitute for the other and a buyer MUST NOT infer one from the absence of the other. `pacing_risk` also covers over-delivery, which `projection` has no state for beyond early completion. Use `pacing_risk` to decide when to look, and `projection` for the number behind it.
+
+`projection` and `pacing_index` can legitimately disagree. `pacing_index` is measured against the package's pacing plan and may be absent in seller-optimized mode, while the projection is measured against the goal or budget at flight end. A front-loaded plan can show a `pacing_index` of 0.9 on a package that is projected `on_pace`.
 
 ## Creative-Level Metrics
 
@@ -937,7 +994,7 @@ When you include `reporting_dimensions` in the request, the response includes di
 }
 ```
 
-Geo, device, format, audience, demographic, placement, property, collection, installment, collection_property, installment_property, placement_property, creative, keyword, and catalog_item dimensions accept optional `limit`, `sort_by` (any value from the `sort-metric` enum; defaults to `spend`), and `sort_direction` (`asc` or `desc`; defaults to `desc`, largest first). The seller echoes the sort it actually applied in the corresponding `by_*_sorted_by` and `by_*_sort_direction` fields. For every requested dimension that the product declares supported, sellers MUST return the breakdown array (possibly empty) and `by_*_truncated`. Metric-sorted dimensions also return both sort echoes; demographic and property-grain arrays also return `by_*_suppressed`. Geo requires `geo_level`; demographic accepts optional canonical `age_ranges`; spot accepts only `limit`, is ordered by `aired_at`, and has no sort echoes. Most arrays are independent one-dimensional marginals. `collection_property`, `installment_property`, and `placement_property` are deliberate intersections that prove which property carried the collection, specific installment, or placement.
+Geo, device, format, audience, demographic, placement, property, collection, installment, collection_property, installment_property, placement_property, creative, keyword, and catalog_item dimensions accept optional `limit`, `sort_by` (any value from the `sort-metric` enum; defaults to `spend`), and `sort_direction` (`asc` or `desc`; defaults to `desc`, largest first). The seller echoes the sort it actually applied in the corresponding `by_*_sorted_by` and `by_*_sort_direction` fields. For every requested dimension that the product declares supported, sellers MUST return the breakdown array (possibly empty) and `by_*_truncated`. Metric-sorted dimensions also return both sort echoes; demographic and property-grain arrays also return `by_*_suppressed`. Geo requires `geo_level`; demographic accepts optional canonical `age_ranges`; spot accepts only `limit`, is ordered by `aired_at` (or `scheduled_at` when there is none), and has no sort echoes. Most arrays are independent one-dimensional marginals. `collection_property`, `installment_property`, and `placement_property` are deliberate intersections that prove which property carried the collection, specific installment, or placement.
 
 `creative`, `keyword`, and `catalog_item` are different from the other dimensions in one respect: sellers return them automatically whenever they support the underlying capability, whether or not the buyer's `reporting_dimensions` mentions them. Omitting the key preserves that automatic default — rows show up with no completeness contract, and `by_creative_truncated`/`by_keyword_truncated`/`by_catalog_item_truncated` and their sort echoes are only RECOMMENDED. Including the key (even as `{}`) negotiates the breakdown: `limit` and `sort_by`/`sort_direction` are honored, and the truncation flag and applied-sort echo become MUST-return fields, the same as any other requested dimension.
 
@@ -945,25 +1002,27 @@ Geo, device, format, audience, demographic, placement, property, collection, ins
 
 | Dimension | Breakdown field | Required fields | Additional fields | Capability declaration |
 |-----------|----------------|-----------------|-------------------|------------------------|
-| Geography | `by_geo` | `geo_level`, `geo_code`, `impressions`, `spend` | `system`, `country`, `geo_name` | `supports_geo_breakdown` |
-| Device type | `by_device_type` | `device_type`, `impressions`, `spend` | — | `supports_device_type_breakdown` |
-| Device platform | `by_device_platform` | `device_platform`, `impressions`, `spend` | — | `supports_device_platform_breakdown` |
-| Creative format | `by_format` | `format_kind`, `impressions`, `spend` | Other delivery metrics | `supports_format_breakdown` |
-| Audience | `by_audience` | `audience_id`, `audience_source`, `impressions`, `spend` | `audience_name` | `supports_audience_breakdown` |
-| Demographic | `by_demographic` | `demographic`, `demographic_system`, `impressions`, `spend` | `age`, other delivery metrics | `supports_demographic_breakdown` |
-| Placement | `by_placement` | `placement_id`, `impressions`, `spend` | `placement_identity`, `placement_name`, `publisher_domain` | `supports_placement_breakdown` |
-| Property | `by_property` | `publisher_domain`, `identifier`, `impressions`, `spend` | `property_ref`, `property_name` | `supports_property_breakdown` |
-| Collection | `by_collection` | `collection_ref`, `impressions`, `spend` | `collection_name` | `supports_collection_breakdown` |
-| Installment | `by_installment` | `installment_ref`, `impressions`, `spend` | `installment_name`, `scheduled_at` | `supports_installment_breakdown` |
-| Collection × property | `by_collection_property` | `collection_ref`, `publisher_domain`, `identifier`, `impressions`, `spend` | `property_ref`, `collection_name`, `property_name` | `supports_collection_property_breakdown` |
-| Installment × property | `by_installment_property` | `installment_ref`, `publisher_domain`, `identifier`, `impressions`, `spend` | `property_ref`, `installment_name`, `scheduled_at`, `property_name` | `supports_installment_property_breakdown` |
-| Placement × property | `by_placement_property` | `placement_id`, `placement_identity`, `publisher_domain`, `identifier`, `impressions`, `spend` | `property_ref`, convenience names | `supports_placement_property_breakdown` |
-| Spot/as-run | `by_spot` | `spot_id`, `aired_at` | `creative_id`, `impressions`, `network`, `station`, `daypart`, other delivery metrics | `supports_spot_breakdown` |
-| Creative | `by_creative` | `creative_id`, `impressions`, `spend` | `creative_name`, `weight`, other delivery metrics | `supports_creative_breakdown` (automatic; `reporting_dimensions.creative` optionally negotiates limit/sort) |
-| Keyword | `by_keyword` | `keyword`, `match_type`, `impressions`, `spend` | other delivery metrics | Search/retail media capability (automatic; `reporting_dimensions.keyword` optionally negotiates limit/sort) |
-| Catalog item | `by_catalog_item` | `content_id`, `content_id_type`, `impressions`, `spend` | other delivery metrics | Catalog-driven packages only (automatic; `reporting_dimensions.catalog_item` optionally negotiates limit/sort) |
+| Geography | `by_geo` | `geo_level`, `geo_code`, `spend` | `system`, `country`, `geo_name` | `supports_geo_breakdown` |
+| Device type | `by_device_type` | `device_type`, `spend` | — | `supports_device_type_breakdown` |
+| Device platform | `by_device_platform` | `device_platform`, `spend` | — | `supports_device_platform_breakdown` |
+| Creative format | `by_format` | `format_kind`, `spend` | Other delivery metrics | `supports_format_breakdown` |
+| Audience | `by_audience` | `audience_id`, `audience_source`, `spend` | `audience_name` | `supports_audience_breakdown` |
+| Demographic | `by_demographic` | `demographic`, `demographic_system`, `spend` | `age`, other delivery metrics | `supports_demographic_breakdown` |
+| Placement | `by_placement` | `placement_id`, `spend` | `placement_identity`, `placement_name`, `publisher_domain` | `supports_placement_breakdown` |
+| Property | `by_property` | `publisher_domain`, `identifier`, `spend` | `property_ref`, `property_name` | `supports_property_breakdown` |
+| Collection | `by_collection` | `collection_ref`, `spend` | `collection_name` | `supports_collection_breakdown` |
+| Installment | `by_installment` | `installment_ref`, `spend` | `installment_name`, `scheduled_at` | `supports_installment_breakdown` |
+| Collection × property | `by_collection_property` | `collection_ref`, `publisher_domain`, `identifier`, `spend` | `property_ref`, `collection_name`, `property_name` | `supports_collection_property_breakdown` |
+| Installment × property | `by_installment_property` | `installment_ref`, `publisher_domain`, `identifier`, `spend` | `property_ref`, `installment_name`, `scheduled_at`, `property_name` | `supports_installment_property_breakdown` |
+| Placement × property | `by_placement_property` | `placement_id`, `placement_identity`, `publisher_domain`, `identifier`, `spend` | `property_ref`, convenience names | `supports_placement_property_breakdown` |
+| Spot/as-run | `by_spot` | `spot_id`; `aired_at` on aired and makegood rows, `scheduled_at` on scheduled and preempted rows | `creative_id`, `impressions`, `network`, `station`, `daypart`, other delivery metrics; experimental `spot_status`, `scheduled_at`, `replaces_spot_id`, `break_position` | `supports_spot_breakdown` |
+| Creative | `by_creative` | `creative_id`, `spend` | `creative_name`, `weight`, other delivery metrics | `supports_creative_breakdown` (automatic; `reporting_dimensions.creative` optionally negotiates limit/sort) |
+| Keyword | `by_keyword` | `keyword`, `match_type`, `spend` | other delivery metrics | Search/retail media capability (automatic; `reporting_dimensions.keyword` optionally negotiates limit/sort) |
+| Catalog item | `by_catalog_item` | `content_id`, `spend` | `content_id_type`, other delivery metrics | Catalog-driven packages only (automatic; `reporting_dimensions.catalog_item` optionally negotiates limit/sort) |
 
 Check `reporting_capabilities` on the product to discover which dimensions are available. Product-level capabilities are authoritative since different products from the same seller may support different breakdowns.
+
+`by_installment` rows carry every field of `delivery-metrics.json`, so a print seller reports proof of insertion and circulation per issue in the experimental `print_metrics` object (`page_delivered`, `position_delivered`, `circulation_delivered`, `circulation_basis`, `evidence`). See [Print creative](/docs/creative/channels/print#delivery-evidence-and-circulation) for the worked example and reporting expectations.
 
 `by_format` uses the AdCP 3.1 canonical `format_kind` vocabulary. It answers cross-kind questions such as how `video_hosted`, `native_in_feed`, and `image` delivery compare; it does not distinguish two creatives that share a format kind but differ by duration, dimensions, or another format-option parameter. Sellers MUST combine adopter-defined shapes into one `custom` row. When `by_format_truncated` is false, additive metrics such as impressions and spend SHOULD reconcile to package totals, subject to each metric's measurement and attribution semantics. `by_format_sorted_by` and `by_format_sort_direction` echo the sort actually applied, so a fallback to `spend` is visible rather than silent. Buyers MUST NOT expect row-level correspondence between `by_format` and `by_creative` because they are independently produced at different grains. Requested dimensional breakdowns, including `by_format`, are negotiated on the GET path. Reporting webhook configuration does not negotiate or guarantee them, although webhook payloads MAY carry the same fields as extensions. Requested dimensions do not apply to `windows[].by_package`; those rows remain shape-aligned with webhook fires for pull recovery.
 
@@ -979,11 +1038,15 @@ Each property-grain array has a `by_*_suppressed` flag, separate from `by_*_trun
 
 For social inventory, the platform or serving app maps to the property axis and the feed, story, short-video, search, or other render position maps to the placement axis. A fictional network could therefore report property `social.example/photo_app` intersecting publisher placement `social.example/feed`. For a conversational publisher, web, mobile app, and assistant surfaces are properties while sponsored-answer, recommendation-card, or sidebar locations are placements. Adapters omit dimensions the upstream platform does not expose; they never infer placement delivery from campaign eligibility.
 
-Spot rows are channel-neutral as-run records. Linear TV commonly supplies `network`, radio commonly supplies `station`, and sellers MAY populate both; neither is required. `spot_id` identifies the scheduled occurrence and remains stable when the same airing is re-reported across Live, C3, C7, or another measurement-window progression. `aired_at` proves that it aired. Sellers MUST order rows by `aired_at` ascending. When `reporting_dimensions.spot.limit` is omitted, sellers SHOULD return the complete log for the requested reporting period. `by_spot_truncated` tells the buyer whether the returned log is complete.
+Spot rows are channel-neutral as-run records. Linear TV commonly supplies `network`, radio commonly supplies `station`, and sellers MAY populate both; neither is required. `spot_id` identifies the scheduled occurrence and remains stable when the same airing is re-reported across Live, C3, C7, or another measurement-window progression. `aired_at` proves that it aired. Sellers MUST order rows ascending by `aired_at`, or by `scheduled_at` for rows that have no `aired_at`. When `reporting_dimensions.spot.limit` is omitted, sellers SHOULD return the complete log for the requested reporting period. `by_spot_truncated` tells the buyer whether the returned log is complete.
 
 The optional `creative_id` identifies the creative that aired, matching the package's creative asset or assignment. For library-backed sellers this is the [`sync_creatives`](/docs/creative/task-reference/sync_creatives) identifier; inline-only sellers use the `creative_id` supplied through `packages[].creatives`. Sellers SHOULD populate it whenever they can associate a specific airing with a creative, particularly when the package could serve more than one creative during any part of the reporting period, including a mid-period replacement. Sellers that cannot make that association MUST omit the field rather than emit a default or placeholder. Buyers MUST NOT aggregate `by_spot` rows by `creative_id` and expect the result to equal `by_creative[]` impressions for the same creative: the two dimensions are independently produced at different granularities and are subject to different metric-maturation and attribution semantics within the package `measurement_window`. `by_creative` is the authoritative creative-performance aggregate; `creative_id` on a spot row identifies which creative aired, not an independent metric roll-up source.
 
 Delivery metrics on a spot row are optional. Omission means the metric is not yet available in the package's current `measurement_window`, or the product did not declare it in `supports_spot_breakdown.available_metrics`. A later window may return the same `spot_id` with impressions populated. An explicit `impressions: 0` is a measured zero; it does not mean pending or unavailable, and `null` is invalid.
+
+**Experimental in AdCP 3.3: installment lifecycle.** `by_installment` rows MAY carry `installment_status` (`scheduled`, `tentative`, `live`, `postponed`, `cancelled`, `aired`, `published`) and, for a digital installment reported as `published`, a `publication` record: `published_at`, `posts[]` (one [`published_post`](https://adcontextprotocol.org/schemas/v3/core/assets/published-post-asset.json) reference per place it was published, so cross-posts are separate entries), optional `evidence`, and optional `verified_by` (absent means seller-reported). A row with no `installment_status` is a delivery row, as in AdCP 3.2. A `postponed` installment keeps its `installment_ref` with a new `scheduled_at`. A `cancelled` row omits `impressions` and other delivery metrics, and its `spend` reflects only what the accepted terms bill; a seller that declares `cancelled` MUST report a sold installment that will not run as `cancelled` rather than drop the row. `publication` is evidence, not by itself a billing event, and is read from the next reporting fire or from this task. Sellers declare the statuses they report in `available_installment_statuses` on the canonical product's `reporting_capabilities`, so a missing row is not read as non-delivery. A response served below AdCP 3.3 carries no `scheduled`, `tentative`, `postponed`, or `cancelled` rows ([Serving an older pin](/docs/reference/versioning#serving-an-older-pin)). See [Installment lifecycle and proof of publication](/docs/media-buy/media-buys/optimization-reporting#installment-lifecycle-and-proof-of-publication).
+
+**Experimental in AdCP 3.3: spot lifecycle.** `spot_status` (`scheduled`, `aired`, `preempted`, `makegood`) lets one `spot_id` track from plan to as-run. `aired_at` is required only on `aired` and `makegood` rows, and on rows with no `spot_status`, which mean `aired`. `scheduled` and `preempted` rows carry `scheduled_at` and no `aired_at`. `makegood` rows carry `replaces_spot_id`, the `spot_id` of the preempted spot; a planned replacement carries it from `scheduled` onward, so the link is visible before it airs. Metrics on a `scheduled` row, such as `grps`, are expectations, not delivery, and are not part of package totals. `break_position` (`position_in_break`, `spots_in_break`, optional `break_id`) places a spot in its commercial break. `supports_spot_breakdown.available_statuses` and `supports_break_position` tell the buyer which of these the seller reports, so a missing row or field is not read as non-delivery. A response served below AdCP 3.3 carries no `scheduled` or `preempted` rows, because AdCP 3.2 requires `aired_at` on every row ([Serving an older pin](/docs/reference/versioning#serving-an-older-pin)). See [Spot lifecycle, makegoods, and break position](/docs/media-buy/media-buys/optimization-reporting#spot-lifecycle-makegoods-and-break-position) for the full rules and a plan-to-as-run example.
 
 ### Truncation
 
@@ -1004,7 +1067,10 @@ The `audience_source` field indicates where the audience segment originated:
 | `third_party` | External data provider segments | No — informational |
 | `lookalike` | Platform-generated expansion from a seed | No — informational |
 | `retargeting` | Prior engagement via seller's pixel/tag | No — informational |
+| `signal` | A signal from [`get_signals`](/docs/signals/tasks/get_signals) | Yes — use `signal_targeting_groups` |
 | `unknown` | Unclassified or unrecognized audience source | No — informational |
+
+A `signal` row SHOULD carry `signal_ref`, the same reference targeting used, so the buyer can match the row to its targeting; `audience_id` stays a required, seller-defined string. A package whose delivery can't be split between the signals it targets reports no signal rows, never one row per signal that each repeats the package's delivery. Breakdown rows are never summed past what was delivered.
 
 ## Best Practices
 

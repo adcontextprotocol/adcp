@@ -51,6 +51,12 @@ buyer-deposited revision task. Tracked in
 
 Absence is informative: when `billing_measurement` is absent the default is seller-attested, with no contractual finalization deadline.
 
+## Declaring how the billing count is built
+
+Two sellers can both name themselves as `billing_measurement.vendor` and still count differently: one bills from server-side delivery logs, another from begin-to-render beacons. The 3.3 betas carried an experimental `billing_measurement.counting_mechanisms[]` to put that difference on the wire before the buy. It sat on `core/measurement-terms.json`, which only the deprecated `get_products`, `create_media_buy`, and `update_media_buy` use, so it is withdrawn from 3.3 ([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)). The canonical commercial terms, held closed until 4.0, gain it then, and its design is kept under [Canonical terms carry counting mechanisms](/docs/reference/migration/v4-compatibility#canonical_counting_mechanisms_required_in_4_0).
+
+Until then, read how a vendor's values were built from [`vendor_metric_provenance`](/docs/media-buy/media-buys/optimization-reporting#collection-mechanism-provenance-on-vendor-values-experimental) on delivery rows, and how the billing vendor counts from its methodology.
+
 ## Marking numbers as final
 
 Final means **settled for the named measurement window** — not "final forever." A broadcast row marked `is_final: true` for `measurement_window: "c3"` is final for C3; a later `c7` row supersedes it with its own provisional → final lifecycle. A future structured dispute would join on `(media_buy_id, reporting_period, measurement_window)`; 3.2 does not define one.

@@ -14,6 +14,7 @@ import { isAuthenticatedUserAAOAdmin, type AAOAdminPrincipal } from '../admin-st
  */
 
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto';
+import { withHostedReportingBudget, runCatalogReportingStoryboard as runStoryboard, runCatalogReportingStoryboardStep as runStoryboardStep } from '../../compliance/catalog-reporting-runner.js';
 import { createLogger } from '../../logger.js';
 import { classifyProbeError, probeReasonLabel } from '../../utils/probe-error.js';
 import { validateExternalUrl } from '../../utils/url-security.js';
@@ -23,6 +24,7 @@ import {
   verifyAgentHostname,
   buildUnverifiedHostnameMessage,
   isHostnameOwnershipRejection,
+  AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE,
 } from '../../services/agent-hostname-verification.js';
 import { PUBLIC_TEST_AGENT, PUBLIC_TEST_AGENT_URLS, INTERNAL_PATH_AGENT_URL } from '../../config/test-agent.js';
 import type { AddieTool } from '../types.js';
@@ -31,7 +33,6 @@ import type { MemberContext } from '../member-context.js';
 import { ToolError } from '../tool-error.js';
 import { githubIssueCreatedResult } from '../github-issue-receipt.js';
 import { checkToolRateLimit } from './tool-rate-limiter.js';
-import { isUuid } from '../../utils/uuid.js';
 import { neutralizeAndTruncate, wrapUntrustedInput } from './untrusted-input.js';
 import {
   formatComplianceDiagnostics,
@@ -55,13 +56,16 @@ import {
   SAMPLE_BRIEFS,
   classifyCapabilityResolutionError,
   classifyCapabilityResolutionErrorWithDeclaredProtocols,
+  resolveHostedStoryboardsForCapabilities,
   presentCapabilityResolutionError,
   complianceResultToDbInput,
   loadComplianceIndex,
   badgeEligibleVersionsForTargetSelection,
   hasTrustworthyComplianceTarget,
+  recordAdcp3_0OnlyGradeProvenance,
   selectComplianceTargetForAgent,
   selectComplianceTargetForAgentSelection,
+  hostedCapabilityDiscoveryOptions,
   selectedComplianceTargetMatchesObservedProfile,
   UNRESOLVED_COMPLIANCE_TARGET_MESSAGE,
   type ComplyOptions,
@@ -71,17 +75,13 @@ import {
 } from '../services/compliance-testing.js';
 import {
   listAllComplianceStoryboards,
-  getComplianceStoryboardById,
-  resolveStoryboardsForCapabilities,
-  runStoryboard,
-  runStoryboardStep,
-  createTestClient,
   testCapabilityDiscovery,
   type AgentProfile,
   type Storyboard,
   type StoryboardContext,
   type StoryboardStepResult,
 } from '@adcp/sdk/testing';
+import { getCachedComplianceStoryboardById } from '../../compliance/storyboard-cache.js';
 import { AuthenticationRequiredError } from '@adcp/sdk';
 import { renderAllHintFixPlans } from '../services/storyboard-fix-plan.js';
 import { getTestKitForStoryboard } from '../../services/storyboards.js';
@@ -96,6 +96,7 @@ import {
 import {
   hostedComplianceTarget,
   hostedComplianceOptions,
+  SupersededComplianceTargetError,
   HOSTED_INTERACTIVE_COMPLIANCE_TIMEOUT_MS,
   hostedAuthProbeTaskForProfile,
   withHostedStoryboardRunOptions,
@@ -108,15 +109,15 @@ import {
 import { AgentContextDatabase, validateAuthTokenChars, type OAuthClientCredentials } from '../../db/agent-context-db.js';
 import { buildAgentOAuthAuthorizeUrl, isOAuthRequiredError } from '../../routes/helpers/agent-oauth-prompt.js';
 import { resolveUserAgentAuth } from '../../routes/helpers/resolve-user-agent-auth.js';
-import { isOAuthRequiredErrorMessage } from '../../routes/helpers/oauth-error-detection.js';
-import { agentConfigAuthFields, type SdkAuth } from '../../services/sdk-auth-adapter.js';
+import { isOAuthOwnerReauthorizationError, isOAuthRequiredErrorMessage } from '../../routes/helpers/oauth-error-detection.js';
+import { agentConfigAuthFields, assertOwnerOAuthReady, type SdkAuth } from '../../services/sdk-auth-adapter.js';
 import { withSdkSafeTransport } from '../../utils/sdk-safe-fetch.js';
 import {
   findExistingProposalOrFeed,
   createFeedProposal,
-  getPendingProposals,
 } from '../../db/industry-feeds-db.js';
 import { MemberDatabase } from '../../db/member-db.js';
+import { WorkingGroupDatabase } from '../../db/working-group-db.js';
 import { ensureMemberProfileExists } from '../../services/member-profile-autopublish.js';
 import { updateBrandIdentity, BrandIdentityError } from '../../services/brand-identity.js';
 import { assertValidBrandDomain, canonicalizeBrandDomain } from '../../services/identifier-normalization.js';
@@ -194,8 +195,9 @@ function targetFromInput(input: Record<string, unknown>): ReturnType<typeof host
     return typeof requested === 'string' && requested.trim()
       ? hostedComplianceTarget(requested.trim())
       : complianceTarget;
-  } catch {
-    throw new ToolError('Invalid compliance_target. Use 3.2, 3.1, 3.0, 3.2-rc, 3.2-beta, or an exact bundled version.');
+  } catch (error) {
+    if (error instanceof SupersededComplianceTargetError) throw new ToolError(error.message);
+    throw new ToolError('Invalid compliance_target. Use 3.3, 3.2, 3.1, 3.0, 3.3-rc, or an exact bundled version.');
   }
 }
 
@@ -252,17 +254,22 @@ function explicitTargetProbeFailureMessage(
 async function explicitTargetOAuthRequiredMessage(
   agentUrl: string,
   organizationId: string | undefined,
+  authorizationError: string,
 ): Promise<string> {
   const authorizeUrl = await buildAgentOAuthAuthorizeUrl(
     agentUrl,
     organizationId,
     agentContextDb,
+    { authorizationError: authorizationError },
   );
   if (authorizeUrl) {
     return (
       `**OAuth authorization required**\n\n` +
       `The agent at \`${agentUrl}\` requires OAuth authentication ` +
       `before I can verify or run the requested compliance target.\n\n` +
+      (isOAuthOwnerReauthorizationError(authorizationError)
+        ? 'A changed authorization server requires independently trusted client configuration; stored clients are not rebound automatically.\n\n'
+        : '') +
       `**[Click here to authorize this agent](${authorizeUrl})**\n\n` +
       `After you authorize, retry the diagnostic.`
     );
@@ -272,6 +279,18 @@ async function explicitTargetOAuthRequiredMessage(
     `The agent at \`${agentUrl}\` requires OAuth authentication. ` +
     `An organization is needed to start the OAuth flow — sign in or create one, then retry.`
   );
+}
+
+async function ownerOAuthReadinessPrompt(
+  agentUrl: string, auth: SdkAuth | undefined, organizationId: string | undefined,
+): Promise<string | undefined> {
+  try {
+    await assertOwnerOAuthReady(auth, agentUrl);
+  } catch (error) {
+    if (!isOAuthOwnerReauthorizationError(error)) throw error;
+    return explicitTargetOAuthRequiredMessage(agentUrl, organizationId, (error as Error).message);
+  }
+  return undefined;
 }
 
 function explicitTargetSupportError(
@@ -302,7 +321,7 @@ async function explicitTargetSupportErrorFromAgent(
       }, target)),
     );
     const oauthError = capabilityDiscoveryOAuthError(caps);
-    if (oauthError) return explicitTargetOAuthRequiredMessage(agentUrl, organizationId);
+    if (oauthError) return explicitTargetOAuthRequiredMessage(agentUrl, organizationId, oauthError);
 
     const probeFailure = explicitTargetProbeFailureMessage(input, target, capabilityDiscoveryProbeError(caps));
     if (probeFailure) return probeFailure;
@@ -335,6 +354,7 @@ function formatComplianceTarget(
 }
 
 const memberDb = new MemberDatabase();
+const workingGroupDb = new WorkingGroupDatabase();
 const agentContextDb = new AgentContextDatabase();
 const complianceDb = new ComplianceDatabase();
 const agentQualityEvaluationDb = new AgentQualityEvaluationDatabase();
@@ -384,67 +404,6 @@ function evaluationTargetIdentity(target: HostedComplianceTarget): string {
 }
 
 /**
- * Known open-source agents and their GitHub repositories.
- * Used to offer GitHub issue links when tests fail on these agents.
- * Keys must be lowercase (hostnames are case-insensitive).
- */
-const KNOWN_OPEN_SOURCE_AGENTS: Record<string, { org: string; repo: string; name: string }> = {
-  'wonderstruck.sales-agent.scope3.com': {
-    org: 'adcontextprotocol',
-    repo: 'salesagent',
-    name: 'Wonderstruck (Scope3 Sales Agent)',
-  },
-  'creative.adcontextprotocol.org': {
-    org: 'adcontextprotocol',
-    repo: 'creative-agent',
-    name: 'AdCP Reference Creative Agent',
-  },
-};
-
-/**
- * Known error patterns that indicate bugs in the @adcp/sdk testing library
- * rather than in the agent being tested.
- *
- * Each pattern should be specific enough to avoid false positives where an agent
- * is actually returning invalid data.
- */
-const CLIENT_LIBRARY_ERROR_PATTERNS: Array<{
-  pattern: RegExp;
-  repo: string;
-  description: string;
-}> = [
-  {
-    // This specific Zod validation error occurs when the test code tries to access
-    // authorized_properties (old field) but the schema expects publisher_domains (new field)
-    pattern: /publisher_domains\.\d+: Invalid input: expected string, received undefined/i,
-    repo: 'adcp-client',
-    description: 'The discovery test scenario references `authorized_properties` (v2.2 field) instead of `publisher_domains` (v2.3+ field).',
-  },
-];
-
-/**
- * Check if an error indicates a bug in the client library rather than the agent.
- * Returns null if no known client library bug pattern matches.
- */
-function detectClientLibraryBug(
-  failedSteps: Array<{ error?: string; step?: string; details?: string }>
-): { repo: string; description: string; matchedError: string } | null {
-  for (const step of failedSteps) {
-    const errorText = step.error || step.details || '';
-    for (const pattern of CLIENT_LIBRARY_ERROR_PATTERNS) {
-      if (pattern.pattern.test(errorText)) {
-        return {
-          repo: pattern.repo,
-          description: pattern.description,
-          matchedError: errorText,
-        };
-      }
-    }
-  }
-  return null;
-}
-
-/**
  * Extract hostname from an agent URL for matching against known agents
  */
 function getAgentHostname(agentUrl: string): string | null {
@@ -454,16 +413,6 @@ function getAgentHostname(agentUrl: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Check if an agent URL is a known open-source agent
- */
-function getOpenSourceAgentInfo(agentUrl: string): { org: string; repo: string; name: string } | null {
-  const hostname = getAgentHostname(agentUrl);
-  if (!hostname) return null;
-  // Normalize to lowercase for case-insensitive matching
-  return KNOWN_OPEN_SOURCE_AGENTS[hostname.toLowerCase()] || null;
 }
 
 // Configure the agent tester to use our pino logger
@@ -1528,13 +1477,13 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'get_working_group',
     description:
-      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to get the full member list with names, org, and email (admins only for private groups).',
+      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to list the members this person may see (everyone, for admins and group leaders).',
     usage_hints: 'use for "tell me about X group", "who is in the Kitchen Cabinet", "list members of X committee/council/chapter"',
     input_schema: {
       type: 'object',
       properties: {
         slug: { type: 'string', description: 'Working group slug' },
-        include_members: { type: 'boolean', description: 'Return full member list with name, org, and email (default: false)' },
+        include_members: { type: 'boolean', description: 'List the members this person may see (default: false)' },
       },
       required: ['slug'],
     },
@@ -1737,7 +1686,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'request_brand_domain_challenge',
     description:
-      "Issue a DNS TXT challenge so the caller's selected organization can claim a brand domain currently registered to another org or unregistered. Returns the verification record (Name/Type/Value) for the user to publish at their DNS host. DO NOT use when: the domain is already owned by the caller's org (already linked in their member profile); the user is just asking what their domain is; the user is asking generic 'is my domain set up?' questions. If the caller belongs to multiple organizations, or the current org is a personal workspace while the domain matches a company org, STOP and ask them to choose the company organization_id before issuing a challenge. Pair with verify_brand_domain_challenge ONLY after the user confirms they've published the record. Response begins with an HTML comment '<!-- STATUS: <code> -->' for machine parsing (invisible in rendered markdown) — codes: dns_record_issued, already_verified, collision, invalid_domain, workos_error, not_authenticated, no_org, org_selection_required, not_admin, missing_domain.",
+      "Issue a DNS TXT challenge so the caller's selected organization can claim a brand domain currently registered to another org or unregistered. Returns the verification record (Name/Type/Value) for the user to publish at their DNS host. DO NOT use when: the domain is already owned by the caller's org (already linked in their member profile); the user is just asking what their domain is; the user is asking generic 'is my domain set up?' questions. If the caller belongs to multiple organizations, or the current org is a personal workspace while the domain matches a company org, STOP and ask them to choose the company organization_id before issuing a challenge. Pair with verify_brand_domain_challenge ONLY after the user confirms they've published the record. Response begins with an HTML comment '<!-- STATUS: <code> -->' for machine parsing (invisible in rendered markdown) — codes: dns_record_issued, already_verified, manual_domain_upgrade, collision, invalid_domain, workos_error, not_authenticated, no_org, org_selection_required, not_admin, missing_domain.",
     usage_hints: 'Use when the user explicitly asks to claim a domain they control but cannot link (cross-org dispute, "claim nike.com for us"). Do NOT call speculatively or as a status check. Include organization_id when the user has selected a specific org.',
     input_schema: {
       type: 'object',
@@ -1748,6 +1697,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
         },
         organization_id: { type: 'string', description: 'Optional explicit WorkOS organization ID to issue the challenge under. Required when the caller must choose between a personal workspace and a company org.' },
         organization_name: { type: 'string', description: 'Optional explicit organization name. Must match exactly one active organization for the caller. Prefer organization_id when available.' },
+        replace_manual_domain: { type: 'boolean', description: 'True only after the user confirms a manual_domain_upgrade.' },
       },
       required: ['domain'],
     },
@@ -2062,7 +2012,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to evaluate' },
         tracks: { type: 'array', items: { type: 'string', enum: ['core', 'products', 'media_buy', 'creative', 'reporting', 'governance', 'signals', 'si', 'audiences'] }, description: 'Specific compliance tracks to run (default: all applicable, driven by the agent\'s get_adcp_capabilities response)' },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.2-rc"/"3.2-beta" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", or "3.0" for badge-eligible stable lines, or "3.3-rc" for explicit prerelease diagnostics. Defaults to the canonical badge-eligible target when advertised.' },
       },
       required: ['agent_url'],
       additionalProperties: false,
@@ -2127,6 +2077,8 @@ export const MEMBER_TOOLS: AddieTool[] = [
   },
   {
     name: 'test_io_execution',
+    // With execute: true this sends a real create_media_buy to the agent.
+    replaySafety: 'mutation',
     description:
       'Test whether a buyer agent can execute a real IO or proposal through the publisher\'s agent. Addie parses the IO document first, then calls this tool with structured line items. Maps each line item to agent products using deterministic scoring, constructs the exact create_media_buy JSON a buyer agent would send, and optionally dry-runs it.',
     usage_hints: 'use when publisher shares an IO, insertion order, proposal, or media plan. Parse the document first to extract line items. The output includes the exact create_media_buy JSON — share it with the publisher so they can take it to their engineering team.',
@@ -2176,7 +2128,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         agent_url: { type: 'string', description: 'Agent URL to discover and recommend storyboards for' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit targets only run when the agent advertises support.' },
       },
       required: ['agent_url'],
     },
@@ -2190,7 +2142,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
       type: 'object',
       properties: {
         storyboard_id: { type: 'string', description: 'Storyboard ID (from recommend_storyboards)' },
-        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to 3.0.' },
+        compliance_target: { type: 'string', description: 'Compliance target to inspect, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to 3.0.' },
       },
       required: ['storyboard_id'],
     },
@@ -2206,7 +2158,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
         agent_url: { type: 'string', description: 'Agent URL to test' },
         storyboard_id: { type: 'string', description: 'Storyboard ID to run' },
         dry_run: { type: 'boolean', description: 'If true (default), use test data that won\'t affect production state', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id'],
     },
@@ -2232,7 +2184,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           additionalProperties: false,
         },
         dry_run: { type: 'boolean', description: 'If true (default), use test data', default: true },
-        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.2", "3.1", "3.0", "3.2-rc", or "3.2-beta". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
+        compliance_target: { type: 'string', description: 'Compliance target to run, e.g. "3.3", "3.2", "3.1", "3.0", or "3.3-rc". Defaults to the canonical badge-eligible target when advertised. Explicit prerelease targets are diagnostic-only and only run when the agent advertises support.' },
       },
       required: ['agent_url', 'storyboard_id', 'step_id'],
     },
@@ -2243,7 +2195,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'save_agent',
     description:
-      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints; it does not establish capability or compliance. Follow the registration intake rules.',
+      'Register an agent for the current organization or an explicitly selected active organization (organization_id / organization_name). Appears in /dashboard/agents, initially members_only: visible to paying AgenticAdvertising.org members (Professional, Builder, Member, Leader). Public visibility is a separate dashboard action requiring one of those tiers and a primary brand domain. Require the owner’s declared type and auth-mode choice; never guess type. Capability probes establish verified type separately. Auth: none, encrypted bearer/basic, or OAuth client credentials. Prefer configure_auth_in_dashboard for secure credential entry outside chat. Interactive OAuth uses the agent card’s Authorize flow after saving without credentials. health_check_url provides fallback liveness for authenticated or path-prefixed endpoints, or a buying agent with no endpoint; it does not establish capability or compliance. Follow the registration intake rules.',
     usage_hints: 'use for "register my agent", "add an agent", "save my agent", "store my auth token", "configure client credentials". Save the registration before handing off credentials; the dashboard Register agent button opens this chat.',
     input_schema: {
       type: 'object',
@@ -2279,7 +2231,7 @@ export const MEMBER_TOOLS: AddieTool[] = [
           required: ['token_endpoint', 'client_id', 'client_secret'],
         },
         protocol: { type: 'string', enum: ['mcp', 'a2a'], description: 'Protocol (default: mcp)' },
-        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Used by sellers whose protocol endpoint requires auth or is path-prefixed (e.g. /adcp/mcp). Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
+        health_check_url: { type: 'string', description: 'Optional fallback liveness URL. The dashboard probe tries the protocol handshake first; if it fails and this URL is set, the probe GETs it and treats any 2xx as "online." Use for an endpoint that needs auth or is path-prefixed (e.g. /adcp/mcp), or a buying agent with no endpoint. Liveness only — does not populate type or tools. Pass an empty string to clear a previously-set value.' },
         organization_id: { type: 'string', description: 'Optional explicit WorkOS organization ID to save this agent under. Required when the caller belongs to multiple organizations and no selected organization context is available. The user must be an active member of this organization.' },
         organization_name: { type: 'string', description: 'Optional explicit organization name to save this agent under, for natural-language requests like "save this to my org Example Co". Must match exactly one active organization for the caller. Prefer organization_id when available.' },
       },
@@ -2672,6 +2624,7 @@ export function createMemberToolHandlers(
     }
 
     const data = result.data as { working_group: {
+      id: string;
       name: string;
       slug: string;
       description: string;
@@ -2703,33 +2656,41 @@ export function createMemberToolHandlers(
         ? await isAuthenticatedUserAAOAdmin(adminPrincipal)
         : slackUserId ? await isSlackUserAAOAdmin(slackUserId) : false;
 
-      if (group.is_private && !isAdmin) {
-        response += `_Member list is only available to admins for private groups._\n`;
-      } else {
-        const pool = getPool();
-        const membersResult = await pool.query<{
-          user_name: string | null;
-          user_email: string | null;
-          user_org_name: string | null;
-        }>(
-          `SELECT wgm.user_name, wgm.user_email, wgm.user_org_name
-           FROM working_group_memberships wgm
-           JOIN working_groups wg ON wg.id = wgm.working_group_id
-           WHERE wg.slug = $1 AND wgm.status = 'active'
-           ORDER BY wgm.user_name ASC`,
-          [slug]
-        );
+      // Same rule as the group page: full details for site admins and leaders
+      // of this group, public profiles for everyone else who is signed in.
+      // Leadership is checked for the authenticated credential, never for a
+      // person the context was filled in with.
+      const memberUserId = memberContext?.workos_user?.workos_user_id;
+      const leaderCredentialId = contentAdminPrincipal?.authWorkosUserId ?? contentAdminPrincipal?.id;
+      const canViewDetail = isAdmin
+        || (leaderCredentialId ? await workingGroupDb.isLeader(group.id, leaderCredentialId) : false);
 
+      if (group.is_private && !canViewDetail) {
+        response += `_Member list is only available to admins and group leaders for private groups._\n`;
+      } else if (canViewDetail) {
+        const members = await workingGroupDb.getMembershipsByWorkingGroup(group.id);
         response += `### Members\n`;
-        if (membersResult.rows.length === 0) {
+        if (members.length === 0) {
           response += `_No active members._\n`;
-        } else {
-          for (const member of membersResult.rows) {
-            const name = member.user_name || member.user_email || 'Unknown';
-            const org = member.user_org_name ? ` (${member.user_org_name})` : '';
-            const email = member.user_email ? ` — ${member.user_email}` : '';
-            response += `- ${name}${org}${email}\n`;
-          }
+        }
+        for (const member of members) {
+          const name = member.user_name || member.user_email || 'Unknown';
+          const org = member.user_org_name ? ` (${member.user_org_name})` : '';
+          const email = member.user_email ? ` — ${member.user_email}` : '';
+          response += `- ${name}${org}${email}\n`;
+        }
+        response += `\n`;
+      } else if (!memberUserId) {
+        response += `_Members with a public profile are shown only to people with a linked AgenticAdvertising.org account._\n`;
+      } else {
+        const members = await workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id);
+        response += `### Members with a public profile\n`;
+        for (const member of members) {
+          response += `- ${member.user_name}${member.user_org_name ? ` (${member.user_org_name})` : ''}\n`;
+        }
+        const unlisted = group.member_count - members.length;
+        if (unlisted > 0) {
+          response += `_${unlisted} ${unlisted === 1 ? 'member has' : 'members have'} no public profile. Only site admins and this group's leaders can see the full list._\n`;
         }
         response += `\n`;
       }
@@ -3351,7 +3312,7 @@ export function createMemberToolHandlers(
           if (escalation) {
             return `That domain is currently registered to a different organization, so we can't apply the change directly. I've filed it for the team to review (ticket #${escalation.id}) — they'll resolve it and follow up with you at ${userEmail}.`;
           }
-          return `That domain is currently registered to a different organization, so we can't apply the change directly — and I wasn't able to file a ticket automatically just now. Please email support@agenticadvertising.org so we can resolve it.`;
+          return `That domain is currently registered to a different organization, so we can't apply the change directly — and I wasn't able to file a ticket automatically just now. Please email hello@agenticadvertising.org so we can resolve it.`;
         }
         return err.message;
       }
@@ -3406,9 +3367,19 @@ export function createMemberToolHandlers(
       return '<!-- STATUS: not_admin -->\n\nOnly your organization\'s admin or owner can claim a brand domain. Ask one of them to run this.';
     }
 
-    const result = await issueDomainChallenge({ workos: getWorkos(), brandDb, orgId, rawDomain });
+    const result = await issueDomainChallenge({
+      workos: getWorkos(),
+      brandDb,
+      orgId,
+      rawDomain,
+      replaceManualDomain: input.replace_manual_domain === true,
+    });
 
     if (!result.ok) {
+      if (result.code === 'manual_domain_upgrade') {
+        // Anti-loop: replacing the domain has a cost, so the user decides.
+        return `<!-- STATUS: manual_domain_upgrade -->\n\n${result.message}\n\n**Stop here.** Ask the user whether to go ahead before calling again with \`replace_manual_domain: true\`.`;
+      }
       if (result.code === 'collision') {
         return `<!-- STATUS: collision -->\n\n${rawDomain} is already registered by another organization. If that's wrong (an acquisition or naming overlap), let me file a brand-ownership escalation for the team to review.`;
       }
@@ -3497,6 +3468,9 @@ export function createMemberToolHandlers(
         // Anti-loop: tell the model to STOP, not to retry. The user should
         // confirm the record is live before another attempt.
         return `<!-- STATUS: still_pending -->\n\nWorkOS hasn't found the DNS TXT record yet. ${result.message}\n\n**Stop here. Do NOT call verify_brand_domain_challenge again.** Ask the user to confirm the record is published and resolves correctly (a \`dig TXT <record-name>\` from their machine should show the verification value), then wait for them to ask before retrying.`;
+      }
+      if (result.code === 'manual_domain' || result.code === 'verified_elsewhere') {
+        return `<!-- STATUS: ${result.code} -->\n\n${result.message}`;
       }
       return `<!-- STATUS: workos_error -->\n\nVerification failed: ${result.message}`;
     }
@@ -4751,6 +4725,8 @@ export function createMemberToolHandlers(
       return '**Evaluation temporarily unavailable**\n\nI could not establish the stored credential identity, so no evaluation was started. Please retry shortly.';
     }
     const authOption = buildAuthOption(resolved);
+    const readinessPrompt = await ownerOAuthReadinessPrompt(resolved.resolvedUrl, authOption, organizationId);
+    if (readinessPrompt) return readinessPrompt;
 
     if (!hasExplicitComplianceTarget(input)) {
       const seededSupportedVersions = await complianceDb.getLastKnownSupportedVersions(resolved.resolvedUrl);
@@ -4965,7 +4941,9 @@ export function createMemberToolHandlers(
       const oauthObs = result.observations.find(o =>
         o.category === 'auth' && /^Agent requires OAuth/i.test(o.message),
       );
-      if (oauthObs) {
+      const ownerOAuthError = isOAuthOwnerReauthorizationError(result.agent_profile?.capabilities_probe_error)
+        ? result.agent_profile?.capabilities_probe_error : undefined;
+      if (oauthObs || ownerOAuthError) {
         logger.warn(
           { agentUrl: resolved.resolvedUrl },
           'evaluate_agent_quality: agent requires authentication',
@@ -4974,6 +4952,7 @@ export function createMemberToolHandlers(
           resolved.resolvedUrl,
           organizationId,
           agentContextDb,
+          { authorizationError: ownerOAuthError },
         );
         if (authorizeUrl) {
           return finishCompleted((
@@ -5040,12 +5019,14 @@ export function createMemberToolHandlers(
                 agent_quality_evaluation_id: evaluationLease.evaluation.id,
                 agent_quality_evaluation_lease_token: evaluationLease.evaluation.lease_token,
               };
+              const adcp3_0OnlyGrade = recordAdcp3_0OnlyGradeProvenance(dbInput, runTargetSelection, result.agent_profile);
               if (isAuthoritativeComplianceRun(dbInput)) {
                 dbInput.grading_profile_assessments = deriveVerificationProfileRoleAssessments({
                   result,
                   lifecycleStage: metadata?.lifecycle_stage ?? 'production',
                   requestedComplianceTarget: dbInput.requested_compliance_target,
                   storyboardStatuses: dbInput.storyboard_statuses ?? [],
+                  adcp3_0OnlyGrade,
                 });
               }
               canonicalPublicationAttempted = true;
@@ -5074,9 +5055,13 @@ export function createMemberToolHandlers(
                     complianceDb,
                     agentUrl: resolved.resolvedUrl,
                     declaredSpecialisms,
-                    runId: tracks ? null : run.id,
+                    // This branch only runs unfiltered (`!tracks` above): a
+                    // track-filtered owner_test never writes canonical state or
+                    // touches badges, so the run id always scopes the evidence.
+                    runId: run.id,
                     adcpVersions: badgeEligibleAdcpVersions,
                     supportedVersions: result.agent_profile?.adcp_supported_versions ?? runTargetSelection.supportedVersions,
+                    sourceRun: run,
                   });
                 } catch (badgeError) {
                   logger.warn({ badgeError, agentUrl: resolved.resolvedUrl }, 'Badge fan-out failed after owner_test run');
@@ -5312,11 +5297,12 @@ export function createMemberToolHandlers(
           { agentUrl: resolved.resolvedUrl, hasOAuth: error instanceof AuthenticationRequiredError && error.hasOAuth },
           'evaluate_agent_quality: agent requires authentication',
         );
-        if (error instanceof AuthenticationRequiredError && error.hasOAuth) {
+        if (isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth)) {
           const authorizeUrl = await buildAgentOAuthAuthorizeUrl(
             resolved.resolvedUrl,
             organizationId,
             agentContextDb,
+            { authorizationError: error },
           );
           if (authorizeUrl) {
             return finishFailed((
@@ -5356,7 +5342,6 @@ export function createMemberToolHandlers(
   handlers.set('recommend_storyboards', async (input) => {
     const agentUrl = input.agent_url as string;
     let runTarget = targetFromInput(input);
-    let runOptions = hostedComplianceOptions(runTarget);
 
     const urlError = validateAgentUrl(agentUrl);
     if (urlError) return `**Error:** ${urlError}`;
@@ -5368,17 +5353,19 @@ export function createMemberToolHandlers(
     // protocol baselines and specialism bundles apply — we don't guess from tool
     // lists or ask the member what they're building.
     const authOption = buildAuthOption(resolved);
+    const readinessPrompt = await ownerOAuthReadinessPrompt(resolved.resolvedUrl, authOption, organizationId);
+    if (readinessPrompt) return readinessPrompt;
     let profile: AgentProfile | undefined;
     let discoveryProbeError: string | undefined;
     try {
-      const caps = await testCapabilityDiscovery(resolved.resolvedUrl, withSdkSafeTransport({
-        ...(authOption && { auth: authOption }),
-      }));
+      const caps = await testCapabilityDiscovery(resolved.resolvedUrl, hostedCapabilityDiscoveryOptions(
+        { ...(authOption && { auth: authOption }) },
+        hasExplicitComplianceTarget(input) ? runTarget : undefined,
+      ));
       profile = caps.profile;
       discoveryProbeError = capabilityDiscoveryProbeError(caps);
       if (!hasExplicitComplianceTarget(input)) {
         runTarget = selectCanonicalHostedComplianceTargetForProfile(profile, complianceTarget);
-        runOptions = hostedComplianceOptions(runTarget);
       }
 
       // testCapabilityDiscovery catches its own throws and surfaces them as
@@ -5394,6 +5381,7 @@ export function createMemberToolHandlers(
           resolved.resolvedUrl,
           organizationId,
           agentContextDb,
+          { authorizationError: probeOAuth },
         );
         if (authorizeUrl) {
           return (
@@ -5507,7 +5495,7 @@ export function createMemberToolHandlers(
       return output;
     }
 
-    // Resolve capabilities → bundles. `resolveStoryboardsForCapabilities` fails
+    // Resolve capabilities → bundles. Hosted resolution fails
     // closed for agent-config or target-selection problems: missing parent
     // protocol, unknown specialism, or unsupported compliance cache version.
     // Classify and coach accordingly.
@@ -5519,8 +5507,7 @@ export function createMemberToolHandlers(
         major_versions: profile?.adcp_major_versions,
         supported_versions: profile?.adcp_supported_versions,
       };
-      const res = resolveStoryboardsForCapabilities(caps, runOptions);
-      resolvedBundles = res.bundles;
+      resolvedBundles = (await resolveHostedStoryboardsForCapabilities(caps, runTarget)).bundles;
     } catch (error) {
       const capsError = classifyCapabilityResolutionError(error, supportedProtocols);
       // specialism ids came from the untrusted agent — fence them so a hostile
@@ -5661,7 +5648,7 @@ export function createMemberToolHandlers(
     const runTarget = targetFromInput(input);
     const runOptions = hostedComplianceOptions(runTarget);
 
-    const sb = getComplianceStoryboardById(storyboardId, runOptions);
+    const sb = getCachedComplianceStoryboardById(storyboardId, runOptions);
     if (!sb) {
       const all = listAllComplianceStoryboards(runOptions);
       const ids = all.map(s => `\`${s.id}\``).join(', ');
@@ -5719,6 +5706,8 @@ export function createMemberToolHandlers(
     const organizationId = memberContext?.organization?.workos_organization_id;
     const resolved = await resolveAgentAuth(agentUrl, organizationId);
     const authOption = buildAuthOption(resolved);
+    const readinessPrompt = await ownerOAuthReadinessPrompt(resolved.resolvedUrl, authOption, organizationId);
+    if (readinessPrompt) return readinessPrompt;
 
     if (!hasExplicitComplianceTarget(input)) {
       runTarget = await selectComplianceTargetForAgent(
@@ -5739,7 +5728,7 @@ export function createMemberToolHandlers(
     }
 
     const runOptions = hostedComplianceOptions(runTarget);
-    const sb = getComplianceStoryboardById(storyboardId, runOptions);
+    const sb = getCachedComplianceStoryboardById(storyboardId, runOptions);
     if (!sb) return `Storyboard "${storyboardId}" not found. Use \`recommend_storyboards\` to see applicable storyboards.`;
 
     try {
@@ -5749,10 +5738,11 @@ export function createMemberToolHandlers(
       // authored against; the run-auth bearer substitution no-ops when the
       // kit already carries auth.
       const declaredTestKit = getTestKitForStoryboard(storyboardId, runOptions);
-      const storyboardRunOptions = withSdkSafeTransport(withHostedStoryboardRunOptions({
+      const storyboardRunOptions = withSdkSafeTransport(withHostedReportingBudget(sb, withHostedStoryboardRunOptions({
+        signal: AbortSignal.timeout(90_000),
         ...(declaredTestKit && { test_kit: declaredTestKit }),
         ...(authOption && { auth: authOption }),
-      }, runTarget, authProbeTask));
+      }, runTarget, authProbeTask)));
       // adcp#7758 — `requires: [multi_agent]` storyboards route governance
       // steps to the public governance agent, as the fixed hosted-grader buyer
       // agent, and everything else to the agent under test, which receives a
@@ -5800,6 +5790,7 @@ export function createMemberToolHandlers(
           resolved.resolvedUrl,
           organizationId,
           agentContextDb,
+          { authorizationError: oauthStepError },
         );
         if (authorizeUrl) {
           return (
@@ -5847,8 +5838,57 @@ export function createMemberToolHandlers(
       output += `## ${result.storyboard_title}\n\n`;
       output += `**Agent:** ${resolved.resolvedUrl}\n`;
       output += `**Compliance target:** ${formatComplianceTarget(runTarget)}\n`;
-      output += `**Result:** ${result.overall_passed ? 'PASSED' : 'FAILED'} — ${result.passed_count} passed, ${result.failed_count} failed, ${result.skipped_count} skipped, ${result.validations_advisory_failed ?? 0} advisory validation(s) failed\n`;
+      const coverageGaps = result.coverage_gaps ?? [];
+      const catalogReportingGap =
+        [
+          'media_buy_seller/advanced_delivery_reporting',
+          'media_buy_seller/time_based_delivery_reporting',
+          'media_buy_seller/collection_selection',
+          'media_buy_seller/collection_default_materialization',
+          'media_buy_seller/collection_selection_readback',
+          'media_buy_seller/collection_default_materialization_readback',
+          'media_buy_seller/fixed_bundle_enforcement',
+          'media_buy_seller/fixed_bundle_restatement',
+          'media_buy_seller/owner_sold_channel_carriage',
+          'media_buy_seller/owner_sold_channel_subset',
+        ].includes(storyboardId) &&
+        coverageGaps.some((gap) => gap.reason === 'fixture_unsatisfied');
+      const collectionReaderAbsent =
+        [
+          'media_buy_seller/collection_selection_readback',
+          'media_buy_seller/collection_default_materialization_readback',
+        ].includes(storyboardId) &&
+        result.passed_count === 0 &&
+        result.phases.some(
+          (phase) =>
+            phase.phase_id === 'missing_tool' &&
+            phase.steps.some(
+              (step) =>
+                step.step_id === 'missing_tool' &&
+                step.skipped &&
+                step.skip_reason === 'missing_tool',
+            ),
+        );
+      const resultLabel =
+        !result.overall_passed || result.failed_count > 0
+          ? 'FAILED'
+          : catalogReportingGap
+            ? 'NOT APPLICABLE — no qualifying product in your wholesale sandbox catalog (feature not tested)'
+            : collectionReaderAbsent
+              ? 'NOT APPLICABLE — get_media_buys is not advertised (persisted collection readback not tested)'
+              : coverageGaps.length > 0
+                ? 'INCOMPLETE — coverage gap'
+                : 'PASSED';
+      output += `**Result:** ${resultLabel} — ${result.passed_count} passed, ${result.failed_count} failed, ${result.skipped_count} skipped, ${result.validations_advisory_failed ?? 0} advisory validation(s) failed\n`;
       output += `**Duration:** ${(result.total_duration_ms / 1000).toFixed(1)}s\n\n`;
+      for (const gap of coverageGaps) {
+        const label = gap.reason === 'fixture_unsatisfied' ? 'Not applicable for this run' : 'Coverage gap';
+        output += `**${label}:** ${renderStoryboardDiagnostic(gap.reason, 160)} — ${renderStoryboardDiagnostic(gap.detail, RUNNER_ERROR_MAX_LEN)}\n`;
+        if (gap.reason === 'fixture_unsatisfied') {
+          output += 'No qualifying sandbox fixture was found; this feature support was not tested.\n';
+        }
+      }
+      if (coverageGaps.length > 0) output += '\n';
 
       let anyFixPlans = false;
       for (const phase of result.phases) {
@@ -5934,7 +5974,6 @@ export function createMemberToolHandlers(
     const agentUrl = input.agent_url as string;
     const storyboardId = input.storyboard_id as string;
     const stepId = input.step_id as string;
-    const dryRun = input.dry_run !== false;
     let runTarget = targetFromInput(input);
 
     const urlError = validateAgentUrl(agentUrl);
@@ -5943,8 +5982,17 @@ export function createMemberToolHandlers(
     const organizationId = memberContext?.organization?.workos_organization_id;
     const resolved = await resolveAgentAuth(agentUrl, organizationId);
     const authOption = buildAuthOption(resolved);
+    const readinessPrompt = await ownerOAuthReadinessPrompt(resolved.resolvedUrl, authOption, organizationId);
+    if (readinessPrompt) return readinessPrompt;
     const contextRefMeta = storyboardContextRefMeta(memberContext, storyboardId, resolved.resolvedUrl);
     const context = resolveStoryboardInputContext(input.context, contextRefMeta);
+    // SDK captures may precede final validation. Preserve the last trusted
+    // continuation before the call, including when SDK code mutates its input.
+    const collectionReadback = [
+      'media_buy_seller/collection_selection_readback',
+      'media_buy_seller/collection_default_materialization_readback',
+    ].includes(storyboardId);
+    const previousContext = collectionReadback ? structuredClone(context) : context;
 
     if (!hasExplicitComplianceTarget(input)) {
       runTarget = await selectComplianceTargetForAgent(
@@ -5965,7 +6013,7 @@ export function createMemberToolHandlers(
     }
 
     const runOptions = hostedComplianceOptions(runTarget);
-    const sb = getComplianceStoryboardById(storyboardId, runOptions);
+    const sb = getCachedComplianceStoryboardById(storyboardId, runOptions);
     if (!sb) return `Storyboard "${storyboardId}" not found.`;
 
     // Resolve stepId: if caller passed a phase ID, remap to first step of that phase.
@@ -6004,11 +6052,12 @@ export function createMemberToolHandlers(
         resolved.resolvedUrl,
         sb,
         resolvedStepId,
-        withSdkSafeTransport(withHostedStoryboardRunOptions({
+        withSdkSafeTransport(withHostedReportingBudget(sb, withHostedStoryboardRunOptions({
+          signal: AbortSignal.timeout(90_000),
           ...(declaredStepTestKit && { test_kit: declaredStepTestKit }),
           context,
           ...(authOption && { auth: authOption }),
-        }, runTarget, authProbeTask)),
+        }, runTarget, authProbeTask))),
       );
 
       // runStoryboardStep catches its own throws and surfaces them as
@@ -6022,6 +6071,7 @@ export function createMemberToolHandlers(
           resolved.resolvedUrl,
           organizationId,
           agentContextDb,
+          { authorizationError: result.error },
         );
         if (authorizeUrl) {
           return (
@@ -6084,7 +6134,9 @@ export function createMemberToolHandlers(
         }
       }
 
-      if (result.next) {
+      if (collectionReadback && !result.passed && !result.skipped && result.step_id === 'create_selection') {
+        output += `\nThe create did not pass. Fix it and re-run \`create_selection\` before attempting persisted readback. The context below retains the prior successful continuation only.\n`;
+      } else if (result.next) {
         output += `\n### Next step\n`;
         output += `**${result.next.title}** (\`${result.next.step_id}\`) — \`${result.next.task}\`\n`;
         if (result.next.narrative) output += `${renderStoryboardDiagnostic(result.next.narrative, RUNNER_ERROR_MAX_LEN)}\n`;
@@ -6095,7 +6147,9 @@ export function createMemberToolHandlers(
 
       // Include an opaque encrypted reference for the next step call so
       // agent-controlled context cannot break out of this handoff surface.
-      output += `\n<context>\n${JSON.stringify(storeStoryboardContextRef(result.context, contextRefMeta), null, 2)}\n</context>`;
+      const continuationContext = collectionReadback && (!result.passed || result.skipped)
+        ? previousContext : result.context;
+      output += `\n<context>\n${JSON.stringify(storeStoryboardContextRef(continuationContext, contextRefMeta), null, 2)}\n</context>`;
 
       return output;
     } catch (error) {
@@ -6256,6 +6310,7 @@ export function createMemberToolHandlers(
           resolved.resolvedUrl,
           organizationId,
           agentContextDb,
+          { authorizationError: briefResults.find(r => isOAuthOwnerReauthorizationError(r.error))?.error ?? briefResults[0].error },
         );
         if (authorizeUrl) {
           return (
@@ -6348,11 +6403,12 @@ export function createMemberToolHandlers(
           { agentUrl: resolved.resolvedUrl, hasOAuth: error instanceof AuthenticationRequiredError && error.hasOAuth },
           'compare_media_kit: agent requires authentication',
         );
-        if (error instanceof AuthenticationRequiredError && error.hasOAuth) {
+        if (isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth)) {
           const authorizeUrl = await buildAgentOAuthAuthorizeUrl(
             resolved.resolvedUrl,
             organizationId,
             agentContextDb,
+            { authorizationError: error },
           );
           if (authorizeUrl) {
             return (
@@ -6590,11 +6646,12 @@ export function createMemberToolHandlers(
           { agentUrl, hasOAuth: error instanceof AuthenticationRequiredError && error.hasOAuth },
           'test_rfp_response: agent requires authentication',
         );
-        if (error instanceof AuthenticationRequiredError && error.hasOAuth) {
+        if (isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth)) {
           const authorizeUrl = await buildAgentOAuthAuthorizeUrl(
             resolved.resolvedUrl,
             organizationId,
             agentContextDb,
+            { authorizationError: error },
           );
           if (authorizeUrl) {
             return (
@@ -6619,7 +6676,6 @@ export function createMemberToolHandlers(
     const idempotencyKey = input.idempotency_key as string;
     const createMediaBuyIdempotencyKey = input.create_media_buy_idempotency_key as string;
     const lineItems = ((input.line_items as Array<Record<string, unknown>>) || []).slice(0, 20);
-    const advertiser = input.advertiser as string | undefined;
     const advertiserDomainInput = input.advertiser_domain as string | undefined;
     const accountId = typeof input.account_id === 'string' && input.account_id.trim()
       ? input.account_id.trim()
@@ -7023,11 +7079,12 @@ export function createMemberToolHandlers(
           { agentUrl, hasOAuth: error instanceof AuthenticationRequiredError && error.hasOAuth },
           'test_io_execution: agent requires authentication',
         );
-        if (error instanceof AuthenticationRequiredError && error.hasOAuth) {
+        if (isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth)) {
           const authorizeUrl = await buildAgentOAuthAuthorizeUrl(
             resolved.resolvedUrl,
             organizationId,
             agentContextDb,
+            { authorizationError: error },
           );
           if (authorizeUrl) {
             return (
@@ -7503,7 +7560,7 @@ export function createMemberToolHandlers(
     // path (issue #3573). Query strings and fragments are rejected at the
     // boundary; canonicalizeAgentUrl itself preserves them.
     if (rawAgentUrl.includes('?') || rawAgentUrl.includes('#')) {
-      return 'Agent URL must not contain query strings or fragments.';
+      return AGENT_URL_QUERY_OR_FRAGMENT_MESSAGE;
     }
     const canonical = canonicalizeAgentUrl(rawAgentUrl);
     if (!canonical) {

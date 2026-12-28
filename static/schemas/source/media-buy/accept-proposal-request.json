@@ -5,6 +5,7 @@
   "description": "Accept one committed immutable proposal. Depending on proposal_kind, acceptance creates a MediaBuy, applies an amendment, or applies a negotiated cancellation. The proposal already contains the commercial terms, so callers do not repeat packages, dates, targeting, or creatives.",
   "x-tool-summary": "Accept a committed proposal to create or amend a media buy, or apply a negotiated cancellation.",
   "type": "object",
+  "allOf": [{ "$ref": "/schemas/core/version-envelope.json" }],
   "x-mutates-state": true,
   "x-governed-commitment": {
     "scope": "conditional",
@@ -46,7 +47,7 @@
     "proposal_terms_digest": {
       "type": "string",
       "pattern": "^sha256:[A-Za-z0-9_-]{43}$",
-      "description": "terms_digest from the committed proposal. The seller MUST atomically verify both ID and digest before acceptance."
+      "description": "terms_digest from the committed proposal. The seller MUST atomically verify both ID and digest before acceptance. When the digest does not match the proposal's current terms_digest, including a proposal already accepted under a different digest, the seller MUST refuse the request without creating, amending, or cancelling anything, and SHOULD return PROPOSAL_TERMS_CHANGED with error.field set to 'proposal_terms_digest'. Idempotency checks (IDEMPOTENCY_CONFLICT) and the proposal-state codes (PROPOSAL_NOT_FOUND, PROPOSAL_EXPIRED, PROPOSAL_NOT_COMMITTED, and INVALID_STATE for a declined or withdrawn proposal) take precedence. The buyer re-reads the proposal: if it is accepted, the buyer does not accept again and finds the existing MediaBuy through get_media_buys; otherwise, if its current terms are acceptable, it accepts them with the current terms_digest and a fresh idempotency_key. Sellers on releases before 3.3 may use another code, so buyers act on error.recovery and error.field rather than the code alone."
     },
     "total_budget": {
       "type": "object",
@@ -56,7 +57,7 @@
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
       },
       "required": ["amount", "currency"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "daily_budget_cap": {
       "type": "number",
@@ -72,17 +73,32 @@
       "type": "object",
       "properties": {
         "io_id": { "type": "string", "minLength": 1 },
-        "accepted_at": { "type": "string", "format": "date-time" },
+        "accepted_at": { "$ref": "/schemas/core/timestamp.json" },
         "signatory": { "type": "string", "minLength": 1, "maxLength": 250 },
         "signature_id": { "type": "string", "minLength": 1 }
       },
       "required": ["io_id", "accepted_at", "signatory"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "purchase_order_ref": {
       "type": "string",
       "minLength": 1,
       "maxLength": 255
+    },
+    "predecessor_media_buy_id": {
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "x-entity": "media_buy",
+      "description": "Media buy this one succeeds (renewal, migration, or sunset). Forward-only: set once at creation; the predecessor is never modified. MUST be an existing buy of the same seller and account, else `MEDIA_BUY_NOT_FOUND`. Requires `lineage_reason`. See the Media Buy Lineage section of the media-buy specification. Not allowed when the proposal's `proposal_kind` is `media_buy_update` or `media_buy_cancellation` (`INVALID_REQUEST`). Experimental in AdCP 3.3: sellers that implement it list `media_buy.lineage` in `experimental_features`, buyers send it only to sellers that do, and a seller that cannot record it rejects the request with `UNSUPPORTED_FEATURE`."
+    },
+    "lineage_reason": {
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "$ref": "/schemas/enums/media-buy-lineage-reason.json",
+      "description": "Why this buy succeeds its predecessor. Supplied with, and only with, `predecessor_media_buy_id` (`INVALID_REQUEST` otherwise). Reasons outside the closed enum go in `ext`."
     },
     "governance_context": {
       "type": "string",
@@ -100,7 +116,6 @@
       "allOf": [
         { "$ref": "/schemas/core/opportunity-context.json" },
         {
-          "properties": { "status": { "const": "closed" } },
           "if": {
             "properties": { "status": { "const": "closed" } },
             "required": ["status"]
@@ -108,17 +123,30 @@
           "then": {
             "properties": { "close_reason": { "const": "accepted_with_seller" } }
           }
+        },
+        {
+          "if": {
+            "not": {
+              "properties": { "status": { "const": "open" } },
+              "required": ["status"]
+            }
+          },
+          "then": { "not": { "required": ["later_proposals"] } }
         }
       ],
-      "description": "Optional planning-cycle closure. Success infers closed with accepted_with_seller when status is omitted. If the proposal carries opportunity_id, a supplied ID MUST match; the accepted proposal preserves that association."
+      "description": "Optional planning-cycle closure. Success infers closed with accepted_with_seller when status is omitted; an explicit closed status MUST carry that same closure. If the proposal carries opportunity_id, a supplied ID MUST match; the accepted proposal preserves that association. Experimental (media_buy.open_opportunities): explicit status open keeps the opportunity open, only when the seller advertises keep_open_after_purchase, and resets later_proposals consent unless restated."
     },
     "context": {
       "$ref": "/schemas/core/context.json"
     },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
+  "dependencies": {
+    "predecessor_media_buy_id": ["lineage_reason"],
+    "lineage_reason": ["predecessor_media_buy_id"]
+  },
   "required": ["idempotency_key", "account", "proposal_id", "proposal_terms_digest"],
-  "additionalProperties": false,
+  "additionalProperties": true,
   "not": {
     "anyOf": [
       { "required": ["packages"] },

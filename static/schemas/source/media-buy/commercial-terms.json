@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/media-buy/commercial-terms.json",
   "title": "Commercial Terms",
-  "description": "Complete typed commercial envelope for a compact-lifecycle proposal. This is the authoritative audit and refinement snapshot; allocations and narrative fields are explanatory views rather than substitutes for these terms.",
+  "description": "Complete typed commercial envelope for a compact-lifecycle proposal. This is the authoritative audit and refinement snapshot; allocations and narrative fields are explanatory views rather than substitutes for these terms. terms_digest covers this entire JSON value: every member at every depth, including ext and members a party does not recognize. Accepting the terms binds the accepting party to every member, so a party that cannot interpret every member MUST NOT accept them: a buyer declines the proposal with decline_proposals reason unrecognized_terms, a seller rejects the request that carries them (such as buy_products purchases) with error code UNRECOGNIZED_TERMS, and a governance agent denies through its existing deny path. A member whose schema defines it as opaque, such as context, is interpreted by that definition. A party computes or verifies terms_digest over the JSON value as received, never over a re-serialized parsed model, which can drop members the model does not declare.",
   "type": "object",
   "x-adcp-validation": {
     "verifier_constraints": {
@@ -37,15 +37,15 @@
         ]
       },
       "minItems": 1,
-      "description": "Exact canonical product, pricing, format, catalog, budget, targeting, bidding, optimization, resolved flight, measurement, and performance terms in the commercial envelope.",
+      "description": "Exact canonical product, pricing, format, catalog, budget, targeting, bidding, optimization, resolved flight, measurement, performance, and cancellation terms in the commercial envelope.",
       "x-adcp-validation": {
         "verifier_constraints": {
-          "resolved_purchase_terms": "Each purchase carries resolved start_time and end_time. Applicable measurement_terms and performance_standards are copied from the published offer or negotiated successor; omission means no such terms apply."
+          "resolved_purchase_terms": "Each purchase carries resolved start_time and end_time. Applicable measurement_terms, performance_standards and cancellation_policy are copied from the published offer or negotiated successor; omission means no such terms apply."
         }
       }
     },
     "start_time": { "$ref": "/schemas/core/start-timing.json" },
-    "end_time": { "type": "string", "format": "date-time" },
+    "end_time": { "$ref": "/schemas/core/timestamp.json" },
     "total_budget": {
       "type": "object",
       "properties": {
@@ -73,7 +73,7 @@
     "pacing": { "$ref": "/schemas/enums/pacing.json" },
     "bidding": {
       "$ref": "/schemas/core/bidding-policy.json",
-      "description": "Media-buy bidding policy. A proposal answering criteria.outcome_target.cost_per states here the cost the seller can plan to, which the buyer adopts on acceptance: the requested strength, and an amount greater than or equal to the ask (the ask when the seller can forecast goal volume under it within the buyer's budget, otherwise the lowest such amount), denominated in the purchases' pricing currency, which equals cost_per.currency. It is an execution control, not an expected price; when the planned spend at that amount is below total_budget, forecast points carry metrics.spend. See outcome-target.json for goal binding."
+      "description": "Media-buy bidding policy. A proposal answering criteria.outcome_target.cost_per states here the cost the seller can plan to, which the buyer adopts on acceptance: the requested strength, and an amount greater than or equal to the ask (the ask when the seller can forecast goal volume under it within the buyer's budget, otherwise the lowest such amount), denominated in the purchases' pricing currency, which equals cost_per.currency. It is an execution control, not an expected price; when the planned spend at that amount is below total_budget (always, for a vendor_metric goal), forecast points carry metrics.spend. See outcome-target.json for goal binding, including vendor_metric goals, which bind by vendor and metric_id."
     },
     "invoice_recipient": { "$ref": "/schemas/core/business-entity.json" },
     "purchase_order_ref": { "type": "string", "minLength": 1, "maxLength": 255 },
@@ -98,8 +98,9 @@
     },
     "cancellation_terms": {
       "type": "object",
+      "description": "The agreed outcome of one cancellation: when it takes effect and the fixed fee owed. Required on a media_buy_cancellation proposal. The terms on which a purchase may be cancelled before anyone asks are purchases[].cancellation_policy.",
       "properties": {
-        "effective_at": { "type": "string", "format": "date-time" },
+        "effective_at": { "$ref": "/schemas/core/timestamp.json" },
         "fee": {
           "type": "object",
           "properties": {
@@ -120,7 +121,7 @@
       "minItems": 1,
       "description": "Binding buyer change rights included in the commercial envelope and therefore covered by terms_digest. Entries are uniquely keyed by action. When this field is present, an omitted action is not a negotiated change right. Omission of the entire field means legacy-unspecified rights, not a prohibition.",
       "x-adcp-validation": {
-        "unique_by": "action"
+        "unique_items": [{ "key": ["action"] }]
       }
     }
   },

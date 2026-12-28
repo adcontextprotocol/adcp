@@ -35,7 +35,13 @@ export interface FormatInfo {
 export interface Agent {
   $schema?: string;
   name: string;
+  /** Registry identity key — see {@link AgentConfig.url}. */
   url: string;
+  /**
+   * The URL exactly as registered, when the key folded something away.
+   * Authorization matching reads this (via `declaredAgentUrl`), never `url`.
+   */
+  declared_url?: string;
   type: AgentType;
   protocol?: "mcp" | "a2a";
   description: string;
@@ -65,6 +71,12 @@ export type ProbeErrorKind =
   | 'auth_required'
   | 'wrong_path'
   | 'unreachable'
+  /**
+   * The agent was reached but failed with a retryable transport error
+   * (connection reset or refused, timeout, HTTP 429/502/503/504) on every
+   * attempt. Says nothing about whether the registered URL is right.
+   */
+  | 'transient'
   | 'unknown';
 
 export interface AgentHealth {
@@ -129,6 +141,7 @@ export interface AgentCapabilities {
   measurement_capabilities?: {
     metrics: Array<{
       metric_id: string;
+      name?: string;
       standard_reference?: string;
       accreditations?: Array<{
         accrediting_body: string;
@@ -159,6 +172,14 @@ export interface PropertySummary {
 }
 
 export interface AgentWithStats extends Agent {
+  /**
+   * Every raw `agent_url` spelling the directory has indexed under this
+   * agent's identity key, the listed (folded) URL first. The registry keys
+   * agents by identity (#7830) but the directory matches spec-exactly
+   * (#7829, #8314), so a consumer asking an authorization question must ask
+   * once per spelling and merge.
+   */
+  declared_urls?: string[];
   health?: AgentHealth;
   stats?: AgentStats;
   capabilities?: AgentCapabilities;
@@ -306,6 +327,13 @@ export interface AuthorizationResult {
     placement_tags?: string[];
     effective_from?: string;
     effective_until?: string;
+    /**
+     * The keys the agent may sign with for this publisher, across EVERY
+     * entry that authorizes it for the requested scope (#9016): the union of
+     * their pins, or absent when any of them has no `signing_keys`, which
+     * means no restriction. The other fields above describe the first such
+     * entry in document order.
+     */
     signing_keys?: AgentSigningKey[];
   };
 }
@@ -491,7 +519,21 @@ export function isValidAgentVisibility(value: unknown): value is AgentVisibility
  * Each agent has a URL and a visibility tier.
  */
 export interface AgentConfig {
+  /**
+   * The registry identity key (`registryAgentUrlKey`). Folds the things two
+   * spellings of one endpoint differ by, including a trailing slash, so one
+   * agent has one row — see server/src/db/registry-agent-url-key.ts.
+   */
   url: string;
+  /**
+   * The URL exactly as it was registered, present only when the key folded
+   * something away. AUTHORIZATION MATCHING USES THIS, never `url`: whether a
+   * publisher's adagents.json authorizes this agent is decided by
+   * spec-exact comparison where a trailing slash is significant (#7829), and
+   * the key cannot answer that question. Read it through
+   * `declaredAgentUrl()` so the fallback to `url` is never forgotten.
+   */
+  declared_url?: string;
   visibility: AgentVisibility;
   // Label set when the agent is registered (not refreshed from discovery).
   // Defaults to the company name; renames cascade into labels that still
@@ -583,6 +625,13 @@ export interface BrandAgentConfig {
 /**
  * Hosted brand record
  */
+/**
+ * How an organization's claim to a brand domain was established. `manual` is
+ * a WorkOS domain an administrator marked verified with no other evidence; it
+ * links the brand to the organization but leaves `domain_verified` false.
+ */
+export type DomainVerificationMethod = 'dns' | 'brand_json' | 'member_email' | 'manual';
+
 export interface HostedBrand {
   id: string;
   workos_organization_id?: string;
@@ -593,6 +642,8 @@ export interface HostedBrand {
   /** Registry provenance of the underlying brands row; 'brand_json' once the domain points at this hosted document. */
   source_type?: DiscoveredBrand['source_type'];
   domain_verified: boolean;
+  /** How the owning organization's claim to the domain was established; null on rows verified before it was recorded. */
+  domain_verification_method?: DomainVerificationMethod | null;
   verification_token?: string;
   is_public: boolean;
   /** True when a prior owner relinquished and the manifest is awaiting adoption. */
@@ -671,6 +722,8 @@ export interface ResolvedBrand {
   migration_warnings?: Array<{ field: string; message: string; suggestion?: string }>;
   brand_agent_url?: string;
   brand_manifest?: Record<string, unknown>;
+  /** Complete selected brand.json entry; absent when a unique entry is unavailable. */
+  brand?: Record<string, unknown>;
   source: 'hosted' | 'brand_json' | 'community' | 'enriched' | 'stub';
   /** Preferred provider attribution; present only when source is enriched and the writer is known. */
   enrichment_provider?: string;
@@ -1024,6 +1077,28 @@ export interface WorkingGroupMembership {
   updated_at: Date;
 }
 
+/**
+ * Membership entry shown to callers who are neither a site admin nor a leader
+ * of the group. Only members with a public community profile (users.is_public)
+ * appear, with the same name and organization the public people directory
+ * shows for them.
+ */
+export interface PublicWorkingGroupMember {
+  user_name: string;
+  user_org_name: string | null;
+  user_slug: string | null;
+}
+
+/**
+ * Leader entry shown to callers who are neither a site admin nor a leader of
+ * the group: display name and organization, without account identifiers.
+ */
+export interface PublicWorkingGroupLeader {
+  name: string | null;
+  org_name: string | null;
+  created_at: Date;
+}
+
 export interface CreateWorkingGroupInput {
   name: string;
   slug: string;
@@ -1190,7 +1265,10 @@ export interface AgentCompliance {
     passed_count: number;
     duration_ms: number;
     has_coverage_gap_skip?: boolean;
+    has_runner_gap_skip?: boolean;
+    skipped_by_reason?: Record<string, number>;
   }>;
+  coverage_incomplete?: boolean;
   streak_days: number;
   last_checked_at: string | null;
   headline: string | null;
@@ -1228,6 +1306,13 @@ export interface AgentCompliance {
  */
 export interface FederatedAgent {
   url: string;
+  /**
+   * The spelling the owner registered, when the identity key folded
+   * something away (`AgentConfig.declared_url`). Authorization questions are
+   * answered spec-exactly (#7829), so this is the spelling a publisher's
+   * adagents.json would have to list.
+   */
+  declared_url?: string;
   name?: string;
   type?: AgentType;
   protocol?: 'mcp' | 'a2a';

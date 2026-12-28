@@ -44,7 +44,7 @@
     "brand.json##/oneOf": {
       "kind": "dangerous",
       "variants": 5,
-      "note": "shared-required=[∅]; 0:req=[authoritative_location] | 1:req=[house] | 2:req=[∅] | 3:req=[house] | 4:req=[∅]"
+      "note": "shared-required=[∅]; 0:req=[authoritative_location] | 1:req=[house] | 2:req=[∅] | 3:req=[house] | 4:req=[id,names]"
     },
     "brand/acquire-rights-response.json##/oneOf": {
       "kind": "dangerous",
@@ -122,9 +122,9 @@
       "note": "0:[standards_id] | 1:[errors]"
     },
     "content-standards/get-content-standards-response.json##/oneOf": {
-      "kind": "dangerous",
+      "kind": "narrowable",
       "variants": 2,
-      "note": "shared-required=[∅]; 0:req=[∅] | 1:req=[errors]"
+      "note": "0:[standards_id] | 1:[errors]"
     },
     "content-standards/get-media-buy-artifacts-response.json##/oneOf": {
       "kind": "narrowable",
@@ -161,6 +161,11 @@
       "variants": 4,
       "note": "shared-required=[type]; 0:req=[type,value_type,value] | 1:req=[type,value_type,values] | 2:req=[type,value_type] | 3:req=[type,description]"
     },
+    "core/brand-ref.json##/$defs/brand_kit_font_role/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:string | 1:req=[family]"
+    },
     "core/catchment.json##/oneOf": {
       "kind": "narrowable",
       "variants": 3,
@@ -171,7 +176,7 @@
       "variants": 2,
       "note": "0:[format_id] | 1:[format_kind]"
     },
-    "core/creative-asset.json##/properties/assets/patternProperties/^[a-z0-9_]+$/oneOf": {
+    "core/creative-asset.json##/properties/assets/patternProperties/^/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:nested-union(/schemas/core/assets/asset-union.json) | 1:array"
@@ -181,15 +186,20 @@
       "variants": 2,
       "note": "0:[format_id] | 1:[format_kind]"
     },
-    "core/creative-manifest.json##/properties/assets/patternProperties/^[a-z0-9_]+$/oneOf": {
+    "core/creative-manifest.json##/properties/assets/patternProperties/^/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:nested-union(/schemas/core/assets/asset-union.json) | 1:array"
     },
+    "core/daypart-target.json##/oneOf": {
+      "kind": "narrowable",
+      "variants": 2,
+      "note": "0:[start_hour,end_hour] | 1:[start_time,end_time]"
+    },
     "core/evaluator-spec.json##/oneOf": {
       "kind": "narrowable",
-      "variants": 3,
-      "note": "0:[exemplars] | 1:[evaluator_id] | 2:[agent_url]"
+      "variants": 2,
+      "note": "0:[exemplars] | 1:[agent_url]"
     },
     "core/format.json##/properties/renders/items/oneOf": {
       "kind": "narrowable",
@@ -223,15 +233,15 @@
     },
     "creative/get-creative-features-response.json##/oneOf": {
       "kind": "narrowable",
-      "variants": 2,
-      "note": "0:[results] | 1:[errors]"
+      "variants": 3,
+      "note": "0:[results] | 1:[errors] | 2:[status,task_id]"
     },
     "creative/list-creatives-response.json##/properties/creatives/items/oneOf": {
       "kind": "narrowable",
       "variants": 2,
       "note": "0:[format_id] | 1:[format_kind]"
     },
-    "creative/list-creatives-response.json##/properties/creatives/items/properties/assets/patternProperties/^[a-z0-9_]+$/oneOf": {
+    "creative/list-creatives-response.json##/properties/creatives/items/properties/assets/patternProperties/^/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:nested-union(/schemas/core/assets/asset-union.json) | 1:array"
@@ -275,16 +285,6 @@
       "kind": "narrowable",
       "variants": 3,
       "note": "0:[media_buy_id,confirmed_at,revision,packages] | 1:[errors] | 2:[status,task_id]"
-    },
-    "media-buy/get-media-buy-delivery-request.json##/properties/status_filter/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:ref-only(/schemas/enums/media-buy-status.json) | 1:array"
-    },
-    "media-buy/get-media-buys-request.json##/properties/status_filter/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:ref-only(/schemas/enums/media-buy-status.json) | 1:array"
     },
     "media-buy/get-products-response.json##/properties/filter_diagnostics/properties/excluded_by/additionalProperties/properties/values/items/oneOf": {
       "kind": "dangerous",
@@ -331,11 +331,6 @@
       "variants": 2,
       "note": "0:[rate] | 1:[amount]"
     },
-    "property/property-feature-result.json##/properties/property/oneOf": {
-      "kind": "dangerous",
-      "variants": 2,
-      "note": "shared-required=[∅]; 0:string | 1:ref-only(/schemas/core/property-id.json)"
-    },
     "protocol/get-adcp-capabilities-response.json##/properties/media_buy/properties/execution/properties/targeting/properties/language/oneOf": {
       "kind": "dangerous",
       "variants": 2,
@@ -365,6 +360,11 @@
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:boolean | 1:req=[∅]"
+    },
+    "trust/v1/trust.json##/oneOf": {
+      "kind": "dangerous",
+      "variants": 2,
+      "note": "shared-required=[∅]; 0:req=[authoritative_location] | 1:req=[∅]"
     }
   }
 }

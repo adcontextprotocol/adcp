@@ -57,6 +57,10 @@ export class Cache<T> {
     return this.get(key) !== undefined;
   }
 
+  delete(key: string): boolean {
+    return this.cache.delete(key);
+  }
+
   clear(): void {
     this.cache.clear();
   }

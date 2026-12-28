@@ -2,9 +2,11 @@
 
 **Status**: Accepted (decisions 2026-09-30 and 2026-10-02). Ready for implementation, starting with PR 0 and PR 1 in the [plan](#plan). RFC [#7809](https://github.com/adcontextprotocol/adcp/issues/7809).
 
+**Amended by**: [`agent-identity-3-3.md`](./agent-identity-3-3.md) (proposed). For Web Bot Auth identities, keys move to the origin's key directory, `agents[].jwks_uri` is removed from v1, and the trust record is derived from the origin instead of located through `identity.trust_url`.
+
 **Related**: [#6033](https://github.com/adcontextprotocol/adcp/issues/6033) (demand-side acts-for grants), [`capabilities-brand-url.md`](./capabilities-brand-url.md) (the `brand_json_url` bootstrap this supersedes)
 
-**Draft schemas**: [`trust.json`](./brand-identity-trust-split/trust.json), [`trust-acknowledgements.json`](./brand-identity-trust-split/trust-acknowledgements.json), and [examples](./brand-identity-trust-split/examples/). Validate with `node specs/brand-identity-trust-split/validate.cjs`. These live under `specs/` on purpose, so none of this is published protocol surface until the implementation PRs below land.
+**Schemas**: [`trust.json`](../static/schemas/source/trust/v1/trust.json) and [`trust-acknowledgements.json`](../static/schemas/source/trust/v1/trust-acknowledgements.json) ship in AdCP 3.3 as **experimental, schemas only** (feature id `identity.trust_json`; nothing consumes them yet). The [examples](./brand-identity-trust-split/examples/) stay here; validate them with `node specs/brand-identity-trust-split/validate.cjs`. The capability field, resolver rules and everything else in this document remain planned for a later release.
 
 **Decided**:
 - A separate well-known trust record. brand.json becomes identity-only, with the trust fields removed in 4.0.
@@ -77,7 +79,7 @@ The reference implementation barely enforces any of this. Nothing compares `rela
 |---|---|
 | Extend `adagents.json` | adagents.json is the grantor's file: publishers, plus data providers for `signals[]`. Governance vendors, agencies, buyers and SSPs have nothing to grant and don't publish one, and crawlers treat its presence as "this is a publisher". |
 | Put the record on `get_adcp_capabilities` or an A2A agent card | Self-attested. `security.mdx` forbids an agent attesting its own keys, and a per-agent card can't hold org-level grants. |
-| Keep one file with `identity` / `trust` sections | The key-resolution fetch has a 256 KiB body cap and a cache TTL bounded by JWKS revocation polling (`security.mdx` brand_json_url step 4). Rich identity data (`visual_guidelines`, assets) shouldn't live under either. Different teams own the two halves, and tooling can clobber one while editing the other. |
+| Keep one file with `identity` / `trust` sections | The key-resolution fetch has a cache TTL bounded by JWKS revocation polling and a hard body cap (`security.mdx` brand_json_url step 4), and every verifier re-parses the whole file under it. Rich identity data (`visual_guidelines`, assets) shouldn't live under either. Different teams own the two halves, and tooling can clobber one while editing the other. |
 | Rename fields so both files match | Still stores the agreement twice. |
 | OpenID Federation (`/.well-known/openid-federation`) | The closest general-purpose precedent: an organization-level document with keys, metadata and a trust hierarchy. But it is built on signed JWT entity statements and trust anchors, while the ad ecosystem runs on unsigned JSON served over TLS from well-known URLs (ads.txt, sellers.json). trust.json keeps that deployment model and leaves room for signed statements later. |
 
@@ -101,7 +103,7 @@ Hosted at `https://{host}/.well-known/trust.json`. Two variants:
 |---|---|
 | `agents[]` | Agents this organization runs: `url`, namespaced `roles`, optional `protocols` (`mcp`, `a2a`), `jwks_uri`, `countries`, per-protocol `profiles` |
 | `grants[]` | Authority this organization delegates: `grantee` domain, optional `agents[]` narrowing, namespaced `scopes`, `countries`, `valid_from` / `valid_until`, per-protocol `profiles`. Never carries keys |
-| `exclusive_grants` | Opt-in to fail-closed: when true, `grants[]` is exhaustive for the scopes it names |
+| `exclusive_grants` | Opt-in to fail-closed: when true, `grants[]` is exhaustive |
 | `acknowledgements[]` / `acknowledgements_url` | Grants this organization accepts: `grantor`, `agent_url`, and `via`, which names where the grant is published. Terms stay in the grantor's document |
 | `profiles` | Record-level per-protocol data |
 
@@ -144,7 +146,7 @@ In AdCP, request signing, webhook signing, governance JWS `iss`, rights attestat
    - The pointer MUST be exactly `https://{H}/.well-known/trust.json`. In AdCP it is `identity.trust_url`.
    - Fetch it with zero HTTP redirects, following at most one `authoritative_location` hop, also with zero redirects. The operator is `H`.
    - If the legacy `identity.brand_json_url` is also present, its host MUST equal `H`.
-3. **Origin binding.** eTLD+1(`A`) MUST equal eTLD+1(`H`), using the pinned PSL snapshot.
+3. **Origin binding.** eTLD+1(`A`) MUST equal eTLD+1(`H`), using the verifier's bundled Public Suffix List, as `security.mdx` requires (DR-0037).
    - There is no hosting-delegation fallback.
    - Cross-organization cases, such as a platform running an agent for a brand, go through a grant: the platform lists the agent in its own record, and the brand grants the platform.
 4. **Match the agent.** Exactly one `agents[]` entry must canonically equal `A`. No match → `request_signature_agent_not_in_trust_record`. More than one → `…_ambiguous`.
@@ -199,7 +201,7 @@ Compared with "both sides sign the same object", this needs no canonical seriali
 - **Freshness.**
   - Cache TTL ≤ the JWKS revocation polling ceiling (30 min); negative cache ≤ 60 s.
   - `valid_until` is enforced on every check.
-- **Absence vs failure.** No grants, or `exclusive_grants` absent or false, means relying-party discretion. A **fetch failure is never equivalent to absence**: once a relying party has seen `exclusive_grants: true` for a host, it fails closed on failure.
+- **Absence vs failure.** Without `exclusive_grants: true`, a claim no grant covers is at the relying party's discretion. With it, `grants: []` means no third party acts for the organization. A **fetch failure is never equivalent to absence**: once a relying party has seen `exclusive_grants: true` for a host, it fails closed on failure.
 
 **AdCP profile:**
 - **Checking a claim.** Say `sync_accounts` names brand B and operator O, and the call comes from agent `A`:

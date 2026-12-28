@@ -63,6 +63,7 @@ vi.mock('../../src/middleware/rate-limit.js', () => {
     bulkResolveRateLimiter: pass,
     brandBulkDomainRateLimiter: pass,
     brandCreationRateLimiter: pass,
+    brandRefreshRateLimiter: pass,
     capabilityProbeRateLimiter: pass,
     storyboardEvalRateLimiter: pass,
     storyboardStepRateLimiter: pass,
@@ -239,6 +240,45 @@ describe('registry badge routes', () => {
     });
   });
 
+  it('reports incomplete coverage beside a passing status', async () => {
+    const trackDetails = [
+      { track: 'core', status: 'pass', scenario_count: 3, passed_count: 3, duration_ms: 10, has_coverage_gap_skip: false },
+      {
+        track: 'media_buy',
+        status: 'pass',
+        scenario_count: 4,
+        passed_count: 4,
+        duration_ms: 10,
+        has_coverage_gap_skip: true,
+        skipped_by_reason: { fixture_unavailable: 1 },
+      },
+    ];
+    complianceMocks.bulkGetComplianceStatus.mockResolvedValue(new Map([[AGENT_URL, {
+      status: 'passing',
+      lifecycle_stage: 'production',
+      tracks_summary_json: { core: 'pass', media_buy: 'pass' },
+      track_details_json: trackDetails,
+      streak_days: 0,
+      last_checked_at: new Date('2026-11-09T10:00:00Z'),
+      headline: 'All 2 track(s) pass',
+    }]]));
+    complianceMocks.bulkGetRegistryMetadata.mockResolvedValue(new Map([[AGENT_URL, {
+      compliance_opt_out: false,
+      monitoring_paused: false,
+      check_interval_hours: 12,
+    }]]));
+    complianceMocks.bulkGetActiveBadges.mockResolvedValue(new Map());
+
+    const response = await request(buildApp()).get('/api/registry/agents?compliance=true');
+
+    expect(response.status).toBe(200);
+    expect(response.body.agents[0].compliance).toMatchObject({
+      status: 'passing',
+      coverage_incomplete: true,
+      track_details: trackDetails,
+    });
+  });
+
   it.each([
     'badge/buying.svg',
     'badge/buying/3.1.svg',
@@ -409,8 +449,10 @@ describe('registry badge routes', () => {
   });
 
   it('canonicalizes the agent URL before ownership and opt-out writes', async () => {
+    // Scheme/host case and the trailing slash fold; path case does not —
+    // /MCP and /mcp are different agents (#7830).
     const rawAgentUrl = 'HTTPS://BADGE.EXAMPLE.COM/MCP/';
-    const canonicalAgentUrl = 'https://badge.example.com/mcp';
+    const canonicalAgentUrl = 'https://badge.example.com/MCP';
 
     const response = await request(buildApp('private', true))
       .put(`/api/registry/agents/${encodeURIComponent(rawAgentUrl)}/compliance/opt-out`)
@@ -581,6 +623,39 @@ describe('registry badge routes', () => {
       actorKind: 'registry_admin',
       adminOverrideReason: 'Support request',
     }));
+  });
+
+  it('matches the override org against every spelling of the agent identity (#8322)', async () => {
+    // The owner path folds `/mcp` and `/mcp/` into one agent, so the
+    // registry-admin override's "does the selected org own this agent" check
+    // must fold too — otherwise the override is denied for exactly the
+    // agents whose owners this change exists to reach.
+    ownershipMocks.canManageAgentForOrg.mockResolvedValueOnce(false);
+    adminStatusMocks.isAuthenticatedUserAAOAdmin.mockResolvedValue(true);
+
+    const response = await request(buildApp('private', {
+      id: 'user_linked_profile',
+      authWorkosUserId: 'credential_admin',
+      email: 'admin-credential@example.test',
+    }))
+      .put(`/api/registry/agents/${encodeURIComponent(AGENT_URL)}/grading-profile`)
+      .send({
+        organization_id: 'org_other', role: 'media-buy', adcp_version: '3.1',
+        selected_profile: 'spec', assessment_id: '11111111-1111-4111-8111-111111111111',
+        expected_revision: 0, idempotency_key: '44444444-4444-4444-8444-444444444444',
+        admin_override_reason: 'Support request',
+      });
+
+    expect(response.status).toBe(200);
+    const ownershipCall = databaseMocks.query.mock.calls
+      .find(([sql]: [string]) => typeof sql === 'string' && sql.includes('FROM member_profiles'));
+    expect(ownershipCall).toBeDefined();
+    expect(ownershipCall![0]).toContain('agents @> $2::jsonb OR agents @> $3::jsonb');
+    expect(ownershipCall![1]).toEqual([
+      'org_other',
+      JSON.stringify([{ url: AGENT_URL }]),
+      JSON.stringify([{ url: `${AGENT_URL}/` }]),
+    ]);
   });
 
   it('fails closed when exact registry-admin authority is revoked before dispatch', async () => {

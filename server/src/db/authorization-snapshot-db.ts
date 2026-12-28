@@ -33,6 +33,7 @@
 import type { PoolClient } from 'pg';
 import { getClient, query } from './client.js';
 import { createLogger } from '../logger.js';
+import { agentUrlAuthorizedBy, authorizationLookupKeys } from './registry-agent-url-key.js';
 
 const log = createLogger('authorization-snapshot-db');
 
@@ -91,6 +92,9 @@ export interface AuthRow {
 }
 
 export interface NarrowOpts {
+  /** The URL the caller asked about, verbatim — the authorization question. */
+  agentUrl: string;
+  /** Its identity key — the index lookup. */
   agentUrlCanonical: string;
   evidence: ReadonlyArray<string>;
   include: IncludeMode;
@@ -255,6 +259,35 @@ async function readSyncCursor(client: PoolClient): Promise<string> {
  * triggers in migration 446 own the data. This class only formats the
  * read shape for the two endpoints.
  */
+/**
+ * Raw `agent_url` values under `keys` whose entry authorizes `agentUrl` under
+ * the adagents.json matching rule (`agentUrlAuthorizedBy`, #7829 / #8943):
+ * the agent's own canonical URL, or its bare origin. Mirrors
+ * FederatedIndexDatabase.authorizingAgentUrls; kept here rather than shared
+ * because this class deliberately owns its own client.
+ *
+ * It must read the SAME relation the caller's `include` mode reads. An
+ * `include=effective` pull surfaces phantom rows from the override layer
+ * that have no base row at all, so resolving against the base table would
+ * filter every one of them out.
+ */
+async function authorizingAgentUrls(
+  client: PoolClient,
+  include: IncludeMode,
+  keys: string[],
+  agentUrl: string,
+): Promise<string[]> {
+  const sql = include === 'effective'
+    ? `SELECT DISTINCT agent_url FROM v_effective_agent_authorizations
+        WHERE agent_url_canonical = ANY($1::text[])`
+    : `SELECT DISTINCT agent_url FROM catalog_agent_authorizations
+        WHERE deleted_at IS NULL AND agent_url_canonical = ANY($1::text[])`;
+  const { rows } = await client.query<{ agent_url: string }>(sql, [keys]);
+  return rows
+    .map(row => row.agent_url)
+    .filter(rowUrl => agentUrlAuthorizedBy(rowUrl, agentUrl));
+}
+
 export class AuthorizationSnapshotDatabase {
   /**
    * Narrow per-agent pull. Returns all matching rows in one shot —
@@ -264,8 +297,16 @@ export class AuthorizationSnapshotDatabase {
    * Caller has already canonicalized agentUrl through
    * publisher-db.ts:canonicalizeAgentUrl so the equality match against
    * agent_url_canonical hits the index.
+   *
+   * The key folds a trailing slash for identity (#7830); this endpoint
+   * answers an AUTHORIZATION question, so it additionally restricts to the
+   * raw `agent_url` values whose entry authorizes what the caller asked for
+   * (#7829, trailing slash significant for an entry with a path). An
+   * origin-only entry authorizes every path at its origin (#8943) and is
+   * stored under the origin's key, so the lookup also reads that key. The
+   * keys do the index work; `authorizingAgentUrls` decides the answer.
    */
-  async getNarrow({ agentUrlCanonical, evidence, include }: NarrowOpts): Promise<NarrowResult> {
+  async getNarrow({ agentUrl, agentUrlCanonical, evidence, include }: NarrowOpts): Promise<NarrowResult> {
     // Guard: defensive copy + recheck. Public callers come through
     // parseEvidenceParam / parseIncludeParam, but a programmatic caller
     // could bypass that — keep the validation here too.
@@ -278,13 +319,17 @@ export class AuthorizationSnapshotDatabase {
     try {
       const cursor = await readSyncCursor(client);
 
+      const keys = [...new Set([agentUrlCanonical, ...authorizationLookupKeys(agentUrl)])];
+      const authorizing = await authorizingAgentUrls(client, include, keys, agentUrl);
       const sql = `
         ${selectClause(include)}
-        ${whereConnector(include)} agent_url_canonical = $1
+        ${whereConnector(include)} agent_url_canonical = ANY($1::text[])
+          AND agent_url = ANY($3::text[])
           AND evidence = ANY($2::text[])
         ORDER BY publisher_domain NULLS LAST, property_id_slug NULLS LAST, id
       `;
-      const { rows } = await client.query<AuthRow>(sql, [agentUrlCanonical, [...evidence]]);
+      const { rows } = await client.query<AuthRow>(
+        sql, [keys, [...evidence], authorizing]);
       return { rows, cursor };
     } finally {
       client.release();

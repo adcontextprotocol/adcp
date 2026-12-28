@@ -14,13 +14,22 @@ const path = require('path');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 
+const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+
+ensureBuiltSchemas();
+
 const SCHEMA_BASE_DIR = path.join(__dirname, '../static/schemas/source');
+
+// Validation vectors run against the published schemas (dist/schemas/latest),
+// the one tree every response validator reads. Structural lints below read
+// the raw source where they inspect it.
+function loadComposedSchema(schemaPath) {
+  return readBuiltSchema(schemaPath);
+}
 
 async function loadExternalSchema(uri) {
   if (uri.startsWith('/schemas/')) {
-    const schemaPath = path.join(SCHEMA_BASE_DIR, uri.replace('/schemas/', ''));
-    const content = fs.readFileSync(schemaPath, 'utf8');
-    return JSON.parse(content);
+    return loadComposedSchema(path.join(SCHEMA_BASE_DIR, uri.replace('/schemas/', '')));
   }
   throw new Error(`Cannot load external schema: ${uri}`);
 }
@@ -52,7 +61,7 @@ async function testSchemaValidation(schemaId, testData, description) {
     addFormats(ajv);
 
     const schemaPath = path.join(SCHEMA_BASE_DIR, schemaId.replace('/schemas/', ''));
-    const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+    const schema = loadComposedSchema(schemaPath);
 
     const validate = await ajv.compileAsync(schema);
     const valid = validate(testData);
@@ -90,7 +99,7 @@ async function testSchemaRejection(schemaId, testData, description) {
     addFormats(ajv);
 
     const schemaPath = path.join(SCHEMA_BASE_DIR, schemaId.replace('/schemas/', ''));
-    const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+    const schema = loadComposedSchema(schemaPath);
 
     const validate = await ajv.compileAsync(schema);
     const valid = validate(testData);
@@ -143,7 +152,6 @@ function hasMonetaryValue(metrics) {
 
 function deliveryCurrencyErrors(report) {
   const errors = [];
-  const legacyCurrency = report.currency;
   for (const row of report.media_buy_deliveries || []) {
     const packageRows = [
       ...(row.by_package || []),
@@ -155,7 +163,7 @@ function deliveryCurrencyErrors(report) {
       if (knownCurrencies.some((currency) => currency !== row.currency)) {
         errors.push(`${row.media_buy_id}: package currency differs from row currency`);
       }
-    } else if (!legacyCurrency) {
+    } else {
       if (hasMonetaryValue(row.totals)) {
         errors.push(`${row.media_buy_id}: monetary row total has no row currency`);
       }
@@ -169,17 +177,11 @@ function deliveryCurrencyErrors(report) {
       }
     }
 
-    if (!row.currency && !legacyCurrency) {
+    if (!row.currency) {
       for (const pkg of packageRows) {
         if (hasMonetaryValue(pkg) && !pkg.currency) {
           errors.push(`${row.media_buy_id}: monetary package value has no currency`);
         }
-      }
-    }
-    if (legacyCurrency) {
-      const declaredCurrencies = [row.currency, ...knownCurrencies].filter(Boolean);
-      if (declaredCurrencies.some((currency) => currency !== legacyCurrency)) {
-        errors.push(`${row.media_buy_id}: declared currency differs from legacy response currency`);
       }
     }
   }
@@ -564,6 +566,69 @@ function testTypedDiscriminatedUnion(
     log(`    Union: ${JSON.stringify(node)}`, 'error');
     failedTests++;
   }
+}
+
+const VERSION_ENVELOPE_REF = '/schemas/core/version-envelope.json';
+
+// Request schemas that predate or sit outside the version-envelope convention.
+// This list is a ratchet: do not add to it. New request schemas MUST compose
+// core/version-envelope.json via a root allOf (issue #7892).
+const VERSION_ENVELOPE_EXEMPT_REQUESTS = new Map([
+  ['trusted-match/context-match-request.json', '3.1 holdover: inlines adcp_version (strict privacy boundary)'],
+  ['trusted-match/identity-match-request.json', '3.1 holdover: inlines adcp_version (strict privacy boundary)'],
+  ['brand/search-brands-request.json', 'pre-3.2 request with no version fields'],
+  ['creative/validate-input-request.json', 'pre-3.2 request with no version fields'],
+  ['core/get-geo-place-resolution-request.json', 'shared request component with no version fields'],
+  ['core/pagination-request.json', 'shared pagination component, not a task request']
+]);
+
+function listRequestSchemaFiles(dir = SCHEMA_BASE_DIR) {
+  const files = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    // Generated mcp/2026-07-28/** tool schemas are self-contained by
+    // construction (MCP tool input schemas cannot carry external $refs), so
+    // inlining there is correct. Skip it if it ever appears under source/.
+    if (entry.isDirectory()) {
+      if (entry.name !== 'mcp') files.push(...listRequestSchemaFiles(full));
+    } else if (entry.name.endsWith('-request.json')) {
+      files.push(full);
+    }
+  }
+  return files;
+}
+
+function versionEnvelopeCompositionErrors() {
+  const errors = [];
+  const seenExempt = new Set();
+  for (const file of listRequestSchemaFiles()) {
+    const rel = path.relative(SCHEMA_BASE_DIR, file).split(path.sep).join('/');
+    const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const composesEnvelope = Array.isArray(schema.allOf) &&
+      schema.allOf.some((arm) => arm && arm.$ref === VERSION_ENVELOPE_REF);
+    if (VERSION_ENVELOPE_EXEMPT_REQUESTS.has(rel)) {
+      seenExempt.add(rel);
+      if (composesEnvelope) errors.push(`${rel}: now composes the envelope, remove it from the exemption list`);
+      continue;
+    }
+    if (!composesEnvelope) {
+      errors.push(`${rel}: root allOf must $ref ${VERSION_ENVELOPE_REF}`);
+      continue;
+    }
+    // draft-07 does not evaluate properties across allOf, so a strict root
+    // must keep the envelope fields declared locally.
+    if (schema.additionalProperties === false) {
+      for (const field of ['adcp_version', 'adcp_major_version']) {
+        if (schema.properties?.[field]?.$ref !== `${VERSION_ENVELOPE_REF}#/properties/${field}`) {
+          errors.push(`${rel}: additionalProperties:false root must declare ${field} as a $ref to the envelope property`);
+        }
+      }
+    }
+  }
+  for (const rel of VERSION_ENVELOPE_EXEMPT_REQUESTS.keys()) {
+    if (!seenExempt.has(rel)) errors.push(`${rel}: stale exemption (file no longer exists)`);
+  }
+  return errors;
 }
 
 async function runTests() {
@@ -1707,20 +1772,17 @@ async function runTests() {
     'Delivery response with aggregate metrics (allOf composition)'
   );
 
+  // 4.0 removes the response-wide currency (#8379): a 3.x root-only currency no
+  // longer denominates a row, so the row's monetary total has no currency.
   const legacyRootCurrencyResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
   legacyRootCurrencyResponse.currency = 'USD';
   delete legacyRootCurrencyResponse.media_buy_deliveries[0].currency;
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyRootCurrencyResponse,
-    'Delivery response preserves legacy root-only currency compatibility'
-  );
   totalTests++;
-  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length === 0) {
-    log('  ✓ Runtime currency verifier accepts a uniform legacy root-only currency response', 'success');
+  if (deliveryCurrencyErrors(legacyRootCurrencyResponse).length > 0) {
+    log('  ✓ Runtime currency verifier rejects a 3.x root-only currency response', 'success');
     passedTests++;
   } else {
-    log(`  ✗ Runtime currency verifier rejected a valid legacy response: ${deliveryCurrencyErrors(legacyRootCurrencyResponse).join('; ')}`, 'error');
+    log('  ✗ Runtime currency verifier accepted a 3.x root-only currency response', 'error');
     failedTests++;
   }
 
@@ -1763,14 +1825,11 @@ async function runTests() {
   mixedWithRowSpend.media_buy_deliveries[0].totals.spend = 2950;
   const mixedWithoutPackageCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
   delete mixedWithoutPackageCurrency.media_buy_deliveries[0].by_package[0].currency;
-  const conflictingLegacyCurrency = JSON.parse(JSON.stringify(mixedCurrencyExternalResponse));
-  conflictingLegacyCurrency.currency = 'USD';
 
   for (const [description, invalidReport] of [
     ['unequal row/package currencies', inconsistentCurrencyResponse],
     ['mixed-currency row with an undenominated row total', mixedWithRowSpend],
-    ['monetary package without row, response, or package currency', mixedWithoutPackageCurrency],
-    ['legacy response currency that conflicts with a package currency', conflictingLegacyCurrency]
+    ['monetary package without row or package currency', mixedWithoutPackageCurrency]
   ]) {
     totalTests++;
     if (deliveryCurrencyErrors(invalidReport).length > 0) {
@@ -1790,76 +1849,12 @@ async function runTests() {
     'Delivery response requires spend when row currency is present'
   );
   delete emptySingleCurrencyTotals.media_buy_deliveries[0].currency;
-  emptySingleCurrencyTotals.currency = 'USD';
   emptySingleCurrencyTotals.media_buy_deliveries[0].status = 'reporting_delayed';
   emptySingleCurrencyTotals.media_buy_deliveries[0].by_package = [];
   await testSchemaValidation(
     '/schemas/media-buy/get-media-buy-delivery-response.json',
     emptySingleCurrencyTotals,
-    'Delivery response permits a delayed non-monetary row with legacy response currency'
-  );
-
-  const ambiguousAggregatedTotals = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
-  ambiguousAggregatedTotals.aggregated_totals = {
-    impressions: 1000000,
-    spend: 25000,
-    media_buy_count: 1
-  };
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response rejects aggregated totals without legacy response currency'
-  );
-  ambiguousAggregatedTotals.currency = 'USD';
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    ambiguousAggregatedTotals,
-    'Delivery response requires legacy response currency to denominate aggregated totals'
-  );
-
-  const deduplicatedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(deduplicatedReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'deduplicated',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    deduplicatedReachTotals,
-    'Delivery response permits frequency with explicitly deduplicated aggregate reach'
-  );
-
-  const summedReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(summedReachTotals.aggregated_totals, {
-    reach: 850000,
-    reach_unit: 'individuals',
-    reach_aggregation: 'sum_of_constituent_reach'
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    summedReachTotals,
-    'Delivery response permits summed constituent reach when aggregate frequency is omitted'
-  );
-
-  const invalidSummedReachFrequency = JSON.parse(JSON.stringify(summedReachTotals));
-  invalidSummedReachFrequency.aggregated_totals.frequency = 1.18;
-  await testSchemaRejection(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    invalidSummedReachFrequency,
-    'Delivery response rejects aggregate frequency derived from summed constituent reach'
-  );
-
-  const legacyReachTotals = JSON.parse(JSON.stringify(ambiguousAggregatedTotals));
-  Object.assign(legacyReachTotals.aggregated_totals, {
-    reach: 800000,
-    reach_unit: 'individuals',
-    frequency: 1.25
-  });
-  await testSchemaValidation(
-    '/schemas/media-buy/get-media-buy-delivery-response.json',
-    legacyReachTotals,
-    'Delivery response preserves legacy aggregate reach and frequency without a discriminator'
+    'Delivery response permits a delayed non-monetary row without a currency'
   );
 
   await testSchemaValidation(
@@ -1867,10 +1862,9 @@ async function runTests() {
     {
       notification_type: 'delayed',
       reporting_period: emptySingleCurrencyTotals.reporting_period,
-      currency: 'USD',
       media_buy_deliveries: emptySingleCurrencyTotals.media_buy_deliveries
     },
-    'Delivery webhook permits a delayed non-monetary row with legacy response currency'
+    'Delivery webhook permits a delayed non-monetary row without a currency'
   );
 
   const unqualifiedMetricValueResponse = JSON.parse(JSON.stringify(deliveryResponseWithBreakdowns));
@@ -1925,7 +1919,8 @@ async function runTests() {
 
   const capabilitiesBase = {
     status: 'completed',
-    adcp: { major_versions: [3] },
+    // 3.1, below the 3.2 signing-posture rule, as the 3.x major_versions-only base was.
+    adcp: { supported_versions: ['3.1'] },
     supported_protocols: ['media_buy'],
     account: {
       supported_billing: ['operator', 'agent'],
@@ -2650,8 +2645,8 @@ async function runTests() {
       fs.readFileSync(path.join(SCHEMA_BASE_DIR, 'creative/list-creatives-response.json'), 'utf8')
     );
     const listExample = listSchema.examples.find((example) =>
-      example.description.includes('webhook_activity')
-    ).data;
+      (example.creatives || []).some((creative) => creative.webhook_activity)
+    );
     const activitiesByType = new Map(
       listExample.creatives.flatMap((creative) => creative.webhook_activity || [])
         .map((activity) => [activity.notification_type, activity])
@@ -2664,7 +2659,7 @@ async function runTests() {
       const webhookSchema = JSON.parse(
         fs.readFileSync(path.join(SCHEMA_BASE_DIR, relativePath), 'utf8')
       );
-      const payload = webhookSchema.examples[0].data;
+      const payload = webhookSchema.examples[0];
       const activity = activitiesByType.get(payload.notification_type);
       return activity &&
         activity.idempotency_key === payload.idempotency_key &&
@@ -3062,7 +3057,7 @@ async function runTests() {
 
   await testSchemaValidation(
     '/schemas/governance/report-plan-outcome-response.json',
-    { outcome_id: 'outcome_abc123', outcome_state: 'accepted', replayed: true },
+    { outcome_id: 'outcome_abc123', outcome_state: 'accepted', replayed: true, status: 'completed' },
     'report_plan_outcome accepts replayed on envelope'
   );
 
@@ -3084,7 +3079,8 @@ async function runTests() {
     '/schemas/governance/sync-plans-response.json',
     {
       plans: [{ plan_id: 'plan_abc123', status: 'active', version: 1 }],
-      replayed: 'true'
+      replayed: 'true',
+      status: 'completed'
     },
     'sync_plans rejects replayed as string (type enforced)'
   );
@@ -3092,9 +3088,12 @@ async function runTests() {
   // Structural lint: no task-family response schema may seal the envelope with
   // `additionalProperties: false` anywhere on the root or in a composition
   // branch (oneOf/anyOf/allOf) unless `replayed` is declared on that seal. This
-  // catches the #2839 class of bug at author time. Skips `core/` (field
-  // sub-schemas that ship with `*-response.json` filenames but are not task
-  // response envelopes).
+  // catches the #2839 class of bug. It inspects the published composition: the
+  // schema build declares the envelope fields on closed roots and branches of
+  // every schema that composes core/protocol-envelope.json, so a seal fails
+  // here only when its schema does not compose the envelope. Skips `core/`
+  // (field sub-schemas that ship with `*-response.json` filenames but are not
+  // task response envelopes).
   totalTests++;
   const offenders = [];
   const inspectEnvelope = (schema, where) => {
@@ -3120,7 +3119,7 @@ async function runTests() {
       else if (entry.name.endsWith('-response.json')) {
         const rel = path.relative(SCHEMA_BASE_DIR, p);
         if (rel.startsWith('core/') || rel.startsWith('core' + path.sep)) continue;
-        const schema = JSON.parse(fs.readFileSync(p, 'utf8'));
+        const schema = loadComposedSchema(p);
         const issues = inspectEnvelope(schema, 'root');
         for (const issue of issues) offenders.push(`${rel} (${issue})`);
       }
@@ -3297,6 +3296,9 @@ async function runTests() {
   log('');
 
   log('product signal targeting invariants:', 'info');
+  // 4.0 removes the product's format_ids (#7629); legacyFormatIds stays only to
+  // prove the canonical product cards reject it.
+  const legacyFormatIds = [{ agent_url: 'https://creative.example.com', id: 'video_30s' }];
   const productBase = {
     product_id: 'signal_targeting_product',
     name: 'Signal Targeting Product',
@@ -3304,7 +3306,7 @@ async function runTests() {
     publisher_properties: [
       { publisher_domain: 'example.com', selection_type: 'all' }
     ],
-    format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+    format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
     delivery_type: 'guaranteed',
     delivery_measurement: { provider: 'Test' },
     pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -3318,7 +3320,6 @@ async function runTests() {
     }
   };
   const canonicalProductBase = structuredClone(productBase);
-  delete canonicalProductBase.format_ids;
   delete canonicalProductBase.delivery_measurement;
   canonicalProductBase.pricing_options = [{ pricing_option_id: 'cpm', pricing_model: 'cpm', fixed_price: 10, currency: 'USD' }];
   canonicalProductBase.format_options = [{
@@ -3507,13 +3508,14 @@ async function runTests() {
     },
     'SignalCoverageForecast scope accepts seller-specific extra qualifier (inventory_class)'
   );
-  await testSchemaRejection(
+  // Open by default (DR-0036): the typo is an unknown key and is ignored.
+  await testSchemaValidation(
     '/schemas/core/signal-coverage-forecast.json',
     {
       ...signalCoverageForecast,
       bucket_completness: 'partial'
     },
-    'SignalCoverageForecast rejects unknown top-level field (bucket_completness typo)'
+    'SignalCoverageForecast ignores unknown top-level field (bucket_completness typo)'
   );
   log('');
 
@@ -3628,18 +3630,57 @@ async function runTests() {
         billing: 'operator'
       }]
     },
-    'sync_accounts provisions currency and timezone qualifiers in the natural key'
+    'sync_accounts provisions currency and timezone account attributes'
+  );
+  await testSchemaValidation(
+    '/schemas/account/sync-accounts-request.json',
+    {
+      idempotency_key: 'sync-accounts-attribute-update-0001',
+      accounts: [{
+        account: { account_id: 'seller-account-123' },
+        revision: 7,
+        brand: { domain: 'nova-athletics.example', countries: ['BE', 'DE', 'NL'] },
+        operator_unit: { id: 'east-coast', name: 'East Coast' },
+        currency: 'EUR',
+        timezone: 'Europe/Amsterdam'
+      }]
+    },
+    'sync_accounts settings-update mode updates account attributes, countries included, by account_id'
   );
   await testSchemaRejection(
     '/schemas/account/sync-accounts-request.json',
     {
-      idempotency_key: 'sync-accounts-timezone-update-0001',
+      idempotency_key: 'sync-accounts-operator-update-0001',
       accounts: [{
         account: { account_id: 'seller-account-123' },
-        timezone: 'Europe/Amsterdam'
+        operator: 'new-operator.example'
       }]
     },
-    'sync_accounts rejects immutable timezone changes in settings-update mode'
+    'sync_accounts settings-update mode rejects an operator, which names a party rather than an attribute'
+  );
+  await testSchemaValidation(
+    '/schemas/account/sync-accounts-request.json',
+    {
+      idempotency_key: 'sync-accounts-billing-update-0001',
+      accounts: [{
+        account: { account_id: 'seller-account-123' },
+        billing: 'agent'
+      }]
+    },
+    'sync_accounts settings-update mode accepts a billing change, an account attribute'
+  );
+  await testSchemaValidation(
+    '/schemas/account/sync-accounts-response.json',
+    {
+      status: 'completed',
+      accounts: [{
+        account: { account_id: 'seller-account-123' },
+        action: 'unchanged',
+        status: 'pending_approval',
+        setup: { message: 'Adding BE requires a market review.' }
+      }]
+    },
+    'sync_accounts reports a countries change under seller review as pending_approval on the settings-update row'
   );
   await testSchemaValidation(
     '/schemas/account/sync-accounts-request.json',
@@ -4445,6 +4486,11 @@ async function runTests() {
   };
   await testSchemaValidation(
     '/schemas/media-buy/buy-products-request.json',
+    { ...cleanPurchase, opportunity: { opportunity_id: 'opp_nova_za_q4' } },
+    'buy_products retains ID-only opportunity acceptance for inferred closure'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/buy-products-request.json',
     cleanPurchase,
     'buy_products creates directly from canonical product selections'
   );
@@ -4517,6 +4563,79 @@ async function runTests() {
       ]
     },
     'sync_creatives supports assignment-only replace and unassign operations'
+  );
+  await testSchemaValidation(
+    '/schemas/creative/sync-creatives-request.json',
+    {
+      idempotency_key: 'assignment-operations-merge-0001',
+      account: { account_id: 'account-clean-1' },
+      assignment_operations: [
+        { operation: 'merge', package_id: 'package-1', creative_id: 'creative-buyer', merged_creative_id: 'slr_1234' }
+      ]
+    },
+    'sync_creatives supports merging a seller-created copy into a buyer creative'
+  );
+  await testSchemaRejection(
+    '/schemas/creative/sync-creatives-request.json',
+    {
+      idempotency_key: 'assignment-operations-merge-0002',
+      account: { account_id: 'account-clean-1' },
+      assignment_operations: [
+        { operation: 'merge', package_id: 'package-1', creative_id: 'creative-buyer' }
+      ]
+    },
+    'sync_creatives merge requires merged_creative_id'
+  );
+  await testSchemaRejection(
+    '/schemas/creative/sync-creatives-request.json',
+    {
+      idempotency_key: 'assignment-operations-merge-0003',
+      account: { account_id: 'account-clean-1' },
+      assignment_operations: [
+        { operation: 'merge', package_id: 'package-1', creative_id: 'creative-buyer', merged_creative_id: 'slr_1234', weight: 50 }
+      ]
+    },
+    'sync_creatives merge carries no weight; a later assign op changes it'
+  );
+  await testSchemaValidation(
+    '/schemas/creative/sync-creatives-response.json',
+    {
+      status: 'completed',
+      creatives: [],
+      merges: [
+        { creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', approval_status: 'approved' }
+      ]
+    },
+    'sync_creatives success reports each applied merge'
+  );
+  await testSchemaRejection(
+    '/schemas/creative/sync-creatives-response.json',
+    {
+      status: 'completed',
+      creatives: [],
+      merges: [{ creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', approval_status: 'approved' }],
+      errors: [{ code: 'CREATIVE_MERGE_REJECTED', message: 'Not a match' }]
+    },
+    'sync_creatives merges[] cannot accompany operation-level errors'
+  );
+  await testSchemaValidation(
+    '/schemas/error-details/creative-merge-rejected.json',
+    {
+      rejections: [
+        { operation_index: 0, creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', reason: 'content_mismatch' },
+        { operation_index: 2, creative_id: 'creative-buyer-2', package_id: 'package-2', merged_creative_id: 'slr_9999', reason: 'not_on_package' }
+      ]
+    },
+    'CREATIVE_MERGE_REJECTED details list every rejected merge with a reason'
+  );
+  await testSchemaRejection(
+    '/schemas/error-details/creative-merge-rejected.json',
+    {
+      rejections: [
+        { operation_index: 0, creative_id: 'creative-buyer', package_id: 'package-1', merged_creative_id: 'slr_1234', reason: 'looks_different' }
+      ]
+    },
+    'CREATIVE_MERGE_REJECTED reasons are a closed set'
   );
   await testSchemaRejection(
     '/schemas/creative/sync-creatives-request.json',
@@ -4681,12 +4800,347 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/decline-proposals-response.json',
     {
+      status: 'completed',
       results: [
         { proposal_id: 'proposal-1', outcome: 'declined' },
         { proposal_id: 'proposal-2', outcome: 'unable', reason: 'Proposal not found.' }
       ]
     },
     'decline_proposals returns one explicit outcome per proposal'
+  );
+  // Open opportunities and later proposals (experimental, media_buy.open_opportunities)
+  await testSchemaValidation(
+    '/schemas/media-buy/request-proposals-request.json',
+    {
+      idempotency_key: 'request-proposals-later-0001',
+      account: { account_id: 'acc_nova_za' },
+      brand: { domain: 'novabrands.example' },
+      brief: 'Reach young adults in South Africa around major sporting events',
+      opportunity: {
+        opportunity_id: 'opp_nova_za_q4',
+        intent: 'live_rfp',
+        status: 'open',
+        planning_horizon: { start: '2026-10-01', end: '2026-12-31' },
+        later_proposals: { accepted: true, max_count: 5, min_interval: { interval: 2, unit: 'days' } }
+      }
+    },
+    'request_proposals accepts later-proposal consent with buyer limits'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/request-proposals-request.json',
+    {
+      idempotency_key: 'request-proposals-later-0002',
+      account: { account_id: 'acc_nova_za' },
+      brand: { domain: 'novabrands.example' },
+      brief: 'Reach young adults in South Africa',
+      opportunity: { opportunity_id: 'opp_nova_za_q4', later_proposals: { max_count: 5 } }
+    },
+    'later_proposals requires an explicit accepted flag'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/decline-proposals-request.json',
+    {
+      idempotency_key: 'decline-proposals-later-0001',
+      declines: [],
+      opportunity: { opportunity_id: 'opp_nova_za_q4', later_proposals: { accepted: false } }
+    },
+    'decline_proposals withdraws later-proposal consent without declining a proposal'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/decline-proposals-request.json',
+    { idempotency_key: 'decline-proposals-later-0002', declines: [] },
+    'decline_proposals rejects an empty declines array without an opportunity update'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/decline-proposals-response.json',
+    { status: 'completed', results: [] },
+    'decline_proposals returns no results for an opportunity-only update'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/accept-proposal-request.json',
+    {
+      idempotency_key: 'accept-proposal-open-0001',
+      account: { account_id: 'acc_nova_za' },
+      proposal_id: 'proposal-committed-1',
+      proposal_terms_digest: `sha256:${'A'.repeat(43)}`,
+      opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: { accepted: true } }
+    },
+    'accept_proposal can keep the opportunity open and restate consent'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/accept-proposal-request.json',
+    {
+      idempotency_key: 'accept-proposal-open-0002',
+      account: { account_id: 'acc_nova_za' },
+      proposal_id: 'proposal-committed-1',
+      proposal_terms_digest: `sha256:${'A'.repeat(43)}`,
+      opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'closed', close_reason: 'not_pursued' }
+    },
+    'accept_proposal still rejects non-winning explicit closure'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/buy-products-request.json',
+    { ...cleanPurchase, opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'open' } },
+    'buy_products can keep the opportunity open'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/buy-products-request.json',
+    { ...cleanPurchase, opportunity: { opportunity_id: 'opp_nova_za_q4', status: 'open', close_reason: 'accepted_with_seller' } },
+    'buy_products rejects a close reason on an open opportunity'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/request-proposals-request.json',
+    {
+      idempotency_key: 'request-proposals-later-0003',
+      account: { account_id: 'acc_nova_za' },
+      brand: { domain: 'novabrands.example' },
+      brief: 'Reach young adults in South Africa',
+      opportunity: { opportunity_id: 'opp_nova_za_q4', later_proposals: { accepted: true, min_interval: { interval: 1, unit: 'campaign' } } }
+    },
+    'later_proposals.min_interval rejects the campaign unit'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/accept-proposal-request.json',
+    {
+      idempotency_key: 'accept-proposal-open-0003',
+      account: { account_id: 'acc_nova_za' },
+      proposal_id: 'proposal-committed-1',
+      proposal_terms_digest: `sha256:${'A'.repeat(43)}`,
+      opportunity: { opportunity_id: 'opp_nova_za_q4', later_proposals: { accepted: true } }
+    },
+    'accept_proposal rejects consent on an acceptance that closes the opportunity'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/create-media-buy-request.json',
+    {
+      idempotency_key: 'create-proposal-later-0001',
+      account: { account_id: 'acc_nova_za' },
+      brand: { domain: 'novabrands.example' },
+      proposal_id: 'proposal-1',
+      total_budget: { amount: 50000, currency: 'USD' },
+      start_time: 'asap',
+      end_time: '2027-07-01T00:00:00Z',
+      opportunity: { opportunity_id: 'opp_nova_za_q4', later_proposals: { accepted: true } }
+    },
+    'create_media_buy rejects later-proposal consent'
+  );
+  const laterDraft = {
+    proposal_id: 'prop_nova_za_evt_07',
+    name: 'Cup final weekend package',
+    proposal_kind: 'new_media_buy',
+    proposal_status: 'draft',
+    opportunity_id: 'opp_nova_za_q4',
+    expires_at: '2026-10-30T23:59:59Z',
+    commercial_terms: {
+      source_feed_version: 'feed-version-1',
+      source_pricing_version: 'pricing-version-1',
+      brand: { domain: 'buyer.example' },
+      purchases: [{
+        product_id: 'display-standard',
+        pricing_option_id: 'fixed-cpm',
+        pricing: { pricing_option_id: 'fixed-cpm', pricing_model: 'cpm', currency: 'USD', fixed_price: 12 },
+        budget: 50000,
+        start_time: '2026-11-01T00:00:00Z',
+        end_time: '2026-11-08T00:00:00Z'
+      }],
+      start_time: '2026-11-01T00:00:00Z',
+      end_time: '2026-11-08T00:00:00Z'
+    },
+    terms_digest: `sha256:${'A'.repeat(43)}`
+  };
+  const laterState = {
+    accepted: true,
+    window_ends_at: '2026-12-31T23:59:59Z',
+    max_count: 5,
+    min_interval: { interval: 1, unit: 'days' },
+    created_count: 1,
+    updated_at: '2026-10-09T15:02:11Z'
+  };
+  await testSchemaValidation(
+    '/schemas/media-buy/request-proposals-response.json',
+    { outcome: 'proposed', status: 'completed', proposals: [{ ...laterDraft, proposal_id: 'prop_nova_za_01' }], products: [{ product_id: 'display-standard', name: 'Display standard' }], later_proposals: { ...laterState, created_count: 0 } },
+    'request_proposals echoes the later-proposal consent the seller recorded'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-request.json',
+    { account: { account_id: 'acc_nova_za' }, opportunity_ids: ['opp_nova_za_q4'], dispositions: ['available'] },
+    'list_proposals filters by account, opportunity, and disposition'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-request.json',
+    { opportunity_ids: ['opp_nova_za_q4'] },
+    'list_proposals requires an account'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [{ proposal: laterDraft, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'event_package' }],
+      opportunities: [{ opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: laterState }]
+    },
+    'list_proposals returns the unchanged snapshot beside its disposition and the opportunity consent'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [{ proposal: laterDraft, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later' }],
+      opportunities: []
+    },
+    'list_proposals requires later_reason on later proposals'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [{ proposal: { ...laterDraft, proposal_status: 'committed' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'new_inventory' }],
+      opportunities: []
+    },
+    'list_proposals rejects a committed later proposal'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-request.json',
+    { account: { account_id: 'acc_nova_za' }, media_buy_ids: ['mb_nova_za_0412'], dispositions: ['available'] },
+    'list_proposals filters by media buy'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-request.json',
+    { account: { account_id: 'acc_nova_za' }, media_buy_ids: [] },
+    'list_proposals rejects an empty media_buy_ids filter'
+  );
+  const sellerOffer = {
+    proposal_id: 'prop_nova_za_offer_01',
+    name: 'Postpone the November installment',
+    proposal_kind: 'media_buy_update',
+    proposal_initiator: 'seller',
+    proposal_status: 'committed',
+    parent_proposal_id: 'prop_nova_za_01',
+    media_buy_id: 'mb_nova_za_0412',
+    base_media_buy_revision: 3,
+    expires_at: '2026-10-30T23:59:59Z',
+    commercial_terms: laterDraft.commercial_terms,
+    terms_digest: `sha256:${'A'.repeat(43)}`
+  };
+  const offerEntry = { proposal: sellerOffer, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'seller_offer', offer_reason: 'installment_postponed' };
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [offerEntry], opportunities: [] },
+    'list_proposals returns a seller offer with origin seller_offer'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [
+        { ...offerEntry, proposal: { ...sellerOffer, proposal_kind: 'media_buy_cancellation', commercial_terms: { ...laterDraft.commercial_terms, cancellation_terms: { effective_at: '2026-11-01T00:00:00Z' } } } },
+        { ...offerEntry, proposal: { ...sellerOffer, proposal_status: 'accepted', accepted_at: '2026-10-24T08:00:00Z' }, disposition: 'accepted' },
+        { ...offerEntry, disposition: 'withdrawn', disposition_changed_at: '2026-10-24T08:00:00Z' }
+      ],
+      opportunities: []
+    },
+    'list_proposals allows cancellation offers, accepted offers, and a stale offer listed as withdrawn'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, later_reason: 'new_inventory' }], opportunities: [] },
+    'list_proposals forbids later_reason on a seller offer'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, proposal: { ...sellerOffer, proposal_initiator: undefined } }], opportunities: [] },
+    'list_proposals requires proposal_initiator seller on a seller offer'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, proposal: { ...sellerOffer, proposal_kind: 'new_media_buy', opportunity_id: 'opp_nova_za_q4' } }], opportunities: [] },
+    'list_proposals rejects a seller offer that is a new_media_buy'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, proposal: { ...sellerOffer, proposal_status: 'draft' } }], opportunities: [] },
+    'list_proposals rejects a draft seller offer'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    { status: 'completed', outcome: 'listed', proposals: [{ ...offerEntry, origin: 'request' }], opportunities: [] },
+    'list_proposals lists a seller-initiated snapshot only as seller_offer'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [{ proposal: { ...laterDraft, proposal_initiator: 'seller', proposal_kind: 'media_buy_update' }, disposition: 'available', disposition_changed_at: '2026-10-23T09:14:04Z', origin: 'later', later_reason: 'new_inventory' }],
+      opportunities: []
+    },
+    'list_proposals keeps later proposals draft new_media_buy, so a seller offer cannot be listed as later'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [],
+      opportunities: [{ opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: { accepted: true, max_count: 5, min_interval: { interval: 1, unit: 'days' }, updated_at: '2026-10-09T15:02:11Z' } }]
+    },
+    'recorded consent must state its window end'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [],
+      opportunities: [{ opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: { accepted: true, window_ends_at: '2026-12-31T23:59:59Z', updated_at: '2026-10-09T15:02:11Z' } }]
+    },
+    'recorded consent must state the effective limits, defaults included'
+  );
+  await testSchemaValidation(
+    '/schemas/media-buy/list-proposals-response.json',
+    {
+      status: 'completed',
+      outcome: 'listed',
+      proposals: [],
+      opportunities: [{ opportunity_id: 'opp_nova_za_q4', status: 'open', later_proposals: { accepted: false, updated_at: '2026-10-09T15:02:11Z' } }]
+    },
+    'withdrawn consent needs no window or limits'
+  );
+  await testSchemaValidation(
+    '/schemas/core/proposal-created-webhook.json',
+    {
+      idempotency_key: 'whk_01K9P2M7RX4D8B6T3N0Q5V1C9Z',
+      notification_id: 'prop_nova_za_evt_07',
+      notification_type: 'proposal.created',
+      fired_at: '2026-10-23T09:14:05Z',
+      subscriber_id: 'buyer-proposals',
+      account_id: 'acc_nova_za',
+      proposal_id: 'prop_nova_za_evt_07',
+      opportunity_id: 'opp_nova_za_q4',
+      later_reason: 'event_package',
+      expires_at: '2026-10-30T23:59:59Z'
+    },
+    'proposal.created carries identifiers only'
+  );
+  await testSchemaRejection(
+    '/schemas/core/proposal-created-webhook.json',
+    {
+      idempotency_key: 'whk_01K9P2M7RX4D8B6T3N0Q5V1C9Z',
+      notification_id: 'prop_nova_za_evt_07',
+      notification_type: 'proposal.created',
+      fired_at: '2026-10-23T09:14:05Z',
+      subscriber_id: 'buyer-proposals',
+      account_id: 'acc_nova_za',
+      proposal_id: 'prop_nova_za_evt_07',
+      opportunity_id: 'opp_nova_za_q4',
+      later_reason: 'event_package',
+      expires_at: '2026-10-30T23:59:59Z',
+      proposal: laterDraft
+    },
+    'proposal.created rejects an embedded proposal body'
   );
   const proposalExecution = {
     idempotency_key: 'create-proposal-opportunity-0001',
@@ -4729,27 +5183,83 @@ async function runTests() {
     },
     'create_media_buy rejects non-winning explicit opportunity closure'
   );
+  const packagePurchase = {
+    idempotency_key: 'create-package-opportunity-0001',
+    account: { account_id: 'account-opportunity-test' },
+    brand: { domain: 'buyer.example' },
+    packages: [{
+      product_id: 'display-standard',
+      pricing_option_id: 'fixed-cpm',
+      budget: 50000
+    }],
+    start_time: 'asap',
+    end_time: '2027-07-01T00:00:00Z'
+  };
+  const correlationOpportunity = { opportunity_id: 'opp-package-mode' };
+  for (const [mode, request] of [
+    ['implicit fixed', packagePurchase],
+    ['explicit fixed', { ...packagePurchase, budget_allocation: { mode: 'fixed' } }],
+    ['seller-optimized', {
+      ...packagePurchase,
+      packages: [{ product_id: 'display-standard', pricing_option_id: 'fixed-cpm' }],
+      total_budget: { amount: 50000, currency: 'USD' },
+      budget_allocation: {
+        mode: 'seller_optimized',
+        optimization_goals: [{ kind: 'metric', metric: 'clicks' }]
+      }
+    }]
+  ]) {
+    await testSchemaValidation(
+      '/schemas/media-buy/create-media-buy-request.json',
+      request,
+      `create_media_buy ${mode} packages remain valid without opportunity`
+    );
+    await testSchemaValidation(
+      '/schemas/media-buy/create-media-buy-request.json',
+      { ...request, opportunity: correlationOpportunity },
+      `create_media_buy ${mode} packages accept correlation without a proposal`
+    );
+    for (const [label, opportunity] of [
+      ['open status', { ...correlationOpportunity, status: 'open' }],
+      ['closed status without reason', { ...correlationOpportunity, status: 'closed' }],
+      ['winning closure', { ...correlationOpportunity, status: 'closed', close_reason: 'accepted_with_seller' }],
+      ['other closure', { ...correlationOpportunity, status: 'closed', close_reason: 'not_pursued' }],
+      ['close reason alone', { ...correlationOpportunity, close_reason: 'accepted_with_seller' }],
+      ['close detail alone', { ...correlationOpportunity, close_detail: 'Campaign complete.' }],
+      ['consent grant', { ...correlationOpportunity, later_proposals: { accepted: true } }],
+      ['consent withdrawal', { ...correlationOpportunity, later_proposals: { accepted: false } }],
+      ['missing ID', {}],
+      ['empty ID', { opportunity_id: '' }],
+      ['invalid ID', { opportunity_id: 'opp/invalid' }],
+      ['oversized ID', { opportunity_id: 'o'.repeat(256) }]
+    ]) {
+      await testSchemaRejection(
+        '/schemas/media-buy/create-media-buy-request.json',
+        { ...request, opportunity },
+        `create_media_buy ${mode} packages reject ${label}`
+      );
+    }
+  }
+  for (const [label, opportunity] of [
+    ['open status', { ...correlationOpportunity, status: 'open' }],
+    ['closed status without reason', { ...correlationOpportunity, status: 'closed' }],
+    ['consent', { ...correlationOpportunity, later_proposals: { accepted: true } }]
+  ]) {
+    await testSchemaRejection(
+      '/schemas/media-buy/create-media-buy-request.json',
+      { ...proposalExecution, opportunity },
+      `create_media_buy committed proposal still rejects ${label}`
+    );
+  }
   await testSchemaRejection(
     '/schemas/media-buy/create-media-buy-request.json',
-    {
-      idempotency_key: 'create-package-opportunity-0001',
-      account: { account_id: 'account-opportunity-test' },
-      brand: { domain: 'buyer.example' },
-      packages: [{
-        product_id: 'display-standard',
-        pricing_option_id: 'fixed-cpm',
-        budget: 50000
-      }],
-      start_time: 'asap',
-      end_time: '2027-07-01T00:00:00Z',
-      opportunity: { opportunity_id: 'opp-package-mode' }
-    },
-    'create_media_buy restricts opportunity closure to proposal mode'
+    { ...packagePurchase, proposal_id: 'proposal-1', total_budget: { amount: 50000, currency: 'USD' }, opportunity: correlationOpportunity },
+    'create_media_buy correlation does not allow packages with proposal_id'
   );
   const splitCapabilityBase = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['media_buy']
@@ -4820,7 +5330,7 @@ async function runTests() {
   );
   await testSchemaValidation(
     '/schemas/media-buy/list-products-response.json',
-    { outcome: 'listed', products: [], feed_version: 'feed-empty-1', cache_scope: 'public' },
+    { status: 'completed', outcome: 'listed', products: [], feed_version: 'feed-empty-1', cache_scope: 'public' },
     'list_products treats no matches as an empty successful product page'
   );
   await testSchemaValidation(
@@ -4843,12 +5353,12 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    productBase,
+    (({ format_options: _canonical, ...legacyOnly }) => ({ ...legacyOnly, format_ids: legacyFormatIds }))(productBase),
     'split product tools reject legacy-only product format IDs'
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
-    { ...canonicalProductBase, format_ids: productBase.format_ids },
+    { ...canonicalProductBase, format_ids: legacyFormatIds },
     'split product tools reject dual-emitted legacy product format IDs'
   );
   await testSchemaRejection(
@@ -4857,7 +5367,7 @@ async function runTests() {
       ...canonicalProductBase,
       format_options: [{
         ...canonicalProductBase.format_options[0],
-        v1_format_ref: productBase.format_ids
+        v1_format_ref: legacyFormatIds
       }]
     },
     'split product tools reject legacy named-format links inside canonical options'
@@ -4871,7 +5381,7 @@ async function runTests() {
         placement_id: 'homepage',
         name: 'Homepage',
         mode: 'targetable',
-        format_ids: productBase.format_ids
+        format_ids: legacyFormatIds
       }]
     },
     'split product tools reject legacy placement format IDs'
@@ -4887,7 +5397,7 @@ async function runTests() {
         mode: 'targetable',
         format_options: [{
           ...canonicalProductBase.format_options[0],
-          v1_format_ref: productBase.format_ids
+          v1_format_ref: legacyFormatIds
         }]
       }]
     },
@@ -4895,12 +5405,13 @@ async function runTests() {
   );
   await testSchemaValidation(
     '/schemas/media-buy/list-products-response.json',
-    { outcome: 'unchanged', feed_version: 'feed-v2', cache_scope: 'public' },
+    { status: 'completed', outcome: 'unchanged', feed_version: 'feed-v2', cache_scope: 'public' },
     'list_products explicitly discriminates an unchanged feed response'
   );
   await testSchemaValidation(
     '/schemas/media-buy/request-proposals-response.json',
     {
+      status: 'completed',
       outcome: 'proposed',
       proposals: [{
         proposal_id: 'proposal-1',
@@ -4929,6 +5440,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/request-proposals-response.json',
     {
+      status: 'completed',
       outcome: 'rejected',
       reason: 'No available offer satisfies the campaign constraints.',
       suggestions: ['Broaden the flight dates.']
@@ -4937,33 +5449,13 @@ async function runTests() {
   );
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
-    { products: [] },
-    'request_proposals products-only compatibility requires an explicit outcome and continuation'
+    { status: 'completed', products: [] },
+    'request_proposals requires an explicit outcome'
   );
-  await testSchemaValidation(
+  await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     {
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'proposals',
-        description: 'The established seller returned products but did not construct a proposal.'
-      }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        source_adcp_version: '3.1',
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'request_proposals preserves a products-only established result without fabricating proposal terms'
-  );
-  await testSchemaValidation(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
+      status: 'completed',
       outcome: 'products_available',
       products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
       purchase_continuation: {
@@ -4974,63 +5466,12 @@ async function runTests() {
         pricing_version: 'account-pricing-v9'
       }
     },
-    'request_proposals can direct an adapter to obtain a real account-scoped listing fence'
+    '4.0 removes the 3.x projection-only products_available outcome and its purchase_continuation (#8386)'
   );
   await testSchemaRejection(
     '/schemas/media-buy/request-proposals-response.json',
     {
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      incomplete: [{
-        scope: 'pricing',
-        description: 'The established seller did not return complete pricing.'
-      }],
-      purchase_continuation: {
-        kind: 'listed_purchase',
-        product_ids: ['brief-composed-video'],
-        cache_scope: 'account',
-        feed_version: 'account-feed-v17',
-        pricing_version: 'account-pricing-v9'
-      }
-    },
-    'listed purchase cannot claim an atomic fence when pricing is incomplete'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      proposals: [{ proposal_id: 'synthetic-proposal' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic', 'pricing_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'products_available cannot carry a synthetic proposal or terms digest'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
-      outcome: 'products_available',
-      products: [{ ...canonicalProductBase, product_id: 'brief-composed-video' }],
-      purchase_continuation: {
-        kind: 'legacy_create',
-        continuation_token: 'products-only-composed-token-01',
-        continuation_expires_at: '2027-01-01T00:05:00Z',
-        product_ids: ['brief-composed-video'],
-        losses: ['feed_version_not_atomic'],
-        requires_explicit_acceptance: true
-      }
-    },
-    'legacy products-only continuation names every lost fence and fails closed'
-  );
-  await testSchemaRejection(
-    '/schemas/media-buy/request-proposals-response.json',
-    {
+      status: 'completed',
       proposals: [{
         proposal_id: 'proposal-1',
         name: 'Draft premium video plan',
@@ -5068,6 +5509,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'partial',
@@ -5083,6 +5525,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'unable',
@@ -5097,6 +5540,7 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'partial',
@@ -5111,6 +5555,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'revised',
@@ -5126,6 +5571,7 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'revised',
@@ -5139,6 +5585,7 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-1',
         outcome: 'revised',
@@ -5151,6 +5598,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-draft-1',
         outcome: 'finalized',
@@ -5183,6 +5631,7 @@ async function runTests() {
   await testSchemaRejection(
     '/schemas/media-buy/refine-proposals-response.json',
     {
+      status: 'completed',
       results: [{
         source_proposal_id: 'proposal-draft-1',
         outcome: 'finalized',
@@ -5635,6 +6084,75 @@ async function runTests() {
     },
     'Registry publisher change event accepts formats-only section observability'
   );
+  // Base-row authorization events are built by caa_event_payload with
+  // jsonb_build_object, so an entry that declares no collections and no keys
+  // carries "collections": null and "signing_keys": null.
+  const baseRowAuthorizationEvent = (payloadOverrides) => ({
+    event_id: '019539a0-1234-7000-8000-000000000018',
+    event_type: 'authorization.granted',
+    entity_type: 'authorization',
+    entity_id: '019539a0-c1d2-7000-8000-000000000018',
+    payload: {
+      id: '019539a0-c1d2-7000-8000-000000000018',
+      agent_url: 'https://ads.agency.example.com/mcp',
+      agent_url_canonical: 'https://ads.agency.example.com/mcp',
+      property_rid: null,
+      property_id_slug: null,
+      publisher_domain: 'streamer.example.com',
+      evidence: 'adagents_json',
+      disputed: false,
+      created_by: 'system',
+      expires_at: null,
+      created_at: '2026-03-31T10:06:00.000Z',
+      updated_at: '2026-03-31T10:06:00.000Z',
+      signing_keys: null,
+      collections: null,
+      override_applied: false,
+      override_reason: null,
+      ...payloadOverrides
+    },
+    actor: 'trigger:caa_emit_event',
+    created_at: '2026-03-31T10:06:00.000Z'
+  });
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({}),
+    'Registry authorization event accepts null collections and signing_keys on an unconstrained base row'
+  );
+  // Manager fan-out rows (migration 488) carry evidence "adagents_authoritative".
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({ evidence: 'adagents_authoritative' }),
+    'Registry authorization event accepts manager-asserted adagents_authoritative evidence'
+  );
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({
+      collections: [{ publisher_domain: 'owner.example.com', collection_ids: ['evening_news'] }]
+    }),
+    'Registry authorization event accepts a collection-constrained base row'
+  );
+  await testSchemaValidation(
+    '/schemas/core/registry-event.json',
+    {
+      event_id: '019539a0-1234-7000-8000-000000000019',
+      event_type: 'authorization.revoked',
+      entity_type: 'authorization',
+      entity_id: 'https://ads.agency.example.com/mcp:streamer.example.com',
+      payload: {
+        agent_url: 'https://ads.agency.example.com/mcp',
+        publisher_domain: 'streamer.example.com'
+      },
+      actor: 'pipeline:crawler',
+      created_at: '2026-03-31T10:07:00.000Z'
+    },
+    'Registry crawler authorization event without collections or signing_keys still validates'
+  );
+  await testSchemaRejection(
+    '/schemas/core/registry-event.json',
+    baseRowAuthorizationEvent({ collections: [] }),
+    'Registry authorization event still rejects an empty collections array'
+  );
   await testSchemaRejection(
     '/schemas/core/registry-event.json',
     {
@@ -5805,6 +6323,7 @@ async function runTests() {
   await testSchemaValidation(
     '/schemas/signals/get-signals-async-response-working.json',
     {
+      status: 'working',
       percentage: 40,
       current_step: 'querying_providers',
       step_number: 2,
@@ -5858,7 +6377,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domain: 'example.com', selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -5882,7 +6401,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com', 'other.example'], selection_type: 'by_tag', property_tags: ['t'] }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -5906,7 +6425,7 @@ async function runTests() {
       publisher_properties: [
         { publisher_domains: ['example.com'], selection_type: 'all' }
       ],
-      format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+      format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
       delivery_type: 'guaranteed',
       delivery_measurement: { provider: 'Test' },
       pricing_options: [{ pricing_option_id: 'cpm', pricing_model: 'cpm', rate: 10, currency: 'USD', is_fixed: true }],
@@ -6167,7 +6686,8 @@ async function runTests() {
     },
     'Rejects DSR routing that declares no access, erasure, or objection channel'
   );
-  await testSchemaRejection(
+  // Open by default (DR-0036): signal-level gpc_honored is an unknown key and validates (ignored).
+  await testSchemaValidation(
     '/schemas/core/signal-definition.json',
     {
       id: 'dsr_gpc_not_signal_level',
@@ -6183,7 +6703,7 @@ async function runTests() {
         gpc_honored: true
       }
     },
-    'Rejects signal-level gpc_honored in DSR routing'
+    'Ignores signal-level gpc_honored in DSR routing (unknown key)'
   );
   log('');
 
@@ -6379,7 +6899,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -6399,7 +6919,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -6419,7 +6939,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -6438,7 +6958,7 @@ async function runTests() {
     {
       status: 'completed',
       adcp: {
-        major_versions: [3],
+        supported_versions: ['4.0'],
         idempotency: { supported: false }
       },
       supported_protocols: ['media_buy'],
@@ -6527,7 +7047,7 @@ async function runTests() {
                   selection_type: 'all'
                 }
               ],
-              format_ids: [{ agent_url: 'https://creative.example.com', id: 'video_30s' }],
+              format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
               delivery_type: 'guaranteed',
               delivery_measurement: {
                 provider: 'Google Ad Manager'
@@ -6569,17 +7089,17 @@ async function runTests() {
     name: 'Summer image — localized',
     format_kind: 'image',
     assets: {
-      image: {
+      image: [{
         asset_type: 'image',
         url: 'https://cdn.nova.example/summer-en.jpg',
         width: 1080,
         height: 1080
-      },
-      headline: {
+      }],
+      headline: [{
         asset_type: 'text',
         content: 'Summer starts here',
         language: 'en-US'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_en_us', locale: 'en-US' },
@@ -6588,11 +7108,11 @@ async function runTests() {
           locale_variant_id: 'loc_es_es',
           locale: 'es-ES',
           assets: {
-            headline: {
+            headline: [{
               asset_type: 'text',
               content: 'El verano empieza aquí',
               language: 'es-ES'
-            }
+            }]
           }
         }
       ],
@@ -6621,11 +7141,11 @@ async function runTests() {
     name: 'Québec image — French',
     assets: {
       ...structuredClone(localizedCreative.assets),
-      headline: {
+      headline: [{
         asset_type: 'text',
         content: 'L’été commence ici',
         language: 'fr-CA'
-      }
+      }]
     },
     localization: {
       source: { locale_variant_id: 'loc_fr_ca', locale: 'fr-CA' },
@@ -6816,7 +7336,7 @@ async function runTests() {
   );
 
   const mismatchedTargetAssetLanguage = structuredClone(localizedCreative);
-  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline.language = 'es-MX';
+  mismatchedTargetAssetLanguage.localization.target_variants[0].assets.headline[0].language = 'es-MX';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(mismatchedTargetAssetLanguage),
@@ -6827,12 +7347,12 @@ async function runTests() {
       mismatchedTargetAssetLanguage.localization,
       mismatchedTargetAssetLanguage.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization verifier rejects asset language that contradicts its variant locale'
   );
 
   const nonProfileSourceAssetLanguage = structuredClone(localizedCreative);
-  nonProfileSourceAssetLanguage.assets.headline.language = 'en_US';
+  nonProfileSourceAssetLanguage.assets.headline[0].language = 'en_US';
   await testSchemaValidation(
     '/schemas/creative/sync-creatives-request.json',
     localizedSyncRequest(nonProfileSourceAssetLanguage),
@@ -6843,7 +7363,7 @@ async function runTests() {
       nonProfileSourceAssetLanguage.localization,
       nonProfileSourceAssetLanguage.assets
     ),
-    'asset headline language must use the AdCP canonical wire profile',
+    'asset headline[0] language must use the AdCP canonical wire profile',
     'Localized source verifier rejects a legacy underscore asset language key'
   );
 
@@ -6925,10 +7445,10 @@ async function runTests() {
             locale: 'es-ES',
             translation_mode: 'provider_generated',
             assets: {
-              headline: {
+              headline: [{
                 asset_type: 'text',
                 content: 'Ambiguous supplied copy'
-              }
+              }]
             }
           }
         ],
@@ -6979,11 +7499,11 @@ async function runTests() {
         role: 'target',
         assets: {
           ...localizedCreative.assets,
-          headline: {
+          headline: [{
             asset_type: 'text',
             content: 'El verano empieza aquí',
             language: 'es-ES'
-          }
+          }]
         }
       }
     ]
@@ -7133,13 +7653,13 @@ async function runTests() {
   );
 
   const mismatchedReadbackAssetLanguage = structuredClone(localizationReadback);
-  mismatchedReadbackAssetLanguage.variants[1].assets.headline.language = 'es-MX';
+  mismatchedReadbackAssetLanguage.variants[1].assets.headline[0].language = 'es-MX';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(
       mismatchedReadbackAssetLanguage,
       localizedCreative.assets
     ),
-    'asset headline language must equal enclosing variant locale',
+    'asset headline[0] language must equal enclosing variant locale',
     'Localization readback verifier rejects contradictory asset language metadata'
   );
 
@@ -7180,7 +7700,7 @@ async function runTests() {
   );
 
   const driftedSourceAssets = structuredClone(localizationReadback);
-  driftedSourceAssets.variants[0].assets.headline.content = 'Drifted source';
+  driftedSourceAssets.variants[0].assets.headline[0].content = 'Drifted source';
   testSemanticValidation(
     validateLocalizationReadbackSemantics(driftedSourceAssets, localizedCreative.assets),
     'source localization assets must equal enclosing creative assets',
@@ -7260,8 +7780,8 @@ async function runTests() {
       id: 'localized_image'
     },
     status: 'pending_review',
-    created_date: '2026-07-19T10:00:00Z',
-    updated_date: '2026-07-19T10:00:00Z',
+    created_at: '2026-07-19T10:00:00Z',
+    updated_at: '2026-07-19T10:00:00Z',
     assets: localizedCreative.assets,
     localization: localizationReadback
   };
@@ -7452,7 +7972,7 @@ async function runTests() {
   );
 
   const changedLocalizedSource = structuredClone(unchangedLocalizedSource);
-  changedLocalizedSource.assets.headline.content = 'A changed source headline';
+  changedLocalizedSource.assets.headline[0].content = 'A changed source headline';
   testSemanticValidation(
     validateLocalizedSourceUpsert(localizationReadback, changedLocalizedSource),
     'localization omission requires top-level assets to equal prior localized source assets',
@@ -7481,7 +8001,7 @@ async function runTests() {
     adcp_version: '3.1',
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['3.1'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['creative'],
@@ -7522,6 +8042,59 @@ async function runTests() {
       description
     );
   }
+  log('');
+
+  // Version envelope composition (#7892, #7919)
+  log('Version envelope composition:', 'info');
+  totalTests++;
+  const envelopeErrors = versionEnvelopeCompositionErrors();
+  if (envelopeErrors.length === 0) {
+    log('  \u2713 Every request schema composes core/version-envelope.json via root allOf', 'success');
+    passedTests++;
+  } else {
+    log('  \u2717 Request schemas not composing core/version-envelope.json:', 'error');
+    for (const error of envelopeErrors) log(`      ${error}`, 'error');
+    failedTests++;
+  }
+  await testSchemaValidation(
+    '/schemas/media-buy/decline-proposals-request.json',
+    {
+      adcp_version: '3.2',
+      adcp_major_version: 3,
+      idempotency_key: 'decline-proposals-envelope-0001',
+      declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }]
+    },
+    'Strict compact request accepts envelope fields alongside allOf composition'
+  );
+  await testSchemaRejection(
+    '/schemas/media-buy/decline-proposals-request.json',
+    {
+      adcp_version: '03.2',
+      idempotency_key: 'decline-proposals-envelope-0001',
+      declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }]
+    },
+    'Strict compact request still rejects a malformed adcp_version'
+  );
+  await testSchemaValidation(
+    '/schemas/core/compact-task-submitted.json',
+    { adcp_version: '3.2', status: 'submitted', task_id: 'task_123', message: 'Queued' },
+    'Compact submitted arm accepts version and protocol envelope fields'
+  );
+  await testSchemaRejection(
+    '/schemas/core/compact-task-submitted.json',
+    { adcp_version: '3.2.1', status: 'submitted', task_id: 'task_123' },
+    'Compact submitted arm rejects a malformed adcp_version'
+  );
+  await testSchemaRejection(
+    '/schemas/core/compact-task-submitted.json',
+    { status: 'completed', task_id: 'task_123' },
+    'Compact submitted arm rejects non-submitted status'
+  );
+  await testSchemaRejection(
+    '/schemas/core/compact-task-submitted.json',
+    { status: 'submitted', task_id: 'task_123', task_status: 'submitted' },
+    'Compact submitted arm rejects the legacy task_status field via protocol-envelope'
+  );
   log('');
 
   // Print results

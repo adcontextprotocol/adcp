@@ -24,7 +24,7 @@ const TRANSIENT_TRANSPORT_CODES = new Set([
 ]);
 const TRANSIENT_HTTP_STATUSES = new Set([429, 502, 503, 504]);
 
-interface TransientTransportMetadata {
+export interface TransientTransportMetadata {
   code?: string;
   status?: number;
   retryAfterMs?: number;
@@ -63,7 +63,12 @@ export class AddieTransientTransportError extends Error {
   }
 }
 
-function readTransientTransportMetadata(error: unknown): TransientTransportMetadata | null {
+/**
+ * Read the transient transport failure behind an error, walking its `cause`
+ * chain: a retryable network code or a 429/502/503/504 status. A network
+ * policy refusal (private address, blocked redirect) is never transient.
+ */
+export function readTransientTransportMetadata(error: unknown): TransientTransportMetadata | null {
   if (isNetworkPolicyRefusal(error)) return null;
   let current: unknown = error;
   for (let depth = 0; depth < 6 && current && typeof current === 'object'; depth += 1) {
@@ -185,11 +190,22 @@ export function withSdkSafeTransport<T extends object>(
   options: T,
 ): T & { transport: SdkTransportOptions & { fetchFn: typeof fetch } } {
   const existingTransport = (options as { transport?: SdkTransportOptions }).transport;
+  const signal = (options as { signal?: AbortSignal }).signal;
   return {
     ...options,
     transport: {
       ...existingTransport,
-      fetchFn: sdkSafeFetch,
+      fetchFn: signal ? ((input, init) => {
+        // Some SDK controller/discovery calls omit the run signal. Keep the
+        // hosted overall deadline at the network boundary too, so a late
+        // continuation cannot start another page or mutation after expiry.
+        signal.throwIfAborted();
+        const requestSignal = init?.signal ?? (input instanceof Request ? input.signal : undefined);
+        return sdkSafeFetch(input, {
+          ...init,
+          signal: requestSignal ? AbortSignal.any([signal, requestSignal]) : signal,
+        });
+      }) as typeof fetch : sdkSafeFetch,
     },
   };
 }

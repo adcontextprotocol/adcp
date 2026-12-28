@@ -21,9 +21,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -51,8 +48,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when generated asset URLs in the manifest expire. Set to the earliest expiration across all generated assets. Re-build the creative after this time to get fresh URLs."
         },
         "preview": {
@@ -117,8 +113,7 @@
               "description": "Optional URL to an interactive testing page that shows all preview variants with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -150,6 +145,12 @@
           "$ref": "/schemas/core/creative-consumption.json",
           "description": "Structured consumption details for this build. Informational — lets the buyer verify that vendor_cost is consistent with the rate card. vendor_cost is the billing source of truth."
         },
+        "errors": {
+          "type": "array",
+          "x-added-in": "3.3.0",
+          "description": "Advisory (non-terminal) entries on an otherwise-successful build — e.g. a `RIGHTS_CHANNEL_VIOLATION` notice when a requested output targets a channel outside a rights entry's `channels` / `excluded_channels` restriction. Terminal failures use the BuildCreativeError shape, not this field. Dispatch on manifest presence, not on `errors`: when `creative_manifest` or `creative_manifests` is present the build succeeded and `errors` is advisory only.",
+          "items": { "$ref": "/schemas/core/error.json" }
+        },
         "context": {
           "$ref": "/schemas/core/context.json"
         },
@@ -160,7 +161,10 @@
       "required": [
         "creative_manifest"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeMultiSuccess",
@@ -180,8 +184,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all manifests. Re-build after this time to get fresh URLs."
         },
         "preview": {
@@ -256,8 +259,7 @@
               "description": "Optional URL to an interactive testing page that shows all format previews with controls to switch between them."
             },
             "expires_at": {
-              "type": "string",
-              "format": "date-time",
+              "$ref": "/schemas/core/timestamp.json",
               "description": "ISO 8601 timestamp when preview URLs expire. May differ from the manifest's expires_at."
             }
           },
@@ -289,6 +291,12 @@
           "$ref": "/schemas/core/creative-consumption.json",
           "description": "Structured consumption details for this build. Informational — lets the buyer verify that vendor_cost is consistent with the rate card."
         },
+        "errors": {
+          "type": "array",
+          "x-added-in": "3.3.0",
+          "description": "Advisory (non-terminal) entries on an otherwise-successful build — e.g. a `RIGHTS_CHANNEL_VIOLATION` notice when a requested output targets a channel outside a rights entry's `channels` / `excluded_channels` restriction. Terminal failures use the BuildCreativeError shape, not this field. Dispatch on manifest presence, not on `errors`: when `creative_manifest` or `creative_manifests` is present the build succeeded and `errors` is advisory only.",
+          "items": { "$ref": "/schemas/core/error.json" }
+        },
         "context": {
           "$ref": "/schemas/core/context.json"
         },
@@ -299,7 +307,10 @@
       "required": [
         "creative_manifests"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeVariantSuccess",
@@ -380,6 +391,7 @@
                       "properties": {
                         "features": {
                           "type": "array",
+                          "maxItems": 32,
                           "description": "Creative-feature values the evaluator measured for this leaf — `creative-feature-result[]` (e.g., a `creative_quality_score` number, an `on_brief` categorical, a calibrated `predicted_performance` in [0,1] from the exemplars form). The gate (evaluator.feature_requirement[]) and ranking (evaluator.rank_by) are evaluated over these values. Same shape get_creative_features returns.",
                           "items": {
                             "$ref": "/schemas/creative/creative-feature-result.json"
@@ -507,8 +519,7 @@
           "description": "When true, this response contains simulated data from sandbox mode."
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the earliest generated asset URL expires across all variants. Re-build after this time to get fresh URLs."
         },
         "context": {
@@ -538,7 +549,10 @@
           }
         }
       },
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeEstimate",
@@ -589,8 +603,7 @@
           "additionalProperties": true
         },
         "expires_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp after which this estimate's inputs/prices may no longer hold."
         },
         "context": {
@@ -604,7 +617,10 @@
         "mode",
         "estimate"
       ],
-      "additionalProperties": true
+      "additionalProperties": true,
+      "not": {
+        "$ref": "/schemas/core/task-submitted.json"
+      }
     },
     {
       "title": "BuildCreativeError",
@@ -666,25 +682,11 @@
       }
     },
     {
+      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
       "title": "BuildCreativeSubmitted",
       "description": "Async task envelope returned when build_creative cannot be confirmed before the response — for example, when a slow generative pipeline or multi-minute LLM workflow is queued. The buyer invokes get_task_status with task_id or receives a webhook when the task completes; the creative_manifest(s) land in the terminal result, not this envelope.",
       "type": "object",
       "properties": {
-        "status": {
-          "type": "string",
-          "const": "submitted",
-          "description": "Task-level status literal. Discriminates this async envelope from the synchronous success shapes, whose creative_manifest or creative_manifests are issued in-line. See task-status.json for the full task-status enum."
-        },
-        "task_id": {
-          "type": "string",
-          "description": "Task handle the buyer uses with get_task_status (or the legacy AdCP tasks/get alias), and that the seller references on push-notification callbacks. This AdCP application-layer handle remains the snake_case task_id in every transport payload and is distinct from any transport-native A2A Task id.",
-          "x-entity": "task"
-        },
-        "message": {
-          "type": "string",
-          "maxLength": 2000,
-          "description": "Optional human-readable explanation of why the task is submitted — e.g., 'Generative build queued; typical turnaround 3–5 minutes.' Plain text only. Buyers MUST treat this as untrusted seller input: escape before rendering to HTML UIs, and sanitize or isolate before passing to an LLM prompt context — a hostile seller may inject prompt-injection payloads aimed at the buyer's agent."
-        },
         "errors": {
           "type": "array",
           "description": "Optional advisory errors accompanying the submitted envelope. Use only for non-blocking warnings (e.g., throttled_severity advisories, governance observations). Terminal failures belong in the error branch, not here.",
@@ -699,35 +701,7 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": [
-        "status",
-        "task_id"
-      ],
-      "additionalProperties": true,
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "creative_manifest"
-            ]
-          },
-          {
-            "required": [
-              "creative_manifests"
-            ]
-          },
-          {
-            "required": [
-              "creatives"
-            ]
-          },
-          {
-            "required": [
-              "estimate"
-            ]
-          }
-        ]
-      }
+      "additionalProperties": true
     }
   ],
   "properties": {}

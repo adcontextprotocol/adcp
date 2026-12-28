@@ -1,9 +1,16 @@
 id: media_buy_seller/provenance_truth_of_claim
-version: "1.0.0"
+version: "1.0.1"
 title: "Seller refutes a buyer's provenance claim via on-list verifier"
 category: media_buy_seller
 summary: "Buyer attaches a digital_source_type claim. Seller invokes get_creative_features against an on-list verifier (creative_policy.accepted_verifiers); when the verifier contradicts the claim, seller rejects with PROVENANCE_CLAIM_CONTRADICTED carrying audit-safe error.details."
 track: creative
+requires:
+  - controller
+
+requires_capability:
+  path: creative.supports_provenance
+  equals: true
+
 required_tools:
   - get_products
   - sync_creatives
@@ -31,12 +38,6 @@ narrative: |
        asset URL the verifier confirms as non-AI. Seller invokes the
        verifier, observes agreement, accepts.
 
-  The training agent's verifier is deterministic: substring "ai-generated-true"
-  in any asset URL drives the verifier to return ai_generated:true with
-  confidence 0.95; "ai-generated-false" drives ai_generated:false. This
-  removes any per-test stateful bookkeeping — the storyboard fixture's
-  asset URLs are the contract.
-
 agent:
   interaction_model: stateful_push
   capabilities:
@@ -52,9 +53,13 @@ prerequisites:
   description: |
     Seller publishes a product with creative_policy.accepted_verifiers
     pointing at a governance agent that implements get_creative_features.
-    The training agent acts as both seller and verifier in-process; the
-    accepted_verifiers entry's agent_url is a sentinel value that the
-    seller maps to its internal verifier.
+    The fixture names the public conformance verifier at
+    https://test-agent.adcontextprotocol.org/governance/creative-features/mcp,
+    which needs no bearer and returns fixture-keyed, deterministic results:
+    ai_generated:true (confidence 0.95) for an asset URL containing
+    "ai-generated-true", ai_generated:false for "ai-generated-false".
+    Sellers allowlist this verifier once in sandbox configuration; sellers MUST NOT
+    call a verifier URL that is not on their own allowlist.
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
@@ -86,19 +91,35 @@ fixtures:
       description: "Sandbox display inventory exercising verifier-driven contradiction of buyer provenance claims via accepted verifier allowlist"
       delivery_type: "non_guaranteed"
       channels: ["display"]
+      publisher_properties:
+        - publisher_domain: "outdoormagazine.example"
+          selection_type: "all"
+      format_options:
+        - format_kind: "image"
+          format_option_id: "provenance_image_300x250"
+          params:
+            width: 300
+            height: 250
+      reporting_capabilities:
+        available_reporting_frequencies: ["daily"]
+        expected_delay_minutes: 60
+        timezone: "UTC"
+        supports_webhooks: false
+        available_metrics: ["impressions", "spend"]
+        date_range_support: "date_range"
       creative_policy:
         co_branding: "optional"
         landing_page: "any"
         templates_available: false
         provenance_required: true
         accepted_verifiers:
-          - agent_url: "https://governance.encypher.seller.example"
+          - agent_url: "https://test-agent.adcontextprotocol.org/governance/creative-features/mcp"
             feature_id: "ai_generated"
             providers: ["Encypher"]
       pricing_options:
         - pricing_option_id: "test-pricing-cpm"
           pricing_model: "cpm"
-          rate: 5.00
+          floor_price: 5.00
           currency: "USD"
 
 phases:
@@ -134,14 +155,20 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_provenance_truth_of-ab5b0007"
+            sandbox: true
           context:
             correlation_id: "provenance_truth_of_claim--get_products"
         validations:
           - check: response_schema
             description: "Response matches get-products-response.json schema"
-          - check: field_present
-            path: "products[0].creative_policy.accepted_verifiers[0].agent_url"
-            description: "Seller publishes at least one accepted verifier"
+          - check: field_contains
+            path: "products[*]"
+            value:
+              product_id: "test-product-truth-of-claim"
+              creative_policy:
+                accepted_verifiers:
+                  - agent_url: "https://test-agent.adcontextprotocol.org/governance/creative-features/mcp"
+            description: "The seeded product publishes the verifier used by subsequent submissions"
           - check: field_value
             path: "context.correlation_id"
             value: "provenance_truth_of_claim--get_products"
@@ -186,22 +213,23 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_provenance_truth_of-ab5b0007"
+            sandbox: true
           creatives:
             - creative_id: "acme_truth_of_claim_probe_001"
               name: "Acme truth-of-claim probe — contradicted"
               format_kind: "image"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Outdoor gear, photographed live"
+                  - asset_type: "text"
+                    content: "Outdoor gear, photographed live"
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/ai-generated-true.jpg"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/spring"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "digital_capture"
                 declared_by:
@@ -212,7 +240,7 @@ phases:
                   - method: "provenance_markers"
                     provider: "Encypher"
                     verify_agent:
-                      agent_url: "https://governance.encypher.seller.example"
+                      agent_url: "https://test-agent.adcontextprotocol.org/governance/creative-features/mcp"
                       feature_id: "ai_generated"
           idempotency_key: "$generate:uuid_v4#provenance_truth_of_claim_reject_contradicted_sync"
           context:
@@ -249,6 +277,7 @@ phases:
 
   - id: accept_consistent_claim
     title: "Sync with consistent claim — accepted"
+    depends_on: [discover_verifier]
     narrative: |
       The buyer's claim and the verifier's observation agree: buyer claims
       digital_source_type: digital_capture (non-AI), asset URL contains
@@ -276,22 +305,23 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_provenance_truth_of-ab5b0007"
+            sandbox: true
           creatives:
             - creative_id: "acme_truth_of_claim_probe_002"
               name: "Acme truth-of-claim probe — consistent"
               format_kind: "image"
               assets:
                 headline:
-                  asset_type: "text"
-                  content: "Outdoor gear, photographed live"
+                  - asset_type: "text"
+                    content: "Outdoor gear, photographed live"
                 image:
-                  asset_type: "image"
-                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/ai-generated-false.jpg"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-false.jpg"
+                    width: 300
+                    height: 250
                 click_url:
-                  asset_type: "url"
-                  url: "https://acmeoutdoor.example/spring"
+                  - asset_type: "url"
+                    url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "digital_capture"
                 declared_by:
@@ -302,7 +332,7 @@ phases:
                   - method: "provenance_markers"
                     provider: "Encypher"
                     verify_agent:
-                      agent_url: "https://governance.encypher.seller.example"
+                      agent_url: "https://test-agent.adcontextprotocol.org/governance/creative-features/mcp"
                       feature_id: "ai_generated"
           idempotency_key: "$generate:uuid_v4#provenance_truth_of_claim_accept_consistent_sync"
           context:

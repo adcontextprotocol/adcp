@@ -25,7 +25,8 @@ import {
   type AgentClient,
   type TaskRequestFor,
 } from '@adcp/sdk';
-import { buildAgentOAuthAuthorizeUrl } from '../../routes/helpers/agent-oauth-prompt.js';
+import { buildAgentOAuthAuthorizeUrl, isOAuthRequiredError } from '../../routes/helpers/agent-oauth-prompt.js';
+import { isOAuthOwnerReauthorizationError } from '../../routes/helpers/oauth-error-detection.js';
 import { TRAINING_AGENT_HOSTNAMES } from '../../training-agent/config.js';
 import {
   PROPOSAL_NEGOTIATION_PROFILES,
@@ -33,7 +34,7 @@ import {
   type TrainingContext,
   type ProposalNegotiationProfile,
 } from '../../training-agent/types.js';
-import { agentConfigAuthFields, type SdkAuth } from '../../services/sdk-auth-adapter.js';
+import { agentConfigAuthFields, assertOwnerOAuthReady, type SdkAuth } from '../../services/sdk-auth-adapter.js';
 import {
   ADDIE_TRANSIENT_TRANSPORT_ERROR_CODE,
   withSdkSafeTransport,
@@ -199,6 +200,17 @@ function safeProtocolJson(value: unknown): string {
   return JSON.stringify(redact(value), null, 2);
 }
 
+/**
+ * Retry advice for a rejected state-changing call, keyed on AdCP
+ * `mutation_outcome`. Only `not_applied` confirms nothing was written; an absent
+ * or unrecognized value is as ambiguous as `unknown`.
+ */
+function mutationRetryGuidance(outcomes: unknown[]): string {
+  return outcomes.length > 0 && outcomes.every(outcome => outcome === 'not_applied')
+    ? 'The request was not applied. A corrected request is a new request: send it with a fresh idempotency_key. Reuse the key only to resend the identical request.'
+    : 'It is not confirmed whether the request applied. Keep the same idempotency_key and do not change the request: read current state first, and resend only the identical request. Once current state shows it did not apply, send a corrected request with a fresh idempotency_key.';
+}
+
 /** Classify domain errors independently of transport success, for every task. */
 export function adcpTaskResponse(task: string, data: unknown, sandbox = false, attempts = 1): StructuredToolResult {
   const payload = data && typeof data === 'object' ? data as Record<string, unknown> : {};
@@ -210,7 +222,7 @@ export function adcpTaskResponse(task: string, data: unknown, sandbox = false, a
     const code = typeof errors[0]?.code === 'string' ? errors[0].code : 'ADCP_PROTOCOL_ERROR';
     return structuredAdcpResult({
       status: 'error', operation: task, code, category: 'protocol', retryable: false, attempts,
-      modelContext: `Task ${task} returned a protocol error. Do not claim or teach successful completion. Preserve any partial results and report the errors.\nResponse:\n${safeProtocolJson(data)}\nRecovery: inspect all errors and details, correct the request, and preserve the same idempotency_key for the same logical operation.`,
+      modelContext: `Task ${task} returned a protocol error. Do not claim or teach successful completion. Preserve any partial results and report the errors.\nResponse:\n${safeProtocolJson(data)}\nRecovery: inspect all errors and details. ${mutationRetryGuidance(errors.map(error => error?.mutation_outcome))}`,
       userSummary: 'The agent returned protocol errors. The operation is not confirmed as successful.',
     });
   }
@@ -894,7 +906,7 @@ function searchSkillDocs(question: string): string {
 const BUYER_RULES_PREAMBLE = [
   '## Buyer-side rules (apply to every AdCP call)',
   '',
-  '- **idempotency_key**: REQUIRED on every mutating task (UUID). Same key on retry replays the same response. Generating a fresh UUID after a failed attempt is how you double-book.',
+  '- **idempotency_key**: REQUIRED on every mutating task (UUID). Same key resends the identical request. New key for a changed one only once the original did not apply.',
   '- **account is oneOf**: pick ONE variant — `{account_id}` OR `{brand:{domain}, operator}`. Don\'t merge fields across variants.',
   '- **brand uses {domain}**, not `{brand_id}`.',
   '- **budget is a number**; currency is implied by `pricing_option_id`.',
@@ -953,7 +965,7 @@ const callAdcpTaskTool: AddieTool = {
     'Does NOT include capability discovery — use the `get_adcp_capabilities` tool directly for that (it is not a task).',
     '',
     'Two rules a search round-trip cannot rescue you from after a mutating call:',
-    '• idempotency_key: REQUIRED on every mutating task (UUID). Same key on retry replays the same response. Generating a fresh UUID after a failed attempt is how you double-book.',
+    '• idempotency_key: REQUIRED on every mutating task (UUID). Same key resends the identical request. New key for a changed one only once the original did not apply.',
     '• On adcp_error: read issues[].variants[] before retrying. It lists the exact valid shape — do not re-guess.',
     '',
     'Full buyer rules: ask_about_adcp_task with area="buyer".',
@@ -1007,7 +1019,7 @@ const callAdcpGetProductsTool: AddieTool = {
   replaySafety: 'external_read',
   description: [
     'Execute get_products with a machine-checkable request shape.',
-    'idempotency_key is required by this adapter and must remain identical when correcting or retrying the same logical request.',
+    'idempotency_key is required by this adapter; it is reused only to resend the identical request.',
     'For buying_mode="brief", provide brief and omit refine. For "wholesale", omit both brief and refine. For "refine", provide refine and omit brief.',
   ].join('\n'),
   usage_hints: 'use instead of call_adcp_task for get_products product discovery',
@@ -1015,7 +1027,7 @@ const callAdcpGetProductsTool: AddieTool = {
     type: 'object',
     properties: {
       agent_url: { type: 'string', description: 'The HTTPS agent URL' },
-      idempotency_key: { type: 'string', minLength: 16, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]+$', description: 'Caller-created stable key; reuse unchanged for the same logical request.' },
+      idempotency_key: { type: 'string', minLength: 16, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]+$', description: 'Caller-created stable key; reuse only to resend the identical request.' },
       buying_mode: { type: 'string', enum: ['brief', 'wholesale', 'refine'] },
       brief: { type: 'string', description: 'Required only for brief mode; omit for wholesale/refine.' },
       refine: { type: 'array', minItems: 1, items: { type: 'object' }, description: 'Non-empty change-request array required only for refine mode; omit for brief/wholesale.' },
@@ -1064,7 +1076,7 @@ const getAdcpCapabilitiesTool: AddieTool = {
       debug: { type: 'boolean' },
       adcp_version: {
         type: 'string',
-        description: 'Optional release pin, for example "3.2"',
+        description: 'Optional release pin, for example "3.3"',
       },
       adcp_major_version: {
         type: 'integer',
@@ -1132,11 +1144,13 @@ export function createAdcpToolHandlers(
                 access_token: tokens.access_token,
                 refresh_token: refreshToken,
                 ...(tokens.expires_at && { expires_at: tokens.expires_at.toISOString() }),
+                ...(tokens.issuer !== undefined && { issuer: tokens.issuer }),
               },
               ...(client && {
                 client: {
                   client_id: client.client_id,
                   ...(client.client_secret && { client_secret: client.client_secret }),
+                  ...(client.issuer !== undefined && { issuer: client.issuer }),
                 },
               }),
             };
@@ -1310,7 +1324,7 @@ export function createAdcpToolHandlers(
         if (!result.success) {
           return structuredAdcpResult({
             status: 'invalid_input', operation: task, code: 'TRAINING_AGENT_VALIDATION', category: 'validation', retryable: false,
-            modelContext: `Task ${task} failed: ${result.error}\nRecovery: inspect adcp_error.issues[].variants[], correct the same logical request, and reuse the identical idempotency_key.`,
+            modelContext: `Task ${task} failed: ${result.error}\nRecovery: inspect adcp_error.issues[].variants[] and correct the request. ${mutationRetryGuidance(['not_applied'])}`,
             userSummary: 'The training agent rejected the request parameters.',
           });
         }
@@ -1330,6 +1344,7 @@ export function createAdcpToolHandlers(
     logger.info({ agentUrl, task, hasAuth: !!authInfo, authType: authInfo?.type, debug }, `AdCP: executing ${task}`);
 
     try {
+      await assertOwnerOAuthReady(authInfo, agentUrl);
       const { AdCPClient } = await import('@adcp/sdk');
       const { getRequestSigningProvider } = await import('../../security/gcp-kms-signer.js');
 
@@ -1404,7 +1419,7 @@ export function createAdcpToolHandlers(
         const protocolError = result.error as { code?: string } | undefined;
         return structuredAdcpResult({
           status: 'error', operation: task, code: protocolError?.code ?? 'ADCP_PROTOCOL_ERROR', category: 'protocol', retryable: false, attempts: executed.attempts,
-          modelContext: `Task ${task} returned an AdCP error:\n${safeProtocolJson(result.error)}\nRecovery: inspect issues and variants, correct the request, and preserve the same idempotency_key for the same logical operation.`,
+          modelContext: `Task ${task} returned an AdCP error:\n${safeProtocolJson(result.error)}\nRecovery: inspect issues and variants. ${mutationRetryGuidance([result.adcpError?.mutation_outcome])}`,
           userSummary: 'The agent rejected the protocol request.',
         });
       }
@@ -1414,17 +1429,17 @@ export function createAdcpToolHandlers(
       logger.warn({ error, agentUrl, task }, `AdCP: ${task} failed`);
 
       // Handle AuthenticationRequiredError from @adcp/sdk (includes OAuth metadata)
-      if (error instanceof AuthenticationRequiredError) {
+      if (isOAuthRequiredError(error)) {
         const organizationId = memberContext?.organization?.workos_organization_id;
-        if (error.hasOAuth) {
+        if (isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth)) {
           const authUrl = await buildAgentOAuthAuthorizeUrl(
             agentUrl,
             organizationId,
             agentContextDb,
-            { pendingTask: task, pendingParams: requestParams },
+            { pendingTask: task, pendingParams: requestParams, authorizationError: error },
           );
           if (authUrl) {
-            return structuredAdcpResult({ status: 'access_denied', operation: task, code: 'OAUTH_AUTHORIZATION_REQUIRED', category: 'authentication', retryable: false, modelContext: `OAuth authorization is required. Ask the user to authorize using this one-time link, then retry ${task}: ${authUrl}`, userSummary: 'Authorize the agent, then try the request again.' });
+            return structuredAdcpResult({ status: 'access_denied', operation: task, code: 'OAUTH_AUTHORIZATION_REQUIRED', category: 'authentication', retryable: false, modelContext: `${isOAuthOwnerReauthorizationError(error) ? "Saved OAuth credentials require an explicit owner sign-in. If the authorization server changed, confirm independently trusted client configuration; saved clients are not rebound automatically." : "OAuth authorization is required."} Ask the user to authorize using this one-time link, then retry ${task}: ${authUrl}`, userSummary: 'Authorize the agent, then try the request again.' });
           }
         }
 
@@ -1440,7 +1455,7 @@ export function createAdcpToolHandlers(
         retryAfterMs: metadata.retryAfterMs, attempts: error instanceof AdcpTransientRetryExhaustedError ? 2 : 1,
         modelContext: transient
           ? `Task ${task} could not reach the agent after one bounded retry. Retry later with the identical request and idempotency_key.`
-          : `Task ${task} failed unexpectedly. Do not retry blindly; inspect operator logs or protocol guidance and preserve the same idempotency_key for the same logical operation.`,
+          : `Task ${task} failed unexpectedly. Do not retry blindly; inspect operator logs or protocol guidance. ${mutationRetryGuidance([])}`,
         userSummary: transient ? 'The agent is temporarily unreachable.' : 'The AdCP task failed.',
       });
     }

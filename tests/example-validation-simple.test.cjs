@@ -435,10 +435,10 @@ async function runTests() {
           "selection_type": "all"
         }
       ],
-      "format_ids": [
+      "format_options": [
         {
-          "agent_url": "https://creative.adcontextprotocol.org",
-          "id": "display_300x250_image"
+          "format_kind": "image",
+          "params": { "width": 300, "height": 250 }
         }
       ],
       "delivery_type": "non_guaranteed",
@@ -582,6 +582,7 @@ async function runTests() {
         {
           "event_source_id": "website_pixel",
           "name": "Main Website Pixel",
+          "platform_id": "px_abc123",
           "seller_id": "px_abc123",
           "event_types": ["purchase", "lead", "add_to_cart", "page_view"],
           "managed_by": "buyer",
@@ -595,6 +596,7 @@ async function runTests() {
         {
           "event_source_id": "amazon_attribution",
           "name": "Amazon Sales Attribution",
+          "platform_id": "amz_attr_001",
           "seller_id": "amz_attr_001",
           "managed_by": "seller",
           "action": "unchanged"
@@ -602,6 +604,7 @@ async function runTests() {
         {
           "event_source_id": "creator_channel",
           "name": "Creator Channel Events",
+          "platform_id": "creator_attr_001",
           "seller_id": "creator_attr_001",
           "event_types": ["follow", "content_view", "watch_milestone"],
           "action_source": "system_generated",
@@ -789,7 +792,7 @@ async function runTests() {
         "id": "display_300x250_generative"
       },
       "assets": {
-        "brief": {
+        "brief": [{
           "asset_type": "brief",
           "name": "Holiday Sale 2025",
           "objective": "conversion",
@@ -798,7 +801,7 @@ async function runTests() {
               { "text": "Terms and conditions apply.", "position": "footer" }
             ]
           }
-        }
+        }]
       }
     },
     '/schemas/core/creative-manifest.json',
@@ -813,18 +816,18 @@ async function runTests() {
         "id": "display_carousel_product"
       },
       "assets": {
-        "product_catalog": {
+        "product_catalog": [{
           "asset_type": "catalog",
           "type": "product",
           "catalog_id": "winter-products",
           "tags": ["beverage"]
-        },
-        "banner_image": {
+        }],
+        "banner_image": [{
           "asset_type": "image",
           "url": "https://cdn.example.com/banner.jpg",
           "width": 300,
           "height": 250
-        }
+        }]
       }
     },
     '/schemas/core/creative-manifest.json',
@@ -1081,8 +1084,8 @@ async function runTests() {
           "creative_manifest": {
             "format_id": { "agent_url": "https://streamhaus.example", "id": "sponsored_recommendation" },
             "assets": {
-              "headline": { "asset_type": "text", "content": "Built for rocky trails" },
-              "body": { "asset_type": "text", "content": "The Trail Pro 3000 has a full rock plate and ankle-height collar for technical terrain. Vibram outsole with 4mm lugs." }
+              "headline": [{ "asset_type": "text", "content": "Built for rocky trails" }],
+              "body": [{ "asset_type": "text", "content": "The Trail Pro 3000 has a full rock plate and ankle-height collar for technical terrain. Vibram outsole with 4mm lugs." }]
             }
           }
         }
@@ -1524,8 +1527,9 @@ async function runTests() {
       "refine": [{ "scope": "product", "id": "prod_video_premium", "action": "include" }]
     },
     '/schemas/media-buy/get-products-request.json',
-    'refine[] product with old `id` field is rejected and error flags the unknown property',
-    ['product_id', /additionalProperties|must NOT have additional propert/i]
+    'refine[] product with old `id` field is rejected and error flags the missing product_id',
+    // Open by default (DR-0036): the unknown `id` key is no longer named; the missing `product_id` is.
+    ['product_id', /must have required property 'product_id'/]
   );
 
   await expectInvalid(
@@ -1535,8 +1539,9 @@ async function runTests() {
       "refine": [{ "scope": "proposal", "id": "prop_balanced_v1", "action": "finalize" }]
     },
     '/schemas/media-buy/get-products-request.json',
-    'refine[] proposal with old `id` field is rejected and error flags the unknown property',
-    ['proposal_id', /additionalProperties|must NOT have additional propert/i]
+    'refine[] proposal with old `id` field is rejected and error flags the missing proposal_id',
+    // Open by default (DR-0036): the unknown `id` key is no longer named; the missing `proposal_id` is.
+    ['proposal_id', /must have required property 'proposal_id'/]
   );
 
   // Happy path — optional `action` defaults to include server-side; schema must accept the minimal shape.
@@ -1561,7 +1566,6 @@ async function runTests() {
     {
       "status": "completed",
       "adcp": {
-        "major_versions": [3],
         "supported_versions": ["3.0"],
         "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
       },
@@ -1608,7 +1612,6 @@ async function runTests() {
   await expectInvalid(
     {
       "adcp": {
-        "major_versions": [3],
         "supported_versions": ["3.0"],
         "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
       },

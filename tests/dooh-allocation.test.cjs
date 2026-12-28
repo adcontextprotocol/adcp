@@ -85,3 +85,54 @@ test('sales-dooh storyboard anchors unequal-segment time share', () => {
   assert.equal(delivery.sample_request.params.dooh_metrics.sov_achieved, 0.25);
   assert.equal(delivery.sample_request.params.dooh_metrics.screen_time_seconds, 2500);
 });
+
+test('sales-dooh selects the flat-rate offer by its bound handle, seed first', () => {
+  const storyboard = YAML.parse(fs.readFileSync(
+    path.join(ROOT, 'static', 'compliance', 'source', 'specialisms', 'sales-dooh', 'index.yaml'),
+    'utf8',
+  ));
+  const resolution = storyboard.fixture_resolution;
+  const [product] = resolution.products;
+  const flatRate = resolution.pricing_options.find(
+    entry => entry.handle === 'dooh_transit_flat_unequal_loop',
+  );
+  const clause = (entry, pointer) => entry.match.find(candidate => candidate.path === pointer);
+
+  assert.equal(resolution.accounts, undefined);
+  assert.deepEqual(product.strategies, ['seed', 'discover']);
+  assert.deepEqual(
+    resolution.pricing_options.map(entry => [entry.product_handle, entry.handle, entry.strategies]),
+    storyboard.fixtures.pricing_options.map(entry => [
+      entry.product_id,
+      entry.pricing_option_id,
+      ['seed', 'discover'],
+    ]),
+  );
+  assert.deepEqual(clause(product, '/channels').value, ['dooh']);
+  assert.equal(clause(product, '/format_options/0/format_kind').value, 'image');
+  assert.equal(clause(flatRate, '/pricing_model').value, 'flat_rate');
+  assert.equal(clause(flatRate, '/currency').value, 'USD');
+  assert.equal(clause(flatRate, '/parameters/type').value, 'dooh');
+  for (const pointer of ['/parameters/sov_percentage', '/parameters/slot_span']) {
+    assert.equal(clause(flatRate, pointer).operator, 'present');
+  }
+
+  const list = storyboard.phases
+    .find(phase => phase.id === 'product_discovery')
+    .steps.find(step => step.id === 'get_dooh_products');
+  const paths = list.validations.map(check => check.path).filter(Boolean);
+  assert.equal(paths.some(p => p.includes('pricing_options[1]')), false);
+  const flatRateChecks = list.validations.filter(
+    check => check.check === 'field_contains' && check.path === 'products[0].pricing_options[*]',
+  );
+  assert.equal(flatRateChecks.length, 3);
+  for (const check of flatRateChecks) {
+    assert.equal(check.value.pricing_option_id, '$context.__adcp_fixture_dooh_flat_rate_id');
+  }
+
+  const delivery = storyboard.phases
+    .find(phase => phase.id === 'delivery')
+    .steps.find(step => step.id === 'simulate_delivery');
+  assert.equal(delivery.sample_request.params.plays, 125);
+  assert.equal(delivery.sample_request.params.dooh_metrics.loop_plays, 125);
+});

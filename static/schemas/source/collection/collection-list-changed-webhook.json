@@ -43,16 +43,14 @@
           "description": "Total collections in the resolved list"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "resolved_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the list was re-resolved"
     },
     "cache_valid_until": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the consumer should refresh from the governance agent"
     },
     "signature": {
@@ -64,5 +62,5 @@
     }
   },
   "required": ["idempotency_key", "event", "list_id", "resolved_at", "signature"],
-  "additionalProperties": false
+  "additionalProperties": true
 }

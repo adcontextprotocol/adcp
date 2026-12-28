@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -32,8 +29,7 @@
                 "description": "Unique identifier for this delivery record"
               },
               "timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "When the delivery occurred"
               },
               "package_id": {
@@ -69,11 +65,11 @@
               "local_verdict": {
                 "type": "string",
                 "enum": [
-                  "pass",
                   "fail",
-                  "unevaluated"
+                  "unevaluated",
+                  "passed"
                 ],
-                "description": "Seller's local model verdict for this artifact"
+                "description": "Seller's local model verdict for this artifact. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791)."
               }
             },
             "required": [
@@ -121,7 +117,10 @@
     },
     {
       "type": "object",
-      "description": "Error response",
+      "description": "Error response. A body that is also a valid success response is the success shape, even when it lists `errors`.",
+      "not": {
+        "$ref": "#/oneOf/0"
+      },
       "properties": {
         "errors": {
           "type": "array",

@@ -70,7 +70,7 @@ uvx adcp https://test-agent.adcontextprotocol.org/sales/mcp get_products '{"idem
 ```
 ````
 
-`requires-env=NAME` skips the snippet when the named environment variable is not set. `integration=true` skips the snippet in the default local run; execute those examples with `node tests/snippet-validation.test.cjs --integration` or `SNIPPET_INTEGRATION=true`.
+`requires-env=NAME` skips the snippet when the named environment variable is not set. `integration=true` skips the snippet in the default local run; execute those examples with `node tests/snippet-validation.test.cjs --integration` or `SNIPPET_INTEGRATION=true`. `test=false` excludes the block from testing, even on a `testable: true` page.
 
 ### Using Test Helpers
 
@@ -139,21 +139,23 @@ Each testable snippet should:
 **Good Example:**
 ```javascript
 // Example of a complete, testable snippet
-import { AdcpClient } from '@adcp/sdk';
+import { ADCPMultiAgentClient } from '@adcp/sdk';
 
-const client = new AdcpClient({
-  agentUrl: 'https://test-agent.adcontextprotocol.org/sales/mcp',
+const client = new ADCPMultiAgentClient([{
+  id: 'test',
+  name: 'Test Agent',
+  agent_uri: 'https://test-agent.adcontextprotocol.org/sales/mcp',
   protocol: 'mcp',
-  bearerToken: 'sk_your_api_key_here'
-});
+  auth_token: process.env.ADCP_AUTH_TOKEN
+}]);
 
-const products = await client.getProducts({
+const result = await client.agent('test').getProducts({
   idempotency_key: '550e8400-e29b-41d4-a716-446655442060',
   buying_mode: 'brief',
-  brief: 'Nike Air Max 2024'
+  brief: 'Running shoes with responsive cushioning'
 });
 
-console.log('Success:', products.products.length > 0);
+console.log('Success:', result.data.products.length > 0);
 ```
 
 **Bad Example (incomplete — no imports, no client setup, no output):**
@@ -165,23 +167,26 @@ const products = await client.getProducts({
 
 ### 3. Use sandbox accounts
 
-When demonstrating operations that modify state (create, update, delete), use a sandbox account reference:
+When demonstrating operations that modify state (create, update, delete), reference a sandbox account (one opened with `sandbox: true`) by its `account_id`:
 
 ```javascript
-// Example using sandbox account — no real campaign created
-const mediaBuy = await client.createMediaBuy({
-  account: {
-    brand: { domain: 'acme-corp.com' },
-    operator: 'acme-corp.com',
-    sandbox: true
-  },
-  product_id: 'prod_123',
-  budget: 10000,
-  start_date: '2025-11-01',
-  end_date: '2025-11-30'
+import { testAgent } from '@adcp/sdk/testing';
+
+// acct_sandbox_123 is a sandbox account, so no real campaign is created
+const result = await testAgent.createMediaBuy({
+  idempotency_key: '550e8400-e29b-41d4-a716-446655442061',
+  account: { account_id: 'acct_sandbox_123' },
+  brand: { domain: 'acmecorp.com' },
+  start_time: '2027-01-01T00:00:00Z',
+  end_time: '2027-01-31T23:59:59Z',
+  packages: [{
+    product_id: 'prod_123',
+    pricing_option_id: 'cpm_usd_fixed',
+    budget: 10000
+  }]
 });
 
-console.log('Sandbox media buy created:', mediaBuy.media_buy_id);
+console.log('Sandbox media buy created:', result.data?.media_buy_id);
 ```
 
 ### 4. Handle Async Operations
@@ -203,16 +208,12 @@ client.getProducts({...}).then(products => {
 Each testable snippet should demonstrate ONE concept:
 
 ```javascript
-// Good: Demonstrates authentication
-import { AdcpClient } from '@adcp/sdk';
+// Good: Demonstrates capability discovery
+import { testAgent } from '@adcp/sdk/testing';
 
-const client = new AdcpClient({
-  agentUrl: 'https://test-agent.adcontextprotocol.org/sales/mcp',
-  protocol: 'mcp',
-  bearerToken: 'sk_your_api_key_here'
-});
+const result = await testAgent.getAdcpCapabilities({});
 
-console.log('Authenticated:', client.isAuthenticated);
+console.log('Supported protocols:', result.data?.supported_protocols);
 ```
 
 ## When NOT to Mark Pages as Testable
@@ -364,7 +365,7 @@ Currently supported languages for testing:
 
 - **JavaScript** (`.js`, `javascript`, `js`)
 - **TypeScript** (`.ts`, `typescript`, `ts`) - compiled to JS
-- **Bash** (`.sh`, `bash`, `shell`) - only `curl` commands
+- **Bash** (`.sh`, `bash`, `shell`) - only `curl`, `npx`, and `uvx` commands
 - **Python** (`.py`, `python`) - requires Python 3 installed
 
 ### Limitations
@@ -414,6 +415,6 @@ When adding new documentation:
 
 ## Questions?
 
-- Check existing testable examples in `docs/quickstart.mdx`
-- Review the test suite: `tests/snippet-validation.test.js`
+- Check existing testable examples in `docs/contributing/testable-examples-demo.md`
+- Review the test suite: `tests/snippet-validation.test.cjs`
 - Ask in the [Slack community](/docs/community/joining-slack)

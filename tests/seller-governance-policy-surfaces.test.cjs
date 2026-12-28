@@ -34,6 +34,79 @@ async function validator(uri, root = schemaRoot) {
   return ajv.compileAsync(readSchema(uri, root));
 }
 
+test('campaigns can restrict gender through the core governance vocabulary', async () => {
+  const validate = await validator('/schemas/governance/sync-plans-request.json');
+  const request = {
+    idempotency_key: 'gender-restricted-plan-1',
+    plans: [{
+      plan_id: 'gender-restricted-campaign',
+      brand: { domain: 'acme.example' },
+      objectives: 'Reach a broad audience without gender targeting.',
+      budget: { total: 1000, currency: 'USD', reallocation_threshold: 0 },
+      flight: { start: '2026-10-01T00:00:00Z', end: '2026-11-01T00:00:00Z' },
+      restricted_attributes: ['sex_gender'],
+    }],
+  };
+
+  assert.equal(validate(request), true, JSON.stringify(validate.errors));
+  const unsupported = structuredClone(request);
+  unsupported.plans[0].restricted_attributes = ['gender'];
+  assert.equal(validate(unsupported), false, 'the interim custom name is not a core enum value');
+  delete unsupported.plans[0].restricted_attributes;
+  unsupported.plans[0].restricted_attributes_custom = ['gender'];
+  assert.equal(validate(unsupported), true, '3.2 custom-policy agreement remains representable');
+});
+
+test('seller acceptance catalogs preserve explicit gender targeting restrictions', async () => {
+  const validate = await validator('/schemas/media-buy/acceptance-policy-catalog.json');
+  const catalog = {
+    catalog_version: 'gender-restrictions-1',
+    profiles: [{
+      profile_id: 'seller-gender-policy',
+      version: '1.0.0',
+      content_digest: SHA256_ZERO,
+      policy_refs: [{ policy_id: 'seller_gender_policy', version: '1.0.0', content_digest: SHA256_ZERO }],
+      coverage: 'partial',
+      rules: [{
+        rule_id: 'gender-restriction',
+        subject_category: 'regulated_campaign',
+        applies_to: ['targeting'],
+        disposition: 'conditional',
+        requirements: [{ kind: 'targeting_restriction', restricted_attributes: ['sex_gender'] }],
+      }],
+    }],
+  };
+
+  assert.equal(validate(catalog), true, JSON.stringify(validate.errors));
+  const unsupported = structuredClone(catalog);
+  unsupported.profiles[0].rules[0].requirements[0].restricted_attributes = ['unknown_attribute'];
+  assert.equal(validate(unsupported), false);
+});
+
+test('gender and orientation registry definitions validate as separate attributes', async () => {
+  const validate = await validator('/schemas/governance/attribute-definition.json');
+  for (const attribute of ['sex_gender', 'sex_life_sexual_orientation']) {
+    const definition = JSON.parse(fs.readFileSync(
+      path.join(__dirname, `../static/registry/attributes/${attribute}.json`), 'utf8'));
+    assert.equal(validate(definition), true, `${attribute}: ${JSON.stringify(validate.errors)}`);
+  }
+});
+
+test('new gender predicates retain existing provider restricted-attribute declarations', async () => {
+  const validate = await validator('/schemas/core/signal-listing.json');
+  const listing = {
+    signal_ref: { scope: 'product', signal_id: 'provider-gender-signal' },
+    name: 'Provider audience',
+    value_type: 'binary',
+    demographic_predicate: { gender: { values: ['non_binary'], include_unknown: false } },
+    restricted_attributes: ['sex_life_sexual_orientation', 'sex_gender'],
+  };
+
+  assert.equal(validate(listing), true, JSON.stringify(validate.errors));
+  assert.equal(validate({ ...listing, restricted_attributes: ['sex_life_sexual_orientation'] }), false,
+    'the new core predicate adds sex_gender rather than substituting an existing declaration');
+});
+
 test('acceptance catalogs represent conditional political rules and partial disclosure', async () => {
   const validate = await validator('/schemas/media-buy/acceptance-policy-catalog.json');
   const catalog = {
@@ -101,7 +174,8 @@ test('acceptance context uses registry category facets instead of a political bo
     delivery_jurisdictions: ['DE'],
   }), true, JSON.stringify(validate.errors));
 
-  assert.equal(validate({ political: true }), false);
+  // Open by default (DR-0036): `political` is an unknown key and validates.
+  assert.equal(validate({ political: true }), true);
 });
 
 test('storyboard fixtures cannot invent acceptance-policy facets', () => {
@@ -250,10 +324,10 @@ test('proposal change terms expose seller-managed elapsed-time commitments', asy
 
   const commercialTerms = readSchema('/schemas/media-buy/commercial-terms.json');
   assert.equal(commercialTerms.properties.change_terms.items.$ref, '/schemas/media-buy/change-term.json');
-  assert.equal(commercialTerms.properties.change_terms['x-adcp-validation'].unique_by, 'action');
+  assert.deepEqual(commercialTerms.properties.change_terms['x-adcp-validation'].unique_items, [{ key: ['action'] }]);
 });
 
-test('3.2 action projections use change_term_id while retaining the 3.1 terms_ref alias', async () => {
+test('action projections use change_term_id; 4.0 removes the 3.1 terms_ref alias', async () => {
   const validateLegacyAction = await validator('/schemas/core/media-buy-available-action.json');
   assert.equal(validateLegacyAction({
     action: 'increase_budget',
@@ -264,12 +338,16 @@ test('3.2 action projections use change_term_id while retaining the 3.1 terms_re
     action: 'increase_budget',
     mode: 'requires_approval',
     terms_ref: 'terms://legacy/budget-change',
-  }), true, 'released 3.1 terms_ref values remain schema-compatible');
+  }), true, 'the action object is open, so a 4.0 receiver ignores a 3.x terms_ref');
 
-  const legacyTermsRef = readSchema('/schemas/core/media-buy-legacy-terms-ref.json');
-  assert.equal(legacyTermsRef.deprecated, true);
-  assert.equal(legacyTermsRef['x-deprecated-in'], '3.2.0');
-  assert.equal(legacyTermsRef['x-removed-in'], '4.0.0');
+  for (const uri of ['/schemas/core/media-buy-available-action.json', '/schemas/core/canonical-media-buy-action-fields.json']) {
+    assert.equal(readSchema(uri).properties.terms_ref, undefined, `${uri} no longer declares the 3.1 terms_ref alias`);
+  }
+  assert.equal(
+    fs.existsSync(path.join(schemaRoot, 'core/media-buy-legacy-terms-ref.json')),
+    false,
+    '4.0 removes core/media-buy-legacy-terms-ref.json',
+  );
   const changeTermId = readSchema('/schemas/core/media-buy-change-term-id.json');
   assert.equal(changeTermId['x-entity'], 'media_buy_change_term');
 
@@ -294,7 +372,7 @@ test('3.2 action projections use change_term_id while retaining the 3.1 terms_re
   }), true, JSON.stringify(validateProductAction.errors));
 });
 
-test('action-term links adapt explicitly across released 3.1 and current 3.2 schemas', async () => {
+test('action-term links adapt explicitly across released 3.1 and current schemas', async () => {
   const released31Root = path.join(__dirname, '../dist/schemas/3.1.19');
   const validate31 = await validator('/schemas/core/media-buy-available-action.json', released31Root);
   assert.equal(validate31({
@@ -318,7 +396,7 @@ test('action-term links adapt explicitly across released 3.1 and current 3.2 sch
     action: 'increase_budget',
     mode: 'requires_approval',
     terms_ref: 'terms://legacy/budget-change',
-  }), true, '3.2 continues to parse the released 3.1 representation');
+  }), true, 'the open action object still parses the released 3.1 representation, ignoring terms_ref');
 });
 
 test('failed outcomes preserve structured, attributed seller dispositions in audit', async () => {
@@ -403,7 +481,9 @@ test('governance-agent acceptance is an any-of matcher with a typed rejection', 
   }), false, 'rejection details must never echo a raw credential-bearing candidate URL');
 
   const catalogSchema = readSchema('/schemas/media-buy/acceptance-policy-catalog.json');
-  assert.ok(catalogSchema['x-adcp-validation'].unique_across.some(rule => rule.field === 'profile_id'));
+  assert.ok(catalogSchema['x-adcp-validation'].unique_items.some(rule =>
+    rule.key.length === 1 && rule.key[0] === 'profile_id' &&
+    rule.arrays.includes('profiles') && rule.arrays.includes('registry_profiles')));
 
   const productFields = readSchema('/schemas/media-buy/product-fields.json');
   assert.ok(productFields.items.enum.includes('acceptance_policy_profile_ids'));

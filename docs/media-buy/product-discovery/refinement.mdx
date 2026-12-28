@@ -66,6 +66,19 @@ Product-scoped entries may declare an action. When omitted, the seller treats th
 }
 ```
 
+### Exact package forecasts (withdrawn)
+
+The 3.3 betas let a product entry carry an exact `package` for a read-only
+availability forecast, answered with `result_product_id`,
+`resolved_start_time` and `resolved_end_time` on its `refinement_applied`
+entry. That surface is withdrawn from this deprecated task before 3.3 GA
+([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)): 3.3 adds
+no field that exists only on a deprecated task, and every `refine[]` entry
+rejects `package`. Where an exact-package forecast belongs on the compact
+lifecycle is an open working-group question. Until it is settled, check
+availability with `forecast` and concrete `targeting_overlay` values, and treat
+the buy as the authoritative availability check.
+
 ### Request-level direction
 
 Use `scope: "request"` to describe what you want from the selection as a whole:
@@ -152,7 +165,7 @@ When a buyer sends a `refine` array, the seller responds with `refinement_applie
 }
 ```
 
-The `refinement_applied` array MUST contain the same number of entries in the same order as the `refine` array. Each entry MUST echo `scope` and the matching id (`product_id` on product scope, `proposal_id` on proposal scope) so orchestrators can cross-validate alignment. The entire field is optional — sellers that don't track per-ask outcomes can omit it — but sellers that return it MUST return valid, position-matched entries.
+The `refinement_applied` array MUST contain the same number of entries in the same order as the `refine` array. Each entry MUST echo `scope` and the matching id (`product_id` on product scope, `proposal_id` on proposal scope) so orchestrators can cross-validate alignment. The field is optional, but sellers that return it MUST return valid, position-matched entries.
 
 Orchestrators SHOULD cross-check entries by the echoed id rather than trusting positional order alone — a seller bug that reorders entries would otherwise silently mis-attribute each outcome.
 
@@ -329,13 +342,12 @@ Client implementations should validate refinement requests against the [request 
 | `MULTI_FINALIZE_UNSUPPORTED` | `refine[]` carried multiple `action: 'finalize'` entries but the seller cannot guarantee atomic multi-proposal commit | Sequence single-proposal finalize calls (one finalize per `get_products` call) |
 | `INVALID_REQUEST` | `refine` provided in `brief` or `wholesale` mode, empty `refine` array, or missing required fields | Check `buying_mode` and required fields |
 
-### Troubleshooting: "must NOT have additional properties" on `refine[].id`
+### Troubleshooting: "must have required property 'product_id'" on `refine[]`
 
-Each scope branch in `refine[]` is `additionalProperties: false`, which means a stray `id` field from the pre-3.0-rc refine shape is rejected — not silently ignored — with an error along the lines of:
+The `product` scope requires `product_id` and the `proposal` scope requires `proposal_id` (the `request` scope requires `ask` instead). So an entry that carries only the generic `id` field from the pre-3.0-rc refine shape is rejected, with an error along the lines of:
 
 ```
-/refine/0: must NOT have additional properties { additionalProperty: "id" }
-/refine/0: must match oneOf schema { required: ["product_id"] }
+/refine/0: must have required property 'product_id'
 ```
 
 If you see this, an orchestrator is still constructing product or proposal refine entries with the generic `id` field. Rename to `product_id` under `scope: "product"` and `proposal_id` under `scope: "proposal"`. See the [task reference](/docs/media-buy/task-reference/get_products#refine-array) for the current shape. The same rename applies to `refinement_applied[]` if you're echoing on the seller side.

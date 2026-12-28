@@ -52,7 +52,7 @@ The compact object remains:
 
 The seller is the assertion source. Native/relayed/derived methodology, provider label, score, threshold, evidence window, deep link, suggested action, and upstream attribution belong in namespaced `ext`.
 
-3.2 standardizes seven broad types:
+3.2 standardized seven broad types; 3.3 adds `flight_extension_opportunity` and `scale_budget_opportunity`:
 
 | Type | Placement |
 |---|---|
@@ -63,6 +63,10 @@ The seller is the assertion source. Native/relayed/derived methodology, provider
 | `inventory_shortfall_forecast` | Package |
 | `pacing_risk` | Package |
 | `budget_constrained` | Media buy or package |
+| `flight_extension_opportunity` | Media buy or package |
+| `scale_budget_opportunity` | Media buy or package |
+
+`flight_extension_opportunity` and `scale_budget_opportunity` are seller-asserted opportunities, not authorization: a buyer applies one, if at all, through `update_media_buy` and normal governance, and rationale or a suggested change belongs in namespaced `ext`. A seller MUST NOT emit either type unless it advertises it in `supported_indicator_types`. `scale_budget_opportunity` and `budget_constrained` are not mutually exclusive.
 
 The enum descriptions define normative broad meanings. Different sellers are not assumed to use comparable algorithms or scores.
 
@@ -101,7 +105,7 @@ Snapshots change stored state only when strictly newer. Equal-timestamp conflict
 - Values use OR logic and combine with other filters using AND.
 - `list_creatives.assignment_projection: matching` returns only nested assignments matching `filters.indicator_types`; `assignment_limit` bounds rows per creative at 200.
 - `returned_assignment_count`, `matching_assignment_count`, and `assignments_truncated` make nested completeness explicit. Truncated results are discovery-only; `get_media_buys` is the complete repair path.
-- Creative field projections preserve the released required envelope: `creative_id`, `name`, `status`, `created_date`, `updated_date`, and exactly one format identity. `fields` limits only optional payload.
+- Creative field projections preserve the released required envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one format identity. `fields` limits only optional payload.
 
 ## Webhook contract
 

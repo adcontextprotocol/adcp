@@ -13,9 +13,10 @@
  * render time.
  */
 
-import { getComplianceStoryboardById, type ComplianceResult } from '@adcp/sdk/testing';
+import { type ComplianceResult } from '@adcp/sdk/testing';
+import { getCachedComplianceStoryboardById } from './storyboard-cache.js';
 import { redactForDiagnostics } from '../addie/services/compliance-testing.js';
-import { hostedComplianceOptions, hostedComplianceTarget } from '../services/hosted-compliance-version.js';
+import { hostedComplianceOptionsForRecordedVersion } from '../services/hosted-compliance-version.js';
 import type { RecordComplianceRunInput, StoryboardSkippedStep } from '../db/compliance-db.js';
 import { classifyComplianceStep } from './step-disposition.js';
 
@@ -50,9 +51,9 @@ export type StepRequiredToolResolver = (
 export const pinnedStepRequiredTool: StepRequiredToolResolver = (result, storyboardId, phaseId, step) => {
   if (!result.adcp_version) return undefined;
   try {
-    const storyboard = getComplianceStoryboardById(
+    const storyboard = getCachedComplianceStoryboardById(
       storyboardId,
-      hostedComplianceOptions(hostedComplianceTarget(result.adcp_version)),
+      hostedComplianceOptionsForRecordedVersion(result.adcp_version),
     );
     const phase = storyboard?.phases.find(candidate => candidate.id === phaseId);
     const matches = phase?.steps.filter(candidate => step.step_id

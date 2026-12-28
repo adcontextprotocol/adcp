@@ -56,9 +56,12 @@ classification would expose private thresholds or enforcement controls.
 
 ### Compact operations form a saga
 
-Each compact mutation is atomic by itself, but a workflow containing more than
-one mutation is not atomic as a group. In particular, purchase followed by
-creative sync has this boundary:
+Each compact mutation is atomic by itself. From 4.0, `buy_products` and
+`accept_proposal` book everything the request asks for or nothing, under the
+rules on their task pages: see [`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing)
+and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing).
+A workflow containing more than one mutation is not atomic as a group. In
+particular, purchase followed by creative sync has this boundary:
 
 1. `buy_products` or `accept_proposal` commits the MediaBuy and returns
    `purchase_bindings[]` with seller-assigned package IDs.
@@ -92,19 +95,68 @@ proposal being accepted. The MediaBuy `name` is not lossy: both compact
 commitment requests accept the buyer's display label and return the persisted
 value outside the accepted commercial terms.
 
+### Booking one request in several systems
+
+This section is guidance, not a rule. The rule is the result the buyer sees,
+stated on the [`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing)
+and [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing)
+pages. A seller that books one request in more than one system, such as two ad
+servers or several modules behind one agent, can get there this way:
+
+- Check every purchase before the first booking. Book last a part that cannot
+  be cancelled.
+- If a later part is refused, undo the earlier ones before you answer. Use
+  `submitted` when that takes time.
+- If a system refuses to cancel, that booking is the seller's own. For an
+  amendment, the seller carries the difference, and the buyer's running lines
+  continue under the old terms.
+- Restore the holds that the booking used. A seller that cannot rely on this in
+  one of its systems sets `hold_policy.available: false` for those products, or
+  offers separate proposals.
+- If a hold is lost in spite of this, or comes back behind another buyer's
+  hold, the seller has broken its commitment. It tells the buyer in the
+  refusal, so that the buyer can ask for a new proposal.
+
+Whether the retry key is released after an undo, and what the error carries,
+is in [Mutation outcome](/docs/building/by-layer/L3/error-handling#mutation-outcome).
+Which downstream key a resend uses for a call the seller undid is in rule 10 of
+[Request Safety → Idempotency](/docs/building/by-layer/L1/security#idempotency).
+
+The rule leaves three things as they are. A seller can still return
+`warnings[]` on a success. A platform can still stop one package in review
+after the seller commits the buy; the spec has no field for that yet
+([#8861](https://github.com/adcontextprotocol/adcp/issues/8861)). A creative
+that fails after the purchase does not undo the purchase, as the saga above
+describes.
+
 ## State machine
 
 ### Media buy states
 
 | State | Meaning | Terminal? |
 |-------|---------|-----------|
-| `pending_creatives` | Approved; no creatives assigned yet | No |
-| `pending_start` | Creatives assigned; waiting for flight date | No |
+| `pending_creatives` | Buyer action required: missing creative coverage or a blocking rejection needs correction or replacement. Independent of seller commitment (`confirmed_at`) | No |
+| `pending_start` | Waiting for the flight date, seller confirmation, or seller review of already assigned creatives. Inspect package `creative_approvals` for review state | No |
 | `active` | Delivering impressions | No |
 | `paused` | Temporarily halted | No |
 | `completed` | Flight ended, goal met, or budget exhausted | Yes |
 | `rejected` | Seller declined the buy | Yes |
 | `canceled` | Buyer or seller terminated before completion | Yes |
+
+<Note>
+**Status and commitment are separate axes.** `status` tells the buyer what is
+actionable next (supply creatives, wait for the flight, and so on). Whether the
+seller has committed to the buy is the independent `confirmed_at` field, which
+is `null` until the seller commits. A seller that reviews buys before
+committing returns a provisional buy: synchronous success, `media_buy_id`
+issued, `confirmed_at: null`, and the `status` the buy will have on
+confirmation. Commitment is keyed off `confirmed_at`, never off `status`, and a
+buy with `confirmed_at: null` is never `active`. While a buy is
+provisional, `get_media_buys` MAY carry an informational
+`expected_confirmation_at` estimate; it is absent once `confirmed_at` is set and
+never replaces `confirmed_at` as the commitment signal. See
+[provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
+</Note>
 
 <Note>
 `submitted`, `working`, and `input-required` are **task-level** statuses. They
@@ -124,8 +176,9 @@ stateDiagram-v2
 
     pending_creatives --> pending_start : sync_creatives assignment
     pending_creatives --> paused : sync_creatives assignment\n(buy held)
-    pending_start --> active : flight date reached
-    pending_start --> paused : flight date reached\n(create held)
+    pending_start --> pending_creatives : blocking creative rejection
+    pending_start --> active : flight and creative review ready
+    pending_start --> paused : flight and creative review ready\n(create held)
 
     active --> paused : control_media_buy\n(paused: true)
     paused --> active : control_media_buy\n(paused: false)
@@ -148,14 +201,21 @@ stateDiagram-v2
 
 ### Discovering valid actions at runtime
 
-Rather than hardcoding the state machine, read `valid_actions` from `get_media_buys`. The seller returns exactly what the buyer can do in the current state:
+Rather than hardcoding the state machine, read `available_actions` from `get_media_buys`. The seller returns exactly what the buyer can do in the current state, and the task that carries each action:
 
 ```json
 {
   "media_buy_id": "mb_12345",
   "status": "active",
   "revision": 3,
-  "valid_actions": ["pause", "cancel", "update_budget", "update_dates", "update_packages", "add_packages", "sync_creatives"]
+  "available_actions": [
+    { "task": "control_media_buy", "action": "pause", "mode": "self_serve" },
+    { "task": "control_media_buy", "action": "cancel", "mode": "self_serve" },
+    { "task": "control_media_buy", "action": "increase_budget", "mode": "conditional_self_serve" },
+    { "task": "refine_proposals", "action": "extend_flight", "mode": "seller_managed" },
+    { "task": "refine_proposals", "action": "add_packages", "mode": "seller_managed" },
+    { "task": "sync_creatives", "action": "replace_creative", "mode": "self_serve" }
+  ]
 }
 ```
 
@@ -172,16 +232,16 @@ changing it increments the MediaBuy revision without changing the accepted
 terms or creating an accepted-proposal successor.
 
 Use `sync_creatives.assignment_operations` for creative changes. Creative
-assignment is independent from commercial control and does not increment the
-MediaBuy revision merely because an assignment changed. There is no shared
-optimistic-concurrency fence between `sync_creatives` and
-`control_media_buy`: a successful sync can change assignment state while the
-MediaBuy `revision` remains unchanged. By contrast, a creative-assignment or
-inline-creative mutation performed inside the `update_media_buy` compatibility
-facade is part of that atomic MediaBuy update and MUST increment `revision`.
-Clients mixing the two surfaces must re-read both package assignments and the
-MediaBuy before computing a replacement; the revision alone cannot prove that
-assignment state is unchanged.
+assignment is independent from commercial control: it does not create an
+accepted-proposal successor or change the accepted terms. It does advance the
+MediaBuy `revision`, because assignment state is reported on `get_media_buys`.
+`sync_creatives` accepts no media-buy `revision` precondition, so it cannot be
+fenced by `control_media_buy`'s token, but a successful sync invalidates it: a
+stale `control_media_buy` `revision` fails with `CONFLICT`. A creative-assignment or inline-creative
+mutation performed inside the `update_media_buy` compatibility facade is part
+of that atomic MediaBuy update and MUST increment `revision` as well. Clients
+mixing the two surfaces re-read the MediaBuy after a `CONFLICT` before
+computing a replacement.
 
 ## Guaranteed / PG deal variation
 
@@ -238,8 +298,10 @@ performance standards, measurement terms, and makegood resolution.
 `buy_products` and `accept_proposal` do not accept creative bodies. After
 commitment, supply or update library creatives with `sync_creatives`, then use
 explicit `assignment_operations` to assign them to packages. A compact seller
-advertises the creative workflow it supports; callers should not infer an
-inline-creative path from older tool availability.
+advertises the creative workflow it supports, including the assignment
+operations it accepts in
+[`creative.assignment_operations`](/docs/creative/task-reference/sync_creatives#which-operations-a-seller-accepts);
+callers should not infer an inline-creative path from older tool availability.
 
 This sequence does not move request-time validation across the commitment
 boundary. On the compatibility facades, one invalid inline creative or
@@ -252,8 +314,16 @@ facade mutation or compact purchase.
 
 When required formats lack creative coverage, the buy enters
 `pending_creatives`. After assignments cover the package's effective
-`format_options[]`, it moves to `pending_start` when the flight is in the future
-or `active` when delivery can begin. A direct `buy_products` call may set
+`format_options[]`, it moves to `pending_start` while seller review or the
+flight date blocks delivery, or `active` when an approved subset can serve.
+The [creative start policy](/docs/media-buy/specification#starting-with-assigned-creatives-under-review) defaults to serving eligible approved assignments;
+`start_requires_all_creatives_approved: true` holds a package's first release for serving
+until every current assignment has package approval (AdCP 3.3). Check
+`media_buy.features.creative_start_policy` before commitment, then set the
+package control through `control_media_buy` before assigning any creatives.
+Assign the complete launch set atomically or keep delivery paused throughout
+staged supply; the gate cannot anticipate creatives added in later calls.
+A direct `buy_products` call may set
 `paused: true`; resume it later with `control_media_buy` and the latest
 revision.
 
@@ -288,7 +358,7 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 | `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
 | `health` | Dependency state | `ok`, `impaired` |
 
-The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `valid_actions` is unaffected.
+The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
 
 ### When `health` is `impaired`
 

@@ -1,5 +1,5 @@
 /**
- * /sales tenant — non-guaranteed, guaranteed, and DOOH sales specialisms.
+ * /sales tenant — non-guaranteed, guaranteed, fixed-rate, broadcast TV, and DOOH sales specialisms.
  *
  * Distinct platform from /signals (single-specialism per tenant). Buyers
  * call sales-track tools at this URL; signals tools live on /signals.
@@ -19,14 +19,20 @@ import {
 } from '../v6-sales-platform.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { buildSalesComplyConfig } from './comply.js';
-import { listAccountChangesTool, listAccountsTool, syncGovernanceTool } from './account-tools.js';
+import { listAccountChangesTool, listAccountsTool, requestAccountTool, syncGovernanceTool } from './account-tools.js';
+import { listCollectionsTool } from '../collections/list-collections.js';
 import { reportUsageTool } from './report-usage-tool.js';
 import { validateInputTool } from './validate-input-tool.js';
 import { buildCreativeTool, previewCreativeTool } from './creative-tools.js';
 import { customToolFor } from './custom-tool-helper.js';
 import { handleSyncCatalogs } from '../catalog-event-handlers.js';
-import { supportsAccountChangeFeed, type TrainingContext } from '../types.js';
+import {
+  supportsAccountChangeFeed,
+  TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33,
+  type TrainingContext,
+} from '../types.js';
 import { syncAgentNotificationConfigsLegacy } from '../agent-notification-configs.js';
+import { getPrincipalLegacy, syncPrincipalLegacy } from '../principal.js';
 
 const TENANT_ID = 'sales';
 
@@ -84,14 +90,12 @@ const UNIQUE_CONTROL_TOTALS = z.array(CONTROL_TOTAL).refine(
 const REJECTION_CODES = z.array(z.string().min(1).max(128).regex(/^[A-Z][A-Z0-9_]*$/)).min(1)
   .refine(values => new Set(values).size === values.length, 'rejection_codes must be unique');
 const SHA256 = z.string().regex(/^[A-Fa-f0-9]{64}$/);
-const CANONICALIZATION_URI = z.string().url().regex(
-  /^https:\/\/(?![^/]*@)(?!localhost(?:[:/]|$))(?!\[)(?!\d+(?:\.\d+){3}(?::|\/|$))(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}(?::\d+)?(?:\/|$)/,
-);
+const CANONICALIZATION_URI = z.string().url().regex(/^https:\/\//);
 const REPORTING_RECEIPT = z.object({
   reporting_receipt_id: RECEIPT_ID, reporting_obligation_id: REFERENCE_ID,
   reporting_revision_id: REFERENCE_ID, reporting_materialization_id: REFERENCE_ID,
   status: z.enum(['accepted', 'rejected']), verification_profile: z.enum(['canonical_digest', 'manifest_checksums', 'native_commit']),
-  observed_row_count: z.number().int().min(0), observed_control_totals: UNIQUE_CONTROL_TOTALS, observed_at: z.string().datetime({ offset: true }),
+  observed_row_count: z.number().int().min(0), observed_control_totals: UNIQUE_CONTROL_TOTALS, observed_at: z.string().datetime(),
   consumer_commit_ref: z.string().min(1).max(512).optional(), supersedes_reporting_receipt_id: RECEIPT_ID.optional(), rejection_codes: REJECTION_CODES.optional(),
   observed_canonical_content_digest: z.object({ algorithm: z.literal('sha256'), value: SHA256, canonicalization_id: z.string().min(1).max(128), canonicalization_uri: CANONICALIZATION_URI, canonicalization_sha256: SHA256 }).strict().optional(),
   observed_manifest_sha256: SHA256.optional(), observed_native_version_ref: z.string().min(1).max(512).optional(),
@@ -99,7 +103,7 @@ const REPORTING_RECEIPT = z.object({
 const ADJUSTMENT_RECEIPT = z.object({
   reporting_receipt_id: RECEIPT_ID, reporting_adjustment_id: REFERENCE_ID,
   adjusts_reporting_revision_id: REFERENCE_ID, status: z.enum(['accepted', 'rejected']),
-  observed_adjustment_sha256: SHA256, observed_at: z.string().datetime({ offset: true }),
+  observed_adjustment_sha256: SHA256, observed_at: z.string().datetime(),
   supersedes_reporting_receipt_id: RECEIPT_ID.optional(), rejection_codes: REJECTION_CODES.optional(),
 }).strict();
 export const SYNC_REPORTING_RECEIPTS_SCHEMA = z.object({
@@ -206,11 +210,29 @@ const SYNC_CATALOGS_SCHEMA = {
   ext: z.any().optional(),
 };
 
+// The SDK's get_principal input shape predates the experimental 3.3
+// reporting_subscription_page; MCP input parsing drops undeclared keys.
+const GET_PRINCIPAL_SCHEMA = {
+  ...TOOL_INPUT_SHAPES.get_principal!,
+  reporting_subscription_page: z.object({
+    subscription_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_.:-]{1,64}$/),
+    list: z.enum(['accounts_with_exceptions', 'accounts_unauthorized', 'prior_versions']),
+    pagination: z.object({
+      max_results: z.number().int().min(1).max(100).optional(),
+      cursor: z.string().min(1).max(1024).optional(),
+    }).optional(),
+  }).strict().optional(),
+};
+
 export function buildSalesTenantConfig(
   host: string,
   options: {
     storyboardCompat?: TrainingContext['storyboardCompat'];
     proposalNegotiationProfile?: TrainingContext['proposalNegotiationProfile'];
+    /** Set on the experimental 3.3 identity route's registry holder. */
+    identity33?: unknown;
+    /** Set on the hosted 3.3 preview's registry holder. */
+    preview?: boolean;
   } = {},
   taskRegistry?: TaskRegistry,
 ): {
@@ -222,6 +244,7 @@ export function buildSalesTenantConfig(
     options.storyboardCompat,
     options.proposalNegotiationProfile ?? 'ask-only',
     taskRegistry,
+    options.preview === true,
   );
   return {
     tenantId: TENANT_ID,
@@ -257,6 +280,17 @@ export function buildSalesTenantConfig(
         },
         customTools: {
           list_accounts: listAccountsTool(options.storyboardCompat),
+          // Experimental 3.3 account requests: registered where the 3.3 wire
+          // is served (the identity route, the hosted preview, and storyboard
+          // candidate mode).
+          ...(options.storyboardCompat?.version !== '3.0'
+            && (options.identity33 || options.preview || TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33)
+            && { request_account: requestAccountTool() }),
+          // Experimental 3.3 collection catalog (media_buy.collection_catalog),
+          // registered where the 3.3 wire is served, like request_account.
+          ...(options.storyboardCompat?.version !== '3.0'
+            && (options.identity33 || options.preview || TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33)
+            && { list_collections: listCollectionsTool() }),
           report_usage: reportUsageTool({ creativeBillsThroughAdcp: false }),
           ...(options.storyboardCompat?.version !== '3.0' && {
             get_reporting_status: customToolFor(
@@ -306,6 +340,31 @@ export function buildSalesTenantConfig(
           // absent; advertising it under 3.0-compat makes those steps execute
           // and fail the older response schema. Gate it off 3.0 like the
           // creative tools below. (/signals keeps it across versions.)
+          // Experimental principal layer, keyed to the authenticated caller.
+          // Request-level failures ride the response's `kind: failed` arm;
+          // only a missing principal surfaces as an AUTH_REQUIRED error. The
+          // 3.3 identity route always serves it: open onboarding binds a Web
+          // Bot Auth agent through sync_principal, even where production gates
+          // the other experimental tools off.
+          ...((options.identity33 || supportsAccountChangeFeed(options.storyboardCompat?.version ?? '3.2-beta.5')) ? {
+            get_principal: customToolFor(
+              'get_principal',
+              'Read the authenticated caller\'s seller-resolved identity, standing configuration, version, and destination setup states.',
+              GET_PRINCIPAL_SCHEMA,
+              getPrincipalLegacy,
+              { annotations: { readOnlyHint: true, idempotentHint: true } },
+            ),
+            sync_principal: customToolFor(
+              'sync_principal',
+              'Synchronize caller-scoped webhooks, reusable reporting destinations, and declarations with this seller agent.',
+              TOOL_INPUT_SHAPES.sync_principal!,
+              syncPrincipalLegacy,
+              {
+                annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
+                enforceIdempotency: true,
+              },
+            ),
+          } : {}),
           ...(supportsAccountChangeFeed(options.storyboardCompat?.version ?? '3.2-beta.5') ? {
             list_account_changes: listAccountChangesTool(options.storyboardCompat),
             sync_agent_notification_configs: customToolFor(

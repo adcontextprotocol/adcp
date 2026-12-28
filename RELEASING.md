@@ -6,33 +6,26 @@ maintenance-line checklist, see `.agents/shortcuts/cut-patch.md`.
 
 ## Current topology
 
-AdCP 3.2 GA ships as `3.2.1` (tag `v3.2.1`, wire pin `"3.2"`); `3.2.0` is
-permanently withdrawn. The branch topology changes on GA day, in the order in
-[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md):
+AdCP 3.3 GA shipped as `3.3.0` (tag `v3.3.0`, wire pin `"3.3"`), followed by
+the docs-only `3.3.1`. 3.3 is a normal line with no withdrawn number. The
+branch topology changed after GA in the order in
+[`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md)
+Phase 10, substituting 3.3 for 3.2 and 3.2 for 3.1:
 
-**Until `v3.2.1` is tagged:**
-
-- `3.1.x` is the stable maintenance line. Patch fixes are reviewed on `main`
-  first, then cherry-picked to a PR targeting `3.1.x`.
-- `main` is the 3.2 line. It stays in Changesets RC pre mode
-  (`.changeset/pre.json` with `"tag": "rc"`) until the separately reviewed
-  pre-exit PR; the next Version Packages cut after that exit produces `3.2.1`.
-- Forward merges are one-way: `3.1.x → main`.
-
-**After `v3.2.1` (GA runbook Phase 10):**
-
-- `3.2.x` is created from the `v3.2.1` Version Packages merge and becomes the
-  stable maintenance line. Patches continue as `3.2.2`, `3.2.3`, and so on.
-  Fixes land on `main` first and are cherry-picked to `3.2.x`.
-- `main` re-enters Changesets **beta** pre mode for 3.3 the same day
-  (`npx changeset pre enter beta`), so minor changesets can never cut an
-  accidental stable release.
-- `3.1.x` stays a security and critical-fix line for a maintainer-decided
-  window; the fix flow among `3.1.x`, `3.2.x`, and `main` is recorded when
-  `3.2.x` is created.
-- Forward merges stay one-way from maintenance lines toward `main`
-  (`3.2.x → main` through `forward-merge-3.2.yml`). Never merge `main` into a
-  maintenance branch.
+- `3.3.x` is the stable line, with full support for at least 12 months after
+  4.0 GA. It was cut from the `v3.3.1` Version Packages merge (`33d64e66`),
+  not from `v3.3.0`, because `3.3.1` shipped from `main` before the branch
+  existed. Patches continue as `3.3.2`, `3.3.3`, and so on. Fixes land on
+  `main` first and are cherry-picked to a PR targeting `3.3.x`.
+- `main` is the 4.0 line. It is in Changesets **beta** pre mode
+  (`.changeset/pre.json` with `"tag": "beta"`, entered with
+  `npx changeset pre enter beta`), so no 4.0 changeset can cut an accidental
+  stable release. 3.3 is the last planned 3.x minor; there is no 3.4.
+- `3.2.x` takes security and critical fixes only; `3.1.x` and `3.0.x` take
+  security fixes only.
+- Forward merges are one-way from each maintenance line to `main`
+  (`forward-merge-3.3.yml`, `forward-merge-3.2.yml`, `forward-merge-3.1.yml`,
+  `forward-merge-3.0.yml`). Never merge `main` into a maintenance branch.
 
 The root `adcontextprotocol` package is private. Its version is release
 metadata for Changesets and the protocol artifacts; it is **not published to
@@ -53,7 +46,7 @@ stable protocol surface, and `major` for breaking stable changes. Addie,
 website, infrastructure, internal tooling, and non-normative docs do not get a
 protocol changeset.
 
-For a fix that must ship in 3.1.x (after GA, the same flow applies to `3.2.x`):
+For a fix that must ship on a maintenance line (the examples use `3.1.x`; the same flow applies to `3.3.x`, `3.2.x`, and `3.0.x`):
 
 1. Land the normal PR on `main`.
 2. Confirm every protocol changeset in the merged commit is `patch`.
@@ -116,56 +109,81 @@ Then confirm:
 - the `3.1.x → main` forward-merge PR lands; and
 - `git log v3.1.5..origin/3.1.x` contains no stranded release work.
 
-## 3.2 beta pre mode
+## Beta pre mode
 
-Enter beta pre mode on `main` before accepting 3.2 release changes:
+Enter beta pre mode on `main` the same day the previous line's GA ships,
+before accepting release changes for the next line. 3.2 and 3.3 entered this
+way, and 4.0 entered after 3.3 GA:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git switch -c chore/enter-beta-pre-mode origin/main
 npx changeset pre enter beta
 git add .changeset/pre.json
-git commit -m "chore(release): enter pre mode for 3.2 beta"
+git commit -m "chore(release): enter beta pre mode for AdCP 4.0"
 ```
 
+When the next line is a **major**, the same PR adds one `major` changeset for
+`adcontextprotocol` (for 4.0, `.changeset/begin-adcp-4-0.md`). Changesets
+computes the prerelease version from the highest pending bump, so without it
+a pool of `minor` changesets on `main` resolves to `3.4.0-beta.N`, a line that
+does not exist. Confirm with `npx changeset status --verbose` that the next
+version is `X.0.0-beta.0`. The changeset scope check accepts a protocol
+changeset only beside a protocol-scoped change, so the PR also updates
+`docs/reference/versions.mdx` to list the line as pending beta. A minor line
+needs no extra changeset.
+
 Land that through a normal PR. While `.changeset/pre.json` exists, merge only
-Version Packages PRs that resolve to `3.2.0-beta.N`. Keep pre mode and its
-changeset pool on `main`; neither belongs on `3.1.x`. Exiting pre mode for 3.2
-GA is a separate, explicitly reviewed release operation.
+Version Packages PRs that resolve to `4.0.0-beta.N`. Keep pre mode and its
+changeset pool on `main`; neither belongs on a maintenance line such as
+`3.3.x`. Exiting pre mode for GA is a separate, explicitly reviewed release
+operation.
 
-## Cutting a 3.2 release candidate
+## Cutting a release candidate
 
-The first candidate is `3.2.0-rc.0`. Treat that promotion as a reviewed release
+A minor (or major) line's first candidate is `X.Y.0-rc.0`, promoted from the
+line's final accepted beta: `3.2.0-beta.11` became `3.2.0-rc.0`, and 3.3 goes
+from `3.3.0-beta.N` to `3.3.0-rc.0`. Treat that promotion as a reviewed release
 operation, not as an ordinary Changesets tag switch.
 Changesets increments the existing beta ordinal when its prerelease tag changes,
 which would turn `beta.10` into `rc.11`. The repository's guarded promotion
 script uses semver's phase-change behavior instead. It can fold a reviewed
 pending changeset pool directly into RC.0 without publishing another beta.
 
-After verifying the latest beta's immutable assets, close any superseded beta
-Version Packages PR. Then, from a clean branch based on the resulting `main`:
+After verifying the latest beta's immutable assets, deal with the open beta
+Version Packages PR on `changeset-release/main`. Either leave it open, and the
+release workflow regenerates it in place at `X.Y.0-rc.0` once the marker lands
+(3.2's #7196 was), or close it with `gh pr close <n> --delete-branch`. Closing
+it but leaving the branch stops the next release run ("PR and release ref
+disagree"). Then, from a clean branch based on the resulting `main`:
 
 ```bash
-git switch main
-git pull --ff-only origin main
+git fetch origin
+git switch -c chore/prepare-rc0 origin/main
 npm run promote:rc -- --check
 npm run promote:rc -- --prepare
 git diff --check
 git add .changeset/rc-promotion.json
-git commit -m "chore(release): prepare 3.2.0-rc.0"
+git commit -m "chore(release): prepare X.Y.0-rc.0"
 ```
 
-Open and merge that state-only commit as its own PR. The release workflow sees
-the marker, creates the Version Packages PR at `3.2.0-rc.0`, and generates and
+`--check` and `--prepare` print the target version and the pending changesets
+that fold into it. Open and merge that state-only commit as its own PR. Any
+changeset that reaches `main` after `--prepare`, including one in the same PR,
+invalidates the marker: delete it and run `--prepare` again on the new head.
+From the marker PR's merge until the RC release finishes publishing, merge
+nothing else into `main`. The release workflow sees
+the marker, creates the Version Packages PR at `X.Y.0-rc.0`, and generates and
 signs the normal schema, compliance, and protocol artifacts in GitHub Actions.
 That generated PR must receive human approval on its final head SHA. Do not run
 `changeset version` for this one phase-transition, and do not hand-edit the
 package version, lockfile, prerelease state, marker, or generated artifacts.
 
-The script is intentionally one-way and 3.2-specific: it requires `beta.N` and
-beta pre mode, computes `3.2.0-rc.0`, and records the exact pending changeset
-filenames and SHA-256 digests in the reviewed marker. The Version Packages
-workflow refuses any changed or additional changeset, consumes the reviewed
+The script is intentionally one-way: it reads the line from `package.json`,
+requires an `X.Y.0-beta.N` version and beta pre mode, computes `X.Y.0-rc.0`, and
+records the exact pending changeset filenames and SHA-256 digests in the
+reviewed marker. The Version Packages
+workflow refuses any changed, added or removed changeset, and any marker that
+does not name the current beta and its rc.0. It consumes the reviewed
 pool through Changesets, retitles that generated changelog section to RC.0,
 updates the package and lockfile through `npm version`, and switches pre mode to
 `rc` before building the release artifacts. With an empty pool it adds the
@@ -174,7 +192,7 @@ and the normal Version Packages flow to produce `rc.1`, `rc.2`, and so on.
 
 Before merging the RC Version Packages PR, confirm:
 
-- the package and lockfile resolve to `3.2.0-rc.N`, and `.changeset/pre.json`
+- the package and lockfile resolve to `X.Y.0-rc.N`, and `.changeset/pre.json`
   still has `"mode": "pre"` and `"tag": "rc"`;
 - the changelog contains only changes intended for the candidate;
 - versioned schemas, compliance bundles, protocol tarball, checksum,
@@ -182,13 +200,13 @@ Before merging the RC Version Packages PR, confirm:
 - the compact lifecycle storyboards and training-agent profile tests pass;
 - the TypeScript, Python, Go, and Java SDK disposition is recorded, with any
   unsupported SDK called out rather than silently implied ready; and
-- open 3.2 milestone items are either closed or explicitly moved out of the
+- open `X.Y.0` milestone items are either closed or explicitly moved out of the
   release by their decision owner.
 
 After merge, verify the exact immutable release rather than a moving alias:
 
 ```bash
-VERSION=3.2.0-rc.0
+VERSION=3.3.0-rc.0
 
 git fetch origin --tags
 git rev-parse "v$VERSION^{}"
@@ -199,23 +217,29 @@ curl -fsSI "https://adcontextprotocol.org/protocol/$VERSION.tgz"
 ```
 
 Also confirm the release is marked prerelease, has exactly the tarball and
-three sidecars, the `3.2-rc` docs snapshot lands, and the public training agent
-advertises and executes the exact RC version. Subsequent fixes get ordinary
+three sidecars, the `X.Y-rc` docs snapshot lands (`release-docs.yml` derives
+the label from the tag, so `v3.3.0-rc.0` adds a `3.3-rc` selector), and the
+public training agent advertises and executes the exact RC version. The hosted
+agent serves one pinned preview, `TRAINING_AGENT_HOSTED_PREVIEW` in
+`server/src/training-agent/candidate-version.ts`, and it must be the
+prerelease the installed `@adcp/sdk` negotiates. Move it to `X.Y-rc.N` in the
+PR that adopts an SDK that negotiates that RC. Subsequent fixes get ordinary
 changesets and advance to the next `rc.N` through the Version Packages PR.
 
-For 3.2 stable, use a separate reviewed state change:
+For the line's stable release, use a separate reviewed state change:
 
 ```bash
 npx changeset pre exit
 ```
 
 The resulting Version Packages PR removes the prerelease suffix. Do not
-re-enter another tag before that stable versioning step. 3.2 GA ships as
-**`3.2.1`**, not `3.2.0` (see the next section). Follow the ordered GA runbook
+re-enter another tag before that stable versioning step. 3.2 GA shipped as
+**`3.2.1`**, not `3.2.0` (see the next section); 3.3 GA ships as `3.3.0`. Follow the ordered GA runbook
 in [`.agents/shortcuts/cut-minor-ga.md`](.agents/shortcuts/cut-minor-ga.md):
 freeze gates, pre-exit PR contents, the Version Packages audit, CDN worker
 deploy and discovery refresh, docs snapshot, SDK stable releases, hosted
-surfaces, and the `3.2.x` branch and 3.3 pre-mode re-entry.
+surfaces, and the maintenance branch and pre-mode re-entry (for 3.3: the
+`3.3.x` branch and 4.0 beta pre mode on `main`).
 
 ## Shipping a stable release over a withdrawn version number
 
@@ -278,12 +302,64 @@ requalify each dependent PR on that main, including combined tests and human rev
 historical backfill or incident recovery.
 
 Routine app deployment is authorized to rebuild and upload only
-`schemas/latest/**`, `compliance/latest/**`, and `protocol/latest.tgz*`.
-It uses `backfill-cdn-artifacts.sh --latest-only`; root version indexes and
-all semver paths are excluded. The app itself serves committed `dist`, so a
-committed package version without a published GitHub Release and its four
-assets also blocks app deployment. This can delay app-only fixes while a
-release needs recovery.
+`schemas/latest/**`, `compliance/latest/**`, `protocol/latest.tgz*`, and the
+root discovery pointers `schemas/index.json` and `schemas/latest.json`. It
+uses `backfill-cdn-artifacts.sh --latest-only`; all semver paths are excluded.
+The app itself serves committed `dist`, so a committed package version without
+a published GitHub Release and its four assets also blocks app deployment.
+This can delay app-only fixes while a release needs recovery.
+
+The root pointers name versions, so routine deployment must not be able to
+advertise one that release authority has not published.
+`scripts/build-schema-discovery-pointers.cjs` enforces that mechanically:
+
+- It starts from the regenerated `dist/schemas/index.json` and refuses a
+  source document whose aliases disagree with its own version list, whose
+  `$id`/`$schema`/`channel` are not the expected literals, or that carries a
+  malformed entry.
+- `versions[]` keeps only the releases with a `schemas/<version>/` prefix in
+  one delimited bucket listing. A truncated listing is refused.
+- An alias (`latest_stable`, `v3`, `v3.2`, …) may only resolve to a release
+  whose `schemas/<version>/index.json` object was confirmed with a HEAD. A
+  prefix appears as soon as release publication writes its first object, and
+  that publication is progressive and per-object, so prefix existence alone
+  would let a half-uploaded release win an alias under an immutable cache
+  policy. The deploy walks each line newest-first and stops at the first
+  confirmation — typically one HEAD per release line.
+- Every URL in the published document is derived from a validated version
+  string; nothing but two prose fields is copied from the source.
+- It refuses to move any pointer backwards relative to the copy currently
+  served. The one exemption is a release the source marks `withdrawn` or
+  `unpublished`, which is a deliberate editorial decision. Any other
+  regression means the CDN no longer serves a release it advertises: recover
+  that release, do not override the guard.
+
+A release whose version directory never reached the CDN therefore keeps its
+line pinned to the newest patch that is actually fetchable, and the deploy log
+carries a `Schema versions missing from the CDN` warning naming the gap.
+
+`scripts/verify-schema-discovery.mjs` then fetches the canonical public URLs
+and fails the deploy unless they serve byte-for-byte what this run uploaded —
+uploading is not serving. Note the scope: it proves the public document is
+this run's, not that the document names the newest release of every line. A
+line pinned one release back by a CDN gap passes, and the warning above is the
+signal for that.
+
+`npm run backfill:cdn-artifacts -- --bucket "$ADCP_ARTIFACT_R2_BUCKET"
+--build-latest --latest-only --aws-dry-run` computes and prints both documents
+against the live bucket without uploading anything, which is how to preview
+pointer state during an incident.
+
+Pointer currency follows the deploy, not the release: `release.yml` uploads
+`schemas/<version>/` with `--version V --skip-latest` and still never touches
+the pointers, so a new release is advertised by the next successful `main`
+deploy that sees its prefix. Releases cut on a maintenance branch wait for the
+forward merge into `main`.
+
+Before [#8318](https://github.com/adcontextprotocol/adcp/issues/8318) no
+workflow published these two objects at all: `--latest-only` excluded them and
+`--version V --skip-latest` still does, so they froze at whatever the last
+manual bulk backfill wrote while four releases shipped past them.
 
 Only the release workflow publishes a new immutable version. It verifies the
 current tested branch, the original merged release PR's final-head maintainer
@@ -304,7 +380,9 @@ See [GitHub's concurrency contract](https://docs.github.com/en/actions/how-tos/w
 The exact queue/cancellation combination is regression-tested; older actionlint
 parsers require only the specific unsupported `queue`-key diagnostic exception.
 Old
-runs fail their current-branch fence. A later push with a stranded committed
+runs fail their current-branch fence before Changesets; a run already
+publishing a committed release tolerates only the unrelated advances described
+under publication-scoped freshness below. A later push with a stranded committed
 version fails explicitly, including an app-only push, and must use the recovery
 procedure below before Changesets advances the package again.
 
@@ -319,6 +397,9 @@ rewrites. The HOLD comment's identity, issue, and body are read back before any
 push. API/read commands have a 60-second bound; pushes have a 10-minute bound,
 with process-group termination and read-back reconciliation on timeout. Freshness is
 checked before and after that push, and again after the action's PR API calls.
+After an acknowledged push, the PR read tolerates only the pulls API briefly
+reporting the prior head (same PR, still Draft): it polls up to 10 times, one
+second apart, and any other mismatch or a longer lag quarantines as before.
 
 Drift, push errors (including lost acknowledgements), or an incomplete action
 trigger restoration of the captured ref with a second lease expecting only the
@@ -332,7 +413,7 @@ push. Successful changes remain Draft (`pr-draft: always`) for a later human
 Ready transition and exact-head review.
 
 Changesets receives a fresh App token after setup, with preparation and action
-bounds of 10 and 40 minutes. An `always()` step mints a separate reconciliation
+bounds of 10 and 90 minutes. An `always()` step mints a separate reconciliation
 token. Each token mint has a two-minute bound so a hung request cannot prevent
 finalization. Git recovery uses that token through temporary command-scoped headers,
 never an expired checkout credential. Failed refresh leaves explicit unverified
@@ -356,6 +437,88 @@ its push/PR requests; it does not lock main. An in-flight request can finish
 after main moves. Such a failure requires inspection and explicit recovery;
 never treat a previous verification or a queued run as current authority.
 
+`scripts/check-release-state.cjs` has two freshness levels:
+
+- **`current` (strict).** `origin/<branch>` must equal the tested SHA exactly.
+  This guards everything that can lead to Changesets generation:
+  `verify-release`'s "Require current release branch", the release job's
+  checks before artifact detection, `pending`, `recovery`, `deploy.yml`, and
+  every check in `scripts/fence-changesets.cjs` (including its pre-push hook).
+  A regenerated Version Packages PR must be based on exact current main.
+- **`publication-current` (publication-scoped).** Used only while publishing
+  the already-committed release: inside `committed`, `published`, `approval`
+  and `provenance`; in release.yml from "Require human approval for committed
+  release artifacts" through the GitHub Release upload and the R2 publication
+  (`backfill-cdn-artifacts.sh --version`); and for the per-object checks in
+  `recover-protocol-cdn.yml` / `recover-cdn-version-trees.sh`, whose initial
+  gates stay strict. It accepts a later branch head when the tested SHA is its
+  ancestor (after fetching that head and checking that the fetched OID is the
+  advertised one), the parsed `package.json` version is unchanged, and
+  `git diff --no-renames` from the tested SHA touches none of:
+  - this version's `dist/schemas/<v>/`, `dist/compliance/<v>/` and
+    `dist/protocol/<v>.tgz*`, including mode, symlink and gitlink changes;
+  - release identity: `.changeset/pre.json` and
+    `.changeset/release-supersession.json`;
+  - release status: `.changeset/withdrawn-release.json`,
+    `scripts/build-schemas.cjs` (`RELEASE_STATUS_OVERRIDES`),
+    `server/src/schemas-middleware.ts` and `workers/artifact-cdn/src/index.js`,
+    so a withdrawal that lands mid-publication stops it;
+  - the publication machinery: `release.yml`, `recover-protocol-cdn.yml`,
+    `check-release-state.cjs`, `backfill-cdn-artifacts.sh`,
+    `recover-cdn-version-trees.sh` and `check-protocol-bundle-parity.cjs`,
+    so a fence fix that lands mid-run stops runs still executing the old logic.
+
+  It logs the accepted advance. It compares the **net** TESTED..H diff, so a
+  change to a protected path that a later commit fully reverts is accepted.
+
+So unrelated pushes to the branch, such as app or test changes, no longer
+invalidate publication. The strict fence prevented a stale run from publishing
+over a newer release or over changed artifacts. Each of those changes still
+refuses: a version bump, any change to this version's artifacts, a pre-mode,
+supersession or release-status change, a publication-machinery change,
+rewritten history, or a remote/Git failure. Approval, merge provenance,
+signature verification and the byte-for-byte immutable-object checks are
+unchanged.
+
+On `main`, an ordinary push that is not a Version Packages merge skips the
+storyboard matrix in `verify-release` (`generation_only`). Such a push only
+regenerates the Draft Version Packages PR, which publishes nothing. That PR's
+storyboard run happens in PR CI once it is marked ready (Drafts skip the
+matrix), and publication requires that run (below) or full verification at
+the release merge. The release job refuses to publish if a push it finds
+committing release artifacts was classified `generation_only`. Without the
+skip, generation waited about two hours behind verification and was staled by
+the next unrelated merge, because generation still requires exact current
+`main`. `main`'s own storyboard health is covered by
+`training-agent-storyboards.yml` on storyboard-relevant pushes. Generation
+still builds and signs a candidate tarball before any storyboard run; a
+superseded candidate is never published, and its Sigstore signature attests
+the producing workflow, not storyboard verification.
+
+On `main`, a Version Packages merge also skips re-running the storyboard
+matrix in `verify-release` when it is a provenance-verified release merge.
+`check-release-state.cjs verified-merge`:
+- finds exactly one merged release PR for the pushed SHA, with its head branch
+  in this repository;
+- checks `provenance` (exact base parent and identical tree);
+- requires the release head not to change the storyboard harness relative to
+  its base parent (`training-agent-storyboards.yml`, `scripts/run-storyboards*`,
+  the schema/compliance builders, `server/tests/manual/run-storyboards.ts`,
+  the training agent and `hosted-compliance-version.ts`);
+- finds a completed, successful `pull_request` run of that workflow file on
+  that exact head, PR branch and repository, in which every job succeeded and
+  every job of the full matrix (`storyboardJobs`, kept equal to the workflow
+  by `tests/release-workflow-immutability.test.cjs`) is present.
+
+A Draft run whose matrix was skipped, a narrowed matrix, a fork run with the
+same SHA, or a run from another branch does not count. Maintenance branches
+always run full verification, because their PR runs use a different
+candidate-version mode. If any of that can't be proven, verification runs
+exactly as before. The skip changes only duplicate verification: the release
+job's approval and provenance checks still run unchanged. On that full
+fallback, the release job's strict start still strands the release if main
+moves during the ~2h verification; recover it with an explicit dispatch.
+
 GitHub assets are staged privately in a draft before release publication. Exactly
 the four signed tuple assets are required; extras and duplicates are rejected. R2
 publication is **progressive, with per-object atomicity only**: conditional
@@ -371,9 +534,113 @@ extension-filter fix. Mutable `latest` uploads remain progressive as well.
 Live unscoped bulk backfills are disabled. `--dry-run` remains available for
 inventory; it is not release authorization. Historical CDN recovery must use
 an existing approved tag/release, a current tested branch fence, unchanged
-committed bytes, and conditional missing-object creation. The stable-only
-`recover-protocol-cdn.yml` recovers four protocol files, not schemas/compliance
-and not RC releases.
+committed bytes, and conditional missing-object creation.
+`recover-protocol-cdn.yml` is the single dispatch for that. It accepts an
+exact stable version or an exact `-beta.N` / `-rc.N` prerelease, and only a
+version whose GitHub Release is published with the complete signed tuple; an
+unpublished or superseded prerelease is refused.
+
+### Recovering a release's CDN artifacts
+
+A stable release whose objects never reached R2 does not announce itself. The
+worker's pinned-semver fallback resolves `/schemas/3.0.28/...` to the newest
+published release at-or-below it on the same line, so the request returns 200
+with an *older release's* bytes. Only two signals distinguish that from a real
+hit: the response carries `cache-control: public, no-cache, must-revalidate`
+instead of the immutable policy an exact directory gets, and
+`build-schema-discovery-pointers.cjs` refuses to advertise the release, so the
+deploy log carries `::warning title=Schema versions missing from the CDN`
+naming the gap and the line's alias stays pinned one release back (#8318,
+#8324, #8347).
+
+Nothing in the routine paths can close that gap. `release.yml` publishes only
+the version in the current checkout's `package.json`; `--latest-only` excludes
+every semver path; live bulk backfill is disabled. Recovery is a separate,
+maintainer-dispatched authority:
+
+```
+gh workflow run recover-protocol-cdn.yml --ref main \
+  -f version=<exact published semver> -f surfaces=all
+```
+
+`surfaces` defaults to `protocol` (the four signed tuple files, the original
+scope of this workflow). `all` additionally recovers the immutable
+`schemas/<version>/` and `compliance/<version>/` trees through
+`scripts/recover-cdn-version-trees.sh`. The run:
+
+- checks out tag `v<version>` and requires its `package.json` to hold exactly
+  that version. The fence, the parity checker and the recovery script are
+  copied from the dispatched branch before the tag checkout overwrites them, so
+  recovery logic never comes from the artifact being recovered;
+- verifies the committed signed tuple with `cosign verify-blob` against the
+  `release.yml` identity and runs `check-release-state.cjs published`, which
+  binds the tag to its GitHub Release and to the committed tuple bytes. Both
+  happen on the protocol path, which always runs, so tree recovery inherits
+  them;
+- proves that the committed `dist/schemas/<v>` and `dist/compliance/<v>` trees
+  are byte-for-byte the `schemas/` and `compliance/` trees inside that signed
+  tarball (`scripts/check-protocol-bundle-parity.cjs`). R2 objects are
+  unsigned, so this is what makes the release signature cover them. cosign's
+  identity regexp binds the signing workflow, not the version, so the bundle's
+  `adcp-<version>/` root directory is the load-bearing version binding. The
+  only tolerated divergence is the bounded build timestamp
+  `build-protocol-tarball.cjs` re-pins in `schemas/manifest.json` and
+  `compliance/index.json` — the one field the signature does not cover, so it
+  is constrained by shape and size instead. Any other difference, extra file or
+  missing file fails the run before a single write;
+- reads every published byte with `git cat-file blob`, never the working tree
+  and never `git archive`, whose output is filtered by the tag's own
+  `.gitattributes` (`export-subst` splices commit text into the bytes). It
+  refuses any path that is not a regular blob with an unambiguous name and a
+  known published content type, and re-checks each file's digest immediately
+  before its write;
+- writes conditionally (`If-None-Match: *`) and only where the object is
+  confirmed missing. An existing object must already match byte-for-byte *and*
+  carry the right content type; an inconclusive existence check aborts rather
+  than reading as absent. Nothing is overwritten or deleted, and the root
+  discovery pointers stay with the deploy path;
+- re-checks the current-branch publication fence before and after every object,
+  so a branch move mid-run stops publication;
+- then fetches every recovered object from the public origin and requires the
+  bytes, the immutable cache policy **and** the `ETag` to match. The ETag is
+  the decisive one: R2 reports a single-part object's ETag as the body's hex
+  MD5, so it proves a bucket object with exactly those bytes answered. Bytes
+  and cache policy alone cannot, because on a miss the worker proxies to the
+  Fly origin, which serves the same committed tree and stamps the same
+  immutable policy for an exact pinned hit
+  (`server/src/schemas-middleware.ts`).
+
+The dispatch is idempotent and safe to re-run: a complete recovery reports
+every object as already verified.
+
+Operational notes:
+
+- **It is slow.** Recovery fences the current branch before and after every
+  object, exactly as release publication does, so ~770 objects means ~2,300
+  `git ls-remote` round trips plus the S3 calls. Budget tens of minutes, and
+  expect a transient failure to abort mid-run; re-dispatch resumes safely.
+- **It runs from current `main` only.** The job is skipped for any other
+  dispatch ref. Its initial gates (the preflight step, and the start of
+  `recover-cdn-version-trees.sh` in both upload and verify modes) use the
+  strict fence, so a stale re-run stops before doing anything.
+- **Only a release-relevant branch move fails an object check.** The
+  per-object fences use `publication-current` with the recovered version, so
+  unrelated merges to `main` during an upload are accepted and logged. A push
+  that bumps the package version, touches the recovered or current version's
+  artifacts, or changes a release-identity, release-status or
+  publication-machinery file still stops the job, possibly after some objects
+  were published. Any `main` move before a later step's strict start (the tree
+  upload or the tree verification) also stops that step. Re-dispatch to
+  confirm.
+- **The line alias moves as soon as the first object lands.** The worker
+  resolves `v3`/`v3.0` from the R2 prefix listing, and a prefix exists after
+  the first write, so mid-run those aliases already resolve to the version
+  being recovered while its tree is incomplete. Objects not yet uploaded miss
+  R2 and fall through to the origin. This is the same progressive-publication
+  window `release.yml` has for a new release, not a new one, but it is a window
+  — prefer running recovery when the line is quiet.
+- The discovery pointers advance on the next successful `main` deploy that sees
+  the new prefix, not as part of recovery.
 
 ### Explicit recovery of a superseded release merge
 
@@ -386,8 +653,10 @@ release merge is an ancestor, requires the same package version and unchanged
 versioned artifacts, rechecks original final-head maintainer permission and
 merge provenance, and fences
 every publication phase. It never silently repairs from an unrelated push.
-A new main commit during the attempt requires another explicit dispatch and
-verification of the new head. If a later package version has already landed,
+An unrelated main commit during the publication phases is tolerated by
+`publication-current`. A new main commit before artifact detection, or one that
+changes the version, its artifacts or the release-authority files, requires
+another explicit dispatch and verification of the new head. If a later package version has already landed,
 stop for a separately reviewed historical recovery; this path refuses it.
 
 ### Superseding an unpublishable committed prerelease
@@ -419,6 +688,17 @@ pending changeset set advances the candidate. The new Version Packages commit
 consumes the marker. Review that generated PR normally and require a non-author
 maintainer approval on its final head before merge; only the new candidate may
 publish.
+
+`3.2.0-rc.5` (#7663) and `3.3.0-rc.1` were superseded this way. `3.3.0-rc.1`
+(release merge `32a90ee0d0fd7d66505bb14277a84eeb6d15fb79`, #9073) was approved
+on head `b46ec2e1804fb9fae08b3a4aede4043c235bbe7f`, generated on
+`61a1638493297b2119a41e4cd918e00fc42a5811`. #9080 merged after that without a
+changeset, so the bot never regenerated the PR, and the squash merge's parent
+and tree differed from the reviewed head. Release run `44300240363` stopped at
+the provenance gate before any tag, GitHub Release or R2 write. A merge with no
+changeset still moves the base of an open Version Packages PR: keep `main`
+frozen from the moment a release PR is approved until it merges, or have the
+PR regenerated and re-reviewed on current `main` first.
 
 For the 2026-09-14 `3.2.0-rc.3` incident, the recovery target is
 `71f9cd5414454e94ccfef87ce25777ead6fad228` (#7485), whose final PR head
@@ -487,3 +767,14 @@ The safe incident handoff, requiring separate maintainer authorization, is:
 These are recovery instructions, not a record of operations performed. The
 ordering-fix work must not publish, delete, roll back, tag, release, deploy,
 rerun/cancel workflows, mutate R2/CDN, or change branch rules.
+## Maintained 3.1 publication authority
+
+The 3.1 release workflow publishes only the exact committed version after current-branch and original release-merge provenance checks. Its final generated head needs approval from a non-author human with current repository write, maintain or admin permission. Existing approval on an older head does not authorize a refreshed candidate. Here, non-author means the release PR author; this check does not establish last-pusher independence. Independently verify the actual bot producer/run and final generated head before recording human approval.
+
+This maintained-line policy overrides the older direct tag/public-release fallbacks in `cut-patch.md` and `cut-major.md`; do not use those fallbacks or their `--latest` flag for 3.1 publication. Keep the maintained branch unchanged until its publication run completes.
+
+Changesets prepares the release PR without tagging or publishing. Publication requires all four committed signed tuple files; it never re-signs or rebuilds missing artifacts. Signature verification binds the original producer commit (the original release merge's first parent), maintained branch, repository and push event; it does not identify a particular run attempt. GitHub assets are byte-checked and staged as an exact four-file draft before publication. The workflow rechecks final-head review state and current maintainer permission after all four assets are read back, immediately before making the release public. R2 publication uses `--version VERSION --skip-latest`, preserves existing objects only when their bytes match, and conditionally creates missing objects. It cannot write historical versions, mutable aliases, CORS or deletions. CDN verification retries the full tuple and stops each attempt on any failed download or checksum before checking the signature. A failed or stale release remains held for separately reviewed recovery.
+
+R2 object writes are individually atomic, not a bundle transaction. A branch move or storage failure after GitHub publication can leave the CDN version missing or partial. The failed publication/CDN verification run is the signal; the later `pending` check verifies GitHub only and does not certify R2 completeness. Do not rerun an obsolete workflow, bulk-backfill, or infer authority from a public tag alone. Hold publication and prepare a separately reviewed recovery plan tied to the original signed tuple, exact original release merge, current tested maintained head and current-version final-head human approval. Historical versions need separate explicit authorization. Any regenerated release candidate needs a fresh human review on its exact head. Maintenance publication explicitly preserves the repository's GitHub Latest alias.
+
+Recovery dispatch checks out the current tested workflow commit and keeps the requested original release commit in `RELEASE_SHA`. The original release must still be an ancestor of the current supported branch. Its package version and all six artifact surfaces must match the current tested tree and local checkout; a later helper change does not replace the original signed producer. A newer package version requires a separately reviewed historical recovery plan.

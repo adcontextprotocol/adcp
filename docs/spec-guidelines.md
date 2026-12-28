@@ -52,6 +52,12 @@ Field names should describe **what** they represent, not generic categories.
 - ❌ `type` - Ambiguous: type of what?
 - ❌ `asset_type` - Better, but could conflict with other type fields
 
+### Platform object IDs and seller identity
+
+Use `platform_id` for an object's ID assigned by the seller's ad platform. This is the same concept on creative, catalog, event source, and audience sync results. Use `seller_id` for the seller's own identity, such as the IAB sellers.json ID in `adagents.json` `contact.seller_id` or a publisher identifier of type `seller_id`.
+
+The existing `seller_id` fields on `sync_event_sources` and `sync_audiences` results are deprecated aliases for `platform_id` in AdCP 3.3. They retain their object-ID semantics and MUST NOT be repurposed as seller identity. They remain functional throughout 3.x under the [deprecation policy](/docs/reference/versioning#deprecation-policy). See the [migration guide](/docs/reference/migration/3-2-to-3-3#deprecations) for dual-field emission and buyer fallback rules. AdCP requests continue to reference objects by `creative_id`, `catalog_id`, `event_source_id`, or `audience_id`.
+
 ### Ratio Field Names: `_rate` vs `_percentage`
 
 **RULE**: Name a **measured ratio** `_rate`. Name a **configured share** of a budget, allocation or target `_percentage`.
@@ -70,6 +76,22 @@ A rate is read off the world: it is an observed outcome over an observed populat
 **Out of scope**: the rule governs ratios of a population. Prices expressed as a proportion (`commission_rate`, `flat_rate`, `effective_rate`) and per-unit-time rates (`frame_rate`, `sampling_rate`, `speaking_rate`) keep `_rate` whether or not anybody configures them, and `threshold_rate` names the optimization goal kind that targets a measured rate.
 
 **Applying it to an existing field** is a breaking rename and is out of scope for this rule; the guidance binds new fields.
+
+### Time and Date Field Names: `_at`, `_time`, `_date`
+
+**RULE**: A suffix, when present, fixes the type. `_at` and `_time` name a timestamp (`core/timestamp.json`, a UTC date-time with `Z`). `_date` names a calendar date. A name with none of these suffixes is free: its `$ref` carries the type, so `valid_from`, `valid_until`, `as_of` and `posting_period_start` keep their names.
+
+**Examples**:
+
+- ✅ `created_at`, `effective_at`, `start_time`, `end_time` — timestamps
+- ✅ `start_date`, `due_date`, `occurred_date` — calendar dates
+- ✅ `valid_from`, `as_of` — any type the `$ref` names
+- ❌ `occurred_at` for a calendar date — `_at` claims a timestamp, so the name is `occurred_date`
+- ❌ `created_date` for a timestamp — `_date` claims a calendar date, so the name is `created_at`
+
+**Why**: usage already follows it. `_at` names 292 timestamp fields and `_time` 42, and `_date` names calendar dates. [AIP-142](https://google.aip.dev/142) uses the same split: timestamp names end in `_time`, "such as `create_time`", and "Fields representing civil dates **should** have names ending in `_date`".
+
+`scripts/lint-property-names.cjs` checks it with the `suffixTypes` in `scripts/lint-property-names-registry.json`, and flags only a suffix that claims the wrong type.
 
 ### Enum Consolidation
 
@@ -343,27 +365,15 @@ The rule to apply: if the name asks "which vendor-equivalent version of somethin
 
 ### What Constitutes a Breaking Change
 
-**Major version bump required**:
-- Removing enum values
-- Renaming fields
-- Changing field types
-- Making optional fields required
-- Removing fields entirely
+[What can change in a release](/docs/reference/versioning#what-can-change-in-a-release) and [Version tiers](/docs/reference/versioning#version-tiers) are the authority. In short:
 
-**Minor version bump allowed**:
-- Adding new enum values (append-only)
-- Adding new optional fields
-- Clarifying descriptions
-- Adding new tasks/endpoints
+- **Major (version):** removals, renames, type changes, newly required fields, and other breaking changes.
+- **Minor (release):** only adds. New fields go on open schemas; new enum values, tasks, and capabilities are allowed. A minor never adds a field to a mutating request if an older seller that ignores it would commit to something different.
+- **Patch:** bug fixes, clarifications, and corrections.
 
 ### Migration Strategy
 
-When making breaking changes:
-
-1. **Create v2 directory**: `/schemas/v3/`
-2. **Maintain v1**: Keep old schemas functional
-3. **Document migration**: Provide before/after examples
-4. **Deprecation period**: Support both versions for defined period
+To replace a field, add the new one and deprecate the old one, following the [deprecation policy](/docs/reference/versioning#deprecation-policy). Any change that requires implementations to adapt ships with the items listed under [Breaking-change notice](/docs/reference/versioning#breaking-change-notice).
 
 ## JSON Schema Conventions
 

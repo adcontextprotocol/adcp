@@ -9,12 +9,20 @@
  * mounted at the parent training-agent router level, not here.
  */
 
+import { liveUpdatesCapability } from '../live-creative-updates.js';
 import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type RequestHandler } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
+import { AdcpError, type AdcpCredential } from '@adcp/sdk/server';
 import { createLogger } from '../../logger.js';
-import { runWithSessionContext, flushDirtySessions } from '../state.js';
-import { createRegistryHolder, resolveTenantHost, type RegistryHolder } from './registry.js';
+import { runWithAccountIdAliasScope, runWithSessionContext, flushDirtySessions } from '../state.js';
+import { createRegistryHolder, pickStateStore, resolveTenantHost, type RegistryHolder } from './registry.js';
+import { createIdentity33Runtime, type Identity33Runtime } from '../identity33/runtime.js';
+import { requestPinsPreview, TRAINING_AGENT_SERVES_HOSTED_PREVIEW } from '../candidate-version.js';
+import { IDENTITY33_ROUTE, PROPOSAL_NEGOTIATION_PROFILE_PATHS } from '../lab-route-paths.js';
+import { getReplayStore } from '../request-signing.js';
+import { advertiseIdentity33Capabilities, requireIdentity33, signedRequestUrl } from '../identity33/route.js';
 import { getTrainingGovernanceIssuer } from '../canonical-base.js';
 import {
   GOVERNANCE_AGENT_CREDENTIAL_EXTRA_KEY,
@@ -30,8 +38,16 @@ import {
 } from '../governance-agent-credentials.js';
 import { buildSignedRevocationList } from '../governance-revocations.js';
 import {
+  PROPERTY_LIST_REFERENCE_EXTRA_KEY,
+  isPropertyListReferencePrincipal,
+  isPropertyListReferenceRequestAllowed,
+  propertyListReferenceFromRequest,
+  type PropertyListReferenceExtra,
+} from '../property-list-reference-credentials.js';
+import {
   resolveTrainingSalesRequestContext,
   salesCapabilityProjection,
+  TRAINING_SALES_CAPABILITIES,
 } from '../v6-sales-platform.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
@@ -46,8 +62,12 @@ import {
   resolveServedAdcpVersion,
   supportedCanonicalFormatsCapability,
 } from '../task-handlers.js';
-import { supportsAccountChangeFeed, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
-import { getAgentUrl } from '../config.js';
+import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
+import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
+import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
+import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
+import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
 import { redactConflictEnvelopeInBody } from '../conflict-envelope.js';
 import { proposalCapabilitiesForProfile } from '../proposal-negotiation-profiles.js';
@@ -55,6 +75,29 @@ import { runWithTrainingTaskScope, trainingTaskScope } from '../mcp-task-store.j
 import { PUBLISHERS } from '../publishers.js';
 import { trainingBuyerAgentRegistry } from '../buyer-agent-registry.js';
 import { TRAINING_AUDIENCE_ACTIVATION_METHODS } from '../product-factory.js';
+import { PRINCIPAL_CAPABILITY, PRINCIPAL_SECTIONS_33, SELLER_WEBHOOK_SIGNING_ALGORITHMS } from '../principal.js';
+import {
+  REPORTING_SUBSCRIPTIONS_FEATURE,
+  SUBSCRIPTIONS_CAPABILITY,
+  subscriptionOfferings,
+} from '../reporting-subscriptions.js';
+import { ACCOUNT_REQUESTS_CAPABILITY, ACCOUNT_REQUESTS_FEATURE } from '../account-requests.js';
+import { TRAINING_ASSIGNMENT_OPERATIONS } from '../assignment-operations.js';
+import { applyHoldCapabilities } from '../holds/capabilities.js';
+import { FORCE_HOLD_UNAVAILABLE, supportsHolds33 } from '../holds/service.js';
+import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
+import { projectCollectionCapabilities } from '../collections/capabilities.js';
+import { supportsCollections33 } from '../collections/card-catalog.js';
+import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySandboxWorld, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, handleInventoryClearingPriceShift, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
+import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
+import { SANDBOX_WORLD_SCENARIO } from '../inventory-sim/sandbox-world.js';
+import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
+import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
+import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
+import { CONVERSION_CUT_SCENARIO } from '../inventory-sim/conversion-cut-scenario.js';
+import { REPORTING_GAP_SCENARIO } from '../inventory-sim/reporting-gap-scenario.js';
+import { CLEARING_PRICE_SHIFT_SCENARIO } from '../inventory-sim/clearing-price-shift-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -75,6 +118,7 @@ const TENANT_PROTOCOLS: Readonly<Record<string, readonly string[]>> = {
   'creative-builder': ['creative'],
   brand: ['brand'],
   si: ['sponsored_intelligence'],
+  ...Object.fromEntries(INVENTORY_TENANT_IDS.map(id => [id, ['media_buy']])),
 };
 
 const OPERATOR_UNIT_BRIDGE_TENANTS = new Set([
@@ -178,6 +222,7 @@ const SALES_THREE_ZERO_COMPLY_SCENARIOS = [
 const SALES_CURRENT_SCENARIOS = [
   ...SALES_LEGACY_CAPABILITY_SCENARIOS,
   'force_create_media_buy_arm',
+  'force_media_buy_confirmation',
   'force_get_products_arm',
   'force_task_completion',
   'force_creative_purge',
@@ -197,16 +242,6 @@ const SALES_CURRENT_SCENARIOS = [
   'reliable_reporting_reconciled_billing_probe',
   'query_provenance_audit_observations',
   'evaluate_distributed_brand_resolution',
-] as const;
-
-const PRODUCT_DISCOVERY_LIFECYCLE_TOOL_NAMES = [
-  'list_products',
-  'request_proposals',
-  'refine_proposals',
-  'decline_proposals',
-  'buy_products',
-  'accept_proposal',
-  'control_media_buy',
 ] as const;
 
 function bearerToken(req: Request): string | undefined {
@@ -243,7 +278,7 @@ function salesComplyScenarios(
   servedVersion?: string,
 ): string[] {
   if (storyboardCompat?.version === '3.0') return [...SALES_THREE_ZERO_COMPLY_SCENARIOS];
-  const current = supportsReliableReporting(servedVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
+  const withReporting = supportsReliableReporting(servedVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
     ? [...SALES_CURRENT_SCENARIOS]
     : SALES_CURRENT_SCENARIOS.filter(scenario => (
       scenario !== 'reporting_core_lifecycle_probe'
@@ -251,17 +286,37 @@ function salesComplyScenarios(
       && scenario !== 'reliable_reporting_managed_delivery_probe'
       && scenario !== 'reliable_reporting_reconciled_billing_probe'
     ));
-  return supportsAccountChangeFeed(servedVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
+  // The hold scenario ships with `sales-fixed-rate`; older pins neither see
+  // the specialism nor the scenario that grades it.
+  const current = supportsSalesFixedRate(servedVersion)
+    ? withReporting
+    : withReporting.filter(scenario => scenario !== 'force_media_buy_confirmation');
+  const withChangeFeed = supportsAccountChangeFeed(servedVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
     ? [...current, 'expire_account_change_cursor']
     : current;
+  // Experimental 3.3: grants, account timezone, and the sandbox clock. A
+  // seller that lists the probe MUST also list reset_state, which unpins the
+  // clock and undoes the probe's changes before each storyboard.
+  const withAccounts33 = supportsAccountSurfaces33(servedVersion)
+    ? [...withChangeFeed, 'reporting_subscription_probe', 'reset_state']
+    : withChangeFeed;
+  // Experimental 3.3 collection cards: change cards to drive card webhooks.
+  return supportsCollections33(servedVersion)
+    ? [...withAccounts33, SEED_COLLECTION_SCENARIO]
+    : withAccounts33;
 }
 
 function salesCapabilityScenarios(
   storyboardCompat: TrainingContext['storyboardCompat'] | undefined,
   servedVersion?: string,
 ): string[] {
-  if (storyboardCompat?.version === '3.0') return [...SALES_LEGACY_CAPABILITY_SCENARIOS];
-  return salesComplyScenarios(storyboardCompat, servedVersion);
+  // Capability discovery advertises only the scenarios the served release's
+  // schema allows. comply_test_controller list_scenarios is not limited by
+  // that enum, so the frozen 3.0 facade still lists its seed scenarios there.
+  return complianceScenariosForServedVersion(
+    salesComplyScenarios(storyboardCompat, servedVersion),
+    storyboardCompat?.version === '3.0' ? '3.0' : servedVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION,
+  );
 }
 
 /**
@@ -335,7 +390,16 @@ function tenantMcpHandler(
   tenantId: string,
   storyboardCompat?: TrainingContext['storyboardCompat'],
   proposalNegotiationProfile?: TrainingContext['proposalNegotiationProfile'],
+  previewHolder?: RegistryHolder,
 ) {
+  // Releases this route serves: inventory registries accept bundled GA lines;
+  // a route with a preview registry serves every advertised release; every
+  // other route uses the stable registry's releases.
+  const routeVersions = isInventoryTenant(tenantId)
+    ? TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS
+    : previewHolder
+      ? TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS
+      : TRAINING_AGENT_STABLE_REGISTRY_VERSIONS;
   return async (req: Request, res: Response): Promise<void> => {
     setCORSHeaders(res);
 
@@ -346,6 +410,7 @@ function tenantMcpHandler(
       tenantId,
       storyboardCompat,
       proposalNegotiationProfile,
+      routeVersions,
     );
     // Bridge `res.locals.trainingPrincipal` (set by the upstream
     // `requireAuth` middleware) onto `req.auth` so the framework's MCP
@@ -421,6 +486,41 @@ function tenantMcpHandler(
       }
       hostedGraderCredential = { agent_url: claims.agentUrl, nonce: claims.nonce };
     }
+    // A property list's reference credential (create_property_list
+    // `auth_token`) authenticates only on the governance tenant and only for
+    // read-only get_property_list; the handler confines it to its own list.
+    // Re-resolve it here and stamp the grant on the trusted auth bridge.
+    let propertyListReference: PropertyListReferenceExtra | undefined;
+    if (isPropertyListReferencePrincipal(principal)) {
+      // The grant is stamped on the auth bridge below, which only this router
+      // builds. A request that already carries auth could not receive it, so
+      // refuse rather than dispatch without the grant.
+      const preAuthenticated = Boolean((req as { auth?: unknown }).auth);
+      const grant = tenantId === 'governance' && !preAuthenticated ? await propertyListReferenceFromRequest(req) : null;
+      if (!grant) {
+        setCORSHeaders(res);
+        res.status(401).json({
+          jsonrpc: '2.0',
+          id: null,
+          error: { code: -32001, message: 'This credential is not valid for this endpoint.' },
+        });
+        return;
+      }
+      if (!isPropertyListReferenceRequestAllowed(req.body)) {
+        // RFC 6750 shape: the token is valid but its scope does not cover
+        // this call (other tools, list enumeration, mutations).
+        const description = 'A property list reference credential may only call get_property_list for its own list.';
+        setCORSHeaders(res);
+        res.setHeader('WWW-Authenticate', `Bearer error="insufficient_scope", error_description="${description}"`);
+        res.status(403).json({
+          jsonrpc: '2.0',
+          id: (req.body as { id?: unknown } | undefined)?.id ?? null,
+          error: { code: -32001, message: description },
+        });
+        return;
+      }
+      propertyListReference = { session_key: grant.sessionKey, list_id: grant.listId };
+    }
     if (principal && !(req as { auth?: unknown }).auth) {
       // Shape mirrors @adcp/sdk@6.7.0 server/serve.js attachAuthInfo —
       // `token: ''` matches the framework's no-token path verbatim, so any
@@ -448,13 +548,20 @@ function tenantMcpHandler(
           ...(hostedGraderCredential && {
             [HOSTED_GRADER_CREDENTIAL_EXTRA_KEY]: hostedGraderCredential,
           }),
+          ...(propertyListReference && {
+            [PROPERTY_LIST_REFERENCE_EXTRA_KEY]: propertyListReference,
+          }),
           credential: apiKeyCredential(req, principal),
         },
       };
     }
 
     const host = resolveTenantHost(req);
-    const registry = await holder.get().catch((err: unknown) => {
+    // Only a request pinned exactly to the hosted preview reaches its
+    // registry; every other request is served as if the preview did not
+    // exist (versioning.mdx, "Pre-release pins").
+    const servingHolder = previewHolder && requestPinsPreview(req.body) ? previewHolder : holder;
+    const registry = await servingHolder.get().catch((err: unknown) => {
       // Surfacing the rejection here is what makes #3854 / #3869-class
       // init bugs visible. Without it the rejection escapes to Express's
       // default error handler — the smoke sees an HTML 500 with no JSON
@@ -534,13 +641,17 @@ function tenantMcpHandler(
         // Scrub any caller value even when no buyer agent resolves.
         delete req.body.params.arguments.__training_task_owner_scope;
         req.body.params.arguments.__training_principal = principal;
-        const credential = apiKeyCredential(req, principal);
+        const auth = (req as Request & { auth?: AuthInfo }).auth;
+        // Use the same upstream-authenticated credential and actor metadata
+        // as ordinary SDK tasks, including OAuth's organization/client scope.
+        const credential = (auth?.extra?.credential as AdcpCredential | undefined)
+          ?? apiKeyCredential(req, principal);
         const demoToken = principal.startsWith('static:demo:')
           ? principal.slice('static:demo:'.length)
           : undefined;
         const buyerAgent = await trainingBuyerAgentRegistry.resolve({
           credential,
-          ...(demoToken && { extra: { demo_token: demoToken } }),
+          extra: { ...(demoToken && { demo_token: demoToken }), ...auth?.extra },
           input: req.body.params.arguments,
         });
         // taskOwnerScopeFor() prioritizes the resolved buyer-agent identity.
@@ -552,8 +663,7 @@ function tenantMcpHandler(
       }
 
       if (
-        storyboardCompat?.version !== '3.0'
-        && OPERATOR_UNIT_BRIDGE_TENANTS.has(resolved.tenantId)
+        OPERATOR_UNIT_BRIDGE_TENANTS.has(resolved.tenantId)
         && req.body?.method === 'tools/call'
         && req.body?.params?.name === 'comply_test_controller'
         && req.body.params.arguments
@@ -573,6 +683,18 @@ function tenantMcpHandler(
         delete ext.__training_operator_unit;
         if (account && typeof account === 'object' && !Array.isArray(account)) {
           const bridgedAccount = { ...account as Record<string, unknown> };
+          if (bridgedAccount.operator_unit !== undefined && (
+            !isValidOperatorUnit(bridgedAccount.operator_unit)
+            || storyboardCompat?.version === '3.0'
+            || explicitlyRequestsPreOperatorUnitVersion(controllerArgs)
+          )) {
+            res.json({
+              jsonrpc: '2.0',
+              id: req.body.id ?? null,
+              error: { code: -32602, message: 'account.operator_unit must be valid and requires AdCP 3.2 or later.' },
+            });
+            return;
+          }
           if (
             isValidOperatorUnit(bridgedAccount.operator_unit)
             && !explicitlyRequestsPreOperatorUnitVersion(controllerArgs)
@@ -586,7 +708,13 @@ function tenantMcpHandler(
         else delete controllerArgs.ext;
       }
 
-      if (await tryHandleLocalComplyScenario(req, res, resolved.tenantId, principal, storyboardCompat)) {
+      if (await tryHandleInventoryComplyScenario(req, res, resolved.tenantId, principal, routeVersions)) {
+        return;
+      }
+      if (await tryHandleLocalComplyScenario(req, res, resolved.tenantId, principal, storyboardCompat, routeVersions)) {
+        return;
+      }
+      if (await tryRefuseByAccountGrant(req, res, principal, storyboardCompat, routeVersions)) {
         return;
       }
       const transport = new StreamableHTTPServerTransport({
@@ -600,10 +728,10 @@ function tenantMcpHandler(
         installConflictEnvelopeRedaction(res);
         await runWithReleaseLineEcho(req.body, () => runWithTrainingTaskScope(
           trainingTaskScope(resolved.tenantId, principal ?? 'anonymous'),
-          () => runWithSessionContext(async () => {
+          () => withStableAccountIdScope(principal, storyboardCompat, () => runWithSessionContext(async () => {
             await transport.handleRequest(req, res, req.body);
             await flushDirtySessions();
-          }),
+          })),
         ));
       } catch (err) {
         logger.error({ err, tenantId: resolved.tenantId }, 'tenant MCP error');
@@ -623,12 +751,205 @@ function tenantMcpHandler(
   };
 }
 
+/**
+ * Current tenant routes declare account.stable_account_id, so they key a
+ * principal's `{ account_id }` to the same session state as its natural key.
+ * The frozen 3.0 surface does not declare the capability and keeps the opaque
+ * `a:<account_id>` partition.
+ */
+function withStableAccountIdScope<T>(
+  principal: string | undefined,
+  storyboardCompat: TrainingContext['storyboardCompat'] | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return storyboardCompat?.version === '3.0' || !principal
+    ? fn()
+    : runWithAccountIdAliasScope(principal, fn);
+}
+
+/** Tools that answer for a revoked or reduced grant themselves, or that are
+ * not account-scoped tasks. */
+const GRANT_SELF_ENFORCING_TOOLS: ReadonlySet<string> = new Set([
+  'comply_test_controller',
+  'get_adcp_capabilities',
+  'list_accounts',
+  'request_account',
+  'sync_accounts',
+]);
+
+/**
+ * Enforce the caller's sandbox grant (account-sandbox.ts) on account-scoped
+ * tasks. A revoked account is unknown, exactly as an account the caller never
+ * held; a reduced grant refuses the tasks it drops with SCOPE_INSUFFICIENT.
+ * Grants change only through the reporting_subscription_probe controller
+ * scenario, so a caller that never used it is never refused here.
+ */
+async function tryRefuseByAccountGrant(
+  req: Request,
+  res: Response,
+  principal: string | undefined,
+  storyboardCompat: TrainingContext['storyboardCompat'] | undefined,
+  routeVersions: readonly string[],
+): Promise<boolean> {
+  if (storyboardCompat?.version === '3.0') return false;
+  if (req.body?.method !== 'tools/call') return false;
+  const name = req.body?.params?.name;
+  if (typeof name !== 'string' || GRANT_SELF_ENFORCING_TOOLS.has(name)) return false;
+  const args = (req.body.params.arguments ?? {}) as Record<string, unknown>;
+  const account = args.account as { account_id?: unknown } | undefined;
+  const accountId = typeof account?.account_id === 'string' ? account.account_id : undefined;
+  if (!accountId) return false;
+  // Grants change only through the 3.3 controller scenario. A process that
+  // never serves the 3.3 wire skips the per-call sandbox read.
+  const version = resolveServedAdcpVersion(args, routeVersions);
+  if (!TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33 && !(version.ok && supportsAccountSurfaces33(version.servedVersion))) {
+    return false;
+  }
+  const sandbox = await runWithSessionContext(() => loadSandbox(principal));
+  const grant = grantFor(sandbox.doc, accountId);
+  if (!grant) return false;
+  let error: Parameters<typeof adcpError>[1] & { code: string };
+  if (grant.unauthorized_at) {
+    // get_reporting_status answers an unknown account with its own
+    // unavailable shape; it checks the grant itself.
+    if (name === 'get_reporting_status') return false;
+    error = { code: 'ACCOUNT_NOT_FOUND', message: 'Account not found.', field: 'account', recovery: 'correctable' };
+  } else if (!grantPermits(grant, name)) {
+    error = {
+      code: 'SCOPE_INSUFFICIENT',
+      message: `Your grant on this account does not include ${name}.`,
+      field: 'account',
+      recovery: 'correctable',
+      details: { task: name },
+    };
+  } else {
+    return false;
+  }
+  const { code, ...rest } = error;
+  res.json({
+    jsonrpc: '2.0',
+    id: req.body.id ?? null,
+    result: adcpError(code, rest, args.context),
+  });
+  return true;
+}
+
+type InventoryScenarioHandler = (
+  tenantId: string,
+  params: Record<string, unknown>,
+  principal: string | undefined,
+) => Promise<Record<string, unknown>>;
+
+const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler> = new Map([
+  [SIMULATION_TRUTH_SCENARIO, handleInventorySimulationTruth],
+  [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
+  [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
+  [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
+  [CLEARING_PRICE_SHIFT_SCENARIO, handleInventoryClearingPriceShift],
+  [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
+  [SANDBOX_WORLD_SCENARIO, handleInventorySandboxWorld],
+]);
+
+/** The handler for a scenario name the table holds, found by comparing the name against the table's own keys so no request-supplied string indexes the table. */
+function inventoryScenarioHandler(name: unknown): InventoryScenarioHandler | undefined {
+  for (const [known, handler] of INVENTORY_SCENARIO_HANDLERS) {
+    if (known === name) return handler;
+  }
+  return undefined;
+}
+
+/**
+ * Inventory tenants (#9025): the controller scenarios named in
+ * `INVENTORY_SCENARIO_HANDLERS` and a `list_scenarios` that names them,
+ * answered here because the SDK's controller config has no slot for a
+ * scenario of our own. A scenario name is one table entry from scenario name
+ * to handler; a name outside the table, other than `list_scenarios`, is left
+ * to the SDK, which also serves `reset_state`.
+ */
+async function tryHandleInventoryComplyScenario(
+  req: Request,
+  res: Response,
+  tenantId: string,
+  principal: string | undefined,
+  routeVersions: readonly string[],
+): Promise<boolean> {
+  if (!isInventoryTenant(tenantId)) return false;
+  if (req.body?.method !== 'tools/call' || req.body?.params?.name !== 'comply_test_controller') return false;
+  const rawArgs = (req.body.params.arguments ?? {}) as Record<string, unknown>;
+  const scenarioName = rawArgs.scenario;
+  const scenarioHandler = inventoryScenarioHandler(scenarioName);
+  if (!scenarioHandler && scenarioName !== 'list_scenarios') return false;
+  const { context, ...handlerArgs } = rawArgs;
+  const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);
+  if (!versionResolution.ok) {
+    res.json({
+      jsonrpc: '2.0',
+      id: req.body.id ?? null,
+      result: adcpError('VERSION_UNSUPPORTED', {
+        message: versionResolution.message,
+        details: versionResolution.details,
+        field: versionResolution.field,
+      }, context),
+    });
+    return true;
+  }
+  const account = rawArgs.account as { sandbox?: unknown } | undefined;
+  let result: Record<string, unknown>;
+  try {
+    result = !scenarioHandler
+      ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
+      : account && typeof account === 'object' && account.sandbox === false
+        ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
+        : await runWithSessionContext(async () => {
+          const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
+            ? rawArgs.params as Record<string, unknown>
+            : {};
+          const body = await scenarioHandler(tenantId, params, principal);
+          await flushDirtySessions();
+          return body;
+        });
+  } catch (error) {
+    // A handler throws AdcpError for what a controller reply has no shape for: a
+    // stored world that no longer loads, or a market another request holds. It
+    // answers as the AdCP error the caller can act on, as any other task of the
+    // tenant does, rather than as an internal error.
+    if (!(error instanceof AdcpError)) throw error;
+    logger.warn({ code: error.code, tenantId, scenario: String(scenarioName) }, 'inventory controller scenario refused with an AdCP error');
+    res.json({
+      jsonrpc: '2.0',
+      id: req.body.id ?? null,
+      result: adcpError(error.code, {
+        message: error.message,
+        recovery: error.recovery,
+        ...(error.field !== undefined && { field: error.field }),
+        ...(error.retry_after !== undefined && { retry_after: error.retry_after }),
+      }, context, versionResolution.servedVersion),
+    });
+    return true;
+  }
+  res.json({
+    jsonrpc: '2.0',
+    id: req.body.id ?? null,
+    result: {
+      content: [{ type: 'text', text: `Compliance scenario ${String(rawArgs.scenario)} completed.` }],
+      structuredContent: {
+        status: 'completed',
+        adcp_version: versionResolution.servedVersion,
+        ...result,
+        ...(context !== undefined && { context }),
+      },
+    },
+  });
+  return true;
+}
+
 async function tryHandleLocalComplyScenario(
   req: Request,
   res: Response,
   tenantId: string,
   principal: string | undefined,
-  storyboardCompat?: TrainingContext['storyboardCompat'],
+  storyboardCompat: TrainingContext['storyboardCompat'] | undefined,
+  routeVersions: readonly string[],
 ): Promise<boolean> {
   if (req.body?.method !== 'tools/call') return false;
   if (req.body?.params?.name !== 'comply_test_controller') return false;
@@ -658,6 +979,10 @@ async function tryHandleLocalComplyScenario(
     && rawArgs.scenario !== 'reliable_reporting_managed_delivery_probe'
     && rawArgs.scenario !== 'reliable_reporting_reconciled_billing_probe'
     && rawArgs.scenario !== 'query_account_governance_binding'
+    && rawArgs.scenario !== 'force_media_buy_confirmation'
+    && rawArgs.scenario !== 'reporting_subscription_probe'
+    && rawArgs.scenario !== FORCE_HOLD_UNAVAILABLE
+    && rawArgs.scenario !== SEED_COLLECTION_SCENARIO
     && rawArgs.scenario !== 'list_scenarios'
     && !isCompactLifecycleProbe
     && !isRejectedGetProductsDirective
@@ -677,6 +1002,10 @@ async function tryHandleLocalComplyScenario(
       || rawArgs.scenario === 'reliable_reporting_managed_delivery_probe'
       || rawArgs.scenario === 'reliable_reporting_reconciled_billing_probe'
       || rawArgs.scenario === 'query_account_governance_binding'
+      || rawArgs.scenario === 'force_media_buy_confirmation'
+      || rawArgs.scenario === 'reporting_subscription_probe'
+      || rawArgs.scenario === FORCE_HOLD_UNAVAILABLE
+      || rawArgs.scenario === SEED_COLLECTION_SCENARIO
       || isRejectedGetProductsDirective
     )
   ) return false;
@@ -700,7 +1029,7 @@ async function tryHandleLocalComplyScenario(
   }
 
   const { context, ...handlerArgs } = rawArgs;
-  const versionResolution = resolveServedAdcpVersion(handlerArgs);
+  const versionResolution = resolveServedAdcpVersion(handlerArgs, routeVersions);
   if (!versionResolution.ok) {
     res.json({
       jsonrpc: '2.0',
@@ -717,9 +1046,11 @@ async function tryHandleLocalComplyScenario(
     return false;
   }
 
-  const result = await runWithSessionContext(async () => {
+  const result = await withStableAccountIdScope(principal, storyboardCompat, () => runWithSessionContext(async () => {
+    // force_hold_unavailable addresses the same compact proposal partition.
     const isCompactLifecycleScenario = rawArgs.scenario === 'compact_product_lifecycle_probe'
-      || rawArgs.scenario === 'compact_direct_buy_lifecycle_probe';
+      || rawArgs.scenario === 'compact_direct_buy_lifecycle_probe'
+      || rawArgs.scenario === FORCE_HOLD_UNAVAILABLE;
     const auth = (req as unknown as {
       auth?: { clientId?: string; scopes?: string[]; extra?: Record<string, unknown> };
     }).auth;
@@ -733,7 +1064,12 @@ async function tryHandleLocalComplyScenario(
     const body = rawArgs.scenario === 'list_scenarios'
       ? {
           success: true,
-          scenarios: salesComplyScenarios(storyboardCompat, versionResolution.servedVersion),
+          scenarios: [
+            ...salesComplyScenarios(storyboardCompat, versionResolution.servedVersion),
+            ...(storyboardCompat?.version !== '3.0' && supportsHolds33(versionResolution.servedVersion)
+              ? [FORCE_HOLD_UNAVAILABLE]
+              : []),
+          ],
         }
       : await handleComplyTestController(handlerArgs, {
           ...localContext,
@@ -741,7 +1077,7 @@ async function tryHandleLocalComplyScenario(
         });
     await flushDirtySessions();
     return body as Record<string, unknown>;
-  });
+  }));
   const structuredContent = {
     status: 'completed',
     adcp_version: versionResolution.servedVersion,
@@ -766,8 +1102,9 @@ function wrapTenantCapabilitiesProjection(
   req: Request,
   res: Response,
   tenantId: string,
-  storyboardCompat?: TrainingContext['storyboardCompat'],
-  proposalNegotiationProfile?: TrainingContext['proposalNegotiationProfile'],
+  storyboardCompat: TrainingContext['storyboardCompat'] | undefined,
+  proposalNegotiationProfile: TrainingContext['proposalNegotiationProfile'] | undefined,
+  routeVersions: readonly string[],
 ): void {
   if (req.body?.method !== 'tools/call') return;
   if (req.body?.params?.name !== 'get_adcp_capabilities') return;
@@ -776,7 +1113,7 @@ function wrapTenantCapabilitiesProjection(
   const hasVersionSelector = capabilityArgs.adcp_version !== undefined
     || capabilityArgs.adcp_major_version !== undefined;
   const requestedVersion = hasVersionSelector
-    ? resolveServedAdcpVersion(capabilityArgs)
+    ? resolveServedAdcpVersion(capabilityArgs, routeVersions)
     : proposalNegotiationProfile
       ? { ok: true as const, servedVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION }
       : undefined;
@@ -801,6 +1138,7 @@ function wrapTenantCapabilitiesProjection(
       storyboardCompat,
       proposalNegotiationProfile,
       requestedVersion?.ok ? requestedVersion.servedVersion : undefined,
+      routeVersions,
     );
     if (patched !== body && !res.headersSent) {
       res.setHeader('content-length', String(patched.length));
@@ -893,6 +1231,30 @@ function projectTenantToolDiscovery(
         };
 
       }
+      // Experimental 3.3 include_collections (#8181): only a listing served
+      // at 3.3 or later advertises the flag. The SDK stamps the listing's
+      // release on the result; under the `all` tool profile it does not shape
+      // input schemas to it. get_products never advertises it: the flag was
+      // withdrawn from the deprecated task in 3.3 (adcp#8501).
+      const listingMeta = (parsed.result as { _meta?: { adcp_version?: unknown } } | undefined)?._meta;
+      for (const tool of tools) {
+        const listedAt = listingMeta?.adcp_version ?? (tool as { _meta?: { adcp_version?: unknown } })._meta?.adcp_version;
+        const properties = tool.inputSchema?.properties;
+        if (!properties || !('include_collections' in properties)) continue;
+        if (tool.name !== 'get_products'
+          && supportsCollections33(typeof listedAt === 'string' ? listedAt : undefined)) continue;
+        const { include_collections: _flag, ...rest } = properties;
+        tool.inputSchema = { ...tool.inputSchema, properties: rest };
+      }
+      // The experimental 3.3 account and collection tools register on every
+      // sales registry once the current line is 3.3, but a listing served
+      // below 3.3 does not advertise them; their handlers refuse such callers.
+      parsed.result!.tools = tools.filter(tool => {
+        if (tool.name !== 'request_account' && tool.name !== 'list_collections') return true;
+        const listedAt = listingMeta?.adcp_version ?? (tool as { _meta?: { adcp_version?: unknown } })._meta?.adcp_version;
+        if (typeof listedAt !== 'string') return true;
+        return tool.name === 'request_account' ? supportsAccountSurfaces33(listedAt) : supportsCollections33(listedAt);
+      });
     }
     if (storyboardCompat?.version === '3.0') {
       parsed.result!.tools = tools.filter(tool => tool.name !== 'validate_input');
@@ -936,12 +1298,47 @@ function stripContentLengthOnWriteHead(res: Response): void {
   };
 }
 
+/** Declares an ad server's place system under `execution.targeting.geo_places`,
+ * beside whatever targeting the SDK declared. */
+function advertiseGeoPlaces(mediaBuy: Record<string, unknown>, tenantId: string): void {
+  const seed = INVENTORY_TENANT_PROFILES[tenantId].seed;
+  const system = placeSystem();
+  const type = placeType(system);
+  const countries: Record<string, string[]> = {};
+  for (const region of seed.regions) countries[region.country] = [type];
+  const agentUrl = getAgentUrl();
+  const base = agentUrl.startsWith('https://') ? agentUrl : TRAINING_AGENT_URL;
+  const execution = (mediaBuy.execution && typeof mediaBuy.execution === 'object' ? mediaBuy.execution : {}) as Record<string, unknown>;
+  const targeting = (execution.targeting && typeof execution.targeting === 'object' ? execution.targeting : {}) as Record<string, unknown>;
+  mediaBuy.execution = {
+    ...execution,
+    targeting: {
+      ...targeting,
+      geo_places: {
+        [system]: {
+          countries,
+          catalog: {
+            current_version: PLACE_CATALOG_VERSION,
+            supported_versions: [PLACE_CATALOG_VERSION],
+            resolver: {
+              url: `${base}/${tenantId}/geo-places`,
+              auth: 'none',
+              protocol: 'adcp_geo_place_resolver_v1',
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 function projectTenantCapabilities(
   body: Buffer,
   tenantId: string,
   storyboardCompat?: TrainingContext['storyboardCompat'],
   proposalNegotiationProfile?: TrainingContext['proposalNegotiationProfile'],
   servedVersionOverride?: string,
+  routeVersions: readonly string[] = TRAINING_AGENT_STABLE_REGISTRY_VERSIONS,
 ): Buffer {
   try {
     const parsed = JSON.parse(body.toString('utf8')) as {
@@ -956,6 +1353,7 @@ function projectTenantCapabilities(
           creative?: Record<string, unknown>;
           media_buy?: Record<string, unknown>;
           signals?: Record<string, unknown>;
+          governance?: Record<string, unknown>;
           wholesale_feed_versioning?: Record<string, unknown>;
           wholesale_feed_webhooks?: Record<string, unknown>;
           webhook_signing?: Record<string, unknown>;
@@ -975,14 +1373,27 @@ function projectTenantCapabilities(
         ? structured.adcp_version
         : TRAINING_AGENT_DEFAULT_ADCP_VERSION);
     structured.adcp_version = servedVersion;
+    // `specialisms` is a closed enum in every release, so a consumer served an
+    // older release never sees an id added after it (DR-0024): the 3.3
+    // `sales-fixed-rate` below 3.3, the 3.2 `sales-dooh` below 3.2.
+    const allowedSpecialisms = Array.isArray(structured.specialisms)
+      ? servedReleaseEnum('enums/specialism.json', storyboardCompat?.version === '3.0' ? '3.0' : servedVersion)
+      : null;
+    if (allowedSpecialisms && Array.isArray(structured.specialisms)) {
+      structured.specialisms = structured.specialisms.filter(
+        (id): id is string => typeof id === 'string' && allowedSpecialisms.has(id),
+      );
+    }
     const adcp = structured.adcp && typeof structured.adcp === 'object'
       ? structured.adcp
       : {};
     structured.adcp = {
       ...adcp,
-      supported_versions: Array.isArray(adcp.supported_versions)
-        ? adcp.supported_versions
-        : [...TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS],
+      // A route with the preview registry advertises the preview with its
+      // stable releases; the stable registry itself never lists it.
+      supported_versions: routeVersions !== TRAINING_AGENT_STABLE_REGISTRY_VERSIONS || !Array.isArray(adcp.supported_versions)
+        ? [...routeVersions]
+        : adcp.supported_versions,
     };
     const tenantProtocols = TENANT_PROTOCOLS[tenantId];
     // Frozen 3.0 capability projection predates the route-specific protocol
@@ -994,6 +1405,11 @@ function projectTenantCapabilities(
       if (!tenantProtocols.includes('media_buy')) {
         delete structured.media_buy;
       }
+    }
+    // The governance tenant enforces plan budget periods (adcp#7956); a 3.0
+    // projection predates the field, so it keeps the released capability shape.
+    if (tenantId === 'governance' && storyboardCompat?.version !== '3.0') {
+      structured.governance = { ...structured.governance, supports_budget_periods: true };
     }
     if (tenantId === 'sales' && storyboardCompat?.version !== '3.0') {
       structured.adcp.capability_changes = {
@@ -1007,6 +1423,15 @@ function projectTenantCapabilities(
           coalescence_window_seconds: 300,
         },
       };
+      structured.adcp.principal = structuredClone(PRINCIPAL_CAPABILITY);
+      if (supportsAccountSurfaces33(servedVersion)) {
+        (structured.adcp.principal as { supported_sections: string[] }).supported_sections = [...PRINCIPAL_SECTIONS_33];
+      }
+      const principalFeatures = Array.isArray(structured.experimental_features)
+        ? structured.experimental_features.filter((feature): feature is string => typeof feature === 'string')
+        : [];
+      if (!principalFeatures.includes('protocol.principal')) principalFeatures.push('protocol.principal');
+      structured.experimental_features = principalFeatures;
     }
     if (storyboardCompat?.version !== '3.0') {
       const account = structured.account && typeof structured.account === 'object'
@@ -1015,7 +1440,23 @@ function projectTenantCapabilities(
       structured.account = {
         ...account,
         supported_account_currency_modes: ['fixed', 'per_media_buy'],
+        // Accounts are shared across tenants (v6-account-helpers.ts). These
+        // routes key { account_id } to the account's natural partition
+        // (withStableAccountIdScope) and rehydrate the account from its durable
+        // binding on any machine, so the id is one durable AccountRef. The v5
+        // /mcp and /mcp-strict* routes do not declare the capability.
+        stable_account_id: true,
       };
+      if (tenantId === 'sales' && supportsAccountSurfaces33(servedVersion)) {
+        // Experimental account requests (request_account, account_requests[]
+        // on list_accounts, and the caller-anchored account_request.changed).
+        structured.account.requests = structuredClone(ACCOUNT_REQUESTS_CAPABILITY);
+        const features = Array.isArray(structured.experimental_features)
+          ? structured.experimental_features.filter((feature): feature is string => typeof feature === 'string')
+          : [];
+        if (!features.includes(ACCOUNT_REQUESTS_FEATURE)) features.push(ACCOUNT_REQUESTS_FEATURE);
+        structured.experimental_features = features;
+      }
       const governanceTasks: Record<string, Array<{
         task: string;
         modes: Array<'signed_context' | 'online_execution_check'>;
@@ -1110,6 +1551,10 @@ function projectTenantCapabilities(
         delete mediaBuy.outcome_target;
       }
       const salesProjection = salesCapabilityProjection();
+      const lifecycleTools = servedLifecycleTools(
+        toolsForTenant(tenantId, { storyboardCompat, adcpVersion: servedVersion }),
+        servedVersion,
+      );
       structured.media_buy = {
         ...mediaBuy,
         ...salesProjection,
@@ -1135,7 +1580,8 @@ function projectTenantCapabilities(
           primary_countries: ['US', 'CA', 'GB'],
         },
         ...(supportsGetProductsRejected(servedVersion) && {
-          lifecycle_tools: [...PRODUCT_DISCOVERY_LIFECYCLE_TOOL_NAMES],
+          // Exactly the compact lifecycle tools this route lists (adcp#8981).
+          lifecycle_tools: lifecycleTools,
           // Flexible-window availability discovery: the platform parses
           // offer_filters.availability_horizon and answers with
           // time-dimensioned forecast points (see handleGetProductsUnlocked).
@@ -1161,6 +1607,17 @@ function projectTenantCapabilities(
           ...(storyboardCompat?.version !== '3.0' && supportsBiddingPolicyCapability(servedVersion) && {
             bidding_policy: structuredClone(TRAINING_BIDDING_POLICY_CAPABILITY),
           }),
+          // Shared seller-optimized budgets: only the controls create/update
+          // enforce (undeclared ones answer UNSUPPORTED_FEATURE).
+          ...(storyboardCompat?.version !== '3.0' && sellerOptimizedFeatureFlags(sellerOptimizedDeclarationForVersion(servedVersion))),
+          // Rollups for the per-product property breakdown flags. The
+          // reference seller echoes property rows injected through
+          // comply_test_controller and never derives them from catalog
+          // eligibility.
+          ...(storyboardCompat?.version !== '3.0' && {
+            supports_property_breakdown: true,
+            supports_installment_property_breakdown: true,
+          }),
         },
         ...(supportsGetProductsRejected(servedVersion) && {
           audience_targeting: {
@@ -1173,14 +1630,48 @@ function projectTenantCapabilities(
           },
         }),
       };
+      // A major-only caller is shaped by @adcp/sdk at the oldest release of the
+      // major, which drops reporting_delivery and its feature id, while this
+      // projection serves (and echoes) the current line. Restore both so the
+      // response is consistent with the release it echoes: from 3.3 the
+      // reporting_subscriptions principal section requires
+      // reporting_delivery.subscriptions, and reporting_delivery requires its
+      // feature id. The frozen 3.0 projection declares neither the principal
+      // sections nor reporting_delivery, so it is left as it is.
+      if (
+        storyboardCompat?.version !== '3.0'
+        && supportsReportingStatus(servedVersion)
+        && structured.media_buy.reporting_delivery === undefined
+      ) {
+        structured.media_buy.reporting_delivery = structuredClone(TRAINING_SALES_CAPABILITIES.overrides.media_buy.reporting_delivery);
+        for (const feature of TRAINING_SALES_CAPABILITIES.overrides.experimental_features) {
+          if (!experimentalFeatures.includes(feature)) experimentalFeatures.push(feature);
+        }
+      }
       if (!supportsReportingStatus(servedVersion)) delete structured.media_buy.reporting_delivery;
       else if (!supportsReliableReporting(servedVersion) && structured.media_buy.reporting_delivery) {
         const legacyReporting = structured.media_buy.reporting_delivery as Record<string, unknown>;
         for (const field of ['reliable_reporting_version', 'revision_content_task', 'managed_delivery', 'reconciled_billing', 'receipt_task', 'resource_retention_days', 'authorization_revocation_seconds']) delete legacyReporting[field];
         if (Array.isArray(legacyReporting.offerings)) legacyReporting.offerings = legacyReporting.offerings.filter(offering => !('method' in (offering as Record<string, unknown>)));
       }
-      if (!supportsGetProductsRejected(servedVersion)) {
+      const reportingDelivery = structured.media_buy.reporting_delivery as Record<string, unknown> | undefined;
+      if (reportingDelivery && supportsAccountSurfaces33(servedVersion)) {
+        // Experimental 3.3 principal-level reporting subscriptions: register
+        // through sync_principal (or account-level sync_accounts), and every
+        // offering publishes its breakdown in the standard vocabulary.
+        reportingDelivery.configuration_tasks = ['sync_principal', 'sync_accounts'];
+        reportingDelivery.subscriptions = structuredClone(SUBSCRIPTIONS_CAPABILITY);
+        reportingDelivery.offerings = subscriptionOfferings();
+        if (!experimentalFeatures.includes(REPORTING_SUBSCRIPTIONS_FEATURE)) {
+          experimentalFeatures.push(REPORTING_SUBSCRIPTIONS_FEATURE);
+        }
+      }
+      if (!supportsGetProductsRejected(servedVersion) || lifecycleTools.length === 0) {
         delete structured.media_buy.lifecycle_tools;
+      }
+      // proposal_refinement describes refine_proposals, so the schema requires
+      // that tool among the declared lifecycle tools.
+      if (!(structured.media_buy.lifecycle_tools as string[] | undefined)?.includes('refine_proposals')) {
         delete structured.media_buy.proposal_refinement;
       }
       const creative = structured.creative && typeof structured.creative === 'object'
@@ -1190,13 +1681,28 @@ function projectTenantCapabilities(
       structured.creative = {
         ...creative,
         bills_through_adcp: false,
+        // The seller hosts a creative library: it exposes sync_creatives and
+        // list_creatives and retains creatives by creative_id on every served
+        // release. The declaration is unconditional — it describes the tenant,
+        // not an optional surface built on top of it such as the account
+        // change feed — and omitFieldsAddedAfterRelease below withholds it
+        // from any release whose capabilities schema lacks the field.
+        has_creative_library: true,
+        // The seller publishes creative policies, enforces provenance, and
+        // rejects per registry policy during sync_creatives. Older release
+        // shapes omit these 3.3 flags below.
+        supports_provenance: true,
+        supports_registry_policy_enforcement: true,
+        // sync_creatives assignment_operations the seller accepts (3.3). The
+        // list is exact; merge is refused. live_updates below requires replace.
+        assignment_operations: [...TRAINING_ASSIGNMENT_OPERATIONS],
         supported_formats: supportedFormats,
         preview: creativePreviewCapability(supportedFormats),
         canonical_catalog_version: '3.1',
       };
       if (supportsAccountChangeFeed(servedVersion)) {
-        // Account change invalidations are repaired through this creative library.
-        structured.creative.has_creative_library = true;
+        // Account change invalidations are repaired through the creative
+        // library declared above.
         const account = structured.account && typeof structured.account === 'object'
           ? structured.account
           : {};
@@ -1219,6 +1725,16 @@ function projectTenantCapabilities(
         if (!experimentalFeatures.includes('account.change_feed')) {
           experimentalFeatures.push('account.change_feed');
         }
+        // Live creative updates (experimental, #8404) need the library and
+        // the media buys that make a creative live, so only /sales declares.
+        structured.creative.live_updates = liveUpdatesCapability(servedVersion);
+        // Assignment-scoped trackers and landing pages (3.3): sync_creatives
+        // assign/replace, create/update media buy rows, and readback.
+        structured.creative.supports_assignment_trackers = true;
+        structured.creative.supports_assignment_landing_page = true;
+        if (!experimentalFeatures.includes('creative.live_updates')) {
+          experimentalFeatures.push('creative.live_updates');
+        }
       }
       const complianceTesting = structured.compliance_testing && typeof structured.compliance_testing === 'object'
         ? structured.compliance_testing
@@ -1239,8 +1755,49 @@ function projectTenantCapabilities(
         ...complianceTesting,
         scenarios: [...scenarios],
       };
+      // Experimental 3.3 holds: hold_policy, extend_hold, ranking, installment holds.
+      applyHoldCapabilities(structured, servedVersion, proposalNegotiationProfile, storyboardCompat);
+    }
+    if (isInventoryTenant(tenantId)) {
+      structured.compliance_testing = {
+        ...(structured.compliance_testing && typeof structured.compliance_testing === 'object' ? structured.compliance_testing : {}),
+        scenarios: [...INVENTORY_COMPLY_SCENARIOS],
+      };
+      if (isAdserverKindTenant(tenantId) && structured.media_buy && typeof structured.media_buy === 'object') {
+        advertiseGeoPlaces(structured.media_buy, tenantId);
+      }
+    }
+    // Every tenant: a release whose capabilities schema closes the scenario
+    // enum (3.0) never sees scenarios added after it, whichever projection
+    // above or SDK derivation contributed them.
+    if (structured.compliance_testing && typeof structured.compliance_testing === 'object') {
+      const listed = (structured.compliance_testing as { scenarios?: unknown }).scenarios;
+      if (Array.isArray(listed)) {
+        const scenarios = complianceScenariosForServedVersion(
+          listed.filter((s): s is string => typeof s === 'string'),
+          storyboardCompat?.version === '3.0' ? '3.0' : servedVersion,
+        );
+        // The schema requires a non-empty list; with nothing left to claim,
+        // drop the block rather than advertise an invalid one.
+        if (scenarios.length > 0) {
+          structured.compliance_testing = { ...structured.compliance_testing, scenarios };
+        } else {
+          delete structured.compliance_testing;
+        }
+      }
     }
     projectWholesaleCapabilities(structured, tenantId, storyboardCompat);
+    // Experimental 3.3 collection cards, catalog and brand links (#8181).
+    if (storyboardCompat?.version !== '3.0') projectCollectionCapabilities(structured, tenantId, servedVersion);
+    // Every tenant, last: withhold fields added after the served release
+    // (3.3 account.stable_account_id, governance.supports_budget_periods,
+    // the property-breakdown feature flags, ...), whichever projection above
+    // or SDK derivation contributed them.
+    parsed.result!.structuredContent = omitFieldsAddedAfterRelease(
+      structured,
+      'protocol/get-adcp-capabilities-response.json',
+      storyboardCompat?.version === '3.0' ? '3.0' : servedVersion,
+    );
     const firstText = parsed.result?.content?.[0];
     if (firstText?.type === 'text') {
       firstText.text = 'Capabilities retrieved successfully.';
@@ -1265,8 +1822,8 @@ function projectWholesaleCapabilities(
 ): void {
   const addBrandIdentity = (): void => {
     const brandJsonUrl = storyboardCompat?.version === '3.0'
-      ? `${getAgentUrl()}/.well-known/brand.json?compat=3.0`
-      : `${getAgentUrl()}/.well-known/brand.json`;
+      ? `${getIdentityBaseUrl()}/.well-known/brand.json?compat=3.0`
+      : `${getIdentityBaseUrl()}/.well-known/brand.json`;
     structured.identity = {
       ...(structured.identity ?? {}),
       brand_json_url: brandJsonUrl,
@@ -1277,7 +1834,7 @@ function projectWholesaleCapabilities(
     structured.webhook_signing = {
       supported: true,
       profile: 'adcp/webhook-signing/v1',
-      algorithms: ['ed25519'],
+      algorithms: [...SELLER_WEBHOOK_SIGNING_ALGORITHMS],
       legacy_hmac_fallback: true,
       delivery_retry_horizon_seconds: 86400,
     };
@@ -1344,6 +1901,8 @@ export interface TenantRouteMiddleware {
   rateLimit?: RequestHandler;
   /** Bearer-auth middleware applied to every tenant POST (sets `res.locals.trainingPrincipal`). */
   requireAuth?: RequestHandler;
+  /** Resource-bound user OAuth only on the canonical sales endpoint. */
+  requireSalesAuth?: RequestHandler;
   /**
    * Bearer-auth middleware for the governance tenant's routes. Accepts the
    * shared credentials plus minted sandbox governance-agent credentials
@@ -1356,13 +1915,22 @@ export interface TenantRouteMiddleware {
 }
 
 export const PROPOSAL_NEGOTIATION_PROFILE_ROUTES = [
-  { path: '/sales/profiles/typed-negotiation/mcp', profile: 'typed-negotiation' },
-  { path: '/sales/profiles/constrained-seller/mcp', profile: 'constrained-seller' },
-  { path: '/sales/profiles/finalization-failure/mcp', profile: 'finalization-failure' },
+  { path: PROPOSAL_NEGOTIATION_PROFILE_PATHS[0], profile: 'typed-negotiation' },
+  { path: PROPOSAL_NEGOTIATION_PROFILE_PATHS[1], profile: 'constrained-seller' },
+  { path: PROPOSAL_NEGOTIATION_PROFILE_PATHS[2], profile: 'finalization-failure' },
 ] as const satisfies ReadonlyArray<{
   path: string;
   profile: Exclude<NonNullable<TrainingContext['proposalNegotiationProfile']>, 'ask-only'>;
 }>;
+
+export { IDENTITY33_ROUTE };
+
+/** Production deployments opt in, as for the proposal-profile lab routes. */
+export function identity33RouteEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  const configured = env.ENABLE_ADCP_3_3_IDENTITY_ROUTE;
+  if (configured !== undefined) return configured === '1' || configured.toLowerCase() === 'true';
+  return env.NODE_ENV !== 'production';
+}
 
 /** Production deployments opt in so private installations do not expose public lab routes unintentionally. */
 export function proposalNegotiationProfilesEnabled(
@@ -1421,9 +1989,25 @@ export function mountTenantRoutes(
       });
     }
   }
+  // The hosted 3.3 preview (#8181) has its own registry, so stable requests
+  // keep exactly the stable configuration: the SDK shapes every response
+  // down from its configured ceiling. Built on the first preview-pinned
+  // request; production prewarms it once the stable registry is up.
+  const previewHolder = TRAINING_AGENT_SERVES_HOSTED_PREVIEW && middleware.storyboardCompat?.version !== '3.0'
+    ? createRegistryHolder({ storyboardCompat: middleware.storyboardCompat, preview: true, tenantIds })
+    : undefined;
+  if (previewHolder && process.env.NODE_ENV === 'production') {
+    holder.get().then(() => previewHolder.get()).catch(err => {
+      logger.error({ err }, 'Preview tenant registry prewarm failed; the first preview request will retry');
+    });
+  }
   const mw: RequestHandler[] = [];
   if (middleware.rateLimit) mw.push(middleware.rateLimit);
   if (middleware.requireAuth) mw.push(middleware.requireAuth);
+  const salesMw: RequestHandler[] = [];
+  if (middleware.rateLimit) salesMw.push(middleware.rateLimit);
+  const salesAuth = middleware.requireSalesAuth ?? middleware.requireAuth;
+  if (salesAuth) salesMw.push(salesAuth);
   const governanceMw: RequestHandler[] = [];
   if (middleware.rateLimit) governanceMw.push(middleware.rateLimit);
   const governanceAuth = middleware.requireGovernanceAuth ?? middleware.requireAuth;
@@ -1435,9 +2019,18 @@ export function mountTenantRoutes(
     });
     parent.post(
       `/${tenantId}/mcp`,
-      ...(tenantId === 'governance' ? governanceMw : mw),
-      tenantMcpHandler(holder, tenantId, middleware.storyboardCompat),
+      ...(tenantId === 'governance' ? governanceMw : tenantId === 'sales' ? salesMw : mw),
+      tenantMcpHandler(holder, tenantId, middleware.storyboardCompat, undefined, previewHolder),
     );
+    if (isAdserverKindTenant(tenantId)) {
+      // The place resolver an ad server's capabilities advertise. Public: it
+      // publishes the seed's region catalogue and nothing per caller.
+      parent.get(`/${tenantId}/geo-places`, (req, res) => {
+        setCORSHeaders(res);
+        const result = resolveGeoPlaces(INVENTORY_TENANT_PROFILES[tenantId].seed, req.query as Record<string, unknown>);
+        res.status(result.status).json(result.body);
+      });
+    }
     parent.get(`/${tenantId}/mcp`, (_req, res) => {
       setCORSHeaders(res);
       res.setHeader('Allow', 'POST, OPTIONS');
@@ -1459,7 +2052,7 @@ export function mountTenantRoutes(
       setCORSHeaders(res);
       res.status(204).end();
     });
-    parent.post('/', ...governanceMw, tenantMcpHandler(holder, 'governance', middleware.storyboardCompat));
+    parent.post('/', ...governanceMw, tenantMcpHandler(holder, 'governance', middleware.storyboardCompat, undefined, previewHolder));
   }
 
   if (
@@ -1487,6 +2080,34 @@ export function mountTenantRoutes(
         });
       });
     }
+  }
+
+  if (tenantIds.includes('sales') && middleware.storyboardCompat?.version !== '3.0' && identity33RouteEnabled()) {
+    // Built on first use: routes mount before the database is initialized,
+    // and the shared replay store needs the pool (a boot-time call throws in
+    // production, as lazySigningAuth avoids for the RFC 9421 routes).
+    let built: Identity33Runtime | undefined;
+    const build = () => (built ??= createIdentity33Runtime({
+      stateStore: pickStateStore(),
+      replayStore: getReplayStore(),
+      getUrl: signedRequestUrl,
+    }));
+    const runtime: Identity33Runtime = {
+      authenticate: req => build().authenticate(req),
+      authorize: (ctx, tool, params) => build().authorize(ctx, tool, params),
+    };
+    const identityHolder = createRegistryHolder({ identity33: { authorize: runtime.authorize }, tenantIds: ['sales'] });
+    parent.options(IDENTITY33_ROUTE, (_req, res) => {
+      setCORSHeaders(res);
+      res.status(204).end();
+    });
+    parent.post(
+      IDENTITY33_ROUTE,
+      ...(middleware.rateLimit ? [middleware.rateLimit] : []),
+      requireIdentity33(runtime),
+      advertiseIdentity33Capabilities(),
+      tenantMcpHandler(identityHolder, 'sales', middleware.storyboardCompat),
+    );
   }
 
   // brand.json discovery is mounted at the parent training-agent router in

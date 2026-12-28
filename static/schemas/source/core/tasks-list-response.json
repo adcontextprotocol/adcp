@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -96,9 +93,8 @@
         "type": "object",
         "properties": {
           "task_id": {
-            "type": "string",
-            "description": "Unique identifier for this task",
-            "x-entity": "task"
+            "$ref": "/schemas/core/task-id.json",
+            "description": "Unique identifier for this task"
           },
           "task_type": {
             "$ref": "/schemas/enums/task-type.json",
@@ -118,18 +114,15 @@
             "description": "Current task status"
           },
           "created_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the task was initially created (ISO 8601)"
           },
           "updated_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the task was last updated (ISO 8601)"
           },
           "completed_at": {
-            "type": "string",
-            "format": "date-time",
+            "$ref": "/schemas/core/timestamp.json",
             "description": "When the task completed (ISO 8601, only for completed/failed/canceled tasks)"
           },
           "has_webhook": {

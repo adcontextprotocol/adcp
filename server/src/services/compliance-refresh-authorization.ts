@@ -13,12 +13,16 @@ import {
   type ComplianceRefreshRequest,
 } from '../db/compliance-refresh-requests-db.js';
 import { canManageAgentForOrg, resolveOwnerOrgForUser } from './agent-ownership.js';
+import { agentIdentityContainment } from '../db/agent-identity-match.js';
+import { createLogger } from '../logger.js';
+
+const logger = createLogger('compliance-refresh-authorization');
 
 export class ComplianceRefreshAuthorizationError extends Error {
-  constructor(readonly code: 'authorization_revoked' | 'authorization_unavailable') {
+  constructor(readonly code: 'authorization_revoked' | 'authorization_unavailable', options?: { cause?: unknown }) {
     super(code === 'authorization_revoked'
       ? 'Access changed during the refresh'
-      : 'Refresh authorization is temporarily unavailable');
+      : 'Refresh authorization is temporarily unavailable', options);
     this.name = 'ComplianceRefreshAuthorizationError';
   }
 }
@@ -35,7 +39,9 @@ async function lookupAuthority<T>(lookup: () => Promise<T>): Promise<T> {
     return await withDatabaseDeadline(Date.now() + 5_000, lookup);
   } catch (error) {
     if (isComplianceRefreshAccessFailure(error)) throw error;
-    throw new ComplianceRefreshAuthorizationError('authorization_unavailable');
+    // The requester sees only "temporarily unavailable"; keep the real fault.
+    logger.warn({ err: error }, 'Refresh authority lookup failed; reporting authorization_unavailable');
+    throw new ComplianceRefreshAuthorizationError('authorization_unavailable', { cause: error });
   }
 }
 
@@ -90,7 +96,13 @@ async function currentCredential(credentialId: string): Promise<AAOAdminPrincipa
     ]);
   } catch (error) {
     const deleted = error && typeof error === 'object' && 'status' in error && error.status === 404;
-    throw new ComplianceRefreshAuthorizationError(deleted ? 'authorization_revoked' : 'authorization_unavailable');
+    if (!deleted) {
+      logger.warn({ err: error }, 'Refresh credential lookup failed; reporting authorization_unavailable');
+    }
+    throw new ComplianceRefreshAuthorizationError(
+      deleted ? 'authorization_revoked' : 'authorization_unavailable',
+      { cause: error },
+    );
   } finally {
     if (timeout) clearTimeout(timeout);
   }
@@ -229,13 +241,19 @@ export function createComplianceRefreshAuthorizationGuard(
           client, request.requested_by_auth_workos_user_id!, request.authorization_fingerprint,
         );
         if (request.triggered_by === 'owner_test') {
+          // Folds spellings of the agent's registry identity exactly as the
+          // route-level `canManageAgentForOrg` above does (#8322) — the two
+          // must agree, or an owner registered under the other spelling
+          // passes the gate and then fails this locked re-check with
+          // `authorization_revoked` mid-write. Org and role scoping unchanged.
+          const ownerAgents = agentIdentityContainment('mp.agents', request.agent_url, 3);
           const owner = await client.query(
             `SELECT om.workos_user_id FROM organization_memberships om
              JOIN member_profiles mp ON mp.workos_organization_id = om.workos_organization_id
              WHERE om.workos_user_id = $1 AND mp.workos_organization_id = $2
                AND om.role IN ('owner', 'admin')
-               AND mp.agents @> $3::jsonb FOR SHARE OF om, mp`,
-            [principal.id, request.owner_org_id, JSON.stringify([{ url: request.agent_url }])],
+               AND ${ownerAgents.sql} FOR SHARE OF om, mp`,
+            [principal.id, request.owner_org_id, ...ownerAgents.params],
           );
           if (!owner.rowCount) throw new ComplianceRefreshAuthorizationError('authorization_revoked');
         } else if (!isBreakGlassAdminEmail(principal.email)) {

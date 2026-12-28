@@ -4,6 +4,8 @@ title: "Idempotency enforcement"
 category: core
 summary: "Validates that mutating requests enforce idempotency_key — replays return cached responses even after resource purge, key reuse with a different payload returns IDEMPOTENCY_CONFLICT, fresh keys create new resources, and concurrent retries with the same key produce exactly one resource (first-insert-wins under rule 9)."
 track: core
+requires:
+  - controller
 
 # Cross-step assertions (adcontextprotocol/adcp#2639). These convert two
 # reviewer-only checks from `key_reuse_conflict` and `security` into
@@ -113,7 +115,28 @@ prerequisites:
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
+# Bind pre-flight product and pricing-option seeds to the fixture-consuming account.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-agency.example"
+    operator_unit:
+      id: "compliance-idempotency-f5d39a07"
+    sandbox: true
+
 fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_cd068afa8af2"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        operator_unit:
+          id: "compliance-idempotency-f5d39a07"
+        billing: "operator"
+        status: "active"
+        sandbox: true
   products:
     - product_id: "test-product"
       delivery_type: "non_guaranteed"
@@ -241,6 +264,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -312,6 +337,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -373,6 +400,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -437,6 +466,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -501,6 +532,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -621,6 +654,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"
@@ -683,6 +718,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           media_buy_ids:
             - "$context.initial_media_buy_id"
@@ -770,6 +807,8 @@ phases:
             brand:
               domain: "acmeoutdoor.example"
             operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-idempotency-f5d39a07"
             sandbox: true
           brand:
             domain: "acmeoutdoor.example"

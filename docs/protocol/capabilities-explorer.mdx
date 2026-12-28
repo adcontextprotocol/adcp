@@ -28,9 +28,9 @@ The 14 domains below are the entire top-level surface of [`get_adcp_capabilities
 
 Version negotiation, idempotency contract, build identifier.
 
-- **`supported_versions`** — release-precision strings (e.g. `"3.0"`, `"3.1"`). Authoritative for buyer-side release pinning.
-- **`major_versions`** — DEPRECATED in favor of `supported_versions`; sellers MUST keep emitting through 3.x.
+- **`supported_versions`** — required; release-precision strings (e.g. `"3.3"`, `"4.0"`). Authoritative for buyer-side release pinning. It replaces the 3.x `major_versions` list, which 4.0 removes.
 - **`build_version`** — full semver build identifier; advisory metadata for buyer-side incident triage.
+- **`implementation`** — optional since 3.3; self-reported SDK packages, exact versions, and integrated server components. See [implementation metadata](/docs/protocol/get_adcp_capabilities#implementation). This does not establish approval or verification.
 - **`idempotency`** — discriminated union (`IdempotencySupported` / `IdempotencyUnsupported`) declaring replay semantics. **A declaration here is a commitment** — sellers that declare `supported: true` are probed by the conformance runner.
 - **`capability_changes`** — freshness metadata and optional `capabilities.changed` invalidation webhooks for cached capability documents.
 
@@ -56,8 +56,8 @@ How accounts are negotiated; whether one is required before product discovery; w
 - **`authorization_endpoint`** — OAuth/auth URL for account negotiation.
 - **`require_operator_auth`** — declares whether operator-level authentication is required.
 - **`supported_billing`** — invoiced parties the seller supports (`operator`, `agent`, `advertiser`).
-- **`supported_account_currency_modes`** — whether advertiser accounts use an immutable `fixed` currency, `per_media_buy` currency, or both. Required for 3.2 advertiser-account provisioning; older 3.x sellers may omit it, which means the mode is not discoverable.
-- **`timezone`** — whether every account uses one seller-fixed timezone or each account carries an immutable seller-assigned/buyer-selected timezone. Feature capabilities explicitly declare when reporting, billing, or daily-cap clocks differ.
+- **`supported_account_currency_modes`** — whether advertiser accounts use a `fixed` account currency, `per_media_buy` currency, or both. Required for 3.2 advertiser-account provisioning; older 3.x sellers may omit it, which means the mode is not discoverable.
+- **`timezone`** — whether every account uses one seller-fixed timezone or each account carries a seller-assigned/buyer-selected account timezone. Feature capabilities explicitly declare when reporting, billing, or daily-cap clocks differ.
 - **`account_financials`** — what financial data the seller exposes (credit limits, current balance, etc.).
 - **`sandbox`** — sandbox-account capabilities.
 
@@ -78,6 +78,7 @@ The largest domain. Sub-namespaces are where most media-buying flags belong.
 - **`portfolio`** — portfolio-management capabilities.
 - **`reporting_delivery_methods`** — how reporting is delivered.
 - **`supported_pricing_models`** — array (CPM, CPC, CPCV, CPP, revenue share, flat rate, etc.).
+- **`supported_delivery_types`** — array of `guaranteed` and/or `non_guaranteed` (3.3). When declared, every product carries a listed `delivery_type`.
 
 [Propose a flag for `media_buy.features`](https://github.com/adcontextprotocol/adcp/issues/new?title=Add+media_buy+feature:+%3Cflag%3E&body=Schema+location:+%60.media_buy.features%60%0A%0A%23%23+Proposal%0A%0A...%0A%0A%23%23+Why+a+feature+flag+and+not+a+new+task%0A%0A...%0A%0A%23%23+Conformance+probe%0A%0AHow+can+a+buyer+verify+this+capability+is+actually+honored?+...&labels=rfc,capabilities)
 
@@ -103,6 +104,7 @@ Property and creative governance capabilities.
 - **`property_features`** — what the governance agent does with property lists.
 - **`creative_features`** — what the governance agent does for creative review.
 - **`aggregation_window_days`** — how long the agent aggregates governance events.
+- **`supports_budget_periods`** — whether the agent enforces `budget.periods` on campaign plans.
 
 [Propose an extension to `governance`](https://github.com/adcontextprotocol/adcp/issues/new?title=Extend+governance+capability:+%3Cflag%3E&body=Schema+location:+%60.governance%60&labels=rfc,capabilities,governance)
 

@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { buildFormats } from '../../src/shared/formats.js';
-import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities, createCreativeAgentServer } from '../../src/creative-agent/task-handlers.js';
+import { handleListCreativeFormats, handlePreviewCreative, buildReferenceFormats, buildCreativeCapabilities } from '../../src/creative-agent/task-handlers.js';
+import { createCreativeAgentServer } from '../../src/creative-agent/server.js';
 import { getPreviewRendererMetadata, renderPreview } from '../../src/creative-agent/preview-renderer.js';
 import { storePreview, storePreviewAsset, getPreview, cleanExpiredPreviews } from '../../src/creative-agent/preview-store.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
@@ -11,6 +12,25 @@ import { sanitizeCreativeCapabilities } from '../../src/capabilities.js';
 const TEST_BASE_URL = 'http://localhost:3000';
 const TEST_AGENT_URL = `${TEST_BASE_URL}/api/creative-agent`;
 const TEST_TRAINING_URL = `${TEST_BASE_URL}/api/training-agent`;
+const INLINE_MARKUP_CANONICAL = {
+  kind: 'display_tag',
+  asset_source: 'buyer_uploaded',
+  slots_override: [{ asset_group_id: 'html_creative', asset_type: 'display_tag', required: true }],
+  supported_delivery_types: ['inline_markup'],
+};
+const inlineMarkupManifest = (markup: string, size?: { width: number; height: number }) => ({
+  format_kind: 'display_tag',
+  assets: {
+    html_creative: {
+      asset_type: 'display_tag',
+      delivery_type: 'inline_markup',
+      markup_type: 'standard',
+      markup,
+      ...size,
+    },
+  },
+});
+const getId = (format: Record<string, unknown>) => (format.format_id as { id: string }).id;
 
 // ── Training agent formats (shared/formats.ts) ─────────────────────
 
@@ -36,7 +56,7 @@ describe('training agent formats', () => {
       ['display_300x50_html', 300],
     ] as const) {
       const format = byId.get(id)!;
-      expect(format.canonical).toEqual({ kind: 'html5' });
+      expect(format.canonical).toEqual(INLINE_MARKUP_CANONICAL);
       expect(format.renders).toEqual([
         {
           dimensions: {
@@ -101,6 +121,47 @@ describe('reference formats', () => {
       const fid = f.format_id as { agent_url: string; id: string };
       expect(fid.agent_url).toBe(TEST_AGENT_URL);
     }
+  });
+
+  it('projects HTML-markup legacy formats to display_tag with the html_creative slot', () => {
+    const formats = buildReferenceFormats(TEST_AGENT_URL);
+    const htmlFormats = formats.filter(f => /^display_(?:\d+x\d+_)?html$/.test((f.format_id as { id: string }).id));
+    expect(htmlFormats.map(f => (f.format_id as { id: string }).id).sort()).toEqual([
+      'display_160x600_html',
+      'display_300x250_html',
+      'display_300x50_html',
+      'display_300x600_html',
+      'display_320x50_html',
+      'display_336x280_html',
+      'display_728x90_html',
+      'display_970x250_html',
+      'display_html',
+    ]);
+
+    for (const format of htmlFormats) {
+      const id = (format.format_id as { id: string }).id;
+      // Erratum: canonical-projection-ref rule 5 requires the projected slots to match
+      // the v1 assets. The only required v1 asset is html markup, not an html5 zip bundle.
+      expect(format.canonical, id).toEqual({
+        kind: 'display_tag',
+        asset_source: 'buyer_uploaded',
+        slots_override: [{ asset_group_id: 'html_creative', asset_type: 'display_tag', required: true }],
+        supported_delivery_types: ['inline_markup'],
+      });
+      const required = (format.assets as Array<Record<string, unknown>>).filter(asset => asset.required);
+      expect(required.map(asset => [asset.asset_id, asset.asset_type]), id).toEqual([['html_creative', 'html']]);
+
+      const sized = id.match(/^display_(\d+)x(\d+)_html$/);
+      if (sized) {
+        expect((format.renders as any[])[0].dimensions, id).toMatchObject({
+          width: Number(sized[1]),
+          height: Number(sized[2]),
+        });
+      }
+    }
+
+    const js = formats.find(f => (f.format_id as { id: string }).id === 'display_js')!;
+    expect(js.canonical).toEqual({ kind: 'display_tag' });
   });
 
   it('includes all expected format categories', () => {
@@ -274,6 +335,31 @@ describe('reference formats', () => {
     expect(byId.get('preview_audio_standard_30s')).toMatchObject({
       format: { params: { max_file_size_mb: 10 } },
     });
+    expect(byId.get('preview_display_300x250_html')).toEqual(expect.objectContaining({
+      format: {
+        format_kind: 'display_tag',
+        params: {
+          width: 300,
+          height: 250,
+          asset_source: 'buyer_uploaded',
+          slots: INLINE_MARKUP_CANONICAL.slots_override,
+          supported_delivery_types: ['inline_markup'],
+        },
+      },
+    }));
+    expect(byId.get('preview_display_js')).toMatchObject({ format: { format_kind: 'display_tag', params: {} } });
+    expect((byId.get('preview_display_js')!.format as { params: Record<string, unknown> }).params)
+      .not.toHaveProperty('supported_delivery_types');
+  });
+
+  it('projects HTML-markup legacy formats to display_tag inline markup, never html5', () => {
+    const formats = buildReferenceFormats(TEST_AGENT_URL);
+    const html = formats.filter(format => /^display_(?:\d+x\d+_)?html$/.test(getId(format)));
+    expect(html).toHaveLength(9);
+    for (const format of html) expect(format.canonical, getId(format)).toEqual(INLINE_MARKUP_CANONICAL);
+    // html5 is reserved for seller-hosted zip bundles; no legacy catalog entry takes a zip.
+    expect(formats.filter(format => (format.canonical as { kind?: string } | undefined)?.kind === 'html5')).toEqual([]);
+    expect(formats.find(format => getId(format) === 'display_js')?.canonical).toEqual({ kind: 'display_tag' });
   });
 
   it('emits a schema-valid canonical capability catalog', async () => {
@@ -444,6 +530,67 @@ describe('handlePreviewCreative', () => {
     expect(result.errors).toEqual([expect.objectContaining({
       code: 'FORMAT_NOT_SUPPORTED',
       message: expect.stringContaining('matches multiple preview capabilities'),
+    })]);
+  });
+
+  it('routes a sized inline-markup display_tag manifest to the matching legacy HTML route', () => {
+    const result = handlePreviewCreative({
+      request_type: 'single',
+      creative_manifest: inlineMarkupManifest('<b>markup-300x250</b>', { width: 300, height: 250 }),
+    }, formats, TEST_BASE_URL);
+    expect(result.errors).toBeUndefined();
+    expect((result.previews as unknown[])).toHaveLength(1);
+
+    const resolved = formats.find(format => getId(format) === 'display_300x250_html')!;
+    const meta = getPreviewRendererMetadata(inlineMarkupManifest('<b>m</b>', { width: 300, height: 250 }), resolved);
+    expect(meta.export).toBe('renderHtmlDisplay');
+    const html = renderPreview(inlineMarkupManifest('<b>markup-300x250</b>', { width: 300, height: 250 }), resolved);
+    expect(html).toContain('markup-300x250');
+    expect(html).toContain('300px');
+    expect(html).toContain('sandbox');
+  });
+
+  it('routes an unsized inline-markup manifest to display_html and a tag URL to display_js', () => {
+    const markup = handlePreviewCreative({
+      request_type: 'single',
+      creative_manifest: inlineMarkupManifest('<b>any-size</b>'),
+    }, formats, TEST_BASE_URL);
+    expect(markup.errors).toBeUndefined();
+
+    const tagUrl = handlePreviewCreative({
+      request_type: 'single',
+      creative_manifest: {
+        format_kind: 'display_tag',
+        assets: { tag_url: { asset_type: 'url', url_type: 'ad_request', url: 'https://ads.example.com/tag' } },
+      },
+    }, formats, TEST_BASE_URL);
+    expect(tagUrl.errors).toBeUndefined();
+  });
+
+  it('does not match an html5 zip creative to the HTML-markup legacy formats', () => {
+    const result = handlePreviewCreative({
+      request_type: 'single',
+      creative_manifest: {
+        format_kind: 'html5',
+        assets: { html5_bundle: { asset_type: 'zip', url: 'https://cdn.example.com/ad.zip', width: 300, height: 250 } },
+      },
+    }, formats, TEST_BASE_URL);
+    expect(result.errors).toEqual([expect.objectContaining({
+      code: 'FORMAT_NOT_SUPPORTED',
+      message: expect.stringContaining('No advertised preview capability matches canonical format_kind "html5"'),
+    })]);
+
+    const targeted = handlePreviewCreative({
+      request_type: 'single',
+      target_capability_id: 'preview_display_300x250_html',
+      creative_manifest: {
+        format_kind: 'html5',
+        assets: { html5_bundle: { asset_type: 'zip', url: 'https://cdn.example.com/ad.zip', width: 300, height: 250 } },
+      },
+    }, formats, TEST_BASE_URL);
+    expect(targeted.errors).toEqual([expect.objectContaining({
+      code: 'FORMAT_NOT_SUPPORTED',
+      message: expect.stringContaining('renders format_kind "display_tag", not "html5"'),
     })]);
   });
 
@@ -1328,6 +1475,159 @@ describe('preview renderer', () => {
       expect(html, `Failed to render ${fid.id}`).toContain('<!DOCTYPE html>');
     }
   });
+
+  // ── HTML display format rendering ─────────────────────────────────
+
+  it('renders display_300x250_html with html_creative content visible in preview_html', () => {
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_html' },
+        assets: {
+          html_creative: { content: '<a href="https://example.com/" target="_blank">example-marker</a>' },
+        },
+      },
+      findFormat('display_300x250_html'),
+    );
+
+    expect(html).toContain('<!DOCTYPE html>');
+    // Submitted markup must appear (HTML-encoded) in the srcdoc attribute.
+    expect(html).toContain('example-marker');
+    // Must be wrapped in a sandboxed iframe, not rendered as raw script.
+    expect(html).toContain('<iframe');
+    expect(html).toContain('srcdoc=');
+    expect(html).toContain('sandbox');
+    // Must NOT produce the old placeholder tile.
+    expect(html).not.toContain('Display Ad');
+  });
+
+  it('escapes malicious HTML attribute breakout in html_creative srcdoc', () => {
+    const malicious = '" onload="alert(1)" data-x="';
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_html' },
+        assets: { html_creative: { content: malicious } },
+      },
+      findFormat('display_300x250_html'),
+    );
+
+    // The raw `"` must not appear unescaped in the srcdoc attribute value.
+    expect(html).not.toContain('" onload=');
+    // The quote must be encoded as &quot;
+    expect(html).toContain('&quot;');
+    // No executable event handler in the outer page.
+    expect(html).not.toContain('onload="alert(1)"');
+  });
+
+  it('escapes script injection in html_creative srcdoc', () => {
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_html' },
+        assets: { html_creative: { content: '<script>alert("xss")</script>' } },
+      },
+      findFormat('display_300x250_html'),
+    );
+
+    // The script tag must be HTML-encoded inside the srcdoc value, not literal.
+    expect(html).not.toContain('<script>alert');
+    // Content is present but encoded.
+    expect(html).toContain('&lt;script&gt;');
+  });
+
+  it('returns placeholder for display_300x250_html with no html_creative', () => {
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_html' },
+        assets: {},
+      },
+      findFormat('display_300x250_html'),
+    );
+
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('No HTML creative content');
+    expect(html).not.toContain('<iframe');
+  });
+
+  it('respects dimensions for display_728x90_html', () => {
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_728x90_html' },
+        assets: { html_creative: { content: '<p>ad</p>' } },
+      },
+      findFormat('display_728x90_html'),
+    );
+
+    expect(html).toContain('728px');
+    expect(html).toContain('90px');
+  });
+
+  it('routes format_kind html5 (no formatId) to HTML display renderer', () => {
+    const html = renderPreview(
+      {
+        format_kind: 'html5',
+        params: { width: 300, height: 250 },
+        assets: { html_creative: { content: '<b>html5-marker</b>' } },
+      },
+      undefined,
+    );
+
+    expect(html).toContain('html5-marker');
+    expect(html).toContain('<iframe');
+    expect(html).toContain('sandbox');
+  });
+
+  it('returns explicit unsupported placeholder for display_js format', () => {
+    const html = renderPreview(
+      {
+        format_id: { agent_url: TEST_AGENT_URL, id: 'display_js' },
+        assets: { js_creative: { content: 'document.write("<div>ad</div>")' } },
+      },
+      findFormat('display_js'),
+    );
+
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('JS display tag');
+    expect(html).toContain('not supported');
+    expect(html).not.toContain('<iframe');
+  });
+
+  it('image display formats retain renderImage metadata (no regression)', () => {
+    const manifest = {
+      format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_image' },
+      assets: { banner_image: { url: 'https://example.com/ad.jpg' } },
+    };
+    const meta = getPreviewRendererMetadata(manifest, findFormat('display_300x250_image'));
+    expect(meta.export).toBe('renderImage');
+    expect(meta.renderer_id).toBe('adcp-reference-image');
+  });
+
+  it('html display formats report renderHtmlDisplay metadata with tracking_suppressed false', () => {
+    // The submitted HTML may contain anchor hrefs and img srcs that represent
+    // navigation or impression effects, so tracking_suppressed must be false
+    // (submitted content is rendered; effects are not suppressed by the renderer).
+    const manifest = {
+      format_id: { agent_url: TEST_AGENT_URL, id: 'display_300x250_html' },
+      assets: { html_creative: { content: '<a href="https://example.com/">link</a>' } },
+    };
+    const meta = getPreviewRendererMetadata(manifest, findFormat('display_300x250_html'));
+    expect(meta.export).toBe('renderHtmlDisplay');
+    expect(meta.tracking_suppressed).toBe(false);
+  });
+
+  it('canonical html5_bundle (zip) shape shows honest unsupported placeholder, not "No html_creative"', () => {
+    const html = renderPreview(
+      {
+        format_kind: 'html5',
+        params: { width: 300, height: 250 },
+        assets: { html5_bundle: { url: 'https://cdn.example/creative.zip' } },
+      },
+      undefined,
+    );
+
+    expect(html).toContain('<!DOCTYPE html>');
+    expect(html).toContain('ZIP bundle preview not supported');
+    expect(html).not.toContain('No HTML creative content');
+    expect(html).not.toContain('<iframe');
+  });
 });
 
 // ── Preview store ───────────────────────────────────────────────────
@@ -1401,8 +1701,9 @@ describe('MCP tool responses include structuredContent', () => {
       })),
     });
     expect(structured).toMatchObject({
-      adcp_version: '3.2',
-      adcp: { major_versions: [3], supported_versions: ['3.2'] },
+      status: 'completed',
+      adcp_version: '3.3',
+      adcp: { major_versions: [3], supported_versions: ['3.2', '3.3', '3.3-rc.3'], idempotency: { supported: false } },
       supported_protocols: ['creative'],
     });
   });
@@ -1421,6 +1722,49 @@ describe('MCP tool responses include structuredContent', () => {
     expect(structured.formats.length).toBe(4);
   });
 
+  it('list_creative_formats declares URL slot purposes using role', async () => {
+    const result = await client.callTool({ name: 'list_creative_formats', arguments: {} });
+    expect(result.isError).toBeFalsy();
+    type Asset = {
+      asset_id?: string;
+      asset_type?: string;
+      requirements?: Record<string, unknown>;
+      assets?: Asset[];
+    };
+    const { formats } = result.structuredContent as {
+      formats: Array<{ format_id: { id: string }; assets?: Asset[] }>;
+    };
+    const expectedRoles: Record<string, string> = {
+      click_url: 'clickthrough',
+      cta_url: 'clickthrough',
+      impression_tracker: 'impression_tracker',
+    };
+    const declaredRoles = new Set<string>();
+    const inspectAssets = (assets: Asset[]) => {
+      for (const asset of assets) {
+        if (asset.asset_type === 'url') {
+          const requirements = asset.requirements ?? {};
+          expect(requirements).not.toHaveProperty('url_type');
+          if (requirements.role !== undefined) {
+            const expectedRole = expectedRoles[asset.asset_id ?? ''];
+            expect(expectedRole).toBeDefined();
+            expect(requirements.role).toBe(expectedRole);
+            declaredRoles.add(String(requirements.role));
+          }
+        }
+        if (asset.assets) inspectAssets(asset.assets);
+      }
+    };
+    for (const format of formats) inspectAssets(format.assets ?? []);
+    expect(declaredRoles).toEqual(new Set(['clickthrough', 'impression_tracker']));
+    const display = formats.find(format => format.format_id.id === 'display_300x250_image');
+    expect(display?.assets?.find(asset => asset.asset_id === 'click_url')?.requirements?.role)
+      .toBe('clickthrough');
+    const recommendation = formats.find(format => format.format_id.id === 'sponsored_recommendation');
+    expect(recommendation?.assets?.find(asset => asset.asset_id === 'cta_url')?.requirements?.role)
+      .toBe('clickthrough');
+  });
+
   it('list_creative_formats keeps the text summary distinct from structuredContent', async () => {
     const result = await client.callTool({
       name: 'list_creative_formats',
@@ -1429,8 +1773,10 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
+    // A short summary (SDK-worded), never a second copy of the payload.
     expect(content).toHaveLength(1);
-    expect(content[0].text).toBe('list_creative_formats completed successfully.');
+    expect(content[0].text).not.toContain('"formats"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
@@ -1470,23 +1816,25 @@ describe('MCP tool responses include structuredContent', () => {
 
     const structured = result.structuredContent as Record<string, unknown>;
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(content[0].text).toBe('preview_creative completed successfully.');
+    expect(content[0].text).not.toContain('"previews"');
+    expect(content[0].text.length).toBeLessThan(200);
     expect(content[0].text).not.toBe(JSON.stringify(structured));
   });
 
-  it('preview_creative summary does not claim success when the payload reports errors', async () => {
+  it('preview_creative reports a failed single request as a tool error, not a success', async () => {
     const result = await client.callTool({
       name: 'preview_creative',
       arguments: {
         request_type: 'variant',
-        creative_id: 'creative-without-delivery-state',
+        variant_id: 'variant-without-delivery-state',
       },
     });
 
-    const structured = result.structuredContent as { errors?: unknown[] };
+    expect(result.isError).toBe(true);
+    const structured = result.structuredContent as Record<string, any>;
+    expect(structured.status).toBe('failed');
+    expect(structured.adcp_error).toMatchObject({ code: 'not_supported', recovery: 'correctable', field: 'request_type' });
     const content = result.content as Array<{ type: string; text: string }>;
-    expect(structured.errors).toHaveLength(1);
-    expect(content[0].text).toBe('preview_creative completed with 1 reported error.');
     expect(content[0].text).not.toMatch(/success/i);
   });
 

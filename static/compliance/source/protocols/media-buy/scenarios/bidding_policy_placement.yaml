@@ -4,6 +4,8 @@ title: "Seller preserves bidding scope and explicit automatic overrides"
 category: media_buy_seller
 summary: "Verifies that a seller advertising fixed media-buy max_bid support accepts an inherited default, echoes it once, and does not materialize package copies. When package automatic support is also advertised, it verifies an explicit automatic override."
 track: media_buy
+requires:
+  - controller
 
 requires_capability:
   path: media_buy.features.bidding_policy.media_buy.fixed.modes
@@ -56,13 +58,15 @@ fixtures:
     - product_id: "bidding_default_display"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
     - product_id: "bidding_override_display"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "bidding_default_display"
       pricing_option_id: "default_cpm"

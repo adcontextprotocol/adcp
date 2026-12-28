@@ -23,8 +23,7 @@
       "uniqueItems": true
     },
     "indicators_as_of": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller completed this evaluation. Required whenever indicators is present, including an empty array. State changes require a strictly newer timestamp; equal-timestamp conflicts are invalid and buyers retain stored state."
     },
     "indicators_evaluated_scope": {
@@ -102,6 +101,14 @@
     {
       "if": { "properties": { "indicators": { "contains": { "properties": { "type": { "const": "budget_constrained" } }, "required": ["type"] } } }, "required": ["indicators"] },
       "then": { "properties": { "indicator_types_evaluated": { "contains": { "const": "budget_constrained" } } } }
+    },
+    {
+      "if": { "properties": { "indicators": { "contains": { "properties": { "type": { "const": "flight_extension_opportunity" } }, "required": ["type"] } } }, "required": ["indicators"] },
+      "then": { "properties": { "indicator_types_evaluated": { "contains": { "const": "flight_extension_opportunity" } } } }
+    },
+    {
+      "if": { "properties": { "indicators": { "contains": { "properties": { "type": { "const": "scale_budget_opportunity" } }, "required": ["type"] } } }, "required": ["indicators"] },
+      "then": { "properties": { "indicator_types_evaluated": { "contains": { "const": "scale_budget_opportunity" } } } }
     }
   ],
   "x-adcp-validation": {

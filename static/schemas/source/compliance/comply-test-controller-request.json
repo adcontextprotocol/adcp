@@ -198,6 +198,29 @@
       "if": {
         "properties": {
           "scenario": {
+            "const": "force_media_buy_confirmation"
+          }
+        }
+      },
+      "then": {
+        "required": ["params"],
+        "properties": {
+          "params": {
+            "required": ["action"],
+            "allOf": [
+              {
+                "if": { "properties": { "action": { "const": "confirm" } } },
+                "then": { "required": ["media_buy_id"] }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scenario": {
             "const": "force_get_products_arm"
           }
         }
@@ -451,6 +474,28 @@
       "if": {
         "properties": {
           "scenario": {
+            "const": "simulate_later_proposal"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "required": [
+              "account_id",
+              "opportunity_id"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scenario": {
             "const": "simulate_budget_spend"
           }
         }
@@ -685,8 +730,7 @@
             "type": "object",
             "properties": {
               "since_timestamp": {
-                "type": "string",
-                "format": "date-time",
+                "$ref": "/schemas/core/timestamp.json",
                 "description": "ISO 8601 timestamp; only return calls recorded at or after this time. Default: session start. Used by storyboard runners to scope upstream_traffic assertions to a specific step's window."
               },
               "endpoint_pattern": {
@@ -740,6 +784,27 @@
           "params": {
             "required": [
               "creative_id"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "scenario": {
+            "const": "force_hold_unavailable"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "required": [
+              "proposal_id"
             ]
           }
         }
@@ -928,13 +993,137 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "scenario": {
+            "const": "reporting_subscription_probe"
+          }
+        },
+        "required": [
+          "scenario"
+        ]
+      },
+      "then": {
+        "required": [
+          "params"
+        ],
+        "properties": {
+          "params": {
+            "required": [
+              "operation"
+            ],
+            "properties": {
+              "operation": {
+                "enum": [
+                  "revoke_grant",
+                  "regrant",
+                  "reduce_grant",
+                  "set_account_timezone",
+                  "advance_time"
+                ]
+              }
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "enum": [
+                        "revoke_grant",
+                        "regrant",
+                        "reduce_grant",
+                        "set_account_timezone"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "account_id"
+                  ]
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "const": "reduce_grant"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "allowed_tasks"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "allowed_tasks"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "const": "set_account_timezone"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "timezone"
+                  ]
+                },
+                "else": {
+                  "not": {
+                    "required": [
+                      "timezone"
+                    ]
+                  }
+                }
+              },
+              {
+                "if": {
+                  "properties": {
+                    "operation": {
+                      "const": "advance_time"
+                    }
+                  },
+                  "required": [
+                    "operation"
+                  ]
+                },
+                "then": {
+                  "required": [
+                    "target_time"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
     }
   ],
   "x-mutates-state": true,
   "properties": {
     "scenario": {
       "type": "string",
-      "description": "Test scenario to execute. 'list_scenarios' discovers supported scenarios. 'force_*' and 'simulate_*' trigger state transitions. 'reporting_core_lifecycle_probe' installs a caller/account-scoped Core fixture whose first elapsed obligation is visible before any report, advances its virtual clock into delayed or action_required, and can publish deterministic zero-row or non-empty revisions, restate a provisional revision, restate one the caller already received, or cross the consumer-status deadline and consumer-mismatch escalation boundaries, without waiting for wall-clock boundaries. Other scenarios provide deterministic sandbox probes for their documented lifecycle checks. Runners and sellers MUST accept unknown scenario strings - new scenarios may be added in additive releases."
+      "description": "Test scenario to execute. 'list_scenarios' discovers supported scenarios. 'reporting_subscription_probe' (experimental, media_buy.reporting_subscriptions) revokes, re-grants, or reduces the caller's own grant on a sandbox account, changes a sandbox account's timezone, or advances the sandbox clock, so storyboards can test reporting-subscription coverage across grants and cutovers against a remote seller. 'reset_state' takes no params and returns the authenticated caller's sandbox to a baseline; a runner that finds it in list_scenarios calls it once before each storyboard. It acts only on the caller's own sandbox state, and what it discards is implementation-defined except where a scenario names its reset effects: a seller that lists reporting_subscription_probe MUST also list reset_state, which MUST unpin the caller's sandbox clock (simulated_now reads the seller's wall clock again until the next advance_time) and discard every grant and timezone change the probe made for the caller. 'force_*' and 'simulate_*' trigger state transitions. 'reporting_core_lifecycle_probe' installs a caller/account-scoped Core fixture whose first elapsed obligation is visible before any report, advances its virtual clock into delayed or action_required, and can publish deterministic zero-row or non-empty revisions, restate a provisional revision, restate one the caller already received, or cross the consumer-status deadline and consumer-mismatch escalation boundaries, without waiting for wall-clock boundaries. 'force_hold_unavailable' (experimental, media_buy.hold_policy) makes the next refine_proposals finalize of one draft proposal fail with hold_unavailable, its batch siblings with batch_aborted, and is then consumed. Other scenarios provide deterministic sandbox probes for their documented lifecycle checks. Runners and sellers MUST accept unknown scenario strings - new scenarios may be added in additive releases."
     },
     "params": {
       "type": "object",
@@ -959,15 +1148,28 @@
           "type": "string",
           "description": "Session to transition. Used by force_session_status."
         },
+        "action": {
+          "type": "string",
+          "enum": ["hold", "confirm"],
+          "description": "force_media_buy_confirmation: hold the next create_media_buy (confirmed_at null), or confirm media_buy_id."
+        },
         "product_id": {
           "type": "string",
           "description": "Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare.",
           "x-entity": "product"
         },
+        "opportunity_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+          "description": "Open opportunity with later_proposals consent for which simulate_later_proposal makes the seller create one later proposal now, as it would after the creating task completed, including the proposal.created notification and any change-feed record. Experimental (media_buy.open_opportunities). The seller still enforces the consent window, max_count, and min_interval and fails the scenario when they forbid a proposal.",
+          "x-entity": "opportunity"
+        },
         "proposal_id": {
           "type": "string",
           "minLength": 1,
-          "description": "Committed proposal whose hold the compact_product_lifecycle_probe expires.",
+          "description": "Committed proposal whose hold the compact_product_lifecycle_probe expires, the holdable draft proposal whose next finalize force_hold_unavailable fails with hold_unavailable.",
           "x-entity": "proposal"
         },
         "pricing_option_id": {
@@ -992,8 +1194,8 @@
         },
         "operation": {
           "type": "string",
-          "enum": ["seed_inaccessible_item", "query_eligibility", "advance_time", "recreate_catalog", "prepare", "expire_proposal", "publish_zero_row", "publish_nonempty", "restate_snapshot", "restate_after_received", "omit_obligation", "advance_past_status_deadline", "advance_past_escalation", "publish_official_adjustment", "probe_scheduler_dst", "suppress_readiness", "advance_within_retention", "revoke_access", "publish_adjustment"],
-          "description": "Scenario-specific probe operation. catalog_item_availability_probe uses seed_inaccessible_item, query_eligibility, advance_time, and recreate_catalog. compact_product_lifecycle_probe uses prepare to make one seeded product's compact proposal, acceptance, operational-control, and MediaBuy readback path deterministic and expire_proposal to advance strictly beyond a committed proposal's stored expires_at and process the hold lapse. compact_direct_buy_lifecycle_probe uses prepare to make one seeded product's list, direct-purchase, operational-control, and readback path deterministic. reporting_core_lifecycle_probe uses prepare, advance_time, publish_zero_row, publish_nonempty, restate_snapshot, restate_after_received, omit_obligation, advance_past_status_deadline, and advance_past_escalation to exercise obligation availability, health deadlines, explicit reporting, provisional restatement, stale-received grace, buyer-side missing-obligation detection, counted consumer-status silence, and consumer-mismatch escalation. advance_past_status_deadline moves the clock strictly past expected_at plus the advertised automated_recovery_window_seconds without recording any consumer status, so obligation_counts.consumer_status_pending is gradable; advance_past_escalation moves it strictly past the open CONSUMER_STATUS_MISMATCH issue opened_at plus the advertised consumer_mismatch_escalation_seconds and returns both that boundary and any still-future stale_received_grace_deadline, so the escalation precedence rule is gradable. restate_snapshot publishes a new snapshot revision that immediately supersedes the current snapshot for the same logical slice and is invalid when the current revision is official. restate_after_received does the same restatement but only against the revision named in received_reporting_revision_id, so the stale-received grace projection can be graded live; it returns the grace deadline and advance_to positions the virtual clock inside or past it. Reliable Reporting tier probes use prepare plus publish_official_adjustment, probe_scheduler_dst, suppress_readiness, advance_within_retention, revoke_access, or publish_adjustment to seed deterministic Core-integrity, Managed Delivery, and Reconciled Billing lifecycle evidence."
+          "enum": ["seed_inaccessible_item", "query_eligibility", "advance_time", "recreate_catalog", "prepare", "expire_proposal", "publish_zero_row", "publish_nonempty", "restate_snapshot", "restate_after_received", "omit_obligation", "advance_past_status_deadline", "advance_past_escalation", "publish_official_adjustment", "probe_scheduler_dst", "suppress_readiness", "advance_within_retention", "revoke_access", "publish_adjustment", "revoke_grant", "regrant", "reduce_grant", "set_account_timezone"],
+          "description": "Scenario-specific probe operation. catalog_item_availability_probe uses seed_inaccessible_item, query_eligibility, advance_time, and recreate_catalog. compact_product_lifecycle_probe uses prepare to make one seeded product's compact proposal, acceptance, operational-control, and MediaBuy readback path deterministic and expire_proposal to advance strictly beyond a committed proposal's stored expires_at and process the hold lapse. compact_direct_buy_lifecycle_probe uses prepare to make one seeded product's list, direct-purchase, operational-control, and readback path deterministic. reporting_core_lifecycle_probe uses prepare, advance_time, publish_zero_row, publish_nonempty, restate_snapshot, restate_after_received, omit_obligation, advance_past_status_deadline, and advance_past_escalation to exercise obligation availability, health deadlines, explicit reporting, provisional restatement, stale-received grace, buyer-side missing-obligation detection, counted consumer-status silence, and consumer-mismatch escalation. advance_past_status_deadline moves the clock strictly past expected_at plus the advertised automated_recovery_window_seconds without recording any consumer status, so obligation_counts.consumer_status_pending is gradable; advance_past_escalation moves it strictly past the open CONSUMER_STATUS_MISMATCH issue opened_at plus the advertised consumer_mismatch_escalation_seconds and returns both that boundary and any still-future stale_received_grace_deadline, so the escalation precedence rule is gradable. restate_snapshot publishes a new snapshot revision that immediately supersedes the current snapshot for the same logical slice and is invalid when the current revision is official. restate_after_received does the same restatement but only against the revision named in received_reporting_revision_id, so the stale-received grace projection can be graded live; it returns the grace deadline and advance_to positions the virtual clock inside or past it. Reliable Reporting tier probes use prepare plus publish_official_adjustment, probe_scheduler_dst, suppress_readiness, advance_within_retention, revoke_access, or publish_adjustment to seed deterministic Core-integrity, Managed Delivery, and Reconciled Billing lifecycle evidence. reporting_subscription_probe (experimental, media_buy.reporting_subscriptions) uses revoke_grant, regrant, reduce_grant, set_account_timezone, and advance_time to drive grants, account timezone cutovers, and the sandbox clock for reporting-subscription coverage."
         },
         "target_health": {
           "type": "string",
@@ -1035,10 +1237,27 @@
           "description": "Catalog item operated on by catalog_item_availability_probe.",
           "x-entity": "catalog_item"
         },
-        "target_time": {
+        "allowed_tasks": {
+          "type": "array",
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$", "maxLength": 64 },
+          "minItems": 1,
+          "maxItems": 64,
+          "uniqueItems": true,
+          "description": "reporting_subscription_probe reduce_grant: the complete allowed_tasks the caller's grant on account_id keeps, for example only get_reporting_status, sync_reporting_receipts, and sync_reporting_status to model a wind-down."
+        },
+        "timezone": {
           "type": "string",
-          "format": "date-time",
-          "description": "Deterministic sandbox clock target used by catalog_item_availability_probe advance_time."
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "reporting_subscription_probe set_account_timezone: the account's new IANA timezone."
+        },
+        "target_time": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Deterministic sandbox clock target used by catalog_item_availability_probe advance_time and reporting_subscription_probe advance_time."
         },
         "status": {
           "type": "string",
@@ -1091,14 +1310,64 @@
           ],
           "description": "DOOH delivery detail to inject. Used by simulate_delivery for single-package buys; the latest injected block replaces the previous simulated DOOH detail and MUST surface at totals.dooh_metrics and by_package[0].dooh_metrics. Multi-package simulations require a future package-scoped form and MUST reject this media-buy-scoped field."
         },
+        "property_delivery": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["publisher_domain", "identifier", "impressions", "spend"],
+            "properties": {
+              "publisher_domain": { "type": "string" },
+              "identifier": { "type": "object", "required": ["type", "value"] },
+              "impressions": { "type": "number", "minimum": 0 },
+              "spend": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": true
+          },
+          "description": "Property-grain rows for simulate_delivery on single-package buys; each MUST be a complete core/property-delivery-metrics.json row. The latest array replaces the previous one and is neither dated nor added to totals. Sandbox sellers MUST build by_property from exactly these rows (applying limit, sort_by, sort_direction), MUST NOT synthesize property delivery from catalog eligibility, and SHOULD validate each row against the full row schema. Injected rows are exempt from threshold suppression. Multi-package buys or delivery_date MUST be rejected with INVALID_PARAMS."
+        },
+        "installment_property_delivery": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["installment_ref", "publisher_domain", "identifier", "impressions", "spend"],
+            "properties": {
+              "installment_ref": { "type": "object", "required": ["collection_ref", "installment_id"] },
+              "publisher_domain": { "type": "string" },
+              "identifier": { "type": "object", "required": ["type", "value"] },
+              "impressions": { "type": "number", "minimum": 0 },
+              "spend": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": true
+          },
+          "description": "Installment x property rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-property-delivery-metrics.json row, where installment_ref.collection_ref.publisher_domain is the collection owner and publisher_domain namespaces the host property. Same replace, undated, suppression-exempt, and rejection rules as property_delivery; sandbox sellers MUST build by_installment_property from exactly these rows."
+        },
+        "installment_delivery": {
+          "type": "array",
+          "maxItems": 100,
+          "minItems": 1,
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "items": {
+            "type": "object",
+            "required": ["installment_ref", "spend"],
+            "properties": {
+              "installment_ref": { "type": "object", "required": ["collection_ref", "installment_id"] },
+              "impressions": { "type": "number", "minimum": 0 },
+              "spend": { "type": "number", "minimum": 0 }
+            },
+            "additionalProperties": true
+          },
+          "description": "Installment rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-delivery-metrics.json row, including installment_status and publication when set; this item schema is loose, so sellers SHOULD validate each row against the full row schema. Same replace, undated, and rejection rules as installment_property_delivery; sandbox sellers MUST build by_installment from exactly these rows."
+        },
         "conversions": {
           "type": "integer",
           "minimum": 0,
           "description": "Conversions to simulate. Used by simulate_delivery."
         },
         "delivery_date": {
-          "type": "string",
-          "format": "date",
+          "$ref": "/schemas/core/calendar-date.json",
           "description": "Calendar date, in the product's reporting_capabilities.timezone, attributable to this simulated delivery batch. Used by simulate_delivery to seed deterministic date-range tests. When get_media_buy_delivery supplies start_date or end_date, dated batches are included when delivery_date is greater than or equal to start_date and strictly less than end_date. Omit to preserve cumulative, unfiltered simulation behavior."
         },
         "conversion_value": {
@@ -1235,7 +1504,7 @@
               }
             },
             "required": ["vendor", "metric_id"],
-            "additionalProperties": false
+            "additionalProperties": true
           }
         },
         "not_yet_measurable_vendor_metrics_by_package": {
@@ -1258,7 +1527,7 @@
                 }
               },
               "required": ["vendor", "metric_id"],
-              "additionalProperties": false
+              "additionalProperties": true
             }
           }
         },
@@ -1279,10 +1548,9 @@
           "description": "Response arm for the next forced operation call. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm. 'submitted' is supported for all four operations; get_creative_features also supports 'completed' with a deterministic result; create_media_buy also supports 'input-required'; get_products also supports 'rejected'. Async completion after a submitted task is covered by force_task_completion; 'working' is an out-of-band progress signal, not an initial response arm."
         },
         "task_id": {
-          "type": "string",
-          "maxLength": 128,
           "description": "Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply.",
-          "x-entity": "task"
+          "allOf": [{ "$ref": "/schemas/core/task-id.json" }],
+          "maxLength": 128
         },
         "evaluation_id": {
           "type": "string",
@@ -1390,188 +1658,165 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "List supported scenarios",
-      "data": {
-        "scenario": "list_scenarios",
-        "account": {
-          "sandbox": true
-        }
+      "scenario": "list_scenarios",
+      "account": {
+        "sandbox": true
       }
     },
     {
-      "description": "Force a creative to rejected status",
-      "data": {
-        "scenario": "force_creative_status",
-        "params": {
-          "creative_id": "cr-123",
-          "status": "rejected",
-          "rejection_reason": "Brand safety policy violation"
-        },
-        "account": {
-          "sandbox": true
-        }
+      "scenario": "force_creative_status",
+      "params": {
+        "creative_id": "cr-123",
+        "status": "rejected",
+        "rejection_reason": "Brand safety policy violation"
+      },
+      "account": {
+        "sandbox": true
       }
     },
     {
-      "description": "Force account suspension",
-      "data": {
-        "scenario": "force_account_status",
-        "params": {
-          "account_id": "acct-456",
-          "status": "suspended"
-        },
-        "account": {
-          "sandbox": true
-        }
+      "scenario": "force_account_status",
+      "params": {
+        "account_id": "acct-456",
+        "status": "suspended"
+      },
+      "account": {
+        "sandbox": true
       }
     },
     {
-      "description": "Force the next create_media_buy call into the submitted arm with a deterministic task_id",
-      "data": {
-        "scenario": "force_create_media_buy_arm",
-        "params": {
-          "arm": "submitted",
-          "task_id": "task_async_signed_io_q2",
-          "message": "Awaiting IO signature from sales team; typical turnaround 2–4 hours"
-        },
-        "account": {
-          "sandbox": true
-        }
+      "scenario": "force_create_media_buy_arm",
+      "params": {
+        "arm": "submitted",
+        "task_id": "task_async_signed_io_q2",
+        "message": "Awaiting IO signature from sales team; typical turnaround 2–4 hours"
+      },
+      "account": {
+        "sandbox": true
       }
     },
     {
-      "description": "Force a previously-submitted create_media_buy task to completion with a result payload",
-      "data": {
-        "scenario": "force_task_completion",
-        "params": {
-          "task_id": "task_async_signed_io_q2",
-          "result": {
-            "media_buy_id": "mb_async_signed_io_q2",
-            "media_buy_status": "active",
-            "confirmed_at": "2026-08-12T12:00:00Z",
-            "revision": 1,
-            "packages": [
-              {
-                "package_id": "pkg-0",
-                "product_id": "async_signed_io_q2",
-                "budget": 30000
-              }
-            ]
-          }
-        },
-        "account": {
-          "sandbox": true
-        }
-      }
-    },
-    {
-      "description": "Simulate session timeout",
-      "data": {
-        "scenario": "force_session_status",
-        "params": {
-          "session_id": "sess-abc",
-          "status": "terminated",
-          "termination_reason": "session_timeout"
-        },
-        "account": {
-          "sandbox": true
-        }
-      }
-    },
-    {
-      "description": "Simulate delivery data",
-      "data": {
-        "scenario": "simulate_delivery",
-        "params": {
-          "media_buy_id": "mb-789",
-          "delivery_date": "2026-02-05",
-          "impressions": 10000,
-          "clicks": 150,
-          "plays": 240,
-          "dooh_metrics": {
-            "loop_plays": 240,
-            "screens_used": 12,
-            "screen_time_seconds": 1440
-          },
-          "reported_spend": {
-            "amount": 150,
-            "currency": "USD"
-          }
-        },
-        "account": {
-          "sandbox": true
-        }
-      }
-    },
-    {
-      "description": "Simulate budget consumption to 95%",
-      "data": {
-        "scenario": "simulate_budget_spend",
-        "params": {
-          "media_buy_id": "mb-789",
-          "spend_percentage": 95
-        },
-        "account": {
-          "sandbox": true
-        }
-      }
-    },
-    {
-      "description": "Seed a product fixture so subsequent storyboard steps can reference it by ID",
-      "data": {
-        "scenario": "seed_product",
-        "params": {
-          "product_id": "test-product",
-          "fixture": {
-            "delivery_type": "non_guaranteed",
-            "channels": [
-              "display"
-            ],
-            "pricing_options": [
-              {
-                "pricing_option_id": "test-pricing",
-                "pricing_model": "cpm",
-                "currency": "USD",
-                "floor_price": 1
-              }
-            ]
-          }
-        },
-        "account": {
-          "sandbox": true
-        }
-      }
-    },
-    {
-      "description": "Seed an approved creative fixture",
-      "data": {
-        "scenario": "seed_creative",
-        "params": {
-          "creative_id": "campaign_hero_video",
-          "fixture": {
-            "status": "approved",
-            "format_id": {
-              "id": "video_30s"
+      "scenario": "force_task_completion",
+      "params": {
+        "task_id": "task_async_signed_io_q2",
+        "result": {
+          "media_buy_id": "mb_async_signed_io_q2",
+          "media_buy_status": "active",
+          "confirmed_at": "2026-08-12T12:00:00Z",
+          "revision": 1,
+          "packages": [
+            {
+              "package_id": "pkg-0",
+              "product_id": "async_signed_io_q2",
+              "budget": 30000
             }
-          }
-        },
-        "account": {
-          "sandbox": true
+          ]
         }
+      },
+      "account": {
+        "sandbox": true
       }
     },
     {
-      "description": "Query upstream traffic recorded since a storyboard step's request timestamp",
-      "data": {
-        "scenario": "query_upstream_traffic",
-        "params": {
-          "since_timestamp": "2026-05-02T14:30:00Z",
-          "endpoint_pattern": "POST *",
-          "limit": 100
+      "scenario": "force_session_status",
+      "params": {
+        "session_id": "sess-abc",
+        "status": "terminated",
+        "termination_reason": "session_timeout"
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "simulate_delivery",
+      "params": {
+        "media_buy_id": "mb-789",
+        "delivery_date": "2026-02-05",
+        "impressions": 10000,
+        "clicks": 150,
+        "plays": 240,
+        "dooh_metrics": {
+          "loop_plays": 240,
+          "screens_used": 12,
+          "screen_time_seconds": 1440
         },
-        "account": {
-          "sandbox": true
+        "reported_spend": {
+          "amount": 150,
+          "currency": "USD"
         }
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "simulate_later_proposal",
+      "params": {
+        "account_id": "acc_nova_za",
+        "opportunity_id": "opp_nova_za_q4"
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "simulate_budget_spend",
+      "params": {
+        "media_buy_id": "mb-789",
+        "spend_percentage": 95
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "seed_product",
+      "params": {
+        "product_id": "test-product",
+        "fixture": {
+          "delivery_type": "non_guaranteed",
+          "channels": [
+            "display"
+          ],
+          "pricing_options": [
+            {
+              "pricing_option_id": "test-pricing",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "floor_price": 1
+            }
+          ]
+        }
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "seed_creative",
+      "params": {
+        "creative_id": "campaign_hero_video",
+        "fixture": {
+          "status": "approved",
+          "format_id": {
+            "id": "video_30s"
+          }
+        }
+      },
+      "account": {
+        "sandbox": true
+      }
+    },
+    {
+      "scenario": "query_upstream_traffic",
+      "params": {
+        "since_timestamp": "2026-05-02T14:30:00Z",
+        "endpoint_pattern": "POST *",
+        "limit": 100
+      },
+      "account": {
+        "sandbox": true
       }
     }
   ]

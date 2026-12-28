@@ -25,10 +25,12 @@ import {
   handlePreviewCreative,
   handleListCreativeFormats,
   handleSyncCreatives,
+  resolveServedAdcpVersion,
 } from './task-handlers.js';
 import { syncAccountsUpsert } from './v6-account-helpers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 
 interface TrainingCreativeBuilderMeta {
   brand_domain?: string;
@@ -44,16 +46,30 @@ function buildTrainingCtx(
     account?: unknown;
     authInfo?: { clientId?: string };
     agent?: { agent_url: string };
+    input?: unknown;
+    servedAdcpVersion?: string;
   } | undefined,
   storyboardCompat?: TrainingContext['storyboardCompat'],
 ): TrainingContext {
   const account = ctx?.account as { authInfo?: { principal?: string } } | undefined;
+  // The release the caller is served, resolved as the creative platform does,
+  // so build and preview results carry that release's asset maps (#8477).
+  const requestInput = ctx?.input && typeof ctx.input === 'object' && !Array.isArray(ctx.input)
+    ? ctx.input as Record<string, unknown>
+    : undefined;
+  const requestVersion = requestInput !== undefined
+    && (requestInput.adcp_version !== undefined || requestInput.adcp_major_version !== undefined)
+    ? resolveServedAdcpVersion(requestInput)
+    : undefined;
+  const servedAdcpVersion = ctx?.servedAdcpVersion
+    ?? (requestVersion?.ok ? requestVersion.servedVersion : undefined);
   return {
     mode: 'open',
     tenantId: 'creative-builder',
     principal: ctx?.authInfo?.clientId ?? account?.authInfo?.principal ?? 'anonymous',
     ...(ctx?.agent?.agent_url && { authenticatedAgentUrl: ctx.agent.agent_url }),
     ...(storyboardCompat && { storyboardCompat }),
+    ...(servedAdcpVersion && { servedAdcpVersion }),
   };
 }
 
@@ -139,6 +155,7 @@ export class TrainingCreativeBuilderPlatform
 
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: this.storyboardCompat?.version === '3.0'
       ? ['creative-template', 'creative-generative'] as const
       : ['creative-template', 'creative-generative', 'creative-transformers'] as const,
@@ -147,6 +164,7 @@ export class TrainingCreativeBuilderPlatform
     pricingModels: ['cpm', 'cpa'] as const,
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
       config: { strict: false },
     };

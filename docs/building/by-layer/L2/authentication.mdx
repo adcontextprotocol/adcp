@@ -5,17 +5,19 @@ description: "AdCP authentication guide: public vs authenticated operations, sta
 ---
 
 
-AdCP uses a tiered authentication model where capability discovery is public, catalog discovery may be public, and protected reads and mutations require authentication.
+AdCP uses a tiered authentication model where capability discovery should be public, catalog discovery may be public, and protected reads and mutations require authentication.
 
 ## When Authentication is Required
 
 ### Public Operations (No Authentication Required)
 
-This operation works without credentials to bootstrap discovery:
+A seller SHOULD serve this operation without credentials, so that a buyer can discover it before holding a key:
 
 - **`get_adcp_capabilities`** - Discover agent capabilities, portfolio, and supported features
 
-**Rationale**: Publishers want potential buyers to discover their capabilities before establishing a business relationship.
+**Rationale**: Publishers want potential buyers to discover their capabilities before establishing a business relationship. Buyers probe anonymously first, so a seller that requires credentials for capabilities can't be discovered by a buyer that doesn't have them yet.
+
+Anonymous capability discovery is a SHOULD in 3.3 and becomes a MUST in 4.0. Making it a MUST in a 3.x minor would add a new obligation on sellers. On MCP, a gateway or auth layer in front of the agent also has to let the transport's discovery methods through without credentials; see [Let MCP discovery through without credentials](/docs/building/by-layer/L0/mcp-guide#let-mcp-discovery-through-without-credentials).
 
 Product and signal discovery are seller-variable. Read `media_buy.anonymous_discovery` before calling `list_products` or `get_products` in discovery mode, and read `signals.anonymous_discovery` before calling `get_signals`. `true` means the call may succeed anonymously; `false` means credentials are required; absence means unspecified legacy behavior and the caller handles `AUTH_MISSING` if an anonymous probe is rejected.
 
@@ -85,6 +87,14 @@ The credential MUST be carried in the `Authorization` request header. Sellers MU
 ### RFC 9421 request signing (optional in 3.x; required for spend-committing ops in 4.0)
 
 Signed requests bind `@method`, `@target-uri`, `@authority`, `content-type`, and `content-digest` under an `Ed25519`, `ecdsa-p256-sha256`, or `rsa-pss-sha512` signature with a ±60 s timestamp window and ≥128-bit nonce. The full verifier checklist, key-discovery rules (`brand.json` → `agents[]` → `jwks_uri`), and rotation semantics are defined in the [implementation security reference](/docs/building/by-layer/L1/security#request-signing). Capability discovery via `get_adcp_capabilities.request_signing` (`supported`, `required_for`, `covers_content_digest`) lets clients detect whether a seller verifies or requires signing before sending a mutating call. On an endpoint that advertises a 3.2 release, signatures use the 3.2 profile (RFC 8941 padded Base64 with mandatory `content-digest` coverage) regardless of the request's `adcp_version`; see [mixed-version request signing](/docs/reference/migration/3-1-to-3-2#mixed-version-request-signing).
+
+### Web Bot Auth request signing (experimental, 3.3)
+
+The Web Bot Auth profile identifies the signer by its origin, through a covered `Signature-Agent` header, and verifies against that origin's key directory. A seller can therefore identify a buyer agent it has never onboarded, without a seller-issued credential and without the buyer serving `get_adcp_capabilities`. A verified identity grants no authority until the seller binds it. The RFC 9421 profile above is deprecated in 3.3 in favor of it. See [Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities) and [A buyer agent onboards itself](/docs/accounts/buyer-agent-self-onboarding).
+
+### OAuth sellers and auth.md (informative)
+
+A seller that issues bearer tokens can accept the same agent identity without a separate registration. The agent presents an RFC 7523 JWT-bearer assertion signed with a key from a directory at a separate origin the agent dedicates to that purpose, and never with its request-signing key: AdCP separates key purposes by origin. A seller that publishes an [auth.md](https://workos.com/auth-md) agent-registration file can point to it from `account.agent_onboarding.url`. Either way, one published identity works across AdCP and non-AdCP services.
 
 ### mTLS
 
@@ -244,7 +254,7 @@ For OAuth handshake failures and RFC 9421 signing issues, use the [CLI auth grad
 To access authenticated operations, you must establish an account with each sales agent:
 
 1. **Identify Sales Agents**: Discover sales agents via publisher `adagents.json` files
-2. **Contact Sales Team**: Reach out to the agent's sales or partnerships team
+2. **Read the seller's onboarding posture**: `account.agent_onboarding` on `get_adcp_capabilities` (experimental) says whether the seller takes unsolicited buyer agents, what it requires, and where to apply. Under the Web Bot Auth profile, an `open` seller needs no credential exchange; see [A buyer agent onboards itself](/docs/accounts/buyer-agent-self-onboarding). Otherwise, contact the agent's sales or partnerships team
 3. **Complete Onboarding**: Provide business information, sign agreements, configure billing
 4. **Receive Credentials**: Get API keys or OAuth client credentials
 

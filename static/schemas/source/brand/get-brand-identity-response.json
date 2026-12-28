@@ -6,9 +6,6 @@
   "type": "object",
   "allOf": [
     {
-      "$ref": "/schemas/core/version-envelope.json"
-    },
-    {
       "$ref": "/schemas/core/protocol-envelope.json"
     }
   ],
@@ -142,87 +139,47 @@
         },
         "colors": {
           "type": "object",
-          "description": "Brand color palette. Each role accepts a single hex color or an array of hex colors. Shape matches brand.json colors definition.",
+          "description": "Brand color palette. Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form that 3.x and brand.json accept (#8477).",
           "properties": {
             "primary": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "pattern": "^#[0-9A-Fa-f]{6}$"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9A-Fa-f]{6}$"
-                  },
-                  "minItems": 1
-                }
-              ]
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 1
             },
             "secondary": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "pattern": "^#[0-9A-Fa-f]{6}$"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9A-Fa-f]{6}$"
-                  },
-                  "minItems": 1
-                }
-              ]
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 1
             },
             "accent": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "pattern": "^#[0-9A-Fa-f]{6}$"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9A-Fa-f]{6}$"
-                  },
-                  "minItems": 1
-                }
-              ]
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 1
             },
             "background": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "pattern": "^#[0-9A-Fa-f]{6}$"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9A-Fa-f]{6}$"
-                  },
-                  "minItems": 1
-                }
-              ]
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 1
             },
             "text": {
-              "oneOf": [
-                {
-                  "type": "string",
-                  "pattern": "^#[0-9A-Fa-f]{6}$"
-                },
-                {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "pattern": "^#[0-9A-Fa-f]{6}$"
-                  },
-                  "minItems": 1
-                }
-              ]
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              },
+              "minItems": 1
             }
           },
           "additionalProperties": true
@@ -366,6 +323,13 @@
             }
           },
           "additionalProperties": true
+        },
+        "prohibited_terms": {
+          "type": "array",
+          "x-added-in": "4.0.0",
+          "maxItems": 100,
+          "items": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "description": "Words or phrases the brand never uses in copy, across all formats and sellers. Same meaning as brand.json prohibited_terms: plain strings that apply regardless of copy language, enforcement advisory. For a text slot the effective list is the union of this list and the slot's text-asset-requirements.prohibited_terms. Requires authorization."
         },
         "tagline": {
           "oneOf": [
@@ -513,6 +477,49 @@
           },
           "additionalProperties": true
         },
+        "collections": {
+          "type": "array",
+          "description": "Experimental (brand.collection_links). Collections this person or brand is associated with, mirroring the brand.json brand-level collections links, so a buyer can go from a person's identity to their channels without fetching the static file. Public, like brand.json. Each link names the collection by publisher_domain and collection_id, which together form a product collections selector; full collection objects come from the selling agent's responses or the publisher's adagents.json. These are the brand's own claims: a collection's talent[].brand_ref link is confirmed when this list names the same {publisher_domain, collection_id} back.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "publisher_domain": {
+                "type": "string",
+                "maxLength": 253,
+                "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+                "description": "Publisher namespace that declares the collection in its adagents.json"
+              },
+              "collection_id": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Collection identifier, scoped to publisher_domain",
+                "x-entity": "collection"
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Human-readable collection name"
+              },
+              "role": {
+                "$ref": "/schemas/enums/talent-role.json",
+                "description": "This person's role on the collection"
+              },
+              "seller_agent_url": {
+                "type": "string",
+                "format": "uri",
+                "description": "URL of the sales agent that sells inventory for this collection. A routing hint, not authorization evidence: which agent may sell the collection is answered only by the publisher's adagents.json."
+              }
+            },
+            "required": [
+              "publisher_domain",
+              "collection_id",
+              "name"
+            ],
+            "additionalProperties": true
+          },
+          "x-status": "experimental",
+          "x-added-in": "3.3.0"
+        },
         "available_fields": {
           "type": "array",
           "description": "Fields available but not returned in this response due to authorization level. Tells the caller what they would gain by linking their account via sync_accounts. Values match the request fields enum.",
@@ -530,7 +537,9 @@
               "tagline",
               "voice_synthesis",
               "assets",
-              "rights"
+              "rights",
+              "collections",
+              "prohibited_terms"
             ]
           }
         },

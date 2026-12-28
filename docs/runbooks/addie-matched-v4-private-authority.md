@@ -285,6 +285,11 @@ Before a human enables execution, provision and review all of the following.
    Do not infer cost from tokens, a dated price profile, or a manually supplied
    total.
 
+This rule is unchanged by the one-time Hydrogen A/B, which runs the
+separate direct full-suite evaluator for two cells only, in its own manually
+dispatched GitHub Actions workflow. See
+[Addie Gemini response provider](./addie-gemini-direct.md#one-time-hydrogen-ab-workflow-approved-2026-12-09).
+
 Do not run `npm run eval:addie-matched-v4-authorized` from a local checkout:
 it deliberately refuses, because `ADDIE_MATCHED_V4_MERGE_SHA` alone cannot
 prove that the executing source is the admitted deployment. The protected

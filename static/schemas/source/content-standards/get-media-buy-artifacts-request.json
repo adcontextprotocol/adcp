@@ -36,13 +36,11 @@
       "description": "Filter to specific time period",
       "properties": {
         "start": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "Start of time range (inclusive)"
         },
         "end": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "End of time range (exclusive)"
         }
       }
@@ -63,7 +61,7 @@
           "description": "Opaque cursor from a previous response to fetch the next page"
         }
       },
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "context": {
       "$ref": "/schemas/core/context.json"

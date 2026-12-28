@@ -4,6 +4,9 @@ title: "Account-scoped creative transformer agent"
 protocol: creative
 category: creative_transformers
 summary: "Agent that exposes account-scoped transformers (voices, models, render configs) via list_transformers, then builds and refines creatives by transformer_id + typed config — with variant fan-out and strict config validation."
+requires:
+  - controller
+
 required_tools:
   - list_transformers
   - build_creative
@@ -171,6 +174,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           context:
             correlation_id: "creative_transformers--list_transformers"
         context_outputs:
@@ -230,6 +234,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           context:
             correlation_id: "creative_transformers--list_transformers_expand"
         validations:
@@ -284,6 +289,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_transformers_build_with_transformer_build_transformer"
           context:
             correlation_id: "creative_transformers--build_transformer"
@@ -343,6 +349,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_transformers_variant_fanout_build_variants"
           context:
             correlation_id: "creative_transformers--build_variants"
@@ -403,6 +410,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_transformers_refinement_lineage_refine_variant"
           context:
             correlation_id: "creative_transformers--refine_variant"
@@ -463,6 +471,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-creative_transformers-b0b59ff3"
+            sandbox: true
           idempotency_key: "$generate:uuid_v4#creative_transformers_config_strict_rejection_reject_out_of_range_config"
           context:
             correlation_id: "creative_transformers--reject_out_of_range_config"

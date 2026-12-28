@@ -9,6 +9,8 @@
  * `TestControllerStore` bound to our JSONB-persisted `SessionState`.
  */
 
+import { FORCE_HOLD_UNAVAILABLE, forceHoldUnavailable, holdsServed } from './holds/service.js';
+import { promoteStagedUpdate, stagedOnRejection } from './live-creative-updates.js';
 import {
   TestControllerError,
   SESSION_ENTRY_CAP,
@@ -32,14 +34,18 @@ import type {
   AccountRef,
   BrandRef,
   ComplyDeliveryAccumulator,
+  ComplyDatedDeliverySimulation,
   ComplyBudgetSimulation,
   SeededProductAvailability,
 } from './types.js';
 import {
   atLeastAdcpVersion,
   supportsAccountChangeFeed,
+  supportsAccountSurfaces33,
   supportsGetProductsRejected,
   supportsReliableReporting,
+  supportsSalesFixedRate,
+  TERMINAL_MEDIA_BUY_STATUSES,
   TRAINING_AGENT_CURRENT_ADCP_VERSION,
 } from './types.js';
 import {
@@ -58,6 +64,7 @@ import {
   expireAccountChangeCursors,
   getAccountNotificationSubscribers,
   recordAccountChange,
+  registerSharedPublicBrandPartitionForAccountId,
   resolveAccountIdForRef,
   resolveGovernanceAgentsForAccount,
   sandboxAccountRefForId,
@@ -76,6 +83,7 @@ import {
   mintWrongAudDemoToken,
 } from './governance-verify.js';
 import { emitAccountNotificationWebhook } from './webhooks.js';
+import { handleSeedCollection, SEED_COLLECTION_SCENARIO } from './collections/seed-collection.js';
 import {
   getSharedAccountCreative,
   removeSharedAccountCreative,
@@ -90,6 +98,8 @@ import {
   type TrainingAudienceStatus,
 } from './audience-handlers.js';
 import { validateViewedSecondsDistributionSemantics } from './delivery-metrics-semantics.js';
+import { resetAccountRequests } from './account-requests.js';
+import { handleReportingSubscriptionProbe, REPORTING_SUBSCRIPTION_PROBE, resetReportingSubscriptionProbe } from './subscription-probe.js';
 import {
   taskRegistryNamespaceForTenant,
   type TaskRegistryTenant,
@@ -285,8 +295,6 @@ const MEDIA_BUY_TRANSITIONS: Record<string, string[]> = {
   canceled: [],
 };
 
-const MEDIA_BUY_TERMINAL = new Set(['completed', 'rejected', 'canceled']);
-
 const SI_SESSION_TRANSITIONS: Record<string, string[]> = {
   active: ['pending_handoff', 'complete', 'terminated'],
   pending_handoff: ['complete', 'terminated'],
@@ -337,7 +345,35 @@ export function getDeliverySimulationForPeriod(
     filtered.reportedSpend.currency = reportedSpend.currency;
     Object.assign(filtered, extensions);
   }
+  // Property-grain rows are undated, so period filtering never excludes them.
+  if (cumulative.propertyDelivery) filtered.propertyDelivery = cumulative.propertyDelivery;
+  if (cumulative.installmentPropertyDelivery) filtered.installmentPropertyDelivery = cumulative.installmentPropertyDelivery;
   return filtered;
+}
+
+/**
+ * The dated batches behind a delivery read, each with the creatives every
+ * package had assigned when it was delivered (adcp#8897). A period read covers
+ * the batches dated inside it; a lifetime read covers every batch, but only
+ * when no undated simulation added to the totals. Returns undefined when the
+ * batches can't account for the read, and the caller keeps its fallback.
+ */
+export function getDeliveryCreativeBatches(
+  session: SessionState,
+  mediaBuyId: string,
+  period?: { start: Date; end: Date; reportingTimezone: string },
+): ComplyDatedDeliverySimulation[] | undefined {
+  const cumulative = getDeliverySimulation(session, mediaBuyId);
+  if (!cumulative?.datedSimulations?.length) return undefined;
+  if (!period && cumulative.hasUndatedSimulation) return undefined;
+  const dated = cumulative.datedSimulations;
+  const batches = period
+    ? dated.filter(simulation => {
+      const timestamp = reportingDayStart(simulation.deliveryDate, period.reportingTimezone).getTime();
+      return timestamp >= period.start.getTime() && timestamp < period.end.getTime();
+    })
+    : dated;
+  return batches.every(batch => batch.creativeAssignmentsByPackage !== undefined) ? batches : undefined;
 }
 
 /** Get budget simulation data for an entity (used by get_account_financials). */
@@ -458,6 +494,12 @@ function applyExtendedDeliveryParams(cumulative: ComplyDeliveryAccumulator, para
   if (isRecord(params.dooh_metrics)) {
     cumulative.doohMetrics = params.dooh_metrics;
   }
+  if (Array.isArray(params.property_delivery)) {
+    cumulative.propertyDelivery = params.property_delivery as Array<Record<string, unknown>>;
+  }
+  if (Array.isArray(params.installment_property_delivery)) {
+    cumulative.installmentPropertyDelivery = params.installment_property_delivery as Array<Record<string, unknown>>;
+  }
   if (Array.isArray(params.not_yet_measurable_vendor_metrics)) {
     cumulative.deferredVendorMetrics = normalizeVendorMetricIdentities(params.not_yet_measurable_vendor_metrics) ?? [];
   }
@@ -490,6 +532,8 @@ function extendedDeliverySnapshot(cumulative: ComplyDeliveryAccumulator): Record
     ...(cumulative.viewability ? { viewability: cumulative.viewability } : {}),
     ...(cumulative.plays !== undefined ? { plays: cumulative.plays } : {}),
     ...(cumulative.doohMetrics ? { dooh_metrics: cumulative.doohMetrics } : {}),
+    ...(cumulative.propertyDelivery ? { property_delivery: cumulative.propertyDelivery } : {}),
+    ...(cumulative.installmentPropertyDelivery ? { installment_property_delivery: cumulative.installmentPropertyDelivery } : {}),
     ...(cumulative.deferredVendorMetrics ? { not_yet_measurable_vendor_metrics: cumulative.deferredVendorMetrics } : {}),
     ...(cumulative.vendorMetricValuesByPackage ? { vendor_metric_values_by_package: cumulative.vendorMetricValuesByPackage } : {}),
     ...(cumulative.deferredVendorMetricsByPackage ? { not_yet_measurable_vendor_metrics_by_package: cumulative.deferredVendorMetricsByPackage } : {}),
@@ -735,7 +779,7 @@ function propagateAudienceImpairment(
 
 function validateTransition(
   transitions: Record<string, string[]>,
-  terminalSet: Set<string>,
+  terminalSet: ReadonlySet<string>,
   currentStatus: string,
   targetStatus: string,
   entityType: string,
@@ -861,6 +905,62 @@ async function emitCreativeStatusChanged(
   }
 }
 
+/**
+ * Experimental (creative.live_updates): report the review outcome of a staged
+ * update to subscribers that registered `creative.staged_update_changed`. The
+ * creative's status does not transition on a staged outcome, so this never
+ * rides on `creative.status_changed`.
+ */
+async function emitCreativeStagedUpdateChanged(
+  sessionKey: string,
+  principal: string | undefined,
+  creative: CreativeState,
+  outcome: 'promoted' | 'rejected',
+  creativeStatus: string,
+  rejectionReason?: string,
+): Promise<void> {
+  const subscribers = getAccountNotificationSubscribers(sessionKey, 'creative.staged_update_changed', principal, creative.accountId, creative.accountRef);
+  if (subscribers.length === 0) return;
+  const firedAt = new Date().toISOString();
+  const notificationId = `su_${creative.creativeId}_${randomUUID()}`;
+  for (const subscriber of subscribers) {
+    const idempotencyKey = randomUUID();
+    const payload: Record<string, unknown> = {
+      idempotency_key: idempotencyKey,
+      notification_id: notificationId,
+      notification_type: 'creative.staged_update_changed',
+      fired_at: firedAt,
+      subscriber_id: subscriber.subscriberId,
+      account_id: subscriber.accountId,
+      creative_id: creative.creativeId,
+      outcome,
+      ...(outcome === 'rejected' && rejectionReason && { rejection_reason: rejectionReason }),
+      creative_status: creativeStatus,
+      observed_at: firedAt,
+      initiator: 'seller',
+    };
+    const activityBase = {
+      idempotency_key: idempotencyKey,
+      subscriber_id: subscriber.subscriberId,
+      fired_at: firedAt,
+      notification_type: 'creative.staged_update_changed',
+      payload_size_bytes: Buffer.byteLength(JSON.stringify(payload), 'utf8'),
+    } as const;
+    try {
+      const result = await emitAccountNotificationWebhook({
+        url: subscriber.url,
+        payload,
+        operationId: `${subscriber.accountId}:${subscriber.subscriberId}:${notificationId}:${idempotencyKey}`,
+        notificationType: 'creative.staged_update_changed',
+        authentication: webhookAuthenticationFromConfig(subscriber.authentication),
+      });
+      recordWebhookActivityResult(creative, activityBase, subscriber.url, result, undefined);
+    } catch (err) {
+      recordWebhookActivityResult(creative, activityBase, subscriber.url, undefined, err);
+    }
+  }
+}
+
 function recordCreativeWebhookActivity(
   creative: CreativeState,
   record: NonNullable<CreativeState['webhookActivity']>[number],
@@ -876,7 +976,13 @@ function createStore(
   controllerAccount?: NaturalAccountIdentity,
   controllerAccountRef?: AccountRef,
   controllerAccountId?: string,
+  servedAdcpVersion?: string,
 ): TestControllerStore {
+  // A seller review rejection can introduce buyer work before activation in
+  // 3.3. Older profiles retain their published transition contract.
+  const mediaBuyTransitions = atLeastAdcpVersion(servedAdcpVersion, '3.3-beta')
+    ? { ...MEDIA_BUY_TRANSITIONS, pending_start: ['pending_creatives', ...MEDIA_BUY_TRANSITIONS.pending_start!] }
+    : MEDIA_BUY_TRANSITIONS;
   return {
     async forceAudienceStatus(audienceId, status, reason) {
       const audience = findAudienceInSession(sessionKey, audienceId);
@@ -945,6 +1051,46 @@ function createStore(
       }
 
       const prev = creative.status;
+      let stagedRejectionStops = false;
+      // A pending staged update is the review in flight: approved promotes it,
+      // rejected rejects it under the seller's on_rejection policy.
+      // A rejected staged update is not under review: forcing a status then
+      // acts on the serving version as usual.
+      if (creative.stagedUpdate?.status === 'pending_review' && prev === 'approved' && (status === 'approved' || status === 'rejected')) {
+        if (status === 'rejected' && !rejectionReason) {
+          throw new TestControllerError('INVALID_PARAMS', 'rejection_reason is required when status = rejected', prev);
+        }
+        if (status === 'rejected' && stagedOnRejection() === 'stops') {
+          delete creative.stagedUpdate;
+          stagedRejectionStops = true;
+        } else {
+          if (status === 'approved') promoteStagedUpdate(creative);
+          else creative.stagedUpdate = { ...creative.stagedUpdate, status: 'rejected', rejectionReason };
+          const stagedAccountId = creative.accountId
+            ?? resolveAccountIdForRef(sessionKey, principal, creative.accountRef);
+          const outcome = status === 'approved' ? 'promoted' : 'rejected';
+          if (stagedAccountId) {
+            upsertSharedAccountCreative(stagedAccountId, creative);
+            const change = recordAccountChange(principal, {
+              resource: { type: 'creative', account_id: stagedAccountId, resource_id: creativeId },
+              action: 'updated',
+              origin: { kind: 'connected_platform', connection_id: 'conn_shared_training_platform' },
+              changed_paths: outcome === 'promoted' ? ['/manifest', '/staged_update'] : ['/staged_update'],
+              repair: { task: 'list_creatives' },
+              reason: outcome === 'promoted' ? 'review_passed' : 'review_failure',
+              summary: `Connected training platform ${outcome} a staged creative update.`,
+            });
+            await emitAccountChangeRecordedWebhook(principal, change);
+          }
+          await emitCreativeStagedUpdateChanged(sessionKey, principal, creative, outcome, 'approved', rejectionReason);
+          return {
+            success: true,
+            previous_state: prev,
+            current_state: 'approved',
+            message: `Staged update for creative ${creativeId} ${outcome}`,
+          };
+        }
+      }
       if (prev === status) {
         return { success: true, previous_state: prev, current_state: status, message: `Creative ${creativeId} is already ${status}` };
       }
@@ -956,6 +1102,8 @@ function createStore(
       }
 
       creative.status = status;
+      // Leaving approved discards a pending or rejected staged update.
+      if (prev === 'approved' && status !== 'approved') delete creative.stagedUpdate;
       if (status === 'archived') {
         enforceMapCap(session.complyExtensions.forcedCreativeTerminalStates, creativeId, 'creative terminal states');
         session.complyExtensions.forcedCreativeTerminalStates.set(creativeId, status);
@@ -986,6 +1134,12 @@ function createStore(
         await emitAccountChangeRecordedWebhook(principal, change);
       }
       await emitCreativeStatusChanged(sessionKey, principal, creative, prev, status, rejectionReason);
+      // Under on_rejection stops the creative also leaves approved, which is
+      // an ordinary status transition fired above; the staged outcome is
+      // reported separately to subscribers that asked for it.
+      if (stagedRejectionStops) {
+        await emitCreativeStagedUpdateChanged(sessionKey, principal, creative, 'rejected', status, rejectionReason);
+      }
       return { success: true, previous_state: prev, current_state: status, message: `Creative ${creativeId} transitioned from ${prev} to ${status}` };
     },
 
@@ -1008,17 +1162,22 @@ function createStore(
       if (!mb) {
         const priorTerminalState = session.complyExtensions.forcedMediaBuyTerminalStates.get(mediaBuyId);
         if (priorTerminalState) {
-          validateTransition(MEDIA_BUY_TRANSITIONS, MEDIA_BUY_TERMINAL, priorTerminalState, status, 'media buy');
+          validateTransition(mediaBuyTransitions, TERMINAL_MEDIA_BUY_STATUSES, priorTerminalState, status, 'media buy');
         }
         throw new TestControllerError('NOT_FOUND', `Media buy ${mediaBuyId} not found`, null);
       }
 
-      const prev = mb.status;
+      // A provisional buy (confirmed_at null) is held pending seller review and
+      // is never active, whatever its stored lifecycle flag says. Validate the
+      // transition from its pending state so rejection of a held buy is legal.
+      const prev = mb.confirmedAt === null && (mb.status === 'active' || mb.status === 'paused')
+        ? 'pending_start'
+        : mb.status;
       if (prev === status) {
         return { success: true, previous_state: prev, current_state: status, message: `Media buy ${mediaBuyId} is already ${status}` };
       }
 
-      validateTransition(MEDIA_BUY_TRANSITIONS, MEDIA_BUY_TERMINAL, prev, status, 'media buy');
+      validateTransition(mediaBuyTransitions, TERMINAL_MEDIA_BUY_STATUSES, prev, status, 'media buy');
 
       if (status === 'rejected' && !rejectionReason) {
         throw new TestControllerError('INVALID_PARAMS', 'rejection_reason is required when status = rejected', prev);
@@ -1026,7 +1185,7 @@ function createStore(
 
       const now = new Date().toISOString();
       mb.status = status;
-      if (MEDIA_BUY_TERMINAL.has(status)) {
+      if (TERMINAL_MEDIA_BUY_STATUSES.has(status)) {
         enforceMapCap(session.complyExtensions.forcedMediaBuyTerminalStates, mediaBuyId, 'media buy terminal states');
         session.complyExtensions.forcedMediaBuyTerminalStates.set(mediaBuyId, status);
       } else {
@@ -1106,7 +1265,7 @@ function createStore(
         throw new TestControllerError('NOT_FOUND', `Media buy ${mediaBuyId} not found`, null);
       }
 
-      if (MEDIA_BUY_TERMINAL.has(mb.status)) {
+      if (TERMINAL_MEDIA_BUY_STATUSES.has(mb.status)) {
         throw new TestControllerError('INVALID_STATE', `Cannot simulate delivery for media buy in ${mb.status} state`, mb.status);
       }
 
@@ -1139,6 +1298,33 @@ function createStore(
             'INVALID_PARAMS',
             `viewability schema: ${first?.instancePath || '/viewability'} ${first?.message ?? 'is invalid'}`,
           );
+        }
+      }
+
+      for (const [field, rowSchema] of [
+        ['property_delivery', '/schemas/core/property-delivery-metrics.json'],
+        ['installment_property_delivery', '/schemas/core/installment-property-delivery-metrics.json'],
+      ] as const) {
+        const rows = typedParams[field];
+        if (rows === undefined) continue;
+        if (mb.packages.length !== 1) {
+          throw new TestControllerError('INVALID_PARAMS', `media-buy-scoped ${field} is unambiguous only for a single-package buy`);
+        }
+        if (deliveryDate !== undefined) {
+          throw new TestControllerError('INVALID_PARAMS', `${field} is undated and cannot be combined with delivery_date`);
+        }
+        if (!Array.isArray(rows) || rows.length === 0) {
+          throw new TestControllerError('INVALID_PARAMS', `${field} must be a non-empty array`);
+        }
+        for (const [index, row] of rows.entries()) {
+          const schemaResult = await validateProtocolSchema(rowSchema, row);
+          if (!schemaResult.valid) {
+            const first = schemaResult.errors[0];
+            throw new TestControllerError(
+              'INVALID_PARAMS',
+              `${field}[${index}] schema: ${first?.instancePath || '/'} ${first?.message ?? 'is invalid'}`,
+            );
+          }
         }
       }
 
@@ -1177,7 +1363,12 @@ function createStore(
         cumulative.datedSimulations.push({
           deliveryDate,
           metrics: deliverySimulationSnapshot(typedParams, reportedSpend?.currency || mb.currency),
+          creativeAssignmentsByPackage: Object.fromEntries(
+            mb.packages.map(pkg => [pkg.packageId, [...pkg.creativeAssignments]]),
+          ),
         });
+      } else {
+        cumulative.hasUndatedSimulation = true;
       }
 
       const simulated: Record<string, unknown> = {};
@@ -1194,6 +1385,8 @@ function createStore(
       if (typedParams.viewability !== undefined) simulated.viewability = typedParams.viewability;
       if (typedParams.plays !== undefined) simulated.plays = typedParams.plays;
       if (typedParams.dooh_metrics !== undefined) simulated.dooh_metrics = typedParams.dooh_metrics;
+      if (typedParams.property_delivery !== undefined) simulated.property_delivery = typedParams.property_delivery;
+      if (typedParams.installment_property_delivery !== undefined) simulated.installment_property_delivery = typedParams.installment_property_delivery;
       if (typedParams.is_final !== undefined) simulated.is_final = typedParams.is_final;
       if (typedParams.finalized_at !== undefined) simulated.finalized_at = typedParams.finalized_at;
       if (typedParams.measurement_window !== undefined) simulated.measurement_window = typedParams.measurement_window;
@@ -1467,8 +1660,10 @@ function createStore(
  * cross-impl tests no longer rely on it). */
 const LOCAL_SCENARIOS = [
   'reset_state',
+  'reporting_subscription_probe',
   'expire_account_change_cursor',
   'force_create_media_buy_arm',
+  'force_media_buy_confirmation',
   'force_get_products_arm',
   'force_get_signals_arm',
   'force_task_completion',
@@ -1488,6 +1683,7 @@ const LOCAL_SCENARIOS = [
   'query_account_governance_binding',
   'evaluate_distributed_brand_resolution',
   'verify_governance_token',
+  'force_hold_unavailable',
 ] as const;
 
 async function resolveOrCreateReportingProbeAccount(
@@ -1914,8 +2110,10 @@ async function handleReliableReportingReconciledBillingProbe(
 
 function localScenariosFor(ctx: TrainingContext): string[] {
   const scenarios = ctx.storyboardCompat?.version === '3.0'
-    ? LOCAL_SCENARIOS.filter(s => s !== 'force_creative_purge' && s !== 'force_wholesale_feed_webhook' && s !== 'seed_rights_grant' && s !== 'query_provenance_audit_observations' && s !== 'query_account_governance_binding')
-    : [...LOCAL_SCENARIOS];
+    ? LOCAL_SCENARIOS.filter(s => s !== 'force_creative_purge' && s !== 'force_wholesale_feed_webhook' && s !== 'seed_rights_grant' && s !== 'query_provenance_audit_observations' && s !== 'query_account_governance_binding' && s !== 'force_media_buy_confirmation')
+    : supportsSalesFixedRate(ctx.servedAdcpVersion)
+      ? [...LOCAL_SCENARIOS]
+      : LOCAL_SCENARIOS.filter(s => s !== 'force_media_buy_confirmation');
   const currentOnly = supportsReliableReporting(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
     ? scenarios
     : scenarios.filter(s => (
@@ -1924,9 +2122,11 @@ function localScenariosFor(ctx: TrainingContext): string[] {
       && s !== 'reliable_reporting_managed_delivery_probe'
       && s !== 'reliable_reporting_reconciled_billing_probe'
     ));
-  return supportsAccountChangeFeed(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
+  const withChangeFeed = supportsAccountChangeFeed(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION)
     ? currentOnly
     : currentOnly.filter(s => s !== 'expire_account_change_cursor');
+  // Experimental 3.3 holds (media_buy.hold_policy).
+  return holdsServed(ctx) ? withChangeFeed : withChangeFeed.filter(s => s !== FORCE_HOLD_UNAVAILABLE);
 }
 
 /**
@@ -2065,7 +2265,9 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
     return {
       success: false,
       error: 'FORBIDDEN',
-      error_detail: 'comply_test_controller requires account.sandbox: true',
+      // Learners usually hold the account_id that sync_accounts returned;
+      // show that the assertion rides on that same reference.
+      error_detail: 'comply_test_controller requires account.sandbox: true. Add it to the account reference you already use, for example {"account_id": "<id>", "sandbox": true} or {"brand": {"domain": "<domain>"}, "operator": "<operator>", "sandbox": true}.',
     };
   }
   if (isLiveModeProbe) {
@@ -2089,7 +2291,8 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
     );
   const targetsPublicTaskState = scenario === 'seed_media_buy'
     || scenario === 'seed_creative'
-    || scenario === 'force_create_media_buy_arm';
+    || scenario === 'force_create_media_buy_arm'
+    || scenario === 'force_media_buy_confirmation';
   // The frozen 3.0 runner injects a synthetic natural account into controller
   // and fixture calls, sometimes without copying its brand to the top level.
   // Platform methods on that compatibility surface historically key by brand.
@@ -2141,10 +2344,16 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
       // Controller requests carry `sandbox: true` alongside their account
       // assertion, while canonical opaque AccountRef values contain only the
       // seller-assigned ID. Strip the assertion before session-key derivation
-      // so controller mutations and ordinary account-scoped calls share the
-      // same `a:<account_id>` partition. A top-level storyboard brand must not
-      // override that opaque identity.
-      ? { ...args, account: { account_id: opaqueAccountId }, brand: undefined }
+      // so controller mutations and ordinary account-scoped calls share one
+      // partition: `a:<account_id>`, or the account's natural partition on
+      // routes that alias account_id (state.ts runWithAccountIdAliasScope),
+      // with the same static-credential brand rule the buyer-side read
+      // applies. A top-level storyboard brand must not override that identity.
+      ? registerSharedPublicBrandPartitionForAccountId(
+        { ...args, account: { account_id: opaqueAccountId }, brand: undefined },
+        opaqueAccountId,
+        ctx.principal,
+      )
       : staticFixtureAccount
         ? { ...args, account: staticFixtureAccount }
         : staticTaskAccount
@@ -2169,13 +2378,36 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
       ctx.moduleId,
       targetsControllerFixtureState ? controllerFixturePrincipal(ctx.principal) : undefined,
     );
+  if (scenario === SEED_COLLECTION_SCENARIO) {
+    if (ctx.storyboardCompat?.version === '3.0') {
+      return { success: false, error: 'UNKNOWN_SCENARIO', error_detail: 'seed_collection is an experimental AdCP 3.3 scenario' };
+    }
+    return handleSeedCollection(rawArgs, ctx);
+  }
+  if (scenario === REPORTING_SUBSCRIPTION_PROBE) {
+    if (ctx.storyboardCompat?.version === '3.0' || !supportsAccountSurfaces33(ctx.servedAdcpVersion)) {
+      return {
+        success: false,
+        error: 'UNKNOWN_SCENARIO',
+        error_detail: 'reporting_subscription_probe is an experimental AdCP 3.3 scenario',
+      };
+    }
+    return handleReportingSubscriptionProbe(params, ctx);
+  }
+  if (scenario === FORCE_HOLD_UNAVAILABLE) {
+    return forceHoldUnavailable(params, ctx);
+  }
   if (scenario === 'reset_state') {
+    // The caller's sandbox clock, grants, timezone changes, and account
+    // requests reset too (reporting_subscription_probe reset effects).
+    await resetReportingSubscriptionProbe(ctx);
+    await resetAccountRequests(ctx);
     // These stores intentionally use the same keys as their public handlers,
     // which differ from the principal-aware controller-fixture session above.
     const accountSessionKey = sessionKeyFromArgs({}, ctx.mode, ctx.userId, ctx.moduleId);
     const catalogSessionKey = sessionKeyFromArgs(args, ctx.mode, ctx.userId, ctx.moduleId);
     await clearSession(sessionKey);
-    clearAccountStoreForSession(accountSessionKey, ctx.principal);
+    await clearAccountStoreForSession(accountSessionKey, ctx.principal);
     clearCatalogEventStoresForSession(catalogSessionKey);
     clearForcedTaskCompletionsForScope(ctx.taskRegistryScope);
     SEED_CACHES.delete(sessionKey);
@@ -2185,6 +2417,7 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
   if (
     scenario === 'simulate_delivery'
     || scenario === 'force_media_buy_status'
+    || scenario === 'force_media_buy_confirmation'
     || scenario === 'simulate_budget_spend'
   ) {
     const mediaBuyId = isRecord(rawArgs.params) && typeof rawArgs.params.media_buy_id === 'string'
@@ -2236,6 +2469,9 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
   // we delegate. New scenarios from spec PRs land here until adopted upstream.
   if (scenario === 'force_create_media_buy_arm') {
     return handleForceCreateMediaBuyArm(session, rawArgs);
+  }
+  if (scenario === 'force_media_buy_confirmation') {
+    return handleForceMediaBuyConfirmation(session, rawArgs, ctx);
   }
   if (scenario === 'force_get_signals_arm') {
     return handleForceGetSignalsArm(session, rawArgs);
@@ -2518,12 +2754,14 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
           || params.not_yet_measurable_vendor_metrics !== undefined
           || params.plays !== undefined
           || params.dooh_metrics !== undefined
+          || params.property_delivery !== undefined
+          || params.installment_property_delivery !== undefined
         )
       ) {
         return {
           success: false,
           error: 'INVALID_PARAMS',
-          error_detail: 'Multi-package buys require package-scoped simulation values; plays and dooh_metrics are supported only for single-package buys',
+          error_detail: 'Multi-package buys require package-scoped simulation values; plays, dooh_metrics, property_delivery, and installment_property_delivery are supported only for single-package buys',
         };
       }
       if (
@@ -2549,6 +2787,7 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
     sandboxControllerIdentity(args.account),
     args.account,
     controllerAccountId,
+    ctx.servedAdcpVersion,
   );
   const sdkResponse = await handleTestControllerRequest(store, rawArgs, {
     seedCache: seedCacheForSession(sessionKey),
@@ -2579,6 +2818,8 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
     if (params.viewability !== undefined) simulatedExtras.viewability = params.viewability;
     if (params.plays !== undefined) simulatedExtras.plays = params.plays;
     if (params.dooh_metrics !== undefined) simulatedExtras.dooh_metrics = params.dooh_metrics;
+    if (params.property_delivery !== undefined) simulatedExtras.property_delivery = params.property_delivery;
+    if (params.installment_property_delivery !== undefined) simulatedExtras.installment_property_delivery = params.installment_property_delivery;
     if (params.is_final !== undefined) simulatedExtras.is_final = params.is_final;
     if (params.finalized_at !== undefined) simulatedExtras.finalized_at = params.finalized_at;
     if (params.measurement_window !== undefined) simulatedExtras.measurement_window = params.measurement_window;
@@ -3170,6 +3411,93 @@ function handleForceCreateMediaBuyArm(session: SessionState, rawArgs: Record<str
     success: true,
     forced: { arm, task_id: taskId },
     message: `Next create_media_buy call from this sandbox account will return the submitted arm with task_id ${taskId}`,
+  };
+}
+
+/**
+ * force_media_buy_confirmation: drive the optional seller-review hold of a
+ * fixed-rate seller. Spec: `force_media_buy_confirmation` in
+ * `comply-test-controller-request.json` and
+ * `docs/building/by-layer/L3/comply-test-controller.mdx`.
+ *
+ * - `hold` registers a single-shot directive; `handleCreateMediaBuy` consumes it
+ *   when it creates a media buy and returns synchronous success with
+ *   `confirmed_at: null`.
+ * - `confirm` commits a held buy: sets `confirmed_at` once and increments
+ *   `revision`. Confirming an already confirmed buy is an idempotent no-op.
+ */
+function handleForceMediaBuyConfirmation(
+  session: SessionState,
+  rawArgs: Record<string, unknown>,
+  ctx: TrainingContext,
+): object {
+  if (ctx.storyboardCompat?.version === '3.0' || !supportsSalesFixedRate(ctx.servedAdcpVersion)) {
+    return {
+      success: false,
+      error: 'UNKNOWN_SCENARIO',
+      error_detail: 'force_media_buy_confirmation requires AdCP 3.2 or later',
+    };
+  }
+  const params = rawArgs.params as Record<string, unknown> | undefined;
+  if (!params || typeof params !== 'object') {
+    return { success: false, error: 'INVALID_PARAMS', error_detail: 'force_media_buy_confirmation requires params' };
+  }
+  const action = params.action;
+  if (action === 'hold') {
+    session.complyExtensions.forcedMediaBuyHold = true;
+    return {
+      success: true,
+      simulated: { action: 'hold' },
+      message: 'Next create_media_buy call from this sandbox account will return synchronous success with confirmed_at null',
+    };
+  }
+  if (action !== 'confirm') {
+    return {
+      success: false,
+      error: 'INVALID_PARAMS',
+      error_detail: `Invalid action: ${String(action)}. Must be 'hold' or 'confirm'.`,
+    };
+  }
+  const mediaBuyId = params.media_buy_id;
+  if (typeof mediaBuyId !== 'string' || mediaBuyId.length === 0) {
+    return { success: false, error: 'INVALID_PARAMS', error_detail: "media_buy_id is required when action = 'confirm'" };
+  }
+  const mb = session.mediaBuys.get(mediaBuyId);
+  if (!mb) {
+    return { success: false, error: 'NOT_FOUND', error_detail: `Media buy ${mediaBuyId} not found`, current_state: null };
+  }
+  if (mb.confirmedAt !== null) {
+    return {
+      success: true,
+      previous_state: 'confirmed',
+      current_state: 'confirmed',
+      message: `Media buy ${mediaBuyId} is already confirmed`,
+    };
+  }
+  if (mb.canceledAt || mb.status === 'rejected' || mb.status === 'canceled' || mb.status === 'completed') {
+    return {
+      success: false,
+      error: 'INVALID_TRANSITION',
+      error_detail: `Cannot confirm media buy ${mediaBuyId}: it already reached a terminal state`,
+      current_state: 'unconfirmed',
+    };
+  }
+  const now = new Date().toISOString();
+  mb.confirmedAt = now;
+  mb.revision += 1;
+  mb.updatedAt = now;
+  mb.history.push({
+    revision: mb.revision,
+    timestamp: now,
+    actor: 'seller',
+    action: 'confirmed',
+    summary: 'Seller committed to the media buy (confirmed_at set)',
+  });
+  return {
+    success: true,
+    previous_state: 'unconfirmed',
+    current_state: 'confirmed',
+    message: `Media buy ${mediaBuyId} confirmed; revision incremented to ${mb.revision}`,
   };
 }
 

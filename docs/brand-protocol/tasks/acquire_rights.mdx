@@ -16,9 +16,6 @@ Binding contractual request to acquire rights from a brand agent. Parallels [`cr
 - **Request**: [`acquire-rights-request.json`](https://adcontextprotocol.org/schemas/v3/brand/acquire-rights-request.json)
 - **Response**: [`acquire-rights-response.json`](https://adcontextprotocol.org/schemas/v3/brand/acquire-rights-response.json)
 
-{/* Using latest because these schemas are not yet released in any version.
-     Update to correct version alias after the next release. */}
-
 ## Response time
 
 Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status means the rights holder needs to review — resolution may take hours to days.
@@ -44,25 +41,19 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
     "end_date": "2026-06-30"
   },
   "revocation_webhook": {
-    "url": "https://buyer.bistro-oranje.nl/webhooks/revocation",
-    "authentication": {
-      "schemes": ["HMAC-SHA256"],
-      "credentials": "whsk_bo_abc123...shared_secret_min_32_chars"
-    }
+    "url": "https://buyer.bistro-oranje.nl/webhooks/revocation"
   },
   "idempotency_key": "acq_bo_janssen_2026q2_001",
   "push_notification_config": {
     "url": "https://buyer.bistro-oranje.nl/webhooks/adcp/acquire_rights/op_abc123",
-    "authentication": {
-      "schemes": ["HMAC-SHA256"],
-      "credentials": "whsk_bo_xyz789...shared_secret_min_32_chars"
-    }
+    "operation_id": "op_abc123"
   }
 }
 ```
 
 ```json Response (acquired)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "acquired",
   "brand_id": "daan_janssen",
@@ -150,6 +141,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (pending approval)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "pending_approval",
   "brand_id": "daan_janssen",
@@ -160,6 +152,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (rejected — actionable)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "rejected",
   "brand_id": "daan_janssen",
@@ -173,6 +166,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (rejected — final)
 {
+  "status": "completed",
   "rights_id": "janssen_likeness_voice",
   "rights_status": "rejected",
   "brand_id": "daan_janssen",
@@ -182,6 +176,7 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 
 ```json Response (error)
 {
+  "status": "failed",
   "errors": [
     {
       "code": "pricing_option_unavailable",
@@ -207,7 +202,6 @@ Seconds to minutes for `acquired` or `rejected`. The `pending_approval` status m
 | `campaign.countries` | string[] | No | Countries where the campaign will run |
 | `campaign.format_kinds` | string[] | No | Canonical creative format kinds that will be produced |
 | `campaign.format_option_refs` | FormatOptionRef[] | No | Exact publisher/product options when kind alone is insufficient |
-| `campaign.format_ids` | format-id[] | No | Deprecated 3.x named-format compatibility field |
 | `campaign.estimated_impressions` | integer | No | Estimated total impressions |
 | `campaign.start_date` | date | No | Campaign start date |
 | `campaign.end_date` | date | No | Campaign end date |
@@ -283,6 +277,8 @@ When `status` is `acquired`, the response includes a `rights_constraint` object:
 |-------|------|-------------|
 | `rights_constraint` | object | Pre-built digest-pinned constraint and issuer-bound attestation references for creative manifests. Embed it unchanged in the creative's `rights` array. |
 
+When the grant limits where the creative may run, the constraint carries an experimental advisory `channels[]` and/or `excluded_channels[]` restriction (values from the [media channel taxonomy](/docs/reference/media-channel-taxonomy), mirroring `countries` and `excluded_countries`). An `excluded_channels`-only list means every channel except those excluded; `channels` is a positive grant, less anything also in `excluded_channels`; an empty `channels` grants no channel; omitting both means no channel restriction. The rights agent populates it from the grant terms. It is advisory metadata: orchestrators and serving parties SHOULD NOT place the creative outside the effective set, and creative agents SHOULD check it before building (see [`build_creative`](/docs/creative/task-reference/build_creative#rights-channel-restrictions)). It is covered by the constraint's `content_digest`, so embed it unchanged.
+
 ## Creative lifecycle
 
 After acquiring rights:
@@ -290,7 +286,7 @@ After acquiring rights:
 1. **Generate**: Creative agent uses `generation_credentials` to produce content
 2. **Manifest**: Embed the `rights_constraint` from the `acquire_rights` response unchanged in the creative asset or manifest `rights` array. The rights agent pre-builds the exact grant digest and portable references; restrictions, disclosure obligations, creative-approval requirements, and every other serving-relevant term are inside that signed projection. Modifying or omitting one invalidates the digest binding. Webhook credentials remain outside the projection.
 3. **Approve**: POST a [`creative-approval-request`](https://adcontextprotocol.org/schemas/v3/brand/creative-approval-request.json) to the `approval_webhook` URL, authenticating with the provided credentials. The response is a [`creative-approval-response`](https://adcontextprotocol.org/schemas/v3/brand/creative-approval-response.json) with status `approved`, `rejected`, or `pending_review`. If `pending_review`, poll the returned `status_url` for updates (suggested: every 5 minutes, back off to every 30 minutes after 1 hour).
-4. **Serve**: The serving seller evaluates at least one rights attestation under its own published policy, requires a current `verified` result when its capability says `required`, and separately enforces country, use, date, and impression-cap policy. A legacy `verification_url` never authorizes delivery.
+4. **Serve**: The serving seller evaluates at least one rights attestation under its own published policy, requires a current `verified` result when its capability says `required`, and separately enforces country, use, date, and impression-cap policy. The advisory `channels` / `excluded_channels` restriction is a SHOULD NOT in 3.3: a verified attestation does not make it mandatory, and a holder who needs a term enforced states it in `restrictions`. A legacy `verification_url` never authorizes delivery.
 5. **Report**: Use [`report_usage`](/docs/accounts/tasks/report_usage) with `rights_id` for cap tracking and billing
 
 If `acquire_rights` returns `pending_approval` and you provided `push_notification_config`, you'll receive a webhook notification when the status changes to `acquired` or `rejected`. Otherwise, re-call `acquire_rights` with the same `rights_id` and `idempotency_key` after the `estimated_response_time` interval. Set `approval_status: 'pending'` on any creative manifests built during this period.

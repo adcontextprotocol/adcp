@@ -4,6 +4,8 @@ title: "Seller proves independent ISO subdivision exclusion support"
 category: media_buy_seller
 summary: "Verifies that finite subdivision exclusion support can be discovered and executed without inclusion support."
 track: media_buy
+requires:
+  - controller
 
 requires_capability:
   path: media_buy.execution.targeting.geo_regions_exclude.countries.FR.values
@@ -60,8 +62,9 @@ fixtures:
     - product_id: "geo_region_exclusion_fr"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
       overlay_support:
         geo_regions_exclude:
           countries:

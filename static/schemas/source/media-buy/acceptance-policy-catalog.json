@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "catalog_version": { "type": "string", "minLength": 1 },
-    "generated_at": { "type": "string", "format": "date-time" },
+    "generated_at": { "$ref": "/schemas/core/timestamp.json" },
     "profiles": {
       "type": "array",
       "items": { "$ref": "/schemas/media-buy/acceptance-policy-profile.json" },
@@ -26,17 +26,13 @@
     { "required": ["registry_profiles"] }
   ],
   "x-adcp-validation": {
-    "unique_by": [
-      { "path": "profiles", "field": "profile_id" },
-      { "path": "registry_profiles", "field": "profile_id" }
-    ],
-    "unique_across": [
+    "unique_items": [
       {
-        "paths": ["profiles", "registry_profiles"],
-        "field": "profile_id",
+        "arrays": ["profiles", "registry_profiles"],
+        "key": ["profile_id"],
         "description": "A profile_id MUST occur at most once across both local and registry profile lists."
       }
     ]
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

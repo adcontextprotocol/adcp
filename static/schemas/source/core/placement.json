@@ -14,7 +14,41 @@
         "height": { "type": "integer", "description": "Screen height in pixels.", "minimum": 1 }
       },
       "required": ["width", "height"],
-      "additionalProperties": false
+      "additionalProperties": true
+    },
+    "ProductDoohAddress": {
+      "title": "Product DOOH Address",
+      "type": "object",
+      "description": "Structured street address for a DOOH/OOH placement, for display and geocoding fallback when coordinates are absent or imprecise.",
+      "properties": {
+        "line1": { "type": "string", "maxLength": 200, "description": "Street address line (e.g., '89 E 42nd St')." },
+        "city": { "type": "string", "maxLength": 100, "description": "City name." },
+        "region": { "type": "string", "maxLength": 64, "description": "State, province, or region. ISO 3166-2 subdivision code preferred (e.g., 'US-NY')." },
+        "postal_code": { "type": "string", "maxLength": 64, "description": "Postal or ZIP code." },
+        "country": { "type": "string", "pattern": "^[A-Z]{2}$", "description": "ISO 3166-1 alpha-2 country code." }
+      },
+      "additionalProperties": true
+    },
+    "ProductDoohLocation": {
+      "title": "Product DOOH Location",
+      "type": "object",
+      "description": "Disclosed geographic location of an installed DOOH/OOH placement, for buyer planning, mapping, and verification. Location metadata only: missing, imprecise, or later-corrected coordinates MUST NOT change placement_id or identifiers[]. All fields optional; disclose what the seller actually knows. Network products where per-screen location is not disclosed should use the product-level dooh_inventory_summary aggregate instead.",
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90,
+          "description": "Latitude in decimal degrees (WGS 84)."
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180,
+          "description": "Longitude in decimal degrees (WGS 84). Uses `lon`, matching OpenRTB 2.6 and OpenOOH geo field naming used by DOOH data partners and measurement currencies, rather than this spec's general targeting.json `lng` convention."
+        },
+        "address": { "$ref": "#/definitions/ProductDoohAddress" }
+      },
+      "additionalProperties": true
     },
     "ProductDoohPlacementAttributes": {
       "title": "Product DOOH Placement Attributes",
@@ -35,6 +69,20 @@
         "motion": {
           "$ref": "/schemas/enums/dooh-motion-type.json",
           "description": "Physical motion capability of a visual DOOH screen, not an accepted-format declaration. Omit for audio-only placements."
+        },
+        "location": { "$ref": "#/definitions/ProductDoohLocation", "x-added-in": "3.3.0" },
+        "impression_basis": {
+          "$ref": "/schemas/enums/impression-estimation-basis.json",
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "description": "Experimental (media_buy.dooh_impression_basis). Methodology tier the seller plans to estimate this placement's audience on, so a buyer can compare and filter products before buying. A product mixing screens on different tiers declares it per placement. Delivery reports the realised tiers, which can include the seller's model on a sensor-equipped screen while its sensor is not reporting. Sellers that emit it MUST list `media_buy.dooh_impression_basis` in `experimental_features`."
+        },
+        "audience_multiplier": {
+          "type": "number",
+          "minimum": 0,
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "description": "Experimental (media_buy.dooh_impression_basis). Planning audience per play for this placement: the `impressions / plays` the seller's forecasts use. Optional on `currency_measured` placements."
         }
       },
       "x-adcp-validation": {
@@ -97,15 +145,6 @@
         "type": "string"
       },
       "uniqueItems": true
-    },
-    "format_ids": {
-      "type": "array",
-      "deprecated": true,
-      "description": "Deprecated in AdCP 3.2; removed in AdCP 4.0. Legacy named-format placement narrowing. Can include concrete, template, or parameterized format IDs. When present on a product placement, this field narrows the product-level `format_ids` contract and MUST NOT introduce formats the product does not accept. Use canonical `format_options`.",
-      "items": {
-        "$ref": "/schemas/core/format-id.json"
-      },
-      "minItems": 1
     },
     "format_options": {
       "type": "array",

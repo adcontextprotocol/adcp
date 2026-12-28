@@ -5,10 +5,15 @@ vi.mock('../../src/db/client.js', () => ({
   queryWithTimeout: vi.fn(),
 }));
 
-import { queryWithTimeout } from '../../src/db/client.js';
+import { query, queryWithTimeout } from '../../src/db/client.js';
 import { FederatedIndexDatabase } from '../../src/db/federated-index-db.js';
 
 const mockedQuery = vi.mocked(queryWithTimeout);
+// The authorizing-URL resolver runs first on its own connection: it reads the
+// raw agent_url spellings under the agent's identity key and its origin's key
+// so the directory answers authorization questions with the validator's rule
+// (#7829/#7830/#8943).
+const mockedSpecExact = vi.mocked(query);
 const result = <T>(rows: T[]) => ({
   rows,
   rowCount: rows.length,
@@ -20,6 +25,9 @@ const result = <T>(rows: T[]) => ({
 describe('FederatedIndexDatabase publisher-scoped agent properties', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockedSpecExact.mockResolvedValue(
+      result([{ agent_url: 'https://network-agent.example' },
+              { agent_url: 'https://sales-agent.example' }]) as never);
   });
 
   it('pushes both the high-fanout agent and publisher into every query arm', async () => {
@@ -49,9 +57,17 @@ describe('FederatedIndexDatabase publisher-scoped agent properties', () => {
     expect(sql).toContain('p.publisher_domain = $2');
     expect(sql).toContain('pub.domain = $2');
     expect(sql).toContain('v.publisher_domain = $2');
+    // $3 is the app-computed registry keys for the agent (its own key and
+    // its origin's key, one here since the agent is at the origin); SQL no
+    // longer canonicalizes agent URLs (#7830). $4 narrows to the raw
+    // spellings whose entry authorizes this agent (#7829, #8943).
+    expect(sql).toContain('v.agent_url_canonical = ANY($3::text[])');
+    expect(sql).toContain('v.agent_url = ANY($4::text[])');
     expect(params).toEqual([
       'https://network-agent.example',
       'publisher.example',
+      ['https://network-agent.example'],
+      ['https://network-agent.example'],
     ]);
     expect(timeoutMs).toBe(5_000);
   });
@@ -69,6 +85,8 @@ describe('FederatedIndexDatabase publisher-scoped agent properties', () => {
     expect(mockedQuery.mock.calls[0][1]).toEqual([
       'https://sales-agent.example',
       'control-publisher.example',
+      ['https://sales-agent.example'],
+      ['https://sales-agent.example'],
     ]);
   });
 });

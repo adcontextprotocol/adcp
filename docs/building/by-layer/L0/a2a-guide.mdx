@@ -134,7 +134,7 @@ console.log(response.message);  // Human-readable summary
 
 ### Profile Invocation Messages
 
-A profile invocation contains exactly one authoritative DataPart with `{ skill, input }`. It may also contain advisory TextParts. Text never overrides the structured input:
+An activated profile invocation contains exactly one DataPart with `{ skill, input }`. A message with more than one DataPart, of any shape, MUST be rejected, not resolved by picking the first or last (see the [profile specification](/docs/building/by-layer/L0/a2a-profile-extension#invocation-message)). The response-side "last DataPart" rule never applies to inbound invocation messages. Advisory TextParts are allowed and never override the structured input:
 
 ```javascript
 // SDK-generated display label + authoritative structured invocation
@@ -511,7 +511,7 @@ The DataPart `data` field in A2A webhooks uses status-specific schemas:
 | `auth-required` (1.0) | `[task]-async-response-auth-required.json` | Auth challenge (scheme, URL, scopes) |
 | native A2A `submitted` | Transport status payload | Handler has not yet returned an AdCP response |
 
-Schema reference: [`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json)
+Schema reference: [`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json). It is a validation union with no discriminator, so select the schema for a result by the task, never by matching it against the union's branches. See [Dispatching a result by `task_type`](/docs/building/by-layer/L3/webhooks#dispatching-a-result-by-task_type).
 
 ### Webhook Handler Example
 
@@ -709,14 +709,14 @@ const response = await a2a.send({
               name: "Sports hero 30s",
               format_kind: "video_hosted",
               assets: {
-                video_main: {
+                video_main: [{
                   asset_type: "video",
                   url: "https://cdn.example.com/hero-30s.mp4",
                   mime_type: "video/mp4",
                   duration_ms: 30000,
                   width: 1920,
                   height: 1080
-                }
+                }]
               }
             }]
           }

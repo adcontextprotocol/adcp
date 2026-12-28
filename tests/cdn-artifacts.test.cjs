@@ -6,6 +6,7 @@ const http = require('node:http');
 const os = require('node:os');
 const path = require('node:path');
 const { test } = require('node:test');
+const { runnerPath } = require('./helpers/gnu-runner-tools.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const VERSIONS = ['3.2.0-rc.0', '3.2.0-rc.1', '3.2.0-rc.2', '3.2.0-rc.3'];
@@ -22,6 +23,53 @@ const TYPES = {
   mdx: 'text/markdown; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
 };
+// Stable releases the checkout knows about, newest first. PUBLISHED_STABLE is
+// what the bucket actually serves: 3.1.2 is released but never reached the
+// CDN, mirroring the live 3.0.27/3.0.28 gap behind #8318's stale v3.0 alias.
+const SOURCE_STABLE = ['3.1.2', '3.1.1', '3.1.0', '3.0.9'];
+const PUBLISHED_STABLE = ['3.1.1', '3.1.0', '3.0.9'];
+const PRIOR_POINTER_STABLE = '3.1.0';
+
+function discoverySource() {
+  const entry = (version, extra) => ({ version, ...extra,
+    path: `/schemas/${version}/`, index: `/schemas/${version}/index.json` });
+  return {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $id: 'https://adcontextprotocol.org/schemas/index.json',
+    title: 'AdCP Schema Discovery',
+    description: 'Root discovery document.',
+    latest: '3.1.2',
+    latest_stable: '3.1.2',
+    channel: 'stable',
+    aliases: { v3: '3.1.2', 'v3.1': '3.1.2', 'v3.0': '3.0.9' },
+    latest_by_major: { 3: '3.1.2' },
+    latest_by_minor: { '3.1': '3.1.2', '3.0': '3.0.9' },
+    versions: [
+      ...VERSIONS.map(version => entry(version, { stability: 'rc', prerelease: true, deprecated: false })),
+      ...SOURCE_STABLE.map(version => entry(version, { stability: 'stable', prerelease: false, deprecated: false })),
+    ],
+  };
+}
+
+// Bucket contents before the routine deploy runs: older version directories
+// plus the frozen pointer document those deploys never refreshed.
+function publishedFixtureObjects() {
+  const object = (key, value) => [`s3://test-bucket/${key}`, { key: `s3://test-bucket/${key}`,
+    body: Buffer.from(JSON.stringify(value)).toString('base64'),
+    contentType: 'application/json; charset=utf-8', cacheControl: REVALIDATE }];
+  return Object.fromEntries([
+    ...PUBLISHED_STABLE.map(version => object(`schemas/${version}/index.json`, { version })),
+    object('schemas/index.json', {
+      latest: PRIOR_POINTER_STABLE,
+      latest_stable: PRIOR_POINTER_STABLE,
+      aliases: { v3: PRIOR_POINTER_STABLE, 'v3.1': PRIOR_POINTER_STABLE, 'v3.0': '3.0.9' },
+      latest_by_major: { 3: PRIOR_POINTER_STABLE },
+      latest_by_minor: { '3.1': PRIOR_POINTER_STABLE, '3.0': '3.0.9' },
+      versions: PUBLISHED_STABLE.map(version => ({ version })),
+    }),
+  ]);
+}
+
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 // The JSONL fix can land before or after the publication gate. Only the test
 // fixture adapts; production must never regain live unscoped bulk publication.
@@ -57,6 +105,24 @@ function awsStub() {
       fs.writeFileSync(process.env.AWS_TEST_OBJECTS, JSON.stringify(objects));
       uploads.push(upload);
       record();
+    } else if (operation === 'list-objects-v2') {
+      const bucketPrefix = `s3://${value('--bucket')}/`;
+      const prefix = value('--prefix');
+      const delimiter = value('--delimiter');
+      const common = new Set();
+      const contents = [];
+      for (const stored of Object.keys(objects)) {
+        if (!stored.startsWith(bucketPrefix)) continue;
+        const key = stored.slice(bucketPrefix.length);
+        if (!key.startsWith(prefix)) continue;
+        const rest = key.slice(prefix.length);
+        const cut = delimiter ? rest.indexOf(delimiter) : -1;
+        if (cut >= 0) common.add(prefix + rest.slice(0, cut + delimiter.length));
+        else contents.push({ Key: key });
+      }
+      record();
+      console.log(JSON.stringify({ Contents: contents,
+        CommonPrefixes: [...common].sort().map(Prefix => ({ Prefix })) }));
     } else throw Error(`Unexpected s3api operation: ${operation}`);
     return;
   }
@@ -110,7 +176,7 @@ function gitStub() {
     console.log(`${target}\t${ref}`);
     return;
   }
-  if (!['diff', 'ls-files', 'cat-file'].includes(args[0])) throw Error(`Unexpected git command: ${args}`);
+  if (!['diff', 'ls-files', 'cat-file', 'rev-parse', 'rev-list', 'merge-base', 'ls-tree', 'show'].includes(args[0])) throw Error(`Unexpected git command: ${args}`);
   const result = require('node:child_process').spawnSync(process.env.TEST_REAL_GIT, args, { stdio: 'inherit' });
   process.exit(result.status ?? 1);
 }
@@ -119,6 +185,20 @@ function ghStub() {
   const fs = require('node:fs');
   const path = require('node:path');
   const args = process.argv.slice(2);
+  if (args[0] === 'api') {
+    const url = args.find(arg => arg.startsWith('/repos/'));
+    let response;
+    if (url.includes('/commits/')) response = [{ number: 1, merged_at: '2026-09-14', base: { ref: 'main' } }];
+    else if (url.endsWith('/reviews')) response = [{ id: 1, submitted_at: '2026-09-14', state: 'APPROVED',
+      commit_id: process.env.RELEASE_SHA, user: { id: 123, login: 'reviewer', type: 'User' } }];
+    else if (url.includes('/collaborators/')) response = { permission: 'write', role_name: 'write',
+      user: { id: 123, login: 'reviewer', type: 'User' } };
+    else response = { number: 1, merged: true, merge_commit_sha: process.env.RELEASE_SHA,
+      head: { sha: process.env.RELEASE_SHA }, base: { ref: 'main', repo: { full_name: 'adcontextprotocol/adcp' } },
+      user: { id: 456, login: 'author', type: 'User' } };
+    console.log(JSON.stringify(args.includes('--slurp') ? [response] : response));
+    return;
+  }
   const version = JSON.parse(process.env.TEST_VERSIONS).find(v => `v${v}` === args[2]);
   if (args[0] !== 'release' || !version) throw Error(`Unexpected gh command: ${args}`);
   const names = ['tgz', 'tgz.sha256', 'tgz.sig', 'tgz.crt'].map(suffix => `${version}.${suffix}`);
@@ -134,7 +214,7 @@ function ghStub() {
   fs.appendFileSync(process.env.GH_TEST_LOG, JSON.stringify(args) + '\n');
 }
 
-function fixture(t, publication = false) {
+function fixture(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-cdn-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const write = (name, bytes) => {
@@ -161,8 +241,14 @@ function fixture(t, publication = false) {
     }
   }
   write('dist/compliance/storyboard-runner-options.js', 'excluded runtime file');
-  write('dist/schemas/index.json', '{}');
-  write('dist/schemas/latest.json', '{}');
+  // The routine deploy republishes the root pointers from the CDN's published
+  // version set, so the fixture needs a realistic discovery source and a
+  // bucket that already serves an older subset of it. SOURCE_STABLE's newest
+  // entry is deliberately absent from the bucket.
+  write('dist/schemas/index.json', JSON.stringify(discoverySource(), null, 2));
+  write('dist/schemas/latest.json', JSON.stringify({ latest: SOURCE_STABLE[0], latest_stable: SOURCE_STABLE[0],
+    channel: 'stable', path: `/schemas/${SOURCE_STABLE[0]}/`, index: `/schemas/${SOURCE_STABLE[0]}/index.json` }, null, 2));
+  fs.writeFileSync(path.join(dir, 'objects.json'), JSON.stringify(publishedFixtureObjects()));
   let authority;
   if (FENCED_PUBLICATION) {
     const git = args => execFileSync(REAL_GIT, args, { cwd: dir, encoding: 'utf8', env: {
@@ -173,6 +259,7 @@ function fixture(t, publication = false) {
     const commit = message => git(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
       '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgSign=false', 'commit', '-qm', message]);
     git(['init', '-q']);
+    git(['-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--allow-empty', '-qm', 'Prior source']);
     const targets = {};
     // Historical tag targets are real, distinct commits. Later main retains
     // their exact versioned trees while adding subsequent releases and latest.
@@ -189,8 +276,7 @@ function fixture(t, publication = false) {
     write('authority.json', JSON.stringify(authority));
     executable('git', gitStub);
     executable('gh', ghStub);
-    // A version-scoped publisher must use tracked assets, not every local file.
-    if (publication) for (const version of VERSIONS) write(`dist/compliance/${version}/untracked.jsonl`, 'untracked');
+    // Untracked files are now tested as a refusal, separately from valid writes.
   }
   return { dir, write, authority };
 }
@@ -201,26 +287,35 @@ function publish(dir, flags = [], extraEnv = {}) {
   const release = FENCED_PUBLICATION ? JSON.parse(fs.readFileSync(path.join(dir, 'authority.json'), 'utf8')) : undefined;
   const version = flags.includes('--version') ? flags[flags.indexOf('--version') + 1] : undefined;
   const authority = FENCED_PUBLICATION ? {
-    TESTED_SHA: release.testedSha,
+    TESTED_SHA: version ? release.targets[version] : release.testedSha,
     ...(version ? { RELEASE_SHA: release.targets[version] } : {}),
     TEST_RELEASE_TARGETS: JSON.stringify(release.targets),
     PUBLICATION_BRANCH: 'main', TEST_VERSIONS: JSON.stringify(VERSIONS), TEST_REAL_GIT: REAL_GIT,
+    GITHUB_REPOSITORY: 'adcontextprotocol/adcp',
     GH_TEST_LOG: path.join(dir, 'gh.jsonl'), RUNNER_TEMP: dir,
   } : {};
-  const stdout = execFileSync('bash', [path.join(ROOT, 'scripts/backfill-cdn-artifacts.sh'),
+  // Each positive publication runs at that release's current tested commit.
+  // Publishing an older version from a newer package is a separate refusal.
+  if (version) execFileSync(REAL_GIT, ['checkout', '--detach', release.targets[version]], { cwd: dir, stdio: 'pipe' });
+  let stdout;
+  try {
+    stdout = execFileSync('bash', [path.join(ROOT, 'scripts/backfill-cdn-artifacts.sh'),
     '--bucket', 'test-bucket', '--endpoint', 'https://r2.invalid', ...flags], {
     cwd: dir,
-    env: { PATH: `${dir}/bin:${process.env.PATH}`, AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test',
+    env: { PATH: `${dir}/bin:${runnerPath()}`, AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test',
       AWS_TEST_LOG: log, AWS_TEST_OBJECTS: path.join(dir, 'objects.json'), ...authority, ...extraEnv },
     encoding: 'utf8',
-  });
+    });
+  } finally {
+    if (version) execFileSync(REAL_GIT, ['checkout', '--detach', release.testedSha], { cwd: dir, stdio: 'pipe' });
+  }
   const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
   return { stdout, calls, uploads: calls.flatMap(call => call.uploads) };
 }
 
 for (const skipLatest of [false, true]) {
   test(`publishes every compliance extension with exact bytes and cache policy (skip latest: ${skipLatest})`, t => {
-    const { dir } = fixture(t, true);
+    const { dir } = fixture(t);
     const results = FENCED_PUBLICATION
       ? [...VERSIONS.map(version => publish(dir, ['--version', version, '--skip-latest'])),
         ...(skipLatest ? [] : [publish(dir, ['--latest-only'])])]
@@ -231,7 +326,10 @@ for (const skipLatest of [false, true]) {
       for (const [i, result] of results.entries()) {
         const prefix = i < VERSIONS.length ? VERSIONS[i] : 'latest';
         assert.ok(result.uploads.length > 0);
-        assert.ok(result.uploads.every(upload => upload.key.includes(`/${prefix}/`) || upload.key.includes(`/${prefix}.`)));
+        assert.ok(result.uploads.every(upload => upload.key.includes(`/${prefix}/`)
+          || upload.key.includes(`/${prefix}.`)
+          // Routine deployment also refreshes the root discovery pointer.
+          || (prefix === 'latest' && upload.key === 's3://test-bucket/schemas/index.json')));
       }
       const ghCalls = fs.readFileSync(path.join(dir, 'gh.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
       for (const version of VERSIONS) {
@@ -267,20 +365,39 @@ for (const skipLatest of [false, true]) {
       assert.equal(upload.cacheControl, immutable ? IMMUTABLE : REVALIDATE, key);
     }
     assert.equal(uploads.some(upload => upload.key.includes('/latest')), !skipLatest);
-    assert.equal(uploads.some(upload => upload.key.endsWith('/schemas/index.json')), !FENCED_PUBLICATION && !skipLatest);
+    // #8318: routine deployment is the only step that runs on every main
+    // merge, so it must republish the root pointers or they freeze forever.
+    const pointer = uploads.filter(upload => upload.key === 's3://test-bucket/schemas/index.json');
+    assert.equal(pointer.length, skipLatest ? 0 : 1);
     if (!skipLatest) {
+      const published = JSON.parse(Buffer.from(pointer[0].body, 'base64').toString('utf8'));
+      assert.equal(pointer[0].cacheControl, REVALIDATE);
+      // Aliases advance to the newest release the bucket actually serves, and
+      // never to 3.1.2, which is released in-repo but absent from the CDN.
+      assert.equal(published.latest_stable, '3.1.1');
+      assert.deepEqual(published.aliases, { v3: '3.1.1', 'v3.1': '3.1.1', 'v3.0': '3.0.9' });
+      assert.deepEqual(published.latest_by_minor, { '3.1': '3.1.1', '3.0': '3.0.9' });
+      assert.ok(!published.versions.some(entry => entry.version === '3.1.2'));
+      // Prereleases published by this same run stay listed.
+      assert.ok(VERSIONS.every(version => published.versions.some(entry => entry.version === version)));
+      const latestPointer = uploads.filter(upload => upload.key === 's3://test-bucket/schemas/latest.json');
+      assert.equal(latestPointer.length, 1);
+      assert.deepEqual(JSON.parse(Buffer.from(latestPointer[0].body, 'base64').toString('utf8')), {
+        latest: '3.1.1', latest_stable: '3.1.1', channel: 'stable',
+        path: '/schemas/3.1.1/', index: '/schemas/3.1.1/index.json',
+      });
       assert.equal(uploads.filter(upload => upload.key === `s3://test-bucket/compliance/latest/${ROWS}`).length, 1);
     }
   });
 }
 
 for (const version of VERSIONS) {
-  test(`fenced ${version} recovery creates only the missing JSONL and preserves existing bytes`, { skip: !FENCED_PUBLICATION }, t => {
-    const { dir, authority } = fixture(t, true);
+  test(`current tested ${version} retry creates only the missing JSONL and preserves existing bytes`, { skip: !FENCED_PUBLICATION }, t => {
+    const { dir, authority } = fixture(t);
     const flags = ['--version', version, '--skip-latest'];
     assert.equal(new Set(Object.values(authority.targets)).size, VERSIONS.length);
     assert.ok(Object.values(authority.targets).every(target => target !== authority.testedSha));
-    assert.throws(() => publish(dir, flags, { RELEASE_SHA: authority.testedSha }), /does not identify the approved release commit/);
+    assert.throws(() => publish(dir, flags, { RELEASE_SHA: authority.testedSha }), /merge-base|Publication version/);
     assert.equal(fs.readFileSync(path.join(dir, 'aws.jsonl'), 'utf8'), '', 'wrong historical target must stop before AWS');
     publish(dir, flags);
     const objectsFile = path.join(dir, 'objects.json');
@@ -418,4 +535,13 @@ test('scoped verification refuses missing local versions and path traversal', as
     assert.equal(result.code, 1, result.output);
     assert.equal(result.requested.length, 0);
   }
+});
+
+
+test('version-scoped publication refuses an untracked compliance file before AWS writes', { skip: !FENCED_PUBLICATION }, t => {
+  const { dir, write } = fixture(t);
+  const version = VERSIONS.at(-1);
+  write(`dist/compliance/${version}/untracked.jsonl`, 'untracked');
+  assert.throws(() => publish(dir, ['--version', version, '--skip-latest']), /Uncommitted publication file/);
+  assert.equal(fs.readFileSync(path.join(dir, 'aws.jsonl'), 'utf8'), '');
 });

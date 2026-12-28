@@ -52,6 +52,22 @@ export interface TrainingReportingAdjustment {
 }
 
 type PendingReportingRevision = Omit<ReportingRevision, 'revision_content_sha256'>;
+type ReportingStatusIssue = NonNullable<TrainingGetReportingStatusResponse['issues']>[number];
+
+const REPORTING_STATUS_ISSUE_LIMIT = 100;
+const REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY = { action_required: 0, delayed: 1 } as const;
+
+function boundedReportingStatusIssues(issues: ReportingStatusIssue[]): ReportingStatusIssue[] {
+  if (issues.length <= REPORTING_STATUS_ISSUE_LIMIT) return issues;
+  return [...issues]
+    .sort((left, right) => (
+      REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY[left.severity]
+      - REPORTING_STATUS_ISSUE_SEVERITY_PRIORITY[right.severity]
+      || (right.opened_at ?? right.expected_at ?? '').localeCompare(left.opened_at ?? left.expected_at ?? '')
+      || left.issue_id.localeCompare(right.issue_id)
+    ))
+    .slice(0, REPORTING_STATUS_ISSUE_LIMIT);
+}
 
 /** Validate the RC.1 Reliable Reporting wire shape at the handler seam. */
 export function validateReliableReportingResponse(
@@ -467,6 +483,8 @@ interface ReportingLedger {
   pageCursors: Map<string, StoredPageCursor>;
   /** Natural account references retained with the ledger for cache-loss recovery. */
   accountRefs: AccountRef[];
+  /** In-memory equivalent of the separate account_state database column. */
+  accountState?: Record<string, unknown>;
 }
 
 /** Immutable record committed at revision publication, never recomputed on read. */
@@ -495,11 +513,67 @@ function recordReportingRevisionReadForTesting(
 }
 
 const ledgers = new Map<string, ReportingLedger>();
-const reportingAccountBindings = new Map<string, {
+interface ReportingAccountBinding {
   accountId: string;
   account: AccountRef;
   accountState?: Record<string, unknown>;
-}>();
+}
+
+type ReportingAccountState = Record<string, unknown>
+  | ((existing: ReportingAccountBinding | undefined) => Record<string, unknown>);
+
+const reportingAccountBindings = new Map<string, ReportingAccountBinding>();
+
+function evictReportingAccounts(principal: string, accountIds: Set<string>): void {
+  for (const [key, binding] of reportingAccountBindings) {
+    if (key.startsWith(`${principal}\u001f`) && accountIds.has(binding.accountId)) reportingAccountBindings.delete(key);
+  }
+  for (const id of accountIds) ledgers.delete(callerScope(principal, id));
+}
+
+/** Remove only controller-created fixtures owned by this caller and seed session. */
+export async function clearSeededReportingAccountsForSessionDurably(
+  principal: string | undefined,
+  sessionKey: string,
+): Promise<string[]> {
+  const owner = principal && principal.length > 0 ? principal : 'anonymous';
+  if (!isDatabaseInitialized()) {
+    const ids = [...ledgers].flatMap(([key, ledger]) => {
+      const [storedOwner, id] = key.split('\u001f');
+      return storedOwner === owner && ledger.accountState?.seedFixtureSessionKey === sessionKey ? [id] : [];
+    });
+    evictReportingAccounts(owner, new Set(ids));
+    return ids;
+  }
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      `${owner}\u001fseed-fixtures\u001f${sessionKey}`,
+    ]);
+    const { rows } = await client.query<{ account_id: string }>(
+      `SELECT account_id FROM training_reporting_ledgers
+       WHERE principal_scope = $1 AND account_state->>'seedFixtureSessionKey' = $2 ORDER BY account_id`,
+      [owner, sessionKey],
+    );
+    // Normal account writers take the account lock before the row lock too.
+    for (const row of rows) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${owner}\u001f${row.account_id}`]);
+    }
+    const removed = await client.query<{ account_id: string }>(
+      `DELETE FROM training_reporting_ledgers
+       WHERE principal_scope = $1 AND account_state->>'seedFixtureSessionKey' = $2 RETURNING account_id`,
+      [owner, sessionKey],
+    );
+    await client.query('COMMIT');
+    const ids = removed.rows.map(row => row.account_id);
+    evictReportingAccounts(owner, new Set(ids));
+    return ids;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
 
 function cacheReportingAccountBinding(
   principalScope: string,
@@ -518,13 +592,6 @@ function cacheReportingAccountBinding(
     ...(preservedAccountState && { accountState: structuredClone(preservedAccountState) }),
   };
   reportingAccountBindings.set(scopeKey, binding);
-  if (account.brand && account.sandbox === true) {
-    const { sandbox: _sandboxAssertion, ...buyerAccount } = account;
-    reportingAccountBindings.set(
-      `${principalScope}\u001f${accountScopeFromRef(buyerAccount)}`,
-      { ...binding, account: structuredClone(buyerAccount) },
-    );
-  }
   reportingAccountBindings.set(idKey, binding);
 }
 
@@ -654,18 +721,39 @@ export async function withDurableReportingLedger<T>(
   persist: boolean,
   operation: () => T | Promise<T>,
   account?: AccountRef,
-  accountState?: Record<string, unknown>,
+  accountState?: ReportingAccountState,
+  seedSessionKey?: string,
 ): Promise<T> {
   const principalScope = principal && principal.length > 0 ? principal : 'anonymous';
   if (!isDatabaseInitialized()) {
-    const result = await operation();
+    let existing: ReportingAccountBinding | undefined;
+    if (typeof accountState === 'function') {
+      for (const [key, ledger] of ledgers) {
+        const [owner, storedId] = key.split('\u001f');
+        if (owner !== principalScope || !storedId) continue;
+        const reference = ledger.accountRefs.find(ref => storedId === accountId
+          || (account && accountScopeFromRef(ref) === accountScopeFromRef(account)));
+        if (reference) {
+          existing = { accountId: storedId, account: reference, accountState: ledger.accountState };
+          break;
+        }
+      }
+    }
+    const nextAccountState = typeof accountState === 'function' ? accountState(existing) : accountState;
+    // Synchronous operations (including fixture binding) commit without an
+    // intervening yield, so competing in-memory seeds cannot both claim a key.
+    const pending = operation();
+    const asynchronous = pending !== null && (typeof pending === 'object' || typeof pending === 'function')
+      && 'then' in pending && typeof pending.then === 'function';
+    const result = asynchronous ? await pending : pending;
     if (account) {
       const ledger = ledgerFor(principal, accountId);
       if (!ledger.accountRefs.some(reference => accountScopeFromRef(reference) === accountScopeFromRef(account))) {
         ledger.accountRefs.push(structuredClone(account));
       }
+      if (persist && nextAccountState) ledger.accountState = structuredClone(nextAccountState);
     }
-    if (persist && account) cacheReportingAccountBinding(principalScope, accountId, account, accountState);
+    if (persist && account) cacheReportingAccountBinding(principalScope, accountId, account, nextAccountState);
     return result;
   }
   const cacheKey = callerScope(principal, accountId);
@@ -673,15 +761,21 @@ export async function withDurableReportingLedger<T>(
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
+    if (seedSessionKey !== undefined) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `${principalScope}\u001fseed-fixtures\u001f${seedSessionKey}`,
+      ]);
+    }
     await client.query(
       `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
       [`${principalScope}\u001f${accountId}`],
     );
     const { rows } = await client.query<{
       ledger: SerializedReportingLedger | string;
+      account_ref: AccountRef | string | null;
       account_state: Record<string, unknown> | string | null;
     }>(
-      `SELECT ledger, account_state
+      `SELECT ledger, account_ref, account_state
          FROM training_reporting_ledgers
         WHERE principal_scope = $1 AND account_id = $2
         FOR UPDATE`,
@@ -691,6 +785,14 @@ export async function withDurableReportingLedger<T>(
     const storedAccountState = typeof rows[0]?.account_state === 'string'
       ? JSON.parse(rows[0].account_state) as Record<string, unknown>
       : rows[0]?.account_state ?? undefined;
+    const storedAccount = typeof rows[0]?.account_ref === 'string'
+      ? JSON.parse(rows[0].account_ref) as AccountRef
+      : rows[0]?.account_ref ?? undefined;
+    // Resolve fixture state from the locked row, never a process cache or a
+    // second connection. Throwing here rolls back before any binding is written.
+    const nextAccountState = typeof accountState === 'function'
+      ? accountState(storedAccount && { accountId, account: storedAccount, accountState: storedAccountState })
+      : accountState;
     ledgers.set(cacheKey, stored
       ? deserializeLedger(typeof stored === 'string' ? JSON.parse(stored) as SerializedReportingLedger : stored)
       : emptyLedger());
@@ -718,13 +820,13 @@ export async function withDurableReportingLedger<T>(
           JSON.stringify(serializeLedger(ledgerFor(principal, accountId))),
           account ? accountScopeFromRef(account) : null,
           account ? JSON.stringify(account) : null,
-          accountState ? JSON.stringify(accountState) : null,
+          nextAccountState ? JSON.stringify(nextAccountState) : null,
         ],
       );
     }
     await client.query('COMMIT');
     if (persist && account) {
-      cacheReportingAccountBinding(principalScope, accountId, account, accountState ?? storedAccountState);
+      cacheReportingAccountBinding(principalScope, accountId, account, nextAccountState ?? storedAccountState);
     }
     return result;
   } catch (error) {
@@ -740,21 +842,32 @@ export async function withDurableReportingLedger<T>(
 export async function resolveReportingAccountDurably(
   principal: string | undefined,
   account: AccountRef,
+  fresh = false,
 ): Promise<{ accountId: string; account: AccountRef; accountState?: Record<string, unknown> } | undefined> {
   const principalScope = principal && principal.length > 0 ? principal : 'anonymous';
   const scope = accountScopeFromRef(account);
   const cached = reportingAccountBindings.get(`${principalScope}\u001f${scope}`);
-  if (cached) return structuredClone(cached);
+  const durable = isDatabaseInitialized();
+  if (cached && !fresh && (!durable || !cached.accountState?.seedFixtureSessionKey)) return structuredClone(cached);
   // The ledger serializes natural references with the account state. This
   // in-process scan is also the deterministic cache-loss path used by direct
   // tests; deployed callers take the identical durable DB lookup below.
-  for (const [key, ledger] of ledgers) {
+  for (const [key, ledger] of durable ? [] : ledgers) {
     const [storedPrincipal, accountId] = key.split('\u001f');
     if (storedPrincipal !== principalScope || !accountId) continue;
-    const storedAccount = ledger.accountRefs.find(reference => accountScopeFromRef(reference) === scope);
-    if (storedAccount) return { accountId, account: structuredClone(storedAccount) };
+    // Mirror the DB lookup below: an account_id reference matches by id.
+    const storedAccount = account.account_id === undefined
+      ? ledger.accountRefs.find(reference => accountScopeFromRef(reference) === scope)
+      : account.account_id === accountId
+        ? ledger.accountRefs.find(reference => reference.account_id === undefined)
+        : undefined;
+    if (storedAccount) return {
+      accountId,
+      account: structuredClone(storedAccount),
+      ...(ledger.accountState && { accountState: structuredClone(ledger.accountState) }),
+    };
   }
-  if (!isDatabaseInitialized()) return undefined;
+  if (!durable) return undefined;
   const lookupById = account.account_id !== undefined;
   const { rows } = await getPool().query<{
     account_id: string;
@@ -767,7 +880,10 @@ export async function resolveReportingAccountDurably(
     [principalScope, lookupById ? account.account_id : scope],
   );
   const row = rows[0];
-  if (!row?.account_ref) return undefined;
+  if (!row?.account_ref) {
+    if (cached) evictReportingAccounts(principalScope, new Set([cached.accountId]));
+    return undefined;
+  }
   const storedAccount = typeof row.account_ref === 'string'
     ? JSON.parse(row.account_ref) as AccountRef
     : row.account_ref;
@@ -798,6 +914,12 @@ export async function listReportingAccountsDurably(
         WHERE principal_scope = $1 AND account_ref IS NOT NULL`,
       [principalScope],
     );
+    const retained = new Set(rows.map(row => row.account_id));
+    const stale = new Set([...reportingAccountBindings]
+      .filter(([key, binding]) => key.startsWith(`${principalScope}\u001f`)
+        && binding.accountState?.seedFixtureSessionKey && !retained.has(binding.accountId))
+      .map(([, binding]) => binding.accountId));
+    evictReportingAccounts(principalScope, stale);
     return rows.flatMap(row => {
       if (!row.account_ref) return [];
       const account = typeof row.account_ref === 'string'
@@ -820,7 +942,10 @@ export async function listReportingAccountsDurably(
     const [storedPrincipal, accountId] = key.split('\u001f');
     if (storedPrincipal !== principalScope || !accountId || unique.has(accountId)) continue;
     const account = ledger.accountRefs[0];
-    if (account) unique.set(accountId, { accountId, account: structuredClone(account) });
+    if (account) unique.set(accountId, {
+      accountId, account: structuredClone(account),
+      ...(ledger.accountState && { accountState: structuredClone(ledger.accountState) }),
+    });
   }
   return structuredClone([...unique.values()]);
 }
@@ -2005,7 +2130,7 @@ export function publishReliableReportingReconciledAdjustments(
   return { adjustments, disputed_observed_adjustment_sha256: '0'.repeat(64) };
 }
 
-function obligationId(accountId: string, config: CoreConfig, periodEnd: string): string {
+export function obligationId(accountId: string, config: Pick<CoreConfig, 'delivery_config_id' | 'delivery_config_version'>, periodEnd: string): string {
   return stableId('reporting-obligation', [accountId, config.delivery_config_id, String(config.delivery_config_version), periodEnd]);
 }
 
@@ -2638,6 +2763,28 @@ function zeroRowRevision(obligation: ReportingObligation, nowMs: number): Pendin
   };
 }
 
+/** Older daily-source snapshots recorded the official close without its wire
+ * evidence. The pinned PT0S cutoff and retained publication time establish it;
+ * project those fields consistently without rewriting the committed snapshot. */
+function withTrainingFinality<T extends PendingReportingRevision>(revision: T): T {
+  const copy = structuredClone(revision);
+  if (revision.finality !== 'official'
+    || revision.report_definition_uri !== TRAINING_DEFINITION_URI
+    || revision.report_definition_sha256 !== TRAINING_DEFINITION_SHA256
+    || revision.report_definition_id !== 'training_delivery_summary_v1'
+    || revision.finality_basis !== undefined || revision.finality_policy_id !== undefined || revision.finalized_at !== undefined) return copy;
+  const definition = JSON.parse(TRAINING_REPORTING_DEFINITION_BYTES) as {
+    finality_policies: Array<{ finality_policy_id: string; basis: string; duration_after_period_end?: string }>;
+  };
+  if (!definition.finality_policies.some(policy => policy.finality_policy_id === 'training_snapshot'
+    && policy.basis === 'contractual_cutoff' && policy.duration_after_period_end === 'PT0S')) return copy;
+  const start = Date.parse(revision.period.start);
+  const end = Date.parse(revision.period.end);
+  const published = Date.parse(revision.created_at);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || !Number.isFinite(published) || start >= end || published < end) return copy;
+  return { ...copy, finality_basis: 'contractual_cutoff', finality_policy_id: 'training_snapshot', finalized_at: revision.created_at };
+}
+
 function commitRevisionContent(
   ledger: ReportingLedger,
   revision: PendingReportingRevision,
@@ -2718,8 +2865,7 @@ const MAX_RETAINED_CONSUMER_STATUSES = 1_000;
 /**
  * Inert human escalation path. It is display metadata for an operator, never
  * an AdCP endpoint: nothing in this module or the tenant router dereferences
- * it, and the published URL is constrained to the hardened public-origin shape
- * so never-dereference is true by construction.
+ * it.
  */
 export const TRAINING_REPORTING_OPERATIONS_CONTACT = {
   url: 'https://reporting-ops.example.org/reporting-issues',
@@ -2984,7 +3130,7 @@ function consumerMismatchExternalRef(
 
 interface ConsumerStatusProjection {
   records: LedgerRecord[];
-  standaloneIssues: Array<Record<string, unknown>>;
+  standaloneIssues: ReportingStatusIssue[];
   statuses: ConsumerStatusRecord[];
   pending: number;
   /** Open mismatches with their derived boundaries, for controller fixtures. */
@@ -3053,8 +3199,8 @@ function projectConsumerStatus(
     if (!disclosedChain(chainKey, stored)) continue;
     statuses.push(...(index.get(chainKey) ?? []));
   }
-  const standaloneIssues: Array<Record<string, unknown>> = [];
-  const issueByChain = new Map<string, Record<string, unknown>>();
+  const standaloneIssues: ReportingStatusIssue[] = [];
+  const issueByChain = new Map<string, ReportingStatusIssue>();
   const severityByChain = new Map<string, 'delayed' | 'action_required'>();
   const diagnoses: ConsumerStatusProjection['diagnoses'] = [];
   for (const [chainKey, stored] of chainKeys) {
@@ -3074,7 +3220,7 @@ function projectConsumerStatus(
       parseInstant(leaf.period.start),
       parseInstant(leaf.period.end),
     );
-    const issue: Record<string, unknown> = {
+    const issue: ReportingStatusIssue = {
       issue_id: issueId,
       code: 'CONSUMER_STATUS_MISMATCH',
       severity: diagnosis.severity,
@@ -3604,10 +3750,23 @@ function snapshotFromCursor(
 }
 
 /** First-class SDK handler body for get_reporting_status. */
+/** Principal-level reporting subscription obligations and exceptions for one
+ * account (subscription-coverage-service.ts), joined onto the account ledger. */
+export interface ReportingSubscriptionOverlay {
+  nowMs: number;
+  records: Array<Record<string, unknown>>;
+  coverage: Array<Record<string, unknown>>;
+  generations: Array<{ delivery_config_id: string; delivery_config_version: number; feed_purpose: string; offering_id: string }>;
+  configIds: string[];
+  mediaBuyIds: string[];
+  finality: string[];
+}
+
 export function getReportingStatusForAccount(
   params: TrainingGetReportingStatusRequest,
   principal: string | undefined,
   accountId: string,
+  subscriptions?: ReportingSubscriptionOverlay,
 ): TrainingGetReportingStatusResponse {
   const request = params;
   const ledger = ledgerFor(principal, accountId);
@@ -3632,7 +3791,7 @@ export function getReportingStatusForAccount(
   // Opaque server-held cursors pin both ledger_as_of and the complete resource
   // set. Callers cannot forge timestamps/offsets or observe concurrent writes
   // halfway through a paginated snapshot.
-  const nowMs = snapshot?.nowMs ?? (ledger.virtualNow ? parseInstant(ledger.virtualNow) : Date.now());
+  const nowMs = snapshot?.nowMs ?? (ledger.virtualNow ? parseInstant(ledger.virtualNow) : subscriptions?.nowMs ?? Date.now());
   if (params.period && !(parseInstant(params.period.start) < parseInstant(params.period.end))) return unavailable(params.view);
   const retainedFromMs = floorHour(nowMs) - RETENTION_DAYS * 24 * HOUR_MS;
   // A fully expired query has no retained ledger material.
@@ -3646,7 +3805,8 @@ export function getReportingStatusForAccount(
   const current = [...ledger.configs.values()];
   const active = current.filter(entry => activeWindowAt(entry, nowMs) !== undefined);
   const requestedConfigIds = params.delivery_config_ids;
-  if (requestedConfigIds?.some(id => !ledger.history.some(entry => entry.config.delivery_config_id === id))) {
+  if (requestedConfigIds?.some(id => !ledger.history.some(entry => entry.config.delivery_config_id === id)
+    && !subscriptions?.configIds.includes(id))) {
     return unavailable(params.view);
   }
   const configs = requestedConfigIds
@@ -3667,13 +3827,23 @@ export function getReportingStatusForAccount(
   const knownMediaBuyIds = new Set([
     ...ledger.mediaBuyCandidates.keys(),
     ...[...ledger.obligationCoverage.values()].flatMap(coverage => coverage.media_buy_ids),
+    ...(subscriptions?.mediaBuyIds ?? []),
   ]);
   if (params.media_buy_ids?.some(id => !knownMediaBuyIds.has(id))) return unavailable(params.view);
   // The period-scoped denominator, before the caller's content filters. It is
   // what consumer-status diagnosis compares against, so a filter cannot retire
   // an open mismatch or fabricate one for an obligation it merely hid.
-  const periodScopedRecords = recordsFor(principal, accountId, configs, nowMs)
-    .filter(record => withinHalfOpenPeriod(record, params.period));
+  // Subscription obligations join the ledger's own: the same retention
+  // window, period, and delivery_config_ids filters apply.
+  const subscriptionRecords: LedgerRecord[] = (subscriptions?.records ?? [])
+    .map(obligation => ({ obligation: obligation as unknown as ReportingObligation }))
+    .filter(record => parseInstant(record.obligation.period.start) >= retainedFromMs)
+    .filter(record => !requestedConfigIds || requestedConfigIds.includes(record.obligation.delivery_config_id));
+  const periodScopedRecords = [...recordsFor(principal, accountId, configs, nowMs), ...subscriptionRecords]
+    .filter(record => withinHalfOpenPeriod(record, params.period))
+    .sort((a, b) => a.obligation.period.start.localeCompare(b.obligation.period.start));
+  const subscriptionGenerations = (subscriptions?.generations ?? [])
+    .filter(generation => !requestedConfigIds || requestedConfigIds.includes(generation.delivery_config_id));
   const records = periodScopedRecords
     .filter(record => !params.media_buy_ids
       || params.media_buy_ids.some(id => record.obligation.media_buy_ids.includes(id)))
@@ -3754,6 +3924,7 @@ export function getReportingStatusForAccount(
     const hasMore = offset + page.length < revisionSnapshot.length;
     return {
       ...revisionCommon,
+      revision: withTrainingFinality(revisionCommon.revision as ReportingRevision),
       adjustments: page.filter((item): item is Extract<PageResource, { kind: 'adjustment' }> => item.kind === 'adjustment').map(item => item.adjustment),
       adjustment_receipts: page.filter((item): item is Extract<PageResource, { kind: 'adjustment_receipt' }> => item.kind === 'adjustment_receipt').map(item => item.adjustmentReceipt),
       consumer_statuses: page.filter((item): item is Extract<PageResource, { kind: 'consumer_status' }> => item.kind === 'consumer_status').map(item => item.consumerStatus),
@@ -3766,19 +3937,23 @@ export function getReportingStatusForAccount(
       },
     } as TrainingGetReportingStatusResponse;
   }
-  const issues = [
+  const issues = boundedReportingStatusIssues([
     ...projectedRecords.flatMap(record => record.obligation.issues),
     // A mismatch the seller has no obligation for still has to be readable:
     // an omitted expected period is exactly what this loop exists to surface.
     ...consumerProjection.standaloneIssues,
-  ];
+  ]);
   const periodEnd = params.period ? parseInstant(params.period.end) : floorHour(nowMs);
+  const subscriptionStarts = subscriptionRecords.map(record => parseInstant(record.obligation.period.start));
   const periodStart = params.period
     ? parseInstant(params.period.start)
-    : configs.length > 0
-      ? Math.max(retainedPeriodBoundaryMs, Math.min(...configs.map(config => floorHour(parseInstant(config.activatedAt) + HOUR_MS - 1))))
+    : configs.length > 0 || subscriptionStarts.length > 0
+      ? Math.max(retainedFromMs, Math.min(
+        ...configs.map(config => Math.max(retainedPeriodBoundaryMs, floorHour(parseInstant(config.activatedAt) + HOUR_MS - 1))),
+        ...subscriptionStarts,
+      ))
       : floorHour(nowMs) - HOUR_MS;
-  const scopeClosed = configs.length === 0 || periodEnd < nowMs;
+  const scopeClosed = (configs.length === 0 && subscriptionGenerations.length === 0) || periodEnd < nowMs;
   const recordHealth = projectedRecords.length === 0 && !scopeClosed
     ? 'waiting'
     : worstHealth(projectedRecords);
@@ -3802,13 +3977,22 @@ export function getReportingStatusForAccount(
     scope_closed: scopeClosed,
     ...(params.media_buy_ids && { media_buy_ids: [...params.media_buy_ids].sort() }),
     all_accessible_media_buys: params.media_buy_ids === undefined,
-    delivery_config_generations: configs.map(entry => ({
-      delivery_config_id: entry.config.delivery_config_id,
-      delivery_config_version: entry.config.delivery_config_version,
-      feed_purpose: entry.config.feed_purpose,
-    })),
-    feed_purposes: [...new Set(configs.map(entry => entry.config.feed_purpose))],
-    finality: [...new Set(configs.map(entry => entry.config.required_finality))],
+    delivery_config_generations: [
+      ...configs.map(entry => ({
+        delivery_config_id: entry.config.delivery_config_id,
+        delivery_config_version: entry.config.delivery_config_version,
+        feed_purpose: entry.config.feed_purpose,
+      })),
+      ...subscriptionGenerations,
+    ],
+    feed_purposes: [...new Set([
+      ...configs.map(entry => entry.config.feed_purpose),
+      ...subscriptionGenerations.map(generation => generation.feed_purpose),
+    ])],
+    finality: [...new Set([
+      ...configs.map(entry => entry.config.required_finality),
+      ...(subscriptionGenerations.length > 0 ? subscriptions?.finality ?? [] : []),
+    ])],
     ledger_retained_from: iso(retainedFromMs),
     coverage_complete: periodStart >= retainedPeriodBoundaryMs,
   };
@@ -3837,6 +4021,9 @@ export function getReportingStatusForAccount(
     ...(!scopeClosed && nextExpectedAt(configs, nowMs) && { next_expected_at: nextExpectedAt(configs, nowMs) }),
     obligation_counts: counts,
     issues,
+    ...(subscriptions && subscriptions.coverage.length > 0 && {
+      subscription_coverage: structuredClone(subscriptions.coverage),
+    }),
   };
   if (params.view === 'summary') {
     const futurePeriodStart = health === 'complete' ? nextScheduledPeriodStart(configs, nowMs) : undefined;
@@ -3897,7 +4084,7 @@ export function getReportingStatusForAccount(
     status: 'completed',
     view: 'periods',
     periods: page.filter(item => item.kind === 'period').map(item => item.record.obligation),
-    revisions: page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision ? [item.record.revision] : []),
+    revisions: page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision ? [withTrainingFinality(item.record.revision)] : []),
     adjustments: page.filter((item): item is Extract<PageResource, { kind: 'adjustment' }> => item.kind === 'adjustment')
       .map(item => item.adjustment),
     adjustment_receipts: page
@@ -3926,6 +4113,34 @@ export function getReportingStatusForAccount(
       total_count: resources.length,
     },
   } as TrainingGetReportingStatusResponse;
+}
+
+/** Every delivery_config_id the caller uses on any account (in-process ledgers). */
+export function deliveryConfigIdsForPrincipal(principal: string | undefined): Set<string> {
+  const scope = principal && principal.length > 0 ? principal : 'anonymous';
+  const ids = new Set<string>();
+  for (const [key, ledger] of ledgers) {
+    if (key.split('\u001f')[0] !== scope) continue;
+    for (const stored of ledger.history) ids.add(stored.config.delivery_config_id);
+  }
+  return ids;
+}
+
+/** The caller's active account-level configurations on one account, for subscription precedence. */
+export function activeAccountReportingConfigs(
+  principal: string | undefined,
+  accountId: string,
+  atMs: number,
+): Array<{ delivery_config_id: string; feed_purpose: string; activated_at: string }> {
+  const ledger = ledgers.get(callerScope(principal, accountId));
+  if (!ledger) return [];
+  return [...ledger.configs.values()]
+    .filter(stored => activeWindowAt(stored, atMs) !== undefined)
+    .map(stored => ({
+      delivery_config_id: stored.config.delivery_config_id,
+      feed_purpose: stored.config.feed_purpose,
+      activated_at: activeWindowAt(stored, atMs)!.start,
+    }));
 }
 
 export function clearReportingReliabilityStore(): void {
@@ -3981,14 +4196,19 @@ export async function replaceReportingConfigurationsDurably(
   }, account, accountState);
 }
 
-/** Persist authoritative account ownership even when reporting is unconfigured. */
+/**
+ * Persist authoritative account ownership even when reporting is unconfigured.
+ * A state resolver validates immutable fixtures against the locked binding and
+ * can retain its full state; throwing refuses the write before acknowledgement.
+ */
 export async function bindReportingAccountDurably(
   principal: string | undefined,
   accountId: string,
   account: AccountRef,
-  accountState?: Record<string, unknown>,
+  accountState?: ReportingAccountState,
+  seedSessionKey?: string,
 ): Promise<void> {
-  await withDurableReportingLedger(principal, accountId, true, () => undefined, account, accountState);
+  await withDurableReportingLedger(principal, accountId, true, () => undefined, account, accountState, seedSessionKey);
 }
 
 /** Capture accepted-buy applicability before live catalog/session state can change. */
@@ -4004,6 +4224,36 @@ export async function captureReportingMediaBuyCandidateDurably(
   await withDurableReportingLedger(principal, accountId, true, () => {
     setReportingMediaBuyCandidates(principal, accountId, [candidate]);
   }, existingBinding?.account ?? account);
+}
+
+/** Read accepted-buy facts in the exact caller/account scope without a task-session dependency. */
+export async function reportingMediaBuyCandidatesForAccountDurably(
+  principal: string | undefined,
+  accountId: string,
+): Promise<ReportingMediaBuyCandidate[]> {
+  let ledger = ledgers.get(callerScope(principal, accountId));
+  if (isDatabaseInitialized()) {
+    const { rows } = await getPool().query<{ ledger: SerializedReportingLedger | string }>(
+      `SELECT ledger FROM training_reporting_ledgers WHERE principal_scope = $1 AND account_id = $2`,
+      [principal && principal.length > 0 ? principal : 'anonymous', accountId],
+    );
+    const stored = rows[0]?.ledger;
+    ledger = stored === undefined ? undefined : deserializeLedger(
+      typeof stored === 'string' ? JSON.parse(stored) as SerializedReportingLedger : stored,
+    );
+  }
+  const nowMs = Date.now();
+  return [...(ledger?.mediaBuyCandidates ?? [])].flatMap(([mediaBuyId, history]) => {
+    const accepted = candidateAt(history, nowMs);
+    return accepted ? [{
+      mediaBuyId,
+      startTime: accepted.start,
+      endTime: accepted.end,
+      knownAt: accepted.knownAt,
+      effectiveAt: accepted.effectiveAt,
+      packages: structuredClone(accepted.packages),
+    }] : [];
+  });
 }
 
 export async function validateReportingConfigurationReplacementDurably(
@@ -4036,13 +4286,64 @@ export async function getReportingStatusForAccountDurably(
     knownAt: string;
     packages?: ReportingPackageApplicability[];
   }>,
+  subscriptions?: ReportingSubscriptionOverlay,
 ): Promise<TrainingGetReportingStatusResponse> {
   // A status read may commit the first frozen all_media_buys denominator for
   // an elapsed period, so it is a durable ledger mutation even though the
   // protocol task itself is read-only.
   return await withDurableReportingLedger(principal, accountId, true, () => {
     setReportingMediaBuyCandidates(principal, accountId, mediaBuyCandidates);
-    return getReportingStatusForAccount(params, principal, accountId);
+    return getReportingStatusForAccount(params, principal, accountId, subscriptions);
+  });
+}
+
+/** Freeze an ordinary delivery read as the private canary's daily source snapshot. */
+export async function commitTrainingDailySourcePeriod(input: {
+  principal: string;
+  accountId: string;
+  sourceConfigId: string;
+  sourceConfigVersion: number;
+  mediaBuyIds: string[];
+  period: { start: string; end: string };
+  impressions: number;
+}): Promise<boolean> {
+  if (!isDatabaseInitialized()) throw new Error('Daily source publication requires the primary ledger.');
+  const start = Date.parse(input.period.start);
+  const end = Date.parse(input.period.end);
+  const now = Date.now();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start % DAY_MS !== 0
+    || end - start !== DAY_MS || end >= now || !Number.isSafeInteger(input.impressions)
+    || input.impressions < 0 || input.mediaBuyIds.length < 1 || input.mediaBuyIds.length > 10
+    || new Set(input.mediaBuyIds).size !== input.mediaBuyIds.length) return false;
+  return await withDurableReportingLedger(input.principal, input.accountId, true, () => {
+    const ledger = ledgerFor(input.principal, input.accountId);
+    // Conformance fixtures deliberately use virtual clocks and injected rows.
+    // They cannot supply the live private canary's source evidence.
+    if (ledger.virtualNow || ledger.integrityRecords) return false;
+    const stored = ledger.configs.get(generationKey({ delivery_config_id: input.sourceConfigId, delivery_config_version: input.sourceConfigVersion }));
+    if (!stored || !stored.config.active || stored.config.delivery_config_version !== input.sourceConfigVersion
+      || stored.config.offering_id !== 'analytics-daily-managed'
+      || stored.config.schedule.period_duration !== 'P1D' || stored.config.schedule.alignment !== 'utc'
+      || stored.config.required_finality !== 'official' || !('media_buy_ids' in stored.config.scope)
+      || canonicalize([...stored.config.scope.media_buy_ids].sort()) !== canonicalize([...input.mediaBuyIds].sort())) return false;
+    const record = recordsFor(input.principal, input.accountId, [stored], now).find(item => (
+      item.obligation.period.start === input.period.start && item.obligation.period.end === input.period.end
+    ));
+    if (!record || record.obligation.coverage?.status !== 'full'
+      || canonicalize([...record.obligation.media_buy_ids].sort()) !== canonicalize([...input.mediaBuyIds].sort())) return false;
+    // This offering publishes one snapshot; preserve its first committed bytes
+    // on another read or a process restart instead of rebinding its revision ID.
+    if (ledger.publishedRevisions.has(record.obligation.reporting_obligation_id)) return true;
+    const rows = [{ period_start: input.period.start, period_end: input.period.end, impressions: input.impressions }];
+    const revision = commitRevisionContent(ledger, withTrainingFinality({
+      ...zeroRowRevision(record.obligation, now),
+      finality: stored.config.required_finality,
+      row_count: rows.length,
+      control_totals: [{ name: 'impressions', value: String(input.impressions), value_type: 'integer', unit: 'impressions' }],
+    }), rows);
+    ledger.publishedRevisions.set(record.obligation.reporting_obligation_id, revision);
+    ledger.version += 1;
+    return true;
   });
 }
 
@@ -4060,7 +4361,7 @@ export function getCoreRevisionContentForAccount(
   const content = ledger?.revisionContents.get(reportingRevisionId);
   if (!content) return undefined;
   return {
-    revision: structuredClone(content.revision),
+    revision: withTrainingFinality(content.revision),
     rows: structuredClone(content.rows),
     bindingSha256: content.bindingSha256,
   };
@@ -4147,7 +4448,7 @@ export async function getCoreRevisionContentPageForAccountDurably(
     const snapshot = snapshotFromCursor(ledger, pagination?.cursor, initialScope ?? 'unavailable');
     if (snapshot === null) return undefined;
     const revision = snapshot
-      ? snapshot.common.reporting_revision as ReportingRevision
+      ? withTrainingFinality(snapshot.common.reporting_revision as ReportingRevision)
       : initial?.revision;
     const bindingSha256 = snapshot?.exactBindingSha256 ?? initial?.bindingSha256;
     const allRows = snapshot?.exactRows ?? initial?.rows;
@@ -4339,6 +4640,20 @@ export const TRAINING_REPORTING_SOURCE_CALENDAR_OFFERING = {
     period_timezone: 'America/New_York',
     delivery_sla: 'PT4H' as const,
   },
+};
+
+/**
+ * API-delivered (Core) daily analytics on the account's own calendar day.
+ * Advertised on the 3.3 wire for principal-level reporting subscriptions,
+ * whose coverage follows account timezone changes; account-level
+ * reporting_delivery_configs do not select it.
+ */
+export const TRAINING_REPORTING_ACCOUNT_TIMEZONE_OFFERING = {
+  ...TRAINING_REPORTING_CORE_OFFERING,
+  offering_id: 'analytics-daily-account-tz',
+  feed_purpose: 'analytics' as const,
+  schedule: { period_duration: 'P1D', alignment: 'account_timezone' as const, delivery_sla: 'PT4H' },
+  supported_finality: ['official'] as ['official'],
 };
 
 export const TRAINING_REPORTING_RECONCILED_OFFERING = {

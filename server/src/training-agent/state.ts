@@ -16,7 +16,10 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
-import type { SessionState, AccountRef, BrandRef, CreativeState, MediaBuyState, PackageState } from './types.js';
+import type {
+  SessionState, AccountRef, BrandRef, ComplyDeliveryAccumulator, CreativeState, MediaBuyState, PackageState,
+} from './types.js';
+import { TRAINING_GEO_BREAKDOWN_SUPPORT } from './delivery-breakdowns.js';
 import { accountScopeFromRef, canonicalizeAccountRef } from './account-scope.js';
 import { cleanupExpiredTasks } from '@adcp/sdk';
 import {
@@ -30,6 +33,7 @@ import {
 import { isDatabaseInitialized, getPool } from '../db/client.js';
 import { createLogger } from '../logger.js';
 import { REPLAY_TTL_SECONDS } from './idempotency.js';
+import { TRAINING_REPORTING_SCHEMA } from './gcs-reporting-config.js';
 
 const logger = createLogger('training-agent-state');
 
@@ -54,6 +58,9 @@ const MAX_CONTENT_STANDARDS_PER_SESSION = 100;
 const MAX_RIGHTS_GRANTS_PER_SESSION = 100;
 const MAX_USAGE_RECORDS_PER_SESSION = 1000;
 const SESSIONS_COLLECTION = 'training_sessions';
+/** Property list reference index: SHA-256(token) -> { session_key, list_id }.
+ * See property-list-reference-credentials.ts. */
+const PROPERTY_LIST_REFERENCES_COLLECTION = 'training_property_list_references';
 
 export {
   MAX_MEDIA_BUYS_PER_SESSION,
@@ -226,10 +233,52 @@ function mergeTopLevelSessionChanges(
   for (const key of keys) {
     const changedLocally = stableStringify({ value: current[key] })
       !== stableStringify({ value: snapshot[key] });
-    const value = changedLocally ? current[key] : latest[key];
+    const value = !changedLocally
+      ? latest[key]
+      : ENTRY_MERGED_SESSION_FIELDS.has(key)
+        ? mergeMapEntries(snapshot[key], current[key], latest[key])
+        : current[key];
     if (value !== undefined) merged[key] = value;
   }
   return merged;
+}
+
+/**
+ * Session Maps whose entries are independent documents, written by different
+ * requests: `principalConfigurations` holds the caller's sandbox document and
+ * each inventory tenant's market. They merge entry by entry, so a request
+ * that wrote one entry does not put back the stale copies of the others.
+ */
+const ENTRY_MERGED_SESSION_FIELDS = new Set(['principalConfigurations']);
+
+type SerializedMap = { __adcpType: 'Map'; entries: Array<[unknown, unknown]> };
+
+function isSerializedMap(value: unknown): value is SerializedMap {
+  return typeof value === 'object' && value !== null
+    && (value as { __adcpType?: unknown }).__adcpType === 'Map'
+    && Array.isArray((value as { entries?: unknown }).entries);
+}
+
+/** Merge a serialized Map: entries this request changed (or removed) take its
+ * value, every other entry takes the newest durable one. Anything that is not
+ * a serialized Map on all three sides falls back to this request's value. */
+function mergeMapEntries(snapshot: unknown, current: unknown, latest: unknown): unknown {
+  const empty: SerializedMap = { __adcpType: 'Map', entries: [] };
+  const base = snapshot === undefined ? empty : snapshot;
+  const newest = latest === undefined ? empty : latest;
+  if (!isSerializedMap(base) || !isSerializedMap(current) || !isSerializedMap(newest)) return current;
+  const entryKey = (key: unknown) => stableStringify({ key });
+  const before = new Map(base.entries.map(([key, value]) => [entryKey(key), value]));
+  const mine = new Map(current.entries.map(([key, value]) => [entryKey(key), [key, value] as [unknown, unknown]]));
+  const merged = new Map(newest.entries.map(([key, value]) => [entryKey(key), [key, value] as [unknown, unknown]]));
+  for (const [id, value] of before) {
+    if (!mine.has(id)) merged.delete(id);
+    else if (stableStringify({ value: mine.get(id)![1] }) !== stableStringify({ value })) merged.set(id, mine.get(id)!);
+  }
+  for (const [id, entry] of mine) {
+    if (!before.has(id)) merged.set(id, entry);
+  }
+  return { __adcpType: 'Map', entries: [...merged.values()] };
 }
 
 /**
@@ -261,12 +310,14 @@ function createSession(): SessionState {
   const now = new Date();
   return {
     agentNotificationConfigs: new Map(),
+    principalConfigurations: new Map(),
     mediaBuys: new Map(),
     governancePlans: new Map(),
     governanceChecks: new Map(),
     governanceOutcomes: new Map(),
     governanceAdjustments: new Map(),
     propertyLists: new Map(),
+    propertyListCache: new Map(),
     collectionLists: new Map(),
     contentStandards: new Map(),
     rightsGrants: new Map(),
@@ -339,6 +390,10 @@ export function getComplianceCreative(id: string): CreativeState | undefined {
   return getComplianceCreatives().find(c => c.creativeId === id);
 }
 
+const BROADCAST_FIXTURE_MEDIA_BUY_ID = 'seed_mb_broadcast_q4';
+const BROADCAST_FIXTURE_PRODUCT_ID = 'seed_product_linear_tv';
+const BROADCAST_FIXTURE_BUDGET = 120_000;
+
 /**
  * Canonical compliance media-buy fixtures for the open sandbox mode.
  *
@@ -349,17 +404,26 @@ export function getComplianceCreative(id: string): CreativeState | undefined {
  * Product IDs are training-agent-internal labels that don't resolve against
  * the live catalog; derivePricing falls back to the default $10 CPM rate,
  * which is intentional — the teaching goal is delivery-metric interpretation,
- * not catalog browsing.
+ * not catalog browsing. The reporting facts delivery needs for those labels
+ * (channels, breakdown support, measurement windows) live in
+ * COMPLIANCE_FIXTURE_PRODUCT_REPORTING below.
  *
  * AUTHORING NOTE: storyboard and lesson-plan authors MUST NOT reference the
- * fixture IDs (seed_mb_display_q2, seed_mb_video_q1) in criterion text or
- * criterion IDs — only in exercise scaffolds. Embedding a fixture ID in a
- * criterion string means that renaming a fixture would silently break
- * recertification triggers without surfacing as a criterion-ID drift.
+ * fixture IDs (seed_mb_display_q2, seed_mb_video_q1, seed_mb_broadcast_q4) in
+ * criterion text or criterion IDs — only in exercise scaffolds. Embedding a
+ * fixture ID in a criterion string means that renaming a fixture would
+ * silently break recertification triggers without surfacing as a criterion-ID
+ * drift.
  *
- * Two buys cover the two primary B3 lesson states:
- *  - seed_mb_display_q2: active, partial delivery (default status filter)
+ * Two buys cover the two primary B3 lesson states, and a third gives S1 a
+ * broadcast buy whose audience is still maturing:
+ *  - seed_mb_display_q2: active, partial delivery (default status filter);
+ *    supports geo and device_type breakdowns
  *  - seed_mb_video_q1: completed, 100% delivery (requires status_filter: ['completed'])
+ *  - seed_mb_broadcast_q4: completed linear TV flight whose last spots aired
+ *    five days ago, so delivery reports the provisional C3 window
+ *    (is_final: false) against a C7 guarantee (requires status_filter:
+ *    ['completed'] or its ID)
  *
  * Dates are recomputed on each call so elapsed fractions remain realistic
  * across server restarts.
@@ -404,6 +468,26 @@ export function getComplianceMediaBuys(): MediaBuyState[] {
     optimizationGoals: [{ kind: 'metric', metric: 'reach', reach_unit: 'devices' }],
   };
 
+  const broadcastPackage: PackageState = {
+    packageId: 'seed_pkg_broadcast_q4_a',
+    productId: BROADCAST_FIXTURE_PRODUCT_ID,
+    pricingOptionId: 'seed_po_linear_tv_cpm',
+    budget: BROADCAST_FIXTURE_BUDGET,
+    paused: false,
+    startTime: daysAgo(12),
+    endTime: daysAgo(5),
+    creativeAssignments: ['campaign_hero_video'],
+    agencyEstimateNumber: 'EST-2026-0412',
+    // Billing settles on the C7 window; earlier windows are provisional reads.
+    measurementTerms: {
+      billing_measurement: {
+        vendor: { domain: 'summit-measurement.example' },
+        measurement_window: 'c7',
+        max_variance_percent: 10,
+      },
+    },
+  };
+
   const activeBrand: AccountRef = { account_id: 'demo', brand: { domain: 'demo.example.com' } };
 
   return [
@@ -437,11 +521,101 @@ export function getComplianceMediaBuys(): MediaBuyState[] {
       updatedAt: daysAgo(30),
       history: [],
     },
+    {
+      mediaBuyId: BROADCAST_FIXTURE_MEDIA_BUY_ID,
+      accountRef: activeBrand,
+      brandRef: { domain: 'demo.example.com' },
+      status: 'completed',
+      currency: 'USD',
+      packages: [broadcastPackage],
+      startTime: daysAgo(12),
+      endTime: daysAgo(5),
+      revision: 1,
+      confirmedAt: daysAgo(20),
+      createdAt: daysAgo(20),
+      updatedAt: daysAgo(5),
+      history: [],
+    },
   ];
 }
 
 export function getComplianceMediaBuy(id: string): MediaBuyState | undefined {
   return getComplianceMediaBuys().find(mb => mb.mediaBuyId === id);
+}
+
+/**
+ * Default delivery state for read-through compliance fixtures that report
+ * something other than elapsed-time pacing. Fixtures live outside every
+ * session, so comply_test_controller cannot simulate delivery on them.
+ *
+ * The broadcast flight closed five days ago. Live and C3 reads are in for
+ * every airing; C7 DVR accumulation for the last airings closes seven days
+ * after air and lands a day later, so the package reports the provisional
+ * C3 window at 87% of the planned audience. That shortfall is maturation by
+ * design, not under-delivery: billing settles on C7.
+ *
+ * A dated read reports the share of the flight inside [start, end), spread
+ * evenly across the flight; a period outside the flight reports nothing.
+ */
+export function getComplianceDeliverySimulation(
+  mediaBuyId: string,
+  period?: { start: Date; end: Date },
+): ComplyDeliveryAccumulator | undefined {
+  if (mediaBuyId !== BROADCAST_FIXTURE_MEDIA_BUY_ID) return undefined;
+  const fixture = getComplianceMediaBuy(mediaBuyId);
+  if (!fixture) return undefined;
+  const flightStart = Date.parse(fixture.startTime);
+  const flightEnd = Date.parse(fixture.endTime);
+  const overlap = period
+    ? Math.max(0, Math.min(period.end.getTime(), flightEnd) - Math.max(period.start.getTime(), flightStart))
+    : flightEnd - flightStart;
+  const share = overlap / (flightEnd - flightStart);
+  // At the fixture's $10 CPM the budget plans 12,000,000 impressions.
+  const c3Spend = Math.round(BROADCAST_FIXTURE_BUDGET * 0.87 * share * 100) / 100;
+  return {
+    impressions: Math.round(c3Spend * 100),
+    clicks: 0,
+    plays: Math.round(48 * share),
+    reportedSpend: { amount: c3Spend, currency: 'USD' },
+    conversions: 0,
+    measurementWindow: 'c3',
+    isFinal: false,
+  };
+}
+
+export interface ComplianceFixtureProductReporting {
+  channels: string[];
+  coverageCountries: string[];
+  reportingCapabilities: Record<string, unknown>;
+}
+
+const SCREEN_FIXTURE_REPORTING = {
+  supports_geo_breakdown: TRAINING_GEO_BREAKDOWN_SUPPORT,
+  supports_device_type_breakdown: true,
+};
+
+/** Reporting facts for the compliance fixtures' internal product labels. */
+const COMPLIANCE_FIXTURE_PRODUCT_REPORTING: Readonly<Record<string, ComplianceFixtureProductReporting>> = {
+  seed_product_display: { channels: ['display'], coverageCountries: ['US'], reportingCapabilities: SCREEN_FIXTURE_REPORTING },
+  seed_product_social: { channels: ['social'], coverageCountries: ['US'], reportingCapabilities: SCREEN_FIXTURE_REPORTING },
+  seed_product_video: { channels: ['olv', 'ctv'], coverageCountries: ['US'], reportingCapabilities: SCREEN_FIXTURE_REPORTING },
+  [BROADCAST_FIXTURE_PRODUCT_ID]: {
+    channels: ['linear_tv'],
+    coverageCountries: ['US'],
+    reportingCapabilities: {
+      supports_geo_breakdown: { country: true, metro: { nielsen_dma: true } },
+      measurement_windows: [
+        { window_id: 'live', description: 'Live viewing only', duration_days: 0, expected_availability_days: 1, is_guarantee_basis: false },
+        { window_id: 'c3', description: 'Live plus 3 days of time-shifted viewing', duration_days: 3, expected_availability_days: 4, is_guarantee_basis: false },
+        { window_id: 'c7', description: 'Live plus 7 days of time-shifted viewing', duration_days: 7, expected_availability_days: 8, is_guarantee_basis: true },
+      ],
+    },
+  },
+};
+
+export function getComplianceFixtureProductReporting(productId: string): ComplianceFixtureProductReporting | undefined {
+  const reporting = COMPLIANCE_FIXTURE_PRODUCT_REPORTING[productId];
+  return reporting && structuredClone(reporting);
 }
 
 /**
@@ -508,6 +682,7 @@ function deserializeSession(data: Record<string, unknown>): SessionState {
     ...fresh,
     ...hydrated,
     agentNotificationConfigs: asMap(hydrated.agentNotificationConfigs, fresh.agentNotificationConfigs),
+    principalConfigurations: asMap(hydrated.principalConfigurations, fresh.principalConfigurations),
     mediaBuys: asMap(hydrated.mediaBuys, fresh.mediaBuys),
     creatives: asMap(hydrated.creatives, fresh.creatives),
     signalActivations: asMap(hydrated.signalActivations, fresh.signalActivations),
@@ -516,6 +691,7 @@ function deserializeSession(data: Record<string, unknown>): SessionState {
     governanceOutcomes: asMap(hydrated.governanceOutcomes, fresh.governanceOutcomes),
     governanceAdjustments: asMap(hydrated.governanceAdjustments, fresh.governanceAdjustments),
     propertyLists: asMap(hydrated.propertyLists, fresh.propertyLists),
+    propertyListCache: asMap(hydrated.propertyListCache, fresh.propertyListCache),
     collectionLists: asMap(hydrated.collectionLists, fresh.collectionLists),
     contentStandards: asMap(hydrated.contentStandards, fresh.contentStandards),
     rightsGrants: asMap(hydrated.rightsGrants, fresh.rightsGrants),
@@ -548,6 +724,7 @@ function deserializeSession(data: Record<string, unknown>): SessionState {
       seededMeasurementCatalogs: asMap(hydratedComply.seededMeasurementCatalogs, fresh.complyExtensions.seededMeasurementCatalogs),
       provenanceAuditObservations: asMap(hydratedComply.provenanceAuditObservations, fresh.complyExtensions.provenanceAuditObservations),
       forcedCreateMediaBuyArm: hydratedComply.forcedCreateMediaBuyArm,
+      forcedMediaBuyHold: hydratedComply.forcedMediaBuyHold,
       forcedGetSignalsArm: hydratedComply.forcedGetSignalsArm,
       forcedGetProductsArm: hydratedComply.forcedGetProductsArm,
       forcedGetProductsRejections: asMap(hydratedComply.forcedGetProductsRejections, fresh.complyExtensions.forcedGetProductsRejections),
@@ -650,6 +827,69 @@ export function getCachedSession(key: string): SessionState | undefined {
   return requestCtx.getStore()?.sessions.get(key);
 }
 
+/** Read a session that already exists, for authentication. Unlike getSession
+ * it never creates, caches, or tracks a session, so a key taken from a
+ * presented credential cannot leave state behind. Returns null when absent;
+ * a store failure throws. */
+export async function readExistingSession(key: string): Promise<SessionState | null> {
+  const cached = requestCtx.getStore()?.sessions.get(key);
+  if (cached) return cached;
+  const stored = await getStore().get<Record<string, unknown>>(SESSIONS_COLLECTION, key);
+  return stored ? deserializeSession(stored) : null;
+}
+
+// ── Property list reference index ─────────────────────────────────
+//
+// A property list's reference token is opaque, so the governance tenant finds
+// its list through this index, kept in the same durable store as the sessions
+// so every machine resolves it. Rows are keyed by SHA-256 of the token, never
+// the token itself. A row only locates a list: resolution also requires the
+// token to equal the one stored on that list, so a stale row resolves nothing.
+// Rows are removed with their list (delete_property_list), with their session
+// (clearSession, which reset_state uses), and by the expiry sweep.
+
+/** Index key for a reference token, and the form stored on its list.
+ * Tokens carry 256 random bits, so an unkeyed hash cannot be inverted or
+ * guessed. */
+export function propertyListReferenceTokenHash(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+export interface PropertyListReferenceIndexEntry {
+  sessionKey: string;
+  listId: string;
+}
+
+export async function putPropertyListReferenceIndex(
+  tokenHash: string,
+  entry: PropertyListReferenceIndexEntry,
+): Promise<void> {
+  await getStore().put(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash, {
+    session_key: entry.sessionKey,
+    list_id: entry.listId,
+  });
+}
+
+export async function getPropertyListReferenceIndex(tokenHash: string): Promise<PropertyListReferenceIndexEntry | null> {
+  const row = await getStore().get<Record<string, unknown>>(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash);
+  if (!row || typeof row.session_key !== 'string' || typeof row.list_id !== 'string') return null;
+  return { sessionKey: row.session_key, listId: row.list_id };
+}
+
+export async function deletePropertyListReferenceIndex(tokenHash: string): Promise<void> {
+  await getStore().delete(PROPERTY_LIST_REFERENCES_COLLECTION, tokenHash);
+}
+
+/** Remove the index rows of every list a session holds (the session is being cleared). */
+async function deletePropertyListReferencesOf(session: SessionState | null | undefined): Promise<void> {
+  if (!session) return;
+  for (const list of session.propertyLists.values()) {
+    if (typeof list.authTokenHash === 'string' && list.authTokenHash) {
+      await deletePropertyListReferenceIndex(list.authTokenHash);
+    }
+  }
+}
+
 
 const MAX_DOMAIN_LEN = 253; // RFC 1035 max hostname length
 const MAX_ACCOUNT_ID_LEN = 128;
@@ -688,6 +928,35 @@ function canonicalOpenKey(scope: string, preferred?: string): string {
 }
 
 const trustedSessionPartitionHint = Symbol('trustedSessionPartitionHint');
+
+/**
+ * Maps a seller-assigned account_id to the natural AccountRef of the account
+ * it names, within one principal's accounts. Routes that declare
+ * `account.stable_account_id` run requests inside `runWithAccountIdAliasScope`
+ * so `{ account_id }` and the natural key reach the same stored state.
+ * account-handlers.ts registers the resolver (it owns the account store).
+ * Outside a scope (legacy, strict, and frozen 3.0 routes), or when the
+ * resolver returns undefined, the id keeps its opaque `a:` partition.
+ */
+export type AccountIdAliasResolver = (accountId: string, principal: string) => AccountRef | undefined;
+
+let accountIdAliasResolver: AccountIdAliasResolver | undefined;
+
+export function setAccountIdAliasResolver(resolver: AccountIdAliasResolver | undefined): void {
+  accountIdAliasResolver = resolver;
+}
+
+const accountIdAliasScope = new AsyncLocalStorage<{ principal: string }>();
+
+/** Run `fn` with account_id aliasing enabled for the authenticated principal. */
+export function runWithAccountIdAliasScope<T>(principal: string, fn: () => T): T {
+  return accountIdAliasScope.run({ principal }, fn);
+}
+
+function accountIdAlias(accountId: string): AccountRef | undefined {
+  const scope = accountIdAliasScope.getStore();
+  return scope ? accountIdAliasResolver?.(accountId, scope.principal) : undefined;
+}
 
 /** Attach a framework-derived storage hint without changing the AccountRef the
  * business layer receives. The WeakMap prevents callers from forging the hint
@@ -747,6 +1016,14 @@ export function sessionKeyFromArgs(
   if (account !== undefined) {
     try {
       const canonical = canonicalizeAccountRef(account);
+      if (canonical.kind === 'account_id') {
+        // One account, one partition: key a known account_id exactly as its
+        // natural key. The spread keeps the trusted partition hint symbol.
+        const alias = accountIdAlias(canonical.account_id);
+        if (alias) {
+          return sessionKeyFromArgs({ ...args, account: alias }, mode, userId, moduleId, principal);
+        }
+      }
       const scope = accountScopeFromRef(account);
       // The symbol is framework-owned, cannot be forged by JSON input, and is
       // intentionally enumerable so the ordinary handler argument spreads
@@ -849,18 +1126,78 @@ export function sessionRetentionCutoff(nowMs = Date.now()): Date {
   return new Date(nowMs - SESSION_RETENTION_MS);
 }
 
+/** Preserve accepted business state while its private reporting destination is
+ * authorized. The replay TTL alone is shorter than a full post-install UTC
+ * day plus its delivery SLA. Revocation releases the session to normal GC;
+ * read-only requests still never extend updated_at. */
+export async function cleanupExpiredSessions(): Promise<number> {
+  // Authorization remains authoritative when delivery is paused or the
+  // configured canary principal changes. Older stores can lack this schema.
+  const { rows } = await getPool().query<{ reporting_grants: string | null }>(
+    'SELECT to_regclass($1)::text AS reporting_grants',
+    [`${TRAINING_REPORTING_SCHEMA}.host_grants`],
+  );
+  if (rows.length !== 1 || (rows[0].reporting_grants !== null && typeof rows[0].reporting_grants !== 'string')) {
+    throw new Error(SESSION_STORE_UNAVAILABLE_MESSAGE);
+  }
+  const reportingProtection = rows[0]?.reporting_grants ? `
+    AND NOT EXISTS (
+      SELECT 1
+        FROM ${TRAINING_REPORTING_SCHEMA}.host_accounts binding
+        JOIN ${TRAINING_REPORTING_SCHEMA}.host_grants destination_grant
+          ON destination_grant.account_id = binding.account_id
+         AND destination_grant.destination_ref = binding.destination_ref
+        JOIN ${TRAINING_REPORTING_SCHEMA}.adcp_reporting_destination_authorizations auth
+          ON auth.account_id = destination_grant.account_id
+         AND auth.destination_ref = destination_grant.destination_ref
+         AND auth.generation = destination_grant.generation
+       WHERE auth.revoked_at IS NULL
+         AND stored_session.data->'mediaBuys'->>'__adcpType' = 'Map'
+         AND EXISTS (
+           SELECT 1 FROM jsonb_array_elements(
+             CASE WHEN jsonb_typeof(stored_session.data->'mediaBuys'->'entries') = 'array'
+               THEN stored_session.data->'mediaBuys'->'entries' ELSE '[]'::jsonb END
+           ) AS buy_entry(value)
+           WHERE binding.media_buy_ids ? (buy_entry.value->>0)
+             AND buy_entry.value->>0 = buy_entry.value->1->>'mediaBuyId'
+         )
+    )` : '';
+  const { rowCount } = await getPool().query(
+    `DELETE FROM adcp_state stored_session WHERE collection = $1 AND updated_at < $2${reportingProtection}`,
+    [SESSIONS_COLLECTION, sessionRetentionCutoff()],
+  );
+  // Reference index rows resolve nothing unless their session still holds
+  // their list under the same token hash (the row id). Drop the rest: rows
+  // whose session expired or was cleared, whose list was deleted, or whose
+  // list no longer carries that token.
+  await getPool().query(
+    `DELETE FROM adcp_state ref
+      WHERE ref.collection = $1
+        AND NOT EXISTS (
+          SELECT 1 FROM adcp_state stored_session
+           WHERE stored_session.collection = $2
+             AND stored_session.id = ref.data->>'session_key'
+             AND jsonb_typeof(stored_session.data->'propertyLists'->'entries') = 'array'
+             AND EXISTS (
+               SELECT 1 FROM jsonb_array_elements(stored_session.data->'propertyLists'->'entries') AS list_entry(value)
+                WHERE list_entry.value->>0 = ref.data->>'list_id'
+                  AND list_entry.value->1->>'authTokenHash' = ref.id
+             )
+        )`,
+    [PROPERTY_LIST_REFERENCES_COLLECTION, SESSIONS_COLLECTION],
+  );
+  return rowCount ?? 0;
+}
+
 /** Start the TTL cleanup interval. Deletes stale sessions from the store. */
 export function startSessionCleanup(): void {
   if (cleanupTimer) return;
   cleanupTimer = setInterval(async () => {
     try {
       if (isDatabaseInitialized()) {
-        const { rowCount } = await getPool().query(
-          `DELETE FROM adcp_state WHERE collection = $1 AND updated_at < $2`,
-          [SESSIONS_COLLECTION, sessionRetentionCutoff()],
-        );
-        if ((rowCount ?? 0) > 0) {
-          logger.info({ deleted: rowCount }, 'Cleaned up expired training-agent sessions');
+        const deleted = await cleanupExpiredSessions();
+        if (deleted > 0) {
+          logger.info({ deleted }, 'Cleaned up expired training-agent sessions');
         }
         const taskDeleted = await cleanupExpiredTasks(getPool());
         if (taskDeleted > 0) {
@@ -1005,6 +1342,10 @@ export function findGovernancePlanAcrossSessions(planId: string): Promise<Sessio
 /** Delete one caller-owned session without disturbing concurrent sandboxes. */
 export async function clearSession(key: string): Promise<void> {
   const ctx = requestCtx.getStore();
+  // Revoke the session's property list reference tokens with it.
+  await deletePropertyListReferencesOf(ctx?.sessions.get(key));
+  const stored = await getStore().get<Record<string, unknown>>(SESSIONS_COLLECTION, key);
+  if (stored) await deletePropertyListReferencesOf(deserializeSession(stored));
   ctx?.sessions.delete(key);
   ctx?.snapshots.delete(key);
   knownSessionKeys.delete(key);
@@ -1025,6 +1366,7 @@ export async function clearSessions(): Promise<void> {
     store.clear();
   } else if (store instanceof PostgresStateStore) {
     await store.clearCollection(SESSIONS_COLLECTION);
+    await store.clearCollection(PROPERTY_LIST_REFERENCES_COLLECTION);
   }
   // Other AdcpStateStore implementations: no-op. Tests should inject a known store.
 }

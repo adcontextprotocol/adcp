@@ -26,11 +26,13 @@ import {
   assertDiscoveryAccountProvisioned,
   isIdentitylessControllerRef,
 } from './v6-account-helpers.js';
+import { rehydrateAccountById } from './account-handlers.js';
 import { trainingBuyerAgentRegistry } from './buyer-agent-registry.js';
 import { waitForForcedTaskCompletion } from './comply-test-controller.js';
 import { taskRegistryScopeFromContext } from './task-registry-scope.js';
 import { canonicalizeAccountRef, syntheticAccountIdFromRef } from './account-scope.js';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from './types.js';
 
 export interface TrainingConfig {
   /** Strict route advertises request-signing requirements for mutating operations. */
@@ -80,6 +82,7 @@ function trainingAccountStore(
       const canonical = canonicalizeAccountRef(accountRefForResolution(ref, toolName));
       if (enforceDiscoveryProvisioning) {
         await assertDiscoveryAccountProvisioned(canonical, toolName, principal);
+        if (canonical.kind === 'account_id') await rehydrateAccountById(principal, canonical.account_id);
       }
       const accountRef: ToolArgs['account'] = canonical.kind === 'account_id'
         ? { account_id: canonical.account_id }
@@ -184,6 +187,7 @@ export class TrainingPlatform implements DecisioningPlatform<TrainingConfig, Tra
   // checks that signal-marketplace + signal-owned ⇒ this.signals exists.
   get capabilities() {
     return {
+    ...TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES,
     specialisms: ['signal-marketplace', 'signal-owned'] as const,
     creative_agents: [],
     channels: [] as const,
@@ -208,6 +212,7 @@ export class TrainingPlatform implements DecisioningPlatform<TrainingConfig, Tra
     },
     requireOperatorAuth: this.storyboardCompat?.version === '3.0' ? true : false,
     supportedBillings: ['agent', 'operator'] as const,
+    account: { sandbox: true },
     compliance_testing: {},
       config: { strict: false },
     };

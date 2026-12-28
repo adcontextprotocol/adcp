@@ -12,10 +12,6 @@
       "$ref": "/schemas/core/version-envelope.json"
     },
     {
-      "if": { "required": ["opportunity"] },
-      "then": { "required": ["proposal_id"] }
-    },
-    {
       "if": { "required": ["bidding"] },
       "then": {
         "properties": {
@@ -67,15 +63,9 @@
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
     },
-    "plan_id": {
-      "type": "string",
-      "description": "DEPRECATED on seller-facing requests. New buyers send the approved governance_context on the protocol envelope; the seller forwards that opaque context and does not need the plan identifier. If both are present, the governance agent MUST reject a mismatch. Removed in 4.0.",
-      "deprecated": true,
-      "x-entity": "governance_plan"
-    },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
-      "description": "Account to bill for this media buy. Pass a natural key (brand, operator, optional sandbox) or a seller-assigned account_id from list_accounts."
+      "description": "Account to bill for this media buy. Pass the seller-assigned account_id from sync_accounts or list_accounts. During 3.x, a natural key (brand, operator, optional sandbox) that matches exactly one account also resolves."
     },
     "proposal_id": {
       "type": "string",
@@ -84,19 +74,9 @@
     },
     "opportunity": {
       "allOf": [
-        { "$ref": "/schemas/core/opportunity-context.json" },
-        {
-          "properties": { "status": { "const": "closed" } },
-          "if": {
-            "properties": { "status": { "const": "closed" } },
-            "required": ["status"]
-          },
-          "then": {
-            "properties": { "close_reason": { "const": "accepted_with_seller" } }
-          }
-        }
+        { "$ref": "/schemas/core/opportunity-context.json" }
       ],
-      "description": "Optional planning-cycle closure. Sellers infer successful proposal execution as closed with close_reason accepted_with_seller when status is omitted; when status is present it MUST be closed with that reason. If the proposal was issued under an opportunity_id, a supplied ID MUST match it."
+      "description": "Optional planning-cycle context. In AdCP 3.3 and later, explicit packages may carry opportunity_id for correlation only: status, close_reason, close_detail, and later_proposals MUST be omitted, and the buy MUST NOT change opportunity status or consent. The opaque ID is buyer-assigned; sellers MAY correlate messages with the same ID only within the same seller and buyer account and MUST NOT use it for authorization or cross-account linking. Buyers send this explicit-package context only to sellers advertising the negotiated release that supports it. In proposal mode, sellers infer successful execution as closed with close_reason accepted_with_seller when status is omitted; when status is present it MUST be closed with that reason. If the proposal was issued under an opportunity_id, a supplied ID MUST match it."
     },
     "total_budget": {
       "type": "object",
@@ -117,7 +97,7 @@
         "amount",
         "currency"
       ],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "daily_budget_cap": {
       "type": "number",
@@ -170,8 +150,7 @@
           "description": "The io_id from the proposal's insertion_order being accepted"
         },
         "accepted_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp when the IO was accepted"
         },
         "signatory": {
@@ -212,8 +191,7 @@
       "$ref": "/schemas/core/start-timing.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Campaign end date/time in ISO 8601 format"
     },
     "pacing": {
@@ -251,13 +229,14 @@
         },
         "token": {
           "type": "string",
-          "description": "Optional client-provided token for webhook validation. Echoed back in webhook payload to validate request authenticity.",
+          "description": "Optional client-provided token. The seller echoes it verbatim in every delivery. A receiver MUST NOT treat a valid token echo as a substitute for verifying the delivery's signature.",
           "minLength": 16
         },
         "authentication": {
           "type": "object",
           "deprecated": true,
-          "description": "Legacy authentication configuration for webhook delivery (A2A-compatible). Opts the receiver into Bearer or HMAC-SHA256 signing. Both schemes are deprecated; the preferred signing profile for new integrations is RFC 9421, where the seller signs with a key published at its brand.json agents[] entry and the buyer verifies against the seller's JWKS — no shared secret crosses the wire (see docs/building/by-layer/L1/security.mdx#webhook-callbacks). This field is required in AdCP 3.x; the requirement is removed in AdCP 4.0 when the default RFC 9421 path becomes the only path.",
+          "x-removed-in": "4.0.0",
+          "description": "Legacy authentication for webhook delivery (A2A-compatible): Bearer or HMAC-SHA256, both deprecated and removed in AdCP 4.0 (#4288). Required on a request served below 3.3. When this block is absent, the seller signs every delivery with `adcp/webhook-signing/v1`, as for a `push_notification_config` that selects no `signing_profile` (docs/building/by-layer/L1/security.mdx#webhook-callbacks).",
           "properties": {
             "schemes": {
               "type": "array",
@@ -278,7 +257,7 @@
             "schemes",
             "credentials"
           ],
-          "additionalProperties": false
+          "additionalProperties": true
         },
         "delivery_mode": {
           "type": "string",
@@ -305,7 +284,6 @@
       },
       "required": [
         "url",
-        "authentication",
         "delivery_mode"
       ],
       "additionalProperties": true
@@ -328,6 +306,16 @@
     {
       "title": "Explicit packages with fixed allocation",
       "properties": {
+        "opportunity": {
+          "not": {
+            "anyOf": [
+              { "required": ["status"] },
+              { "required": ["close_reason"] },
+              { "required": ["close_detail"] },
+              { "required": ["later_proposals"] }
+            ]
+          }
+        },
         "budget_allocation": {
           "properties": {
             "mode": {
@@ -372,6 +360,16 @@
     {
       "title": "Explicit packages with seller-optimized allocation",
       "properties": {
+        "opportunity": {
+          "not": {
+            "anyOf": [
+              { "required": ["status"] },
+              { "required": ["close_reason"] },
+              { "required": ["close_detail"] },
+              { "required": ["later_proposals"] }
+            ]
+          }
+        },
         "budget_allocation": {
           "properties": {
             "mode": {
@@ -396,6 +394,19 @@
     },
     {
       "title": "Committed proposal execution",
+      "properties": {
+        "opportunity": {
+          "properties": { "status": { "const": "closed" } },
+          "not": { "required": ["later_proposals"] },
+          "if": {
+            "properties": { "status": { "const": "closed" } },
+            "required": ["status"]
+          },
+          "then": {
+            "properties": { "close_reason": { "const": "accepted_with_seller" } }
+          }
+        }
+      },
       "required": [
         "proposal_id",
         "total_budget"

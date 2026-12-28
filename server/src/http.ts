@@ -14,7 +14,7 @@ import * as fs from "fs/promises";
 import { readFileSync } from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { WorkOS, DomainDataState } from "@workos-inc/node";
+import { WorkOS } from "@workos-inc/node";
 import { AgentService } from "./agent-service.js";
 import { AgentValidator } from "./validator.js";
 import { configureMCPRoutes, isMCPServerReady, resolveMCPServerURL } from "./mcp/index.js";
@@ -25,6 +25,7 @@ import type { ComplianceRefreshQueue } from "./services/compliance-refresh-queue
 import { createLogger, processRole } from "./logger.js";
 import { CapabilityDiscovery } from "./capabilities.js";
 import { inferDiagnosticAgentType } from "./lib/diagnostic-agent-type-inference.js";
+import { hasA2AAgentCard } from "./lib/a2a-agent-card.js";
 import { getPublicSigningJwks } from "./security/jwks.js";
 import { PublisherTracker } from "./publishers.js";
 import { PropertiesService } from "./properties.js";
@@ -35,12 +36,12 @@ import { closeDatabase, getPool, healthCheck, type HealthCheckDiagnostics } from
 import { ComplianceDatabase } from "./db/compliance-db.js";
 import { ComplianceRefreshRequestsDatabase } from "./db/compliance-refresh-requests-db.js";
 import { AuthenticationRequiredError, CreativeAgentClient, SingleAgentClient } from "@adcp/sdk";
-import { sdkSafeFetch, withSdkSafeTransport } from "./utils/sdk-safe-fetch.js";
+import { withSdkSafeTransport } from "./utils/sdk-safe-fetch.js";
 import { jsonBodyLimitForPath } from './utils/json-body-limit.js';
-import type { Agent, AgentType, AgentWithStats, Company } from "./types.js";
-import { isValidAgentType, VALID_MEMBER_OFFERINGS, VALID_LEGAL_DOCUMENT_TYPES } from "./types.js";
+import type { AgentType } from "./types.js";
+import { VALID_LEGAL_DOCUMENT_TYPES } from "./types.js";
 import type { Server } from "http";
-import { stripe, STRIPE_WEBHOOK_SECRET, createStripeCustomer, createCustomerPortalSession, createCustomerSession, fetchAllPaidInvoices, fetchAllRefunds, getPendingInvoices, type RevenueEvent } from "./billing/stripe-client.js";
+import { stripe, STRIPE_WEBHOOK_SECRET, fetchAllPaidInvoices, fetchAllRefunds } from "./billing/stripe-client.js";
 import { handleSubscriptionCreated, type ActivationAdminContext } from "./billing/handle-subscription-created.js";
 import { resolveOrgForStripeCustomer } from "./billing/webhook-helpers.js";
 import { dedupOnSubscriptionCreated } from "./billing/dedup-on-subscription-created.js";
@@ -54,9 +55,11 @@ import { MemberDatabase } from "./db/member-db.js";
 import { ensureMemberProfilePublished } from "./services/member-profile-autopublish.js";
 import { getBrandPrimaryDomain, getBrandPrimaryDomainsForOrgs } from "./services/brand-domain-resolver.js";
 import { getGitHubConnectedAccount, resolveGitHubConnectUrl, disconnectGitHub, buildPipesReturnTo } from "./services/pipes.js";
-import { BrandDatabase, HostedBrandConflictError, canSurfaceBrandForMember, resolveBrandFromJson } from "./db/brand-db.js";
+import { BrandDatabase, HostedBrandConflictError, canSurfaceBrandForMember, resolveBrandFromJson, sanitizeBrandSnapshot } from "./db/brand-db.js";
 import { isDomainControlVerified, publicBrandJsonManifest } from "./services/brand-trust-fields.js";
 import { getStandaloneSite, resolveStandaloneRequest, type StandaloneSite } from "./standalone-sites.js";
+import { adcpDocsRedirectLocation } from "./adcp-docs-redirect.js";
+import { createTrustLookupRouter } from './routes/trust-lookup.js';
 import { CatalogEventsDatabase } from "./db/catalog-events-db.js";
 import { AgentInventoryProfilesDatabase } from "./db/agent-inventory-profiles-db.js";
 import { BrandManager } from "./brand-manager.js";
@@ -68,9 +71,7 @@ import { JoinRequestDatabase } from "./db/join-request-db.js";
 import { cancelJoinRequestForExactCredential, toPublicMembershipMutationError } from "./services/organization-membership-mutation.js";
 import { getOrganizationAuthorizationUserId } from "./auth/organization-principal.js";
 import { SlackDatabase } from "./db/slack-db.js";
-import { syncSlackUsers, getSyncStatus, tryAutoLinkWebsiteUserToSlack } from "./slack/sync.js";
-import { isSlackConfigured, testSlackConnection } from "./slack/client.js";
-import { handleSlashCommand } from "./slack/commands.js";
+import { tryAutoLinkWebsiteUserToSlack } from "./slack/sync.js";
 import { getCompanyDomain, getGoogleEmailAliases } from "./utils/email-domain.js";
 import { assertIdentityConsolidationAllowed } from "./db/identity-mutation-policy.js";
 import {
@@ -81,17 +82,17 @@ import { hasActiveSlackLink } from "./utils/slack-linkage.js";
 import { isUuid } from "./utils/uuid.js";
 import { resolveUserNameWithFallbacks, sanitizeName } from "./utils/resolve-user-name.js";
 import { scrubCommunityAuthorizedAgents } from "./utils/community-adagents.js";
+import { isRegistryDomain } from "./services/registry-domain.js";
 import { formatPerspectiveUrlAsMarkdownDestination, normalizePerspectiveExternalUrl } from "./utils/perspective-url.js";
 import { decodeHtmlEntities } from "./utils/html-entities.js";
-import { requireAuth, requireAdmin, requireGlobalAdmin, optionalAuth, invalidateSessionCache, resolvePageSession, type PageSession, type PageSessionUser, switchSessionOrganization, isDevModeEnabled, getDevUser, getAvailableDevUsers, getDevSessionCookieName, encodeDevSessionCookie, DEV_USERS, type DevUserConfig } from "./middleware/auth.js";
+import { requireAuth, requireAdmin, requireGlobalAdmin, optionalAuth, invalidateSessionCache, resolvePageSession, type PageSession, type PageSessionUser, switchSessionOrganization, isDevModeEnabled, getDevUser, getAvailableDevUsers, getDevSessionCookieName, encodeDevSessionCookie, DEV_USERS } from "./middleware/auth.js";
 import { invitationRateLimiter, brandCreationRateLimiter, notificationRateLimiter, emailPrefsRateLimiter, adminContentWriteRateLimiter, newsletterSubscribeRateLimiter, newsletterConfirmRateLimiter, agentCardValidationRateLimiter } from "./middleware/rate-limit.js";
 import { findOrCreateUserByEmail } from "./auth/workos-client.js";
 import { sendNewsletterConfirmation } from "./notifications/email.js";
 import { getPerspectiveWithIllustration, getIllustrationData } from "./db/illustration-db.js";
 import { getAssetData as getPerspectiveAssetData } from "./db/perspective-asset-db.js";
 import { generatePerspectiveCard, compositePerspectiveCard } from "./services/perspective-cards.js";
-import { validateOrganizationName, validateEmail } from "./middleware/validation.js";
-import jwt from "jsonwebtoken";
+import { validateEmail } from "./middleware/validation.js";
 import crypto from "crypto";
 import {
   notifyNewSubscription,
@@ -103,8 +104,10 @@ import { createAdminRouter } from "./routes/admin.js";
 import { createAdminInsightsRouter } from "./routes/admin-insights.js";
 import { createAddieAdminRouter } from "./routes/addie-admin.js";
 import { createSecretariatAdminRouter } from "./routes/secretariat-admin.js";
-import { createAddieChatRouter, isWebChatReady } from "./routes/addie-chat.js";
+import { createAddieChatRouter, isWebChatReady, webChatReadiness } from "./routes/addie-chat.js";
 import { createTavusRouter } from "./routes/tavus.js";
+import { createTavusEventSessionRouter } from "./routes/tavus-event-session.js";
+import { createLiveKitVideoRouter } from "./routes/livekit-video.js";
 import { createSiChatRoutes } from "./routes/si-chat.js";
 import { sendAccountLinkedMessage, invalidateMemberContextCache, isAddieBoltReady } from "./addie/index.js";
 import {
@@ -121,6 +124,8 @@ import { invalidateMembershipCache, findClaimableProspectOrgForDomain } from "./
 import * as relationshipDb from "./db/relationship-db.js";
 import * as personEvents from "./db/person-events-db.js";
 import { isAuthenticatedUserAAOAdmin } from "./addie/admin-status-lookup.js";
+import { resolveRegistryRevisionAccess, toPublicRegistryRevision } from "./routes/registry-revision-access.js";
+import { sanitizePropertySnapshot } from "./db/registry-revision-snapshot.js";
 import { resolveWebUserAAOAdminAccess } from "./addie/admin-status-lookup.js";
 import { isBreakGlassAdminEmail } from "./auth/admin-access.js";
 import { createSlackRouter } from "./routes/slack.js";
@@ -140,6 +145,7 @@ import { createEventsRouter } from "./routes/events.js";
 import { createLatestRouter } from "./routes/latest.js";
 import { createDigestRouter } from "./routes/digest.js";
 import { getBuildCoverImage } from "./db/build-db.js";
+import { coverCacheControl } from "./newsletters/cover.js";
 import { createCommitteeRouters } from "./routes/committees.js";
 import { createContentRouter, createMyContentRouter } from "./routes/content.js";
 import { createMeetingRouters } from "./routes/meetings.js";
@@ -168,8 +174,7 @@ import { getPublicJwks } from "./services/verification-token.js";
 import { isManifestReferenceReachable } from "./services/manifest-reference-verifier.js";
 import { createCatalogApiRouter } from "./routes/catalog-api.js";
 import { createCommunityMirrorRouter } from "./routes/community-mirrors.js";
-import { extensionForLogoContentType, getBrandAssetUrl, getLogo, isAllowedLogoContentType } from "./services/logo-cdn.js";
-import { BrandLogoDatabase } from "./db/brand-logo-db.js";
+import { createBrandLogoAssetRouter } from "./routes/brand-logo-assets.js";
 import { createApiKeysRouter } from "./routes/api-keys.js";
 import { createAccountLinkingRouter, handleEmailLinkVerification } from "./routes/account-linking.js";
 import { createNetworkHealthApiRouter } from "./routes/network-health.js";
@@ -179,24 +184,26 @@ import { createJsonValidationRouter } from "./routes/json-validation.js";
 import { createBrandFeedsRouter } from "./routes/brand-feeds.js";
 import { createBrandOwnershipRouter } from "./routes/brand-ownership.js";
 import { createTrainingAgentRouter } from "./training-agent/index.js";
+import { initializeTrainingGcsReporting, getTrainingGcsReporting, drainTrainingGcsReporting, stopTrainingGcsReporting } from './training-agent/gcs-reporting.js';
 import { TRAINING_AGENT_HOSTNAMES, TRAINING_AGENT_HOSTNAME_DEPRECATED, TRAINING_AGENT_URL } from "./training-agent/config.js";
+import { isCreative33McpPath } from "./training-agent/lab-route-paths.js";
 import { createHostedGraderHostRouter, HOSTED_GRADER_HOSTNAME } from "./training-agent/hosted-grader.js";
 import { createCreativeAgentRouter } from "./creative-agent/index.js";
 import { sendWelcomeEmail, sendUserSignupEmail, sendDuplicateSubscriptionNotice, emailDb } from "./notifications/email.js";
 import { emailPrefsDb } from "./db/email-preferences-db.js";
 import { pendingConfirmationsDb } from "./db/pending-confirmations-db.js";
-import { queuePerspectiveLink } from "./addie/services/content-curator.js";
 import { resolveEscalationsForPerspective } from "./db/escalation-db.js";
 import { serveHtmlWithMetaTags, injectMetaTagsIntoHtml, enrichUserWithMembership, enrichUserWithAdmin } from "./utils/html-config.js";
 import { complete, isLLMConfigured } from "./utils/llm.js";
-import { notifyMemberAdded, notifySubscriptionThankYou } from "./slack/org-group-dm.js";
+import { notifySubscriptionThankYou } from "./slack/org-group-dm.js";
 import { BansDatabase } from "./db/bans-db.js";
 import { registryRequestsDb } from "./db/registry-requests-db.js";
 import { notifyRegistryEdit, notifyRegistryCreate, notifyRegistryRollback, notifyRegistryBan } from "./notifications/registry.js";
 import { reviewNewRecord, reviewRegistryEdit } from "./addie/mcp/registry-review.js";
 import { AgentContextDatabase } from "./db/agent-context-db.js";
 import { getWebMemberContext } from "./addie/member-context.js";
-import { buildAgentOAuthAuthorizeUrl } from "./routes/helpers/agent-oauth-prompt.js";
+import { buildAgentOAuthAuthorizeUrl, isOAuthRequiredError } from "./routes/helpers/agent-oauth-prompt.js";
+import { isOAuthOwnerReauthorizationError } from "./routes/helpers/oauth-error-detection.js";
 import {
   buildNativeErrorRedirect,
   consumeNativePendingAuth,
@@ -810,17 +817,11 @@ let consecutiveDbHealthFailures = 0;
 let dbHealthAlerted = false;
 const HEALTH_DB_ALERT_THRESHOLD = 3;
 const HEALTH_DB_SLOW_LOG_MS = 1000;
-
-/**
- * Validate slug format and check against reserved keywords
- */
-function isValidSlug(slug: string): boolean {
-  const reserved = ['admin', 'api', 'auth', 'dashboard', 'members', 'registry', 'onboarding'];
-  if (reserved.includes(slug.toLowerCase())) {
-    return false;
-  }
-  return /^[a-z0-9][a-z0-9-]*[a-z0-9]$|^[a-z0-9]$/.test(slug.toLowerCase());
-}
+/** How often an unchanged /ready failure is logged again. Fly hides probe
+ * bodies, so this log is how a stuck deploy names its blocker. */
+const READY_BLOCKED_LOG_INTERVAL_MS = 60_000;
+let lastReadyBlockers = '';
+let lastReadyBlockedLogAt = 0;
 
 function formatPublicMemberCount(count: number): string {
   return `${Math.max(0, Math.trunc(count))}+`;
@@ -872,12 +873,6 @@ const WORKOS_REDIRECT_URI = process.env.WORKOS_REDIRECT_URI || 'http://localhost
 const WORKOS_COOKIE_PASSWORD = process.env.WORKOS_COOKIE_PASSWORD || '';
 // Allow insecure cookies for local Docker development
 const ALLOW_INSECURE_COOKIES = process.env.ALLOW_INSECURE_COOKIES === 'true';
-
-// Dev mode: bypass auth with a mock user for local testing
-// Set DEV_USER_EMAIL and DEV_USER_ID in .env.local to enable
-const DEV_USER_EMAIL = process.env.DEV_USER_EMAIL;
-const DEV_USER_ID = process.env.DEV_USER_ID;
-const DEV_MODE_ENABLED = !!(DEV_USER_EMAIL && DEV_USER_ID);
 
 // System user ID for audit logs from webhook/automated contexts
 const SYSTEM_USER_ID = 'system';
@@ -1218,6 +1213,14 @@ export class HTTPServer {
     const publisherCrawlQueueStarted =
       this.crawler.startPeriodicPublisherCrawlRequests(5); // 5-second tick
 
+    // Re-validate publishers the full crawl never re-checks (nothing claims
+    // them any more) by feeding the stalest into the queue above. Rate,
+    // threshold and interval come from PUBLISHER_REVALIDATION_SWEEP_* env
+    // vars; see publisherRevalidationSweepConfig in crawler.ts.
+    if (publisherCrawlQueueStarted) {
+      this.crawler.startPeriodicPublisherRevalidationSweep();
+    }
+
     // Start periodic registry crawler for all registered agents. Re-fetches
     // the agent list on every tick so newly registered agents are picked up
     // without a restart. Sales agents drive publisher adagents.json
@@ -1347,6 +1350,17 @@ export class HTTPServer {
       }
     });
 
+    // Docs moved to Mintlify; keep https://adcontextprotocol.org/docs/... links
+    // working by sending them to the same path and query on the docs host.
+    // AdCP hosts only (agenticadvertising.org has no docs here). See
+    // adcp-docs-redirect.ts.
+    this.app.use((req, res, next) => {
+      if (!this.isAdcpDomain(req)) return next();
+      const location = adcpDocsRedirectLocation(req.method, req.originalUrl);
+      if (!location) return next();
+      return res.redirect(301, location); // lgtm[js/server-side-unvalidated-url-redirection]
+    });
+
     // Run-scoped callback URLs carry a bearer token in the path. Handle them
     // before generic request telemetry (which records raw paths), JSON parsing,
     // cookies, and CSRF. The relay emits no token-bearing request logs.
@@ -1390,6 +1404,9 @@ export class HTTPServer {
           limit: jsonBodyLimitForPath(req.path),
           verify: (req, _res, buf) => {
             (req as unknown as { rawBody?: string }).rawBody = buf.toString('utf8');
+            if (isCreative33McpPath(req.url)) {
+              (req as unknown as { creative33RawBody: Buffer }).creative33RawBody = buf;
+            }
           },
         })(req, res, next);
       }
@@ -1849,6 +1866,10 @@ export class HTTPServer {
     this.app.use('/video', videoPageRouter);            // Page routes: /video
     this.app.use('/api/addie/video', videoApiRouter);   // API routes: /api/addie/video/session
     this.app.use('/api/addie/v1', videoLlmRouter);      // LLM routes: /api/addie/v1/chat/completions
+    // Admin-only event sessions run every turn as a public guest principal.
+    this.app.use('/api/admin/addie/video', createTavusEventSessionRouter()); // POST /api/admin/addie/video/event-session
+    // Experimental LiveKit pipeline for /video/lab (admin only; inert without LIVEKIT_* env)
+    this.app.use('/api/addie/video/lab/livekit', createLiveKitVideoRouter());
 
     // Mount SI (Sponsored Intelligence) chat routes
     const { apiRouter: siChatApiRouter } = createSiChatRoutes();
@@ -1927,6 +1948,7 @@ export class HTTPServer {
     });
     this.complianceRefreshQueue = complianceRefreshQueue;
     this.app.use('/api', registryApiRouter);
+    this.app.use('/api/trust', createTrustLookupRouter({ brandManager: this.brandManager }));
     // adcp#4924: spec defines the AAO directory inverse-lookup path as
     // /v1/agents/{url}/publishers (docs/aao/directory-api.mdx). Mount the
     // v1AgentsRouter at /v1 so spec-conformant clients work without the /api
@@ -2002,122 +2024,9 @@ export class HTTPServer {
       }
     });
 
-    // Serve brand logos by UUID — public endpoint so agents can download them.
-    const logoDomainPattern = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
-    const brandLogoDb = new BrandLogoDatabase();
-
-    // LRU cache: bounded to ~100MB / ~200 entries, 5-minute TTL
-    const logoCache = new Map<string, { content_type: string; data: Buffer; cachedAt: number }>();
-    const LOGO_CACHE_MAX_BYTES = 100 * 1024 * 1024;
-    const LOGO_CACHE_TTL_MS = 5 * 60 * 1000;
-    let logoCacheTotalBytes = 0;
-
-    function evictLogoCache(): void {
-      const now = Date.now();
-      // Evict expired entries first
-      for (const [key, entry] of logoCache) {
-        if (now - entry.cachedAt > LOGO_CACHE_TTL_MS) {
-          logoCacheTotalBytes -= entry.data.length;
-          logoCache.delete(key);
-        }
-      }
-      // Evict oldest entries until under budget
-      while (logoCacheTotalBytes > LOGO_CACHE_MAX_BYTES && logoCache.size > 0) {
-        const firstKey = logoCache.keys().next().value!;
-        const entry = logoCache.get(firstKey)!;
-        logoCacheTotalBytes -= entry.data.length;
-        logoCache.delete(firstKey);
-      }
-    }
-
-    const serveApprovedLogoAsset = async (domain: string, id: string, res: express.Response, requestedExt?: string) => {
-      if (!logoDomainPattern.test(domain)) {
-        return res.status(400).json({ error: 'Invalid domain' });
-      }
-
-      try {
-        if (!isUuid(id)) {
-          return res.status(400).json({ error: 'Invalid logo ID' });
-        }
-
-        // Check LRU cache (with TTL)
-        const cacheKey = `${domain}/${id}`;
-        const cached = logoCache.get(cacheKey);
-        if (cached && (Date.now() - cached.cachedAt) < LOGO_CACHE_TTL_MS) {
-          // Move to end (most recently used)
-          logoCache.delete(cacheKey);
-          logoCache.set(cacheKey, cached);
-
-          const expectedExt = extensionForLogoContentType(cached.content_type);
-          if (requestedExt && requestedExt.toLowerCase() !== expectedExt) {
-            return res.redirect(301, getBrandAssetUrl(domain, id, cached.content_type));
-          }
-
-          res.setHeader('Content-Type', cached.content_type);
-          res.setHeader('Cache-Control', 'public, max-age=2592000');
-          res.setHeader('X-Content-Type-Options', 'nosniff');
-          res.setHeader('Content-Security-Policy', "default-src 'none'");
-          res.setHeader('Content-Disposition', 'inline');
-          return res.send(cached.data);
-        }
-
-        const logo = await getLogo(domain, id);
-        if (!logo) {
-          return res.status(404).json({ error: 'Logo not found' });
-        }
-        if (!isAllowedLogoContentType(logo.content_type)) {
-          logger.error({ domain, id, contentType: logo.content_type }, 'Logo has disallowed content-type');
-          return res.status(500).json({ error: 'Failed to retrieve logo' });
-        }
-        const expectedExt = extensionForLogoContentType(logo.content_type);
-        if (requestedExt && requestedExt.toLowerCase() !== expectedExt) {
-          return res.redirect(301, getBrandAssetUrl(domain, id, logo.content_type));
-        }
-
-        // Add to LRU cache
-        logoCacheTotalBytes += logo.data.length;
-        logoCache.set(cacheKey, { content_type: logo.content_type, data: logo.data, cachedAt: Date.now() });
-        evictLogoCache();
-
-        res.setHeader('Content-Type', logo.content_type);
-        res.setHeader('Cache-Control', 'public, max-age=2592000');
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('Content-Security-Policy', "default-src 'none'");
-        res.setHeader('Content-Disposition', 'inline');
-        return res.send(logo.data);
-      } catch (error) {
-        logger.error({ err: error, domain, id }, 'Failed to serve logo');
-        return res.status(500).json({ error: 'Failed to retrieve logo' });
-      }
-    };
-
-    this.app.get('/assets/brands/:domain/:asset', async (req, res) => {
-      const domain = req.params.domain.toLowerCase();
-      const match = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.([a-z0-9]+)$/i.exec(req.params.asset);
-      if (!match) {
-        return res.status(400).json({ error: 'Invalid asset ID' });
-      }
-      return serveApprovedLogoAsset(domain, match[1], res, match[2]);
-    });
-
-    this.app.get('/logos/brands/:domain/:id', async (req, res) => {
-      const domain = req.params.domain.toLowerCase();
-      const id = req.params.id;
-
-      // Integer fallback: old /:idx URLs redirect to UUID.
-      if (/^\d+$/.test(id)) {
-        const oldIdx = parseInt(id, 10);
-        const newId = await brandLogoDb.getLogoRedirect(domain, oldIdx);
-        if (!newId) {
-          return res.status(404).json({ error: 'Logo not found' });
-        }
-        res.setHeader('Content-Security-Policy', "default-src 'none'");
-        res.setHeader('Content-Disposition', 'inline');
-        return res.redirect(301, `/logos/brands/${domain}/${newId}`);
-      }
-
-      return serveApprovedLogoAsset(domain, id, res);
-    });
+    // Serve approved brand logos by UUID, and PNG renditions of them — public
+    // so agents can download them.
+    this.app.use(createBrandLogoAssetRouter());
 
     // Brand-book import for the brand.json builder (stateless, anonymous-capable)
     this.app.use('/api', createBrandImportRouter());
@@ -2255,7 +2164,7 @@ export class HTTPServer {
         if (!imageData) return res.status(404).send('No cover image');
         res.set('Content-Type', 'image/png');
         res.set('Content-Length', String(imageData.length));
-        res.set('Cache-Control', 'public, max-age=604800');
+        res.set('Cache-Control', coverCacheControl(imageData, req.query.v));
         res.send(imageData);
       } catch (error) {
         res.status(500).send('Failed to serve cover image');
@@ -3191,14 +3100,49 @@ export class HTTPServer {
       checks.addie = isAddieBoltReady();
       checks.mcp = isMCPServerReady();
       checks.chat = isWebChatReady();
+      let reportingError: string | null = null;
+      if (req.path === '/ready') {
+        try {
+          const reporting = getTrainingGcsReporting();
+          if (reporting) checks.reporting = await reporting.probe();
+        } catch (reportingErr) {
+          checks.reporting = false;
+          reportingError = reportingErr instanceof Error ? reportingErr.message : String(reportingErr);
+        }
+      }
 
       // A listening socket and a reachable database do not mean a new web
       // instance can answer chat. Hold deployment traffic until deferred
       // indexing and tool registration finish. /health remains a DB/liveness
       // probe for workers and operational diagnostics.
       const chatRequired = !!(process.env.ADDIE_ANTHROPIC_API_KEY || process.env.ANTHROPIC_API_KEY);
-      const ready = checks.database && (req.path !== '/ready' || !chatRequired || checks.chat);
+      const ready = checks.database && (req.path !== '/ready'
+        || (checks.reporting !== false && (!chatRequired || checks.chat)));
       const status = ready ? "ok" : "unavailable";
+      if (req.path === '/ready') {
+        const blockers = [
+          ...(!checks.database ? ['database'] : []),
+          ...(checks.reporting === false ? ['reporting'] : []),
+          ...(chatRequired && !checks.chat ? ['chat'] : []),
+        ];
+        const key = blockers.join(',');
+        const now = Date.now();
+        if (blockers.length > 0 && (key !== lastReadyBlockers || now - lastReadyBlockedLogAt >= READY_BLOCKED_LOG_INTERVAL_MS)) {
+          logger.warn({
+            blockers,
+            checks,
+            ...(dbError && { dbError }),
+            ...(reportingError && { reportingError }),
+            ...(blockers.includes('chat') && { chat: webChatReadiness() }),
+            uptimeSec: Math.round(process.uptime()),
+            heapUsedMb: Math.round(process.memoryUsage().heapUsed / 1048576),
+          }, 'Readiness probe failing');
+          lastReadyBlockedLogAt = now;
+        } else if (blockers.length === 0 && lastReadyBlockers !== '') {
+          logger.info({ uptimeSec: Math.round(process.uptime()) }, 'Readiness probe passing');
+        }
+        lastReadyBlockers = key;
+      }
       const body: Record<string, unknown> = {
         status,
         checks,
@@ -3762,7 +3706,10 @@ export class HTTPServer {
           }).catch((err) => logger.error({ err }, 'New brand review failed'));
         }).catch((err) => logger.error({ err }, 'New brand notification failed'));
 
-        return res.json({ brand, review_status: 'pending' });
+        // Same bound as a revision snapshot: an editor may read back what
+        // they wrote, not the row's ownership, contact or verification
+        // columns. The edit gate is AAO membership, not record ownership.
+        return res.json({ brand: sanitizeBrandSnapshot(brand as unknown as Record<string, unknown>), review_status: 'pending' });
       } catch (error: any) {
         if (error?.constraint) {
           return res.status(409).json({ error: 'Brand already exists for this domain' });
@@ -3974,7 +3921,7 @@ export class HTTPServer {
           }).catch((err) => logger.error({ err }, 'Registry review failed'));
         }).catch((err) => logger.error({ err }, 'Registry edit notification failed'));
 
-        return res.json({ brand, revision_number });
+        return res.json({ brand: sanitizeBrandSnapshot(brand as unknown as Record<string, unknown>), revision_number });
       } catch (error: any) {
         if (error.message?.includes('not found')) {
           logger.warn({ err: error, path: req.path }, 'Brand not found during edit');
@@ -3989,7 +3936,9 @@ export class HTTPServer {
       }
     });
 
-    // GET /api/brands/discovered/:domain/revisions - Brand revision history
+    // GET /api/brands/discovered/:domain/revisions - Brand revision changelog.
+    // Public, and limited to the changelog projection the public brand viewer
+    // renders — see routes/registry-revision-access.ts.
     this.app.get('/api/brands/discovered/:domain/revisions', async (req, res) => {
       try {
         const domain = decodeURIComponent(req.params.domain).toLowerCase();
@@ -3997,27 +3946,44 @@ export class HTTPServer {
         const offset = parseInt(req.query.offset as string) || 0;
         const revisions = await this.brandDb.getBrandRevisions(domain, { limit, offset });
         const total = await this.brandDb.getBrandRevisionCount(domain);
-        return res.json({ revisions, total });
+        return res.json({ revisions: revisions.map(toPublicRegistryRevision), total });
       } catch (error) {
         logger.error({ error }, 'Failed to get brand revisions');
         return res.status(500).json({ error: 'Failed to get revisions' });
       }
     });
 
-    // GET /api/brands/discovered/:domain/revisions/:num - Single revision
-    this.app.get('/api/brands/discovered/:domain/revisions/:num', async (req, res) => {
+    // GET /api/brands/discovered/:domain/revisions/:num - Single revision,
+    // including its stored snapshot. Owner org or admin only.
+    this.app.get('/api/brands/discovered/:domain/revisions/:num', requireAuth, async (req, res) => {
       try {
         const domain = decodeURIComponent(req.params.domain).toLowerCase();
         const num = parseInt(req.params.num);
         if (isNaN(num)) {
           return res.status(400).json({ error: 'Invalid revision number' });
         }
+
+        // Revisions are keyed by domain, and a legacy domain can still
+        // resolve to more than one brand row; the resolver picks the same
+        // one every read, so authorization and history stay consistent.
+        const brand = await this.brandDb.getDiscoveredBrandByDomain(domain);
+        if (!await isAuthenticatedUserAAOAdmin(req.user!)) {
+          const access = await resolveRegistryRevisionAccess(req.user, brand);
+          if (access === 'unavailable') {
+            return res.status(503).json({ error: 'Authorization temporarily unavailable' });
+          }
+          if (access !== 'authorized') {
+            return res.status(403).json({ error: 'Not authorized to view this revision' });
+          }
+        }
+
         const revision = await this.brandDb.getBrandRevision(domain, num);
         if (!revision) {
           return res.status(404).json({ error: 'Revision not found' });
         }
         return res.json(revision);
       } catch (error) {
+        if (respondToAdminAuthorizationError(error, res)) return;
         logger.error({ error }, 'Failed to get brand revision');
         return res.status(500).json({ error: 'Failed to get revision' });
       }
@@ -4079,7 +4045,7 @@ export class HTTPServer {
           revision_number,
         }).catch((err) => logger.error({ err }, 'Registry rollback notification failed'));
 
-        return res.json({ brand, revision_number });
+        return res.json({ brand: sanitizeBrandSnapshot(brand as unknown as Record<string, unknown>), revision_number });
       } catch (error: any) {
         if (respondToAdminAuthorizationError(error, res)) return;
         if (error.message?.includes('not found')) {
@@ -4290,9 +4256,12 @@ export class HTTPServer {
         if (!publisher_domain || !requestedAdagentsJson) {
           return res.status(400).json({ error: 'publisher_domain and adagents_json required' });
         }
+        if (typeof publisher_domain !== 'string' || !isRegistryDomain(publisher_domain)) {
+          return res.status(400).json({ error: 'Invalid publisher_domain: expected a lowercase hostname; reserved test domains are not allowed' });
+        }
 
         const property = await this.propertyDb.createHostedProperty({
-          publisher_domain: publisher_domain.toLowerCase(),
+          publisher_domain,
           adagents_json: adagentsJsonForStorage,
           source_type: source_type || 'community',
           created_by_user_id: req.user?.id,
@@ -4323,6 +4292,9 @@ export class HTTPServer {
         if (!publisher_domain || !requestedAdagentsJson) {
           return res.status(400).json({ error: 'publisher_domain and adagents_json required' });
         }
+        if (typeof publisher_domain !== 'string' || !isRegistryDomain(publisher_domain)) {
+          return res.status(400).json({ error: 'Invalid publisher_domain: expected a lowercase hostname; reserved test domains are not allowed' });
+        }
 
         // Check ban
         const banCheck = await this.bansDb.isUserBannedFromRegistry('registry_property', req.user!.id, publisher_domain.toLowerCase());
@@ -4331,7 +4303,7 @@ export class HTTPServer {
         }
 
         const property = await this.propertyDb.createCommunityProperty({
-          publisher_domain: publisher_domain.toLowerCase(),
+          publisher_domain,
           adagents_json: adagentsJsonForStorage,
           source_type: 'community',
           created_by_user_id: req.user!.id,
@@ -4358,7 +4330,9 @@ export class HTTPServer {
           }).catch((err) => logger.error({ err }, 'New property review failed'));
         }).catch((err) => logger.error({ err }, 'New property notification failed'));
 
-        return res.json({ property, review_status: 'pending' });
+        // See the brand create route: an editor reads back their own edit,
+        // not the row's ownership, contact or verification columns.
+        return res.json({ property: sanitizePropertySnapshot(property as unknown as Record<string, unknown>), review_status: 'pending' });
       } catch (error: any) {
         if (error?.constraint) {
           return res.status(409).json({ error: 'Property already exists for this domain' });
@@ -4413,7 +4387,10 @@ export class HTTPServer {
           return res.status(403).json({ error: 'Membership required to edit properties' });
         }
 
-        const domain = decodeURIComponent(req.params.domain).toLowerCase();
+        const domain = decodeURIComponent(req.params.domain);
+        if (!isRegistryDomain(domain)) {
+          return res.status(400).json({ error: 'Invalid publisher_domain: expected a lowercase hostname; reserved test domains are not allowed' });
+        }
 
         const { edit_summary } = req.body;
         if (!edit_summary || typeof edit_summary !== 'string') {
@@ -4458,7 +4435,7 @@ export class HTTPServer {
           }).catch((err) => logger.error({ err }, 'Registry review failed'));
         }).catch((err) => logger.error({ err }, 'Registry edit notification failed'));
 
-        return res.json({ property, revision_number });
+        return res.json({ property: sanitizePropertySnapshot(property as unknown as Record<string, unknown>), revision_number });
       } catch (error: any) {
         if (error.message?.includes('not found')) {
           logger.warn({ err: error, path: req.path }, 'Property not found during edit');
@@ -4473,7 +4450,9 @@ export class HTTPServer {
       }
     });
 
-    // GET /api/properties/hosted/:domain/revisions - Property revision history
+    // GET /api/properties/hosted/:domain/revisions - Property revision
+    // changelog. Public, and limited to the changelog projection the public
+    // property viewer renders — see routes/registry-revision-access.ts.
     this.app.get('/api/properties/hosted/:domain/revisions', async (req, res) => {
       try {
         const domain = decodeURIComponent(req.params.domain).toLowerCase();
@@ -4481,27 +4460,44 @@ export class HTTPServer {
         const offset = parseInt(req.query.offset as string) || 0;
         const revisions = await this.propertyDb.getPropertyRevisions(domain, { limit, offset });
         const total = await this.propertyDb.getPropertyRevisionCount(domain);
-        return res.json({ revisions, total });
+        return res.json({ revisions: revisions.map(toPublicRegistryRevision), total });
       } catch (error) {
         logger.error({ error }, 'Failed to get property revisions');
         return res.status(500).json({ error: 'Failed to get revisions' });
       }
     });
 
-    // GET /api/properties/hosted/:domain/revisions/:num - Single revision
-    this.app.get('/api/properties/hosted/:domain/revisions/:num', async (req, res) => {
+    // GET /api/properties/hosted/:domain/revisions/:num - Single revision,
+    // including its stored snapshot. Owner org or admin only.
+    this.app.get('/api/properties/hosted/:domain/revisions/:num', requireAuth, async (req, res) => {
       try {
         const domain = decodeURIComponent(req.params.domain).toLowerCase();
         const num = parseInt(req.params.num);
         if (isNaN(num)) {
           return res.status(400).json({ error: 'Invalid revision number' });
         }
+
+        // A record that no longer exists has no owner, so only an admin can
+        // read what its history kept. Fail closed rather than fall back to
+        // the revision row's own editor fields.
+        const property = await this.propertyDb.getHostedPropertyByDomain(domain);
+        if (!await isAuthenticatedUserAAOAdmin(req.user!)) {
+          const access = await resolveRegistryRevisionAccess(req.user, property);
+          if (access === 'unavailable') {
+            return res.status(503).json({ error: 'Authorization temporarily unavailable' });
+          }
+          if (access !== 'authorized') {
+            return res.status(403).json({ error: 'Not authorized to view this revision' });
+          }
+        }
+
         const revision = await this.propertyDb.getPropertyRevision(domain, num);
         if (!revision) {
           return res.status(404).json({ error: 'Revision not found' });
         }
         return res.json(revision);
       } catch (error) {
+        if (respondToAdminAuthorizationError(error, res)) return;
         logger.error({ error }, 'Failed to get property revision');
         return res.status(500).json({ error: 'Failed to get revision' });
       }
@@ -4535,12 +4531,19 @@ export class HTTPServer {
           revision_number,
         }).catch((err) => logger.error({ err }, 'Registry rollback notification failed'));
 
-        return res.json({ property, revision_number });
+        return res.json({ property: sanitizePropertySnapshot(property as unknown as Record<string, unknown>), revision_number });
       } catch (error: any) {
         if (respondToAdminAuthorizationError(error, res)) return;
         if (error.message?.includes('not found')) {
           logger.warn({ err: error, path: req.path }, 'Property not found during rollback');
           return res.status(404).json({ error: 'Resource not found' });
+        }
+        // `rollbackProperty` refuses authoritative and pending records,
+        // as the brand route checks for up front. Report the refusal
+        // rather than a server error.
+        if (error.message?.includes('Cannot roll back')) {
+          logger.warn({ err: error, path: req.path }, 'Access denied rolling back property');
+          return res.status(403).json({ error: 'Access denied' });
         }
         logger.error({ error }, 'Failed to rollback property');
         return res.status(500).json({ error: 'Failed to rollback property' });
@@ -5351,7 +5354,7 @@ export class HTTPServer {
             if (invoice.lines?.data && invoice.lines.data.length > 0) {
               const primaryLine = invoice.lines.data[0] as any;
               const productId = primaryLine.price?.product as string;
-              if (productId && stripe) {
+              if (productId) {
                 try {
                   const product = await stripe.products.retrieve(productId);
                   productName = product.name;
@@ -5703,7 +5706,7 @@ export class HTTPServer {
             if (invoice.lines?.data && invoice.lines.data.length > 0) {
               const primaryLine = invoice.lines.data[0] as any;
               const cachedProductId = primaryLine.price?.product as string;
-              if (cachedProductId && stripe) {
+              if (cachedProductId) {
                 try {
                   const product = await stripe.products.retrieve(cachedProductId);
                   cachedProductName = product.name;
@@ -9935,20 +9938,8 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
 
         // Detect protocols - check if both MCP and A2A are available
         const protocols: string[] = [agentInfo.protocol];
-        try {
-          // Check for A2A agent card if we detected MCP
-          if (agentInfo.protocol === 'mcp') {
-            const a2aUrl = new URL('/.well-known/agent.json', url).toString();
-            const a2aResponse = await sdkSafeFetch(a2aUrl, {
-              headers: { 'Accept': 'application/json' },
-              signal: AbortSignal.timeout(3000),
-            });
-            if (a2aResponse.ok) {
-              protocols.push('a2a');
-            }
-          }
-        } catch {
-          // Ignore A2A check failures
+        if (agentInfo.protocol === 'mcp' && await hasA2AAgentCard(url)) {
+          protocols.push('a2a');
         }
 
         // Fetch type-specific stats
@@ -10008,11 +9999,12 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
       } catch (error) {
         // Auth-required is an expected agent state, not a system error. Log
         // at warn so it doesn't page #aao-errors via the pino → posthog hook.
-        if (error instanceof AuthenticationRequiredError) {
-          logger.warn({ url, hasOAuth: error.hasOAuth }, 'Agent requires authentication');
+        if (isOAuthRequiredError(error)) {
+          const hasOAuth = isOAuthOwnerReauthorizationError(error) || (error instanceof AuthenticationRequiredError && error.hasOAuth);
+          logger.warn({ url, hasOAuth: hasOAuth }, 'Agent requires authentication');
 
           let oauth_authorize_url: string | undefined;
-          if (error.hasOAuth) {
+          if (hasOAuth) {
             const userId = req.user?.id;
             if (userId) {
               try {
@@ -10023,7 +10015,7 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
                     url,
                     orgId,
                     new AgentContextDatabase(),
-                    { returnTo: '/profile/edit' },
+                    { returnTo: '/profile/edit', authorizationError: error },
                   );
                   if (authorizeUrl) oauth_authorize_url = authorizeUrl;
                 }
@@ -10035,10 +10027,10 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
 
           return res.status(401).json({
             error: 'authentication_required',
-            message: error.hasOAuth
+            message: hasOAuth
               ? 'This agent requires OAuth authorization.'
               : 'This agent requires authentication. Save an auth token to continue.',
-            needs_oauth: error.hasOAuth,
+            needs_oauth: hasOAuth,
             ...(oauth_authorize_url && { oauth_authorize_url }),
           });
         }
@@ -10195,6 +10187,7 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
       throw new Error("DATABASE_URL or DATABASE_PRIVATE_URL environment variable is required");
     }
     initializeDatabase(dbConfig);
+    await initializeTrainingGcsReporting();
 
     // Escalate pool-level errors to Slack
     onPoolError(() => {
@@ -10211,22 +10204,11 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
     // rather than silently passing every mutating call to a broken backend.
     // No-ops when the store falls back to memoryBackend.
     //
-    // Bounded with a 10s deadline because the pg pool has connectionTimeoutMillis=5000
-    // but no statement_timeout — without this race, a hung query (e.g., DB starting
-    // up, replica failover) would stall boot indefinitely and starve Fly's TCP healthcheck.
-    const { getIdempotencyStore } = await import("./training-agent/idempotency.js");
-    const probe = getIdempotencyStore().probe?.();
-    if (probe) {
-      await Promise.race([
-        probe,
-        new Promise<never>((_, reject) =>
-          setTimeout(
-            () => reject(new Error("Idempotency backend probe timed out after 10s — check DATABASE_URL and pool reachability")),
-            10_000,
-          ),
-        ),
-      ]);
-    }
+    // Allow the configured connection timeout plus 5s query headroom (at least
+    // 10s overall). The pool has no statement_timeout, so a hung query must
+    // still fail boot rather than starve Fly's TCP healthcheck indefinitely.
+    const { getIdempotencyStore, probeIdempotencyStore } = await import("./training-agent/idempotency.js");
+    await probeIdempotencyStore(getIdempotencyStore(), dbConfig.connectionTimeoutMillis);
 
     // Sync Stripe customer IDs and seed dev data. Organizations are created
     // lazily via ensureOrganizationExists at first login and via the
@@ -10263,6 +10245,7 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
     this.refreshOnlyBackground = this.options.backgroundServices === 'refresh-only';
     this.isWorker = this.refreshOnlyBackground || processRole !== 'web';
     const isWorker = this.isWorker;
+    if (isWorker && !this.refreshOnlyBackground) getTrainingGcsReporting()?.start();
     logger.info({ isWorker }, 'Process role resolved');
 
     if (this.refreshOnlyBackground) {
@@ -10360,6 +10343,13 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
    */
   async stop(): Promise<void> {
     logger.info('Stopping HTTP server');
+    // Stop accepting new connections before draining reporting's coordinated scheduler.
+    const httpDrain = this.server ? new Promise<void>((resolve, reject) => {
+      this.server!.close(error => error ? reject(error) : resolve());
+    }) : Promise.resolve();
+    const drains = Promise.all([httpDrain, drainTrainingGcsReporting()]);
+    // Attach a rejection handler immediately while unrelated services drain.
+    void drains.catch(() => {});
 
     // Only stop background services that were started on this machine
     if (this.isWorker) {
@@ -10400,19 +10390,8 @@ ${p.category ? `<category>${p.category}</category>\n` : ''}<url>${publishedUrl}<
     }
 
     // Close HTTP server
-    if (this.server) {
-      await new Promise<void>((resolve, reject) => {
-        this.server!.close((err) => {
-          if (err) {
-            logger.error({ err }, "Error closing HTTP server");
-            reject(err);
-          } else {
-            logger.info("HTTP server closed");
-            resolve();
-          }
-        });
-      });
-    }
+    await drains;
+    await stopTrainingGcsReporting();
 
     // Shutdown PostHog client (flush pending events)
     const { shutdownPostHog } = await import('./utils/posthog.js');

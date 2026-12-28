@@ -5,6 +5,9 @@ protocol: governance
 category: content_standards
 summary: "Define creative quality rules, calibrate content against them, and validate that delivered ads met the standards."
 track: governance
+requires:
+  - controller
+
 required_tools:
   - list_content_standards
 
@@ -154,6 +157,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           scope:
             languages_any: ["en"]
             description: "Acme Outdoor creative quality standards"
@@ -219,6 +223,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
 
           context:
             correlation_id: "content_standards--list_content_standards"
@@ -260,6 +265,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
 
           context:
@@ -308,6 +314,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           policies:
             - policy_id: no_violent_imagery
@@ -375,6 +382,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           artifact:
             property_rid: "test-publisher.example"
@@ -428,6 +436,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           artifact:
             property_rid: "test-publisher.example"
@@ -480,6 +489,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           policies:
             - policy_id: no_violent_imagery
@@ -533,6 +543,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           artifact:
             property_rid: "test-publisher.example"
@@ -595,6 +606,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-content_standards-5c6128f1"
+            sandbox: true
           standards_id: "$context.content_standards_id"
           records:
             - record_id: "delivery_display_001"
@@ -664,13 +676,13 @@ phases:
               id: "display_300x250"
             assets:
               image:
-                asset_type: "image"
-                url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
-                width: 300
-                height: 250
+                - asset_type: "image"
+                  url: "https://test-assets.adcontextprotocol.org/acme-outdoor/banner_300x250.jpg"
+                  width: 300
+                  height: 250
               click_url:
-                asset_type: "url"
-                url: "https://acmeoutdoor.example/trail-pro"
+                - asset_type: "url"
+                  url: "https://acmeoutdoor.example/trail-pro"
           context:
             correlation_id: "content_standards--get_creative_features"
         validations:

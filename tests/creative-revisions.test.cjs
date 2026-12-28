@@ -94,8 +94,8 @@ test('sync request accepts scoped revision identity and publishes fail-closed co
   assert.match(rules.dry_run, /do_not_create_or_update_bindings/);
   assert.equal(rules.content_change_review, 'prior_approval_must_not_transfer');
   assert.deepEqual(
-    schema('creative/sync-creatives-request.json').properties.creatives['x-adcp-validation'].unique_item_properties,
-    ['creative_id']
+    schema('creative/sync-creatives-request.json').properties.creatives['x-adcp-validation'].unique_items,
+    [{ key: ['creative_id'] }]
   );
 });
 
@@ -128,7 +128,7 @@ test('revision capability requires a creative library', async () => {
   const base = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 }
     },
     supported_protocols: ['creative'],

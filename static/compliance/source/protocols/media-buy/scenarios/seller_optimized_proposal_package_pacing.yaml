@@ -4,6 +4,9 @@ title: "Seller-optimized proposal carries subordinate package pacing into the bu
 category: media_buy_seller
 summary: "Verifies that a seller advertising seller-optimized budgets, package pacing, and proposals can express subordinate allocation pacing on a seller-optimized proposal and translate it into package pacing on execution and readback."
 track: media_buy
+requires:
+  - controller
+
 introduced_in: "3.2"
 
 # Proposal-derived package pacing needs three independent declarations: the
@@ -61,13 +64,15 @@ fixtures:
     - product_id: "shared_budget_prospecting"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
     - product_id: "shared_budget_retargeting"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "shared_budget_prospecting"
       pricing_option_id: "prospecting_cpm"

@@ -313,12 +313,12 @@ const NEGATIVE_CASES = {
       doc: {
         format_kind: 'audio_vast',
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
             vast_version: '4.3',
-          },
+          }],
         },
       },
     },
@@ -328,11 +328,11 @@ const NEGATIVE_CASES = {
       doc: {
         format_kind: 'audio_vast',
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
-          },
+          }],
         },
       },
     },
@@ -346,12 +346,12 @@ const NEGATIVE_CASES = {
         format_kind: 'audio_vast',
         source: { system: 'buyer-library', source_representation: 'VAST 4.3 audio' },
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
             vast_version: '4.3',
-          },
+          }],
         },
       },
     },
@@ -363,11 +363,11 @@ const NEGATIVE_CASES = {
         format_kind: 'audio_vast',
         source: { system: 'buyer-library', source_representation: 'Unversioned audio' },
         assets: {
-          vast_tag: {
+          vast_tag: [{
             asset_type: 'vast',
             delivery_type: 'url',
             url: 'https://vast.example/audio.xml',
-          },
+          }],
         },
       },
     },
@@ -611,6 +611,88 @@ const NEGATIVE_CASES = {
         event: 'audible_video_complete',
         method: 'img',
         url: 'https://measurement.example.com/audible_complete?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.3 playback event start',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'start',
+        method: 'img',
+        url: 'https://measurement.example.com/start?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.3 playback event first_quartile',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'first_quartile',
+        method: 'img',
+        url: 'https://measurement.example.com/first_quartile?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.3 playback event midpoint',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'midpoint',
+        method: 'img',
+        url: 'https://measurement.example.com/midpoint?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.3 playback event third_quartile',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'third_quartile',
+        method: 'img',
+        url: 'https://measurement.example.com/third_quartile?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.3 playback event complete',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'complete',
+        method: 'img',
+        url: 'https://measurement.example.com/complete?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'VAST camelCase firstQuartile rejected (pixel_tracker events are snake_case)',
+      expected: false,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'firstQuartile',
+        method: 'img',
+        url: 'https://measurement.example.com/q1?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'playback event WITH custom_event_name rejected (only valid when event=custom)',
+      expected: false,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'midpoint',
+        custom_event_name: 'midpoint',
+        method: 'img',
+        url: 'https://measurement.example.com/mid?cid={CREATIVE_ID}',
+      },
+    },
+    {
+      label: 'valid pixel_tracker for 3.2 interim form: event=custom, custom_event_name=first_quartile',
+      expected: true,
+      doc: {
+        asset_type: 'pixel_tracker',
+        event: 'custom',
+        custom_event_name: 'first_quartile',
+        method: 'img',
+        url: 'https://measurement.example.com/q1?cid={CREATIVE_ID}',
       },
     },
     {

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  CANDIDATE_SCHEMA_BUNDLE,
   resolveRetainedSchemaRoot,
   RETAINED_SCHEMA_BUNDLE,
   RETAINED_SCHEMA_BUNDLES,
@@ -29,13 +30,23 @@ describe('training-agent retained schema bundle resolution', () => {
     expect(existsSync(retainedSchemaRoot)).toBe(true);
   });
 
-  it('retains the beta.6 and last 3.2 RC checkpoints the installed SDK does not package', () => {
+  it('retains the beta.6, last 3.2 RC and last hosted preview checkpoints the installed SDK does not package', () => {
     expect(RETAINED_SCHEMA_BUNDLES).toEqual({
       '3.2-beta.6': '3.2.0-beta.6',
       '3.2-rc.7': '3.2.0-rc.7',
+      '3.3-rc.3': '3.3.0-rc.3',
     });
     expect(path.resolve(resolveRetainedSchemaRoot(undefined, undefined, '3.2.0-rc.7')))
       .toBe(path.join(repoRoot, 'dist/schemas/3.2.0-rc.7'));
+    expect(path.resolve(resolveRetainedSchemaRoot(undefined, undefined, '3.3.0-rc.3')))
+      .toBe(path.join(repoRoot, 'dist/schemas/3.3.0-rc.3'));
+  });
+
+  it('registers the built source tree only in a trusted candidate process', () => {
+    // This process is not in candidate mode, as production never is, so the
+    // SDK's published 3.3 pin stays in force.
+    expect(process.env.ADCP_STORYBOARD_CANDIDATE_VERSION_MODE).not.toBe('1');
+    expect(CANDIDATE_SCHEMA_BUNDLE).toBeUndefined();
   });
 
   it('reports every checked location when the bundle is absent', () => {

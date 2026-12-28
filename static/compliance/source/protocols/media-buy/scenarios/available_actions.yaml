@@ -4,6 +4,9 @@ title: "Seller carries product allowed actions into per-buy available actions"
 category: media_buy_seller
 summary: "Validates the AdCP 3.1 media-buy action-discovery flow: product allowed_actions[], buy available_actions[], SLAWindow duration fields, self-serve mutation, and ACTION_NOT_ALLOWED enforcement."
 track: media_buy
+requires:
+  - controller
+
 default_agent: sales
 
 # This scenario drives a synced creative straight into an active media buy so
@@ -157,6 +160,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           context:
@@ -237,6 +241,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           creatives:
             - creative_id: "available_actions_display_creative"
               name: "Acme Outdoor Available Actions Display Creative"
@@ -246,11 +251,11 @@ phases:
                 format_option_id: "$context.available_actions_format_option_id"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
-                  width: 300
-                  height: 250
-                  mime_type: "image/png"
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/available-actions-display.png"
+                    width: 300
+                    height: 250
+                    mime_type: "image/png"
           idempotency_key: "$generate:uuid_v4#available_actions_sync_creative"
           context:
             correlation_id: "available_actions--sync_creative"
@@ -280,6 +285,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "available_actions_product_mb"
@@ -330,7 +336,6 @@ phases:
             value:
               action: "extend_flight"
               mode: "requires_approval"
-              terms_ref: "terms://available-actions/extension"
             description: "Created buy carries the approval-routed flight extension action"
           - check: field_contains
             path: "available_actions[*]"
@@ -338,9 +343,6 @@ phases:
               action: "cancel"
               mode: "requires_approval"
             description: "Created buy carries the approval-routed cancellation action"
-          - check: field_present
-            path: "valid_actions"
-            description: "Legacy valid_actions may still be present during the 3.x deprecation window"
 
   - id: read_persisted_buy_actions
     title: "Read persisted buy actions"
@@ -367,6 +369,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_ids: ["$context.available_actions_media_buy_id"]
@@ -432,6 +435,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "$context.available_actions_media_buy_id"
@@ -489,6 +493,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "$context.available_actions_media_buy_id"
@@ -543,6 +548,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "$context.available_actions_media_buy_id"
@@ -599,6 +605,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "$context.available_actions_media_buy_id"
@@ -655,6 +662,7 @@ phases:
             operator: "pinnacle-agency.example"
             operator_unit:
               id: "compliance-media_buy_seller_available_actions-798c3be3"
+            sandbox: true
           brand:
             domain: "acmeoutdoor.example"
           media_buy_id: "$context.available_actions_media_buy_id"

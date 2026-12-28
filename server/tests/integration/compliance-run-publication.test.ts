@@ -6,6 +6,17 @@ import * as databaseClient from '../../src/db/client.js';
 import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { ComplianceDatabase, type RecordComplianceRunInput } from '../../src/db/compliance-db.js';
+import { BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE, NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
+import { runBadgeFanOut } from '../../src/services/badge-issuance.js';
+import {
+  claimHeartbeatAgents,
+  createHeartbeatProcessIdentity,
+  markHeartbeatSuiteStarted,
+  releaseHeartbeatClaim,
+} from '../../src/addie/jobs/compliance-heartbeat-claims.js';
+
+/** A batch lock comfortably longer than any single test. */
+const BATCH_LOCK_MS = 60 * 60 * 1000;
 
 describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction', () => {
   let pool: Pool;
@@ -55,6 +66,8 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     const schema = `publication_backfill_${randomUUID().replaceAll('-', '')}`;
     const migration = readFileSync(new URL('../../src/db/migrations/589_compliance_run_publication.sql', import.meta.url), 'utf8');
     const requeueMigration = readFileSync(new URL('../../src/db/migrations/608_agent_registry_requeued_at.sql', import.meta.url), 'utf8');
+    const heartbeatClaimMigration = readFileSync(new URL('../../src/db/migrations/622_compliance_heartbeat_claim_ownership.sql', import.meta.url), 'utf8');
+    const scheduleStateMigration = readFileSync(new URL('../../src/db/migrations/635_compliance_heartbeat_schedule_state.sql', import.meta.url), 'utf8');
     const querySpy = vi.spyOn(databaseClient, 'query');
     try {
       await client.query('BEGIN');
@@ -68,7 +81,8 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
         CREATE TABLE agent_compliance_status (agent_url TEXT PRIMARY KEY, last_checked_at TIMESTAMPTZ);
         CREATE TABLE agent_compliance_runs (
           agent_url TEXT, triggered_org_id TEXT, tested_at TIMESTAMPTZ, overall_status TEXT,
-          tracks_json JSONB, headline TEXT, dry_run BOOLEAN NOT NULL DEFAULT FALSE
+          tracks_json JSONB, headline TEXT, dry_run BOOLEAN NOT NULL DEFAULT FALSE,
+          triggered_by TEXT NOT NULL DEFAULT 'heartbeat'
         );
         CREATE TABLE agent_contexts (
           organization_id TEXT, agent_url TEXT, last_tested_at TIMESTAMPTZ,
@@ -115,6 +129,8 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
       expect((await client.query('SELECT * FROM agent_compliance_status ORDER BY agent_url')).rows).toEqual(before.rows);
       // Use the real heartbeat selection query on this transaction's migrated schema.
       await client.query(requeueMigration);
+      await client.query(heartbeatClaimMigration);
+      await client.query(scheduleStateMigration);
       querySpy.mockImplementation((sql, values) => client.query(sql, values));
       expect((await db.getAgentsDueForCheck()).map(agent => agent.agent_url)).toEqual(['never', 'overdue']);
     } finally {
@@ -160,10 +176,189 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect(await db.getLatestDeclaredSpecialisms(agentUrl)).toEqual(input.agent_profile_json.specialisms);
   });
 
+  it('publishes an anonymous refused run as not graded, with no failure or storyboard verdict, and degrades its badge', async () => {
+    const url = `https://${randomUUID()}.example.test/mcp`;
+    const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+      'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
+    try {
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+      const graded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: '2 partial, 3 failing',
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+      });
+      await db.upsertBadge({ agent_url: url, role: 'signals', adcp_version: '3.1', verified_specialisms: ['signals-audience-activation'] });
+      const before = await db.getComplianceStatus(url);
+      const scheduleBefore = (await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0];
+      expect(before).toMatchObject({ status: 'failing', last_run_id: graded.run.id });
+
+      // A dry run never publishes, even when it could not be graded.
+      const dry = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials', dry_run: true,
+      });
+      expect(dry.degradedBadges).toBeUndefined();
+      expect((await db.getComplianceStatus(url))?.status).toBe('failing');
+
+      const notGraded = await db.recordComplianceRun({
+        ...input, agent_url: url, overall_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        is_authoritative: false, not_graded_reason: 'needs_credentials',
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'failing', steps_passed: 0, steps_total: 1 }],
+        step_diagnostics: [{ storyboard_id: 'first', phase_id: 'buy', step_id: 'get_products', task: 'get_products',
+          step_passed: false, error_text: 'Error POSTing to endpoint: {"error":"signed_out"}' }],
+      });
+      expect(notGraded.run).toMatchObject({ is_authoritative: false, completeness: 'complete', dry_run: false });
+      expect(notGraded.statusTransition).toBeNull();
+      expect(notGraded.degradedBadges).toEqual([{ role: 'signals', adcp_version: '3.1' }]);
+
+      const after = await db.getComplianceStatus(url);
+      expect(after).toMatchObject({
+        status: 'unknown', previous_status: 'failing', headline: NEEDS_CREDENTIALS_HEADLINE,
+        streak_days: 0, tracks_summary_json: {},
+      });
+      // Not a failure: the failure timestamp still belongs to the graded run.
+      expect(after?.last_failed_at?.toISOString()).toBe(before?.last_failed_at?.toISOString());
+      // Not revoked: the badge enters a failing run's 48-hour grace, still
+      // shown, with its signed token cleared as any degrade clears it.
+      expect(await db.getBadgesForAgent(url)).toEqual([
+        expect.objectContaining({ role: 'signals', adcp_version: '3.1', status: 'degraded' }),
+      ]);
+      const degradedRow = (await pool.query(
+        `SELECT status, degraded_at, revoked_at, revocation_reason, verification_token
+         FROM agent_verification_badges WHERE agent_url = $1`, [url],
+      )).rows;
+      expect(degradedRow).toEqual([{
+        status: 'degraded', degraded_at: expect.any(Date), revoked_at: null,
+        revocation_reason: null, verification_token: null,
+      }]);
+      expect(await db.getStoryboardStatuses(url)).toEqual([]);
+      // Owner evidence is kept; the public history and the schedule are untouched.
+      expect((await db.getStepDiagnostics(url, { runId: notGraded.run.id }))[0].error_text).toContain('signed_out');
+      expect((await db.getComplianceHistory(url)).map(run => run.id)).toEqual([graded.run.id]);
+      expect((await pool.query(
+        'SELECT next_compliance_check_at, compliance_inconclusive_streak FROM agent_registry_metadata WHERE agent_url = $1', [url],
+      )).rows[0]).toEqual(scheduleBefore);
+
+      // The next graded run replaces the card as usual.
+      await db.recordComplianceRun({ ...input, agent_url: url });
+      expect((await db.getComplianceStatus(url))?.status).toBe('passing');
+    } finally {
+      for (const table of tables) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = $1`, [url]);
+      }
+    }
+  });
+
+  // adcp#9701 badge policy: a graded run that skipped any step for lack of a
+  // credential publishes its grade but never awards or renews a badge; a
+  // not-graded run degrades it with a failing run's 48-hour grace, and a
+  // passing credentialed run inside the grace restores it.
+  it('withholds badge award and renewal on a credential-skipped run, end to end', async () => {
+    const url = `https://${randomUUID()}.example.test/mcp`;
+    const orgId = `org_badge_withheld_${randomUUID()}`;
+    const tables = ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+      'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata'];
+    const profile = { specialisms: ['sales-broadcast-tv'], adcp_supported_versions: ['3.1'] };
+    const graded: RecordComplianceRunInput = {
+      ...input, agent_url: url, agent_profile_json: profile, notices_json: [],
+      storyboard_statuses: [{ storyboard_id: 'sales_broadcast_tv', status: 'passing', steps_passed: 3, steps_total: 3 }],
+    };
+    const mixed: RecordComplianceRunInput = {
+      ...graded,
+      headline: '1 passing; 1 step(s) not graded (needs credentials)',
+      notices_json: [{ severity: 'warning', code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }],
+    };
+    const fanOut = (run: Awaited<ReturnType<ComplianceDatabase['recordComplianceRun']>>['run']) => runBadgeFanOut({
+      complianceDb: db, agentUrl: url, declaredSpecialisms: profile.specialisms, runId: run.id,
+      adcpVersions: ['3.1'], supportedVersions: profile.adcp_supported_versions, sourceRun: run,
+    });
+    const badgeRow = async () => (await pool.query(
+      'SELECT role, status, grading_source_run_id FROM agent_verification_badges WHERE agent_url = $1', [url],
+    )).rows;
+    try {
+      await pool.query(
+        `INSERT INTO organizations (workos_organization_id, name, membership_tier, subscription_status)
+         VALUES ($1, 'Badge withheld test', 'company_standard', 'active')`,
+        [orgId],
+      );
+      await pool.query(
+        `INSERT INTO member_profiles (workos_organization_id, display_name, slug, agents) VALUES ($1, $2, $3, $4::jsonb)`,
+        [orgId, 'Badge withheld test', `badge-withheld-${randomUUID()}`, JSON.stringify([{ url }])],
+      );
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+
+      // 1. A passing mixed anonymous run is graded and published, but awards nothing.
+      const firstMixed = await db.recordComplianceRun(mixed);
+      expect(firstMixed.run.is_authoritative).toBe(true);
+      expect(await db.getComplianceStatus(url)).toMatchObject({ status: 'passing', last_run_id: firstMixed.run.id });
+      const withheld = await fanOut(firstMixed.run);
+      expect(withheld.issued).toEqual([]);
+      expect(withheld.withheld).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([]);
+      // The owner's card carries the reason.
+      expect(await db.getLatestNotices(url, firstMixed.run.id)).toContainEqual(
+        expect.objectContaining({ code: 'needs_credentials', message: BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE }),
+      );
+
+      // 2. The same evidence from a credentialed run earns the badge.
+      const credentialed = await db.recordComplianceRun(graded);
+      expect((await fanOut(credentialed.run)).issued).toEqual([
+        { role: 'media-buy', specialisms: ['sales-broadcast-tv'], adcp_version: '3.1' },
+      ]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: credentialed.run.id }]);
+
+      // 3. A later mixed run does not renew it: the badge keeps the credentialed run's evidence.
+      const laterMixed = await db.recordComplianceRun(mixed);
+      const notRenewed = await fanOut(laterMixed.run);
+      expect(notRenewed.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: credentialed.run.id }]);
+
+      // 4. A not-graded run degrades it, keeping the credentialed evidence:
+      //    the same 48-hour grace as a failing run, not an immediate revoke.
+      const notGradedInput: RecordComplianceRunInput = {
+        ...mixed, headline: NEEDS_CREDENTIALS_HEADLINE, is_authoritative: false, not_graded_reason: 'needs_credentials',
+        notices_json: [{ severity: 'warning', code: 'needs_credentials', message: NEEDS_CREDENTIALS_HEADLINE }],
+      };
+      const notGraded = await db.recordComplianceRun(notGradedInput);
+      expect(notGraded.degradedBadges).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 5. A later mixed run cannot restore it: it withholds and leaves the
+      //    badge degraded.
+      const mixedAfterNotGraded = await db.recordComplianceRun(mixed);
+      expect((await fanOut(mixedAfterNotGraded.run)).withheld).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'degraded', grading_source_run_id: credentialed.run.id }]);
+
+      // 6. A passing credentialed run inside the grace restores it through
+      //    the ordinary fan-out: nothing about the not-graded state blocks it.
+      await pool.query(
+        `UPDATE agent_verification_badges SET degraded_at = NOW() - INTERVAL '30 hours' WHERE agent_url = $1`, [url],
+      );
+      const restoring = await db.recordComplianceRun(graded);
+      const restored = await fanOut(restoring.run);
+      expect(restored.unchanged).toEqual([{ role: 'media-buy', adcp_version: '3.1' }]);
+      expect(restored.withheld).toBeUndefined();
+      expect(await badgeRow()).toEqual([{ role: 'media-buy', status: 'active', grading_source_run_id: restoring.run.id }]);
+      expect((await pool.query(
+        'SELECT degraded_at FROM agent_verification_badges WHERE agent_url = $1', [url],
+      )).rows).toEqual([{ degraded_at: null }]);
+    } finally {
+      for (const table of tables) {
+        // Table names are fixed test constants, never request data.
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = $1`, [url]);
+      }
+      await pool.query('DELETE FROM member_profiles WHERE workos_organization_id = $1', [orgId]);
+      await pool.query('DELETE FROM organizations WHERE workos_organization_id = $1', [orgId]);
+    }
+  });
+
   it('keeps scheduler locks and deferrals out of the authoritative timestamp', async () => {
     const before = await db.getComplianceStatus(agentUrl);
     await pool.query(`UPDATE agent_registry_metadata SET next_compliance_check_at = NOW() + INTERVAL '1 hour' WHERE agent_url = $1`, [agentUrl]);
-    expect(await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl)).toBe(true);
+    expect(await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl, 'pre_target_error')).toBe(true);
     expect((await db.getComplianceStatus(agentUrl))?.last_checked_at).toEqual(before?.last_checked_at);
     expect((await db.getAgentsDueForCheck(1000)).some(agent => agent.agent_url === agentUrl)).toBe(false);
     await db.requeueForHeartbeat(agentUrl);
@@ -177,28 +372,38 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect((await db.getComplianceStatus(agentUrl))?.last_checked_at).toEqual(lastComplete?.last_checked_at);
   });
 
-  it('only defers a busy suite when its selected lock still owns the schedule', async () => {
-    const selectedLockUntil = new Date(Date.now() + 60 * 60 * 1000);
+  it('holds a busy suite briefly in the lock, only while its selected claim still holds it', async () => {
+    const selectedLockUntil = new Date(Date.now() + BATCH_LOCK_MS);
+    const dueCadence = new Date(Date.now() - 10 * 60 * 1000);
     await pool.query(
-      'UPDATE agent_registry_metadata SET next_compliance_check_at = $2 WHERE agent_url = $1',
-      [agentUrl, selectedLockUntil],
+      `UPDATE agent_registry_metadata
+       SET compliance_lock_until = $2, next_compliance_check_at = $3, last_heartbeat_skip_reason = NULL
+       WHERE agent_url = $1`,
+      [agentUrl, selectedLockUntil, dueCadence],
     );
     expect(await db.deferComplianceCheckAfterContention(agentUrl, selectedLockUntil)).toBe(true);
-    const deferred = await pool.query(
-      'SELECT next_compliance_check_at FROM agent_registry_metadata WHERE agent_url = $1', [agentUrl],
+    const held = await pool.query(
+      `SELECT compliance_lock_until, next_compliance_check_at, last_heartbeat_skip_reason,
+              EXTRACT(EPOCH FROM compliance_lock_until - NOW()) / 60 AS minutes_held
+       FROM agent_registry_metadata WHERE agent_url = $1`,
+      [agentUrl],
     );
-    expect(deferred.rows[0].next_compliance_check_at.getTime()).toBeLessThan(selectedLockUntil.getTime());
+    expect(Number(held.rows[0].minutes_held)).toBeGreaterThan(4.9);
+    expect(Number(held.rows[0].minutes_held)).toBeLessThanOrEqual(5);
+    // Contention is not a verdict about the agent: its cadence stays due.
+    expect(held.rows[0].next_compliance_check_at).toEqual(dueCadence);
+    expect(held.rows[0].last_heartbeat_skip_reason).toBe('execution_fence_busy');
+    expect((await db.getAgentsDueForCheck(1000)).some(agent => agent.agent_url === agentUrl)).toBe(false);
 
-    const authoritativeSchedule = new Date(Date.now() + 6 * 60 * 60 * 1000);
-    await pool.query(
-      'UPDATE agent_registry_metadata SET next_compliance_check_at = $2 WHERE agent_url = $1',
-      [agentUrl, authoritativeSchedule],
-    );
+    const otherClaim = new Date(Date.now() + 2 * BATCH_LOCK_MS);
+    await pool.query('UPDATE agent_registry_metadata SET compliance_lock_until = $2 WHERE agent_url = $1',
+      [agentUrl, otherClaim]);
     expect(await db.deferComplianceCheckAfterContention(agentUrl, selectedLockUntil)).toBe(false);
     const current = await pool.query(
-      'SELECT next_compliance_check_at FROM agent_registry_metadata WHERE agent_url = $1', [agentUrl],
+      'SELECT compliance_lock_until FROM agent_registry_metadata WHERE agent_url = $1', [agentUrl],
     );
-    expect(current.rows[0].next_compliance_check_at).toEqual(authoritativeSchedule);
+    expect(current.rows[0].compliance_lock_until).toEqual(otherClaim);
+    await pool.query('UPDATE agent_registry_metadata SET compliance_lock_until = NULL WHERE agent_url = $1', [agentUrl]);
   });
 
   it('backs off repeated target failures and resets the streak on requeue and an authoritative run', async () => {
@@ -220,7 +425,9 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     };
 
     for (const [index, expectedHours] of [6, 12, 24, 48, 48].entries()) {
-      expect(await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl, { exponentialBackoff: true })).toBe(true);
+      expect(await db.deferComplianceCheckAfterInconclusiveTarget(
+        agentUrl, 'target_unconfirmed', { exponentialBackoff: true },
+      )).toBe(true);
       const current = await schedule();
       expect(current.streak).toBe(Math.min(index + 1, 4));
       expect(current.hours).toBeGreaterThan(expectedHours - 0.1);
@@ -241,14 +448,16 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
     expect((await schedule()).streak).toBe(0);
     await pool.query(`UPDATE agent_registry_metadata SET next_compliance_check_at = NOW() + INTERVAL '1 hour' WHERE agent_url = $1`,
       [agentUrl]);
-    await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl, { exponentialBackoff: true });
+    await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl, 'target_unconfirmed', { exponentialBackoff: true });
     await db.recordComplianceRun(input);
     expect((await schedule()).streak).toBe(0);
 
     await db.updateCheckInterval(agentUrl, 168);
     await pool.query(`UPDATE agent_registry_metadata SET next_compliance_check_at = NOW() + INTERVAL '1 hour' WHERE agent_url = $1`,
       [agentUrl]);
-    expect(await db.deferComplianceCheckAfterInconclusiveTarget(agentUrl, { exponentialBackoff: true })).toBe(true);
+    expect(await db.deferComplianceCheckAfterInconclusiveTarget(
+      agentUrl, 'target_unconfirmed', { exponentialBackoff: true },
+    )).toBe(true);
     const longInterval = await schedule();
     expect(longInterval.streak).toBe(1);
     expect(longInterval.hours).toBeGreaterThan(167.9);
@@ -349,6 +558,353 @@ describe.skipIf(!process.env.DATABASE_URL)('compliance publication transaction',
         await pool.query(`DELETE FROM ${table} WHERE agent_url = ANY($1::text[])`, [[stale, recent]]);
       }
     }
+  });
+
+  describe('owner-initiated runs leave the heartbeat schedule alone (#7680)', () => {
+    const urls: string[] = [];
+    const freshAgent = async (options: { withMetadata?: boolean } = {}) => {
+      const url = `https://${randomUUID()}.example.test/mcp`;
+      urls.push(url);
+      // Metadata alone is not a current-agent source (#7844). Register each
+      // fixture with the owning profile so due-selection exercises scheduling.
+      await pool.query(
+        `UPDATE member_profiles SET agents = agents || $2::jsonb
+         WHERE workos_organization_id = $1`,
+        [ownerOrgId, JSON.stringify([{ url }])],
+      );
+      if (options.withMetadata ?? true) await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+      return url;
+    };
+    const schedule = async (url: string) => (await pool.query<{
+      next_compliance_check_at: Date | null; requeued_at: Date | null; hours_until_next: number | null;
+    }>(
+      `SELECT next_compliance_check_at, requeued_at,
+              EXTRACT(EPOCH FROM next_compliance_check_at - NOW()) / 3600 AS hours_until_next
+       FROM agent_registry_metadata WHERE agent_url = $1`,
+      [url],
+    )).rows[0];
+    const isDue = async (url: string) =>
+      (await db.getAgentsDueForCheck(100000)).some(agent => agent.agent_url === url);
+
+    afterAll(async () => {
+      for (const table of ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+        'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata']) {
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = ANY($1::text[])`, [urls]);
+      }
+    });
+
+    it('keeps a pending requeue when a full-suite owner test publishes', async () => {
+      const url = await freshAgent();
+      await db.requeueForHeartbeat(url);
+      const before = await schedule(url);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'owner_test' });
+
+      const after = await schedule(url);
+      expect(after.next_compliance_check_at).toBeNull();
+      expect(after.requeued_at).toEqual(before.requeued_at);
+      expect(after.requeued_at).not.toBeNull();
+      expect(await isDue(url)).toBe(true);
+      // The owner verdict still publishes to the public card.
+      expect((await db.getComplianceStatus(url))?.status).toBe('passing');
+    });
+
+    it('consumes the requeue when the heartbeat serving it publishes', async () => {
+      const url = await freshAgent();
+      await db.requeueForHeartbeat(url);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'heartbeat' });
+
+      const after = await schedule(url);
+      expect(after.requeued_at).toBeNull();
+      expect(Number(after.hours_until_next)).toBeCloseTo(12, 1);
+      expect(await isDue(url)).toBe(false);
+    });
+
+    it.each(['manual', 'webhook'] as const)('advances the cadence and clears the requeue for %s runs', async (triggeredBy) => {
+      const url = await freshAgent();
+      await db.requeueForHeartbeat(url);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: triggeredBy });
+
+      const after = await schedule(url);
+      expect(after.requeued_at).toBeNull();
+      expect(Number(after.hours_until_next)).toBeCloseTo(12, 1);
+    });
+
+    it('defaults an unlabelled run to heartbeat scheduling', async () => {
+      const url = await freshAgent();
+      await db.requeueForHeartbeat(url);
+      expect(input.triggered_by).toBeUndefined();
+      await db.recordComplianceRun({ ...input, agent_url: url });
+
+      const after = await schedule(url);
+      expect(after.requeued_at).toBeNull();
+      expect(Number(after.hours_until_next)).toBeCloseTo(12, 1);
+    });
+
+    it('does not push a scheduled heartbeat further out when an owner test publishes', async () => {
+      const url = await freshAgent();
+      await pool.query(
+        `UPDATE agent_registry_metadata SET next_compliance_check_at = NOW() + INTERVAL '2 hours' WHERE agent_url = $1`,
+        [url],
+      );
+      const before = await schedule(url);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'owner_test' });
+
+      expect((await schedule(url)).next_compliance_check_at).toEqual(before.next_compliance_check_at);
+    });
+
+    it('leaves an overdue heartbeat due after an owner test publishes', async () => {
+      const url = await freshAgent();
+      await pool.query(
+        `UPDATE agent_registry_metadata SET next_compliance_check_at = NOW() - INTERVAL '1 hour' WHERE agent_url = $1`,
+        [url],
+      );
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'owner_test' });
+
+      expect(await isDue(url)).toBe(true);
+    });
+
+    it('leaves a first-ever owner test immediately eligible for an independent heartbeat', async () => {
+      const url = await freshAgent({ withMetadata: false });
+      expect(await schedule(url)).toBeUndefined();
+      expect(await isDue(url)).toBe(true);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'owner_test' });
+
+      const after = await schedule(url);
+      expect(after).toBeDefined();
+      expect(after.next_compliance_check_at).toBeNull();
+      expect(await isDue(url)).toBe(true);
+    });
+
+    it('still schedules a first-ever heartbeat on the default cadence', async () => {
+      const url = await freshAgent({ withMetadata: false });
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'heartbeat' });
+
+      expect(Number((await schedule(url)).hours_until_next)).toBeCloseTo(12, 1);
+    });
+
+    it('leaves scheduling untouched for a scoped (non-authoritative) owner test', async () => {
+      const url = await freshAgent();
+      await db.requeueForHeartbeat(url);
+      await db.recordComplianceRun({
+        ...input, agent_url: url, triggered_by: 'owner_test',
+        is_authoritative: false, replace_storyboard_statuses: false,
+        storyboard_statuses: [{ storyboard_id: 'first', status: 'passing', steps_passed: 1, steps_total: 1 }],
+      });
+
+      const after = await schedule(url);
+      expect(after.next_compliance_check_at).toBeNull();
+      expect(after.requeued_at).not.toBeNull();
+    });
+  });
+
+  describe('cadence, heartbeat lock and skip deferral are separate states (#7693)', () => {
+    const urls: string[] = [];
+    const identity = createHeartbeatProcessIdentity(`machine-${randomUUID()}`);
+    const registeredAgent = async () => {
+      const url = `https://${randomUUID()}.example.test/mcp`;
+      urls.push(url);
+      await pool.query(
+        `UPDATE member_profiles SET agents = agents || $2::jsonb
+         WHERE workos_organization_id = $1`,
+        [ownerOrgId, JSON.stringify([{ url }])],
+      );
+      await db.upsertRegistryMetadata(url, { lifecycle_stage: 'production' });
+      return url;
+    };
+    const state = async (url: string) => (await pool.query<{
+      next_compliance_check_at: Date | null;
+      compliance_lock_until: Date | null;
+      compliance_inconclusive_streak: number;
+      requeued_at: Date | null;
+      last_heartbeat_attempt_at: Date | null;
+      last_heartbeat_skip_reason: string | null;
+      last_heartbeat_success_at: Date | null;
+      hours_until_next: string | null;
+    }>(
+      `SELECT next_compliance_check_at, compliance_lock_until, compliance_inconclusive_streak, requeued_at,
+              last_heartbeat_attempt_at, last_heartbeat_skip_reason, last_heartbeat_success_at,
+              EXTRACT(EPOCH FROM next_compliance_check_at - NOW()) / 3600 AS hours_until_next
+       FROM agent_registry_metadata WHERE agent_url = $1`,
+      [url],
+    )).rows[0];
+    const isDue = async (url: string) =>
+      (await db.getAgentsDueForCheck(100000)).some(agent => agent.agent_url === url);
+    const makeDue = async (url: string) => {
+      const due = new Date(Date.now() - 10 * 60 * 1000);
+      await pool.query('UPDATE agent_registry_metadata SET next_compliance_check_at = $2 WHERE agent_url = $1', [url, due]);
+      return due;
+    };
+    const claim = async (url: string) => {
+      const claimed = await claimHeartbeatAgents([url], new Date(Date.now() + BATCH_LOCK_MS), identity.owner);
+      expect(claimed.has(url)).toBe(true);
+    };
+
+    afterAll(async () => {
+      for (const table of ['agent_compliance_step_diagnostics', 'agent_storyboard_status', 'agent_verification_badges',
+        'agent_compliance_status', 'agent_compliance_runs', 'agent_registry_metadata']) {
+        await pool.query(`DELETE FROM ${table} WHERE agent_url = ANY($1::text[])`, [urls]);
+      }
+    });
+
+    it('keeps the cadence under an in-flight lock and makes the agent due again once the lock expires', async () => {
+      const url = await registeredAgent();
+      const dueCadence = await makeDue(url);
+      expect(await isDue(url)).toBe(true);
+
+      await claim(url);
+
+      const locked = await state(url);
+      expect(locked.next_compliance_check_at).toEqual(dueCadence);
+      expect(locked.compliance_lock_until?.getTime()).toBeGreaterThan(Date.now());
+      expect(await isDue(url)).toBe(false);
+
+      // A worker that dies holding the lock strands nothing: once it expires
+      // the agent is due on the cadence it never lost.
+      await pool.query(`UPDATE agent_registry_metadata SET compliance_lock_until = NOW() - INTERVAL '1 second'
+        WHERE agent_url = $1`, [url]);
+      expect(await isDue(url)).toBe(true);
+    });
+
+    it('records a skipped attempt without counting it as a success, then a heartbeat publish clears it', async () => {
+      const url = await registeredAgent();
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'heartbeat' });
+      const published = await state(url);
+      expect(published.last_heartbeat_success_at).not.toBeNull();
+      expect(published.last_heartbeat_attempt_at).toEqual(published.last_heartbeat_success_at);
+      expect(published.last_heartbeat_skip_reason).toBeNull();
+
+      await makeDue(url);
+      await claim(url);
+      await markHeartbeatSuiteStarted(url, identity.owner);
+      await db.deferComplianceCheckAfterInconclusiveTarget(url, 'target_unconfirmed', { exponentialBackoff: true });
+      await releaseHeartbeatClaim(url, identity.owner);
+
+      const skipped = await state(url);
+      expect(skipped.last_heartbeat_skip_reason).toBe('target_unconfirmed');
+      expect(skipped.last_heartbeat_attempt_at!.getTime()).toBeGreaterThan(published.last_heartbeat_success_at!.getTime());
+      expect(skipped.last_heartbeat_success_at).toEqual(published.last_heartbeat_success_at);
+      expect(skipped.compliance_lock_until).toBeNull();
+      expect(skipped.compliance_inconclusive_streak).toBe(1);
+      expect(Number(skipped.hours_until_next)).toBeCloseTo(12, 1);
+      expect(await isDue(url)).toBe(false);
+
+      await makeDue(url);
+      await claim(url);
+      await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'heartbeat' });
+
+      const republished = await state(url);
+      expect(republished.last_heartbeat_skip_reason).toBeNull();
+      expect(republished.last_heartbeat_success_at!.getTime()).toBeGreaterThan(published.last_heartbeat_success_at!.getTime());
+      expect(republished.last_heartbeat_attempt_at).toEqual(republished.last_heartbeat_success_at);
+      expect(republished.compliance_lock_until).toBeNull();
+      expect(republished.compliance_inconclusive_streak).toBe(0);
+    });
+
+    it.each(['owner_test', 'manual'] as const)(
+      'leaves the heartbeat lock and success history alone when a %s run publishes',
+      async (triggeredBy) => {
+        const url = await registeredAgent();
+        await makeDue(url);
+        await claim(url);
+        const before = await state(url);
+
+        await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: triggeredBy });
+
+        const after = await state(url);
+        expect(after.compliance_lock_until).toEqual(before.compliance_lock_until);
+        expect(after.last_heartbeat_success_at).toBeNull();
+        expect(after.last_heartbeat_attempt_at).toBeNull();
+      },
+    );
+
+    it('lets a requeue placed after the suite started win over the deferral', async () => {
+      const url = await registeredAgent();
+      await makeDue(url);
+      await claim(url);
+      await markHeartbeatSuiteStarted(url, identity.owner);
+      await db.requeueForHeartbeat(url);
+
+      await db.deferComplianceCheckAfterInconclusiveTarget(url, 'audit_only', { exponentialBackoff: true });
+      await releaseHeartbeatClaim(url, identity.owner);
+
+      const after = await state(url);
+      expect(after.next_compliance_check_at).toBeNull();
+      expect(after.compliance_inconclusive_streak).toBe(0);
+      expect(after.last_heartbeat_skip_reason).toBe('audit_only');
+      expect(await isDue(url)).toBe(true);
+    });
+
+    it('lets a requeue lift a hold no batch owns, but never a live batch claim', async () => {
+      const url = await registeredAgent();
+      await makeDue(url);
+      await claim(url);
+
+      await db.requeueForHeartbeat(url);
+      expect((await state(url)).compliance_lock_until!.getTime()).toBeGreaterThan(Date.now());
+      expect(await isDue(url)).toBe(false);
+
+      // Crash quarantine: orphan reconciliation leaves the lock with no owner.
+      await pool.query(
+        `UPDATE agent_registry_metadata
+         SET heartbeat_claim_owner = NULL, compliance_lock_until = NOW() + INTERVAL '30 minutes'
+         WHERE agent_url = $1`,
+        [url],
+      );
+      expect(await isDue(url)).toBe(false);
+      await db.requeueForHeartbeat(url);
+      expect((await state(url)).compliance_lock_until).toBeNull();
+      expect(await isDue(url)).toBe(true);
+    });
+
+    it('serves the oldest independent check first within a tier, not the least recently owner-tested agent', async () => {
+      const ownerTested = await registeredAgent();
+      const heartbeatChecked = await registeredAgent();
+      const neverHeartbeat = await registeredAgent();
+      const tier = [ownerTested, heartbeatChecked, neverHeartbeat];
+      // Owner tests publish and refresh last_checked_at without being an
+      // independent check.
+      for (const url of [ownerTested, neverHeartbeat]) {
+        await db.recordComplianceRun({ ...input, agent_url: url, triggered_by: 'owner_test' });
+      }
+      await pool.query(
+        `INSERT INTO agent_compliance_status (agent_url, status, last_checked_at)
+         VALUES ($1, 'passing', NOW() - INTERVAL '2 days')`,
+        [heartbeatChecked],
+      );
+      await pool.query(
+        `UPDATE agent_registry_metadata
+         SET next_compliance_check_at = NOW() - INTERVAL '10 minutes',
+             last_heartbeat_success_at = CASE agent_url
+               WHEN $1 THEN NOW() - INTERVAL '3 days'
+               WHEN $2 THEN NOW() - INTERVAL '2 days' END
+         WHERE agent_url = ANY($3::text[])`,
+        [ownerTested, heartbeatChecked, tier],
+      );
+
+      const order = (await db.getAgentsDueForCheck(100000))
+        .map(agent => agent.agent_url)
+        .filter(url => tier.includes(url));
+
+      expect(order).toEqual([neverHeartbeat, ownerTested, heartbeatChecked]);
+    });
+
+    it('answers a requeue placed before the suite started with that attempt\'s backoff', async () => {
+      const url = await registeredAgent();
+      await makeDue(url);
+      await db.requeueForHeartbeat(url);
+      await claim(url);
+      await markHeartbeatSuiteStarted(url, identity.owner);
+
+      await db.deferComplianceCheckAfterInconclusiveTarget(url, 'audit_only', { exponentialBackoff: true });
+      await releaseHeartbeatClaim(url, identity.owner);
+
+      const after = await state(url);
+      expect(Number(after.hours_until_next)).toBeCloseTo(12, 1);
+      expect(after.compliance_inconclusive_streak).toBe(1);
+      // The requeue still orders the agent first once the backoff passes.
+      expect(after.requeued_at).not.toBeNull();
+      expect(await isDue(url)).toBe(false);
+    });
   });
 
   it('uses only complete public profiles for version and specialism fallback', async () => {

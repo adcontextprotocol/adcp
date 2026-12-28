@@ -11,7 +11,7 @@ This page defines the normative algorithm for extracting AdCP response data from
 The rules on this page layer AdCP-specific semantics onto A2A. Non-AdCP A2A agents do not enforce them and should not be expected to produce conforming output.
 
 - **Single-artifact invariant.** AdCP tasks produce one artifact containing all output parts. Clients read from `artifacts[0]`. If a seller needs multiple distinct deliverables, they should be modeled as separate tasks — not multiple artifacts.
-- **Last-DataPart authority.** When multiple DataParts appear in one artifact (typical during streaming), the last one is authoritative. Earlier DataParts are superseded progress snapshots.
+- **Last-DataPart authority.** When multiple DataParts appear in one artifact (typical during streaming), the last one is authoritative. Earlier DataParts are superseded progress snapshots. This rule governs response extraction only; it does not apply to inbound invocation messages (see [Last-DataPart Authority](#last-datapart-authority)).
 - **First-DataPart for interim.** When multiple DataParts appear in `status.message.parts`, the first is used — interim updates are single-event snapshots, not accumulated.
 - **Wrapper rejection.** A DataPart whose `.data` is `{ response: {...} }` (single key named `response`) is treated as a framework-wrapper bug, not a valid payload.
 - **Two status layers.** `task.status.state` is the A2A transport lifecycle; the extracted DataPart is the complete AdCP response and carries its own `status`. They normally align, but a structured AdCP business rejection uses A2A `completed` with DataPart `status: "rejected"` because the transport call succeeded.
@@ -154,7 +154,7 @@ function extractFromMessage(task) {
 
 ## Last-DataPart Authority
 
-For final states, the **last** DataPart in `artifacts[0].parts[]` is authoritative. During streaming, intermediate DataParts may contain stale progress data that gets superseded by the final result:
+For final states, the **last** DataPart in `artifacts[0].parts[]` is authoritative. During streaming, intermediate DataParts may contain stale progress data that gets superseded by the final result. This rule applies to **responses** only. It does not apply to inbound invocation messages: one carrying more than one DataPart of any shape MUST be rejected, never resolved by taking the last. See the [profile specification](/docs/building/by-layer/L0/a2a-profile-extension#invocation-message).
 
 ```json
 {
@@ -248,7 +248,13 @@ All `adcp_error.message`, `adcp_error.details.*`, and status TextPart content is
 
 ### Size Limits
 
-Clients SHOULD enforce a maximum DataPart size (e.g., 1MB) before schema validation. Unlike error payloads (capped at 4096 bytes), success payloads can be larger but still need bounds.
+Clients SHOULD enforce a maximum DataPart size before schema validation: no single part exceeds the configured call limit. Unlike error payloads (capped at 4096 bytes), success payloads can be larger but still need bounds.
+
+The per-part bound is the call limit rather than a tighter figure because of the [single-artifact invariant](#adcp-conventions-on-top-of-a2a) above. An AdCP task produces one artifact, and the last DataPart in it is the authoritative response — so the authoritative part *is* the whole payload, and a tighter per-part number would silently become the effective whole-call cap. That would reject over A2A a response the byte-identical MCP call accepts, which is the transport divergence this bound exists to prevent. Earlier DataParts are superseded progress snapshots; a client MAY bound those more tightly, since no authoritative payload rides in them.
+
+A per-part bound alone is not sufficient. Clients SHOULD apply the general obligation to [bound every agent response](/docs/building/by-layer/L1/security#response-size-bounds) to the A2A call path as a whole: enforce the limit while the body streams rather than after the `Task` is buffered or parsed, pre-reject an over-limit `Content-Length`, bound raw and decoded bytes, pair the cap with a deadline, bound JSON depth and node count after the cap passes, and fail with a distinct error instead of truncating. The whole-call default is **4 MiB (4,194,304 bytes)**, matching the MCP profile and the protocol-wide ceiling on a default. The per-part check above is the same limit applied one level down, so it catches a part that alone exceeds the bound before schema validation; it is not a second, tighter number. The limit SHOULD be configurable per agent and per call; a client that needs more from a known counterparty raises it for that agent or that call rather than shipping a larger default.
+
+`SendStreamingMessage` and `SubscribeToTask` deliver `StreamResponse` frames over `text/event-stream`, so the bound applies both to each SSE event and to the cumulative bytes the client **retains** for one task — otherwise a peer escapes it by spreading an oversized set of artifacts across many `artifactUpdate` frames. Because clients accumulate `artifactUpdate` chunks until the terminal `{ task }` frame arrives, the cumulative count is scoped to that accumulation, not to a TCP connection: it carries across stream reconnects and `SubscribeToTask` resumption rather than resetting, and interim `statusUpdate` progress snapshots, which are not accumulated, count only against the per-event bound. Scoping the counter to retained bytes is what lets a long-running task emit many progress frames without either tripping the bound or reopening the bypass.
 
 ### Intermediary Injection
 
@@ -261,7 +267,7 @@ Client libraries that implement this spec MUST:
 1. **Unwrap A2A 1.0 stream envelopes.** A single-key object with key `task`, `message`, `statusUpdate`, or `artifactUpdate` is a `StreamResponse` wrapper — unwrap to the inner object before applying the rest of the algorithm. Bare objects pass through unchanged.
 2. **Accept both A2A 1.0 and v0.3 wire shapes.** Normalize `status.state` before comparison (strip `TASK_STATE_` prefix, lowercase, underscores to hyphens). Detect DataParts by field presence (`data` is a non-null object), not by `kind`.
 3. **Branch on normalized state.** Final states (`completed`, `failed`, `canceled`, `rejected`) use artifacts; interim states (`working`, `submitted`, `input-required`, `auth-required`) use `status.message.parts`.
-4. **Use last DataPart for final states.** Skip DataParts with null, non-object, or array `.data`.
+4. **Use last DataPart for final states.** Skip DataParts with null, non-object, or array `.data`. Response extraction only; this does not apply to inbound invocation messages.
 5. **Use first DataPart for interim states.**
 6. **Detect and reject wrappers.** Single-key `{response: {...}}` payloads are bugs.
 7. **Fall back gracefully.** If artifacts are empty for a final state, check `status.message.parts`.

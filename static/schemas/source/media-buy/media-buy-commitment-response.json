@@ -4,6 +4,9 @@
   "title": "Media Buy Commitment Response",
   "description": "Shared result for clean product purchase and proposal acceptance. A successful result returns the MediaBuy identity and the immutable accepted commercial snapshot without embedding creative or package graphs. Optional warnings report non-blocking observations at the commitment boundary; continuing conditions remain readable as indicators through get_media_buys.",
   "type": "object",
+  "allOf": [
+    { "$ref": "/schemas/core/protocol-envelope.json" }
+  ],
   "discriminator": {
     "propertyName": "status"
   },
@@ -42,8 +45,10 @@
           "$ref": "/schemas/enums/media-buy-status.json"
         },
         "confirmed_at": {
-          "type": ["string", "null"],
-          "format": "date-time"
+          "anyOf": [
+            { "$ref": "/schemas/core/timestamp.json" },
+            { "type": "null" }
+          ]
         },
         "accepted_proposal": {
           "allOf": [
@@ -79,7 +84,7 @@
               "package_id": { "type": "string", "minLength": 1, "x-entity": "package" }
             },
             "required": ["purchase_index", "product_id", "package_id"],
-            "additionalProperties": false
+            "additionalProperties": true
           },
           "minItems": 1,
           "uniqueItems": true
@@ -112,14 +117,10 @@
         "context": {
           "$ref": "/schemas/core/context.json"
         },
-        "ext": { "$ref": "/schemas/core/ext.json" },
-        "replayed": {
-          "type": "boolean",
-          "const": true
-        }
+        "ext": { "$ref": "/schemas/core/ext.json" }
       },
       "required": ["status", "media_buy_id", "revision", "accepted_proposal", "purchase_bindings", "available_actions"],
-      "additionalProperties": false,
+      "additionalProperties": true,
       "not": { "required": ["errors"] }
     },
     {
@@ -133,28 +134,34 @@
           "minItems": 1
         },
         "context": { "$ref": "/schemas/core/context.json" },
-        "ext": { "$ref": "/schemas/core/ext.json" },
-        "replayed": { "type": "boolean", "const": true }
+        "ext": { "$ref": "/schemas/core/ext.json" }
       },
       "required": ["status", "errors"],
-      "additionalProperties": false,
-      "not": { "required": ["media_buy_id"] }
+      "additionalProperties": true,
+      "not": {
+        "anyOf": [
+          { "required": ["media_buy_id"] },
+          { "required": ["warnings"] }
+        ]
+      }
     },
     {
+      "allOf": [{ "$ref": "/schemas/core/task-submitted.json" }],
       "title": "Commitment Submitted",
       "type": "object",
       "properties": {
         "status": { "type": "string", "const": "submitted" },
-        "task_id": { "type": "string", "minLength": 1, "x-entity": "task" },
-        "message": { "type": "string", "maxLength": 2000 },
+        "expected_confirmation_at": {
+          "$ref": "/schemas/core/timestamp.json",
+          "x-added-in": "3.3.0",
+          "description": "Optional estimate of when the seller expects to confirm this request, used when confirmation depends on a scheduled event such as a booking round or a manual review window. A seller SHOULD set it when it knows that event; omit it when it does not. Buyers SHOULD schedule a status check (get_task_status, or reconciling against the webhook) for this time rather than polling tightly before it. This is an estimate, not a commitment: the seller MAY confirm earlier or later, the task status remains authoritative, and buyers MUST NOT treat a passed timestamp as a failure or auto-cancel on it. Sellers SHOULD NOT send a timestamp in the past. Not an expiry or SLA."
+        },
         "errors": { "type": "array", "items": { "$ref": "/schemas/core/error.json" } },
         "context": { "$ref": "/schemas/core/context.json" },
-        "ext": { "$ref": "/schemas/core/ext.json" },
-        "replayed": { "type": "boolean", "const": true }
+        "ext": { "$ref": "/schemas/core/ext.json" }
       },
-      "required": ["status", "task_id"],
-      "additionalProperties": false,
-      "not": { "required": ["media_buy_id"] }
+      "required": ["status"],
+      "additionalProperties": true
     }
   ]
 }

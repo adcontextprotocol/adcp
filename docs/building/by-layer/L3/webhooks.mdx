@@ -49,7 +49,7 @@ Webhook v1 retains this legacy unpadded Base64URL encoding throughout AdCP 3.x; 
 If you're using the `@adcp/sdk` library, this entire flow is handled automatically. As a **buyer**, configure `webhookUrlTemplate` and your agent URL on the client; `push_notification_config` is injected into every outgoing task call, and incoming webhooks are verified against the seller's JWKS automatically. As a **seller emitting webhooks**, publish a signing JWK at your brand.json `agents[]` entry. New signers use `adcp_use: "request-signing"`; if you want webhook-only key material, publish a second `request-signing` JWK with a distinct `kid`.
 
 :::warning Legacy HMAC fallback (deprecated)
-Buyers integrating with receivers that have not yet adopted the RFC 9421 webhook profile MAY opt into the legacy HMAC-SHA256 scheme by populating `push_notification_config.authentication.credentials`. That path is deprecated and removed in AdCP 4.0 — see [Legacy HMAC-SHA256 fallback](#legacy-hmac-sha256-fallback-deprecated) below. Because the inbound request that registers the webhook is typically not 9421-signed in 3.0, the `authentication` block is susceptible to on-path strip/inject — see [Downgrade and injection resistance](/docs/building/by-layer/L1/security#webhook-callbacks) for the operational mitigations.
+Buyers integrating with receivers that have not yet adopted the RFC 9421 webhook profile MAY ask for the legacy HMAC-SHA256 scheme by populating `push_notification_config.authentication.credentials`. Check the seller's `webhook_signing.legacy_hmac_fallback` first: a seller with `legacy_hmac_fallback: false` rejects a registration carrying the block with `UNSUPPORTED_FEATURE`. That path is deprecated and removed in AdCP 4.0 — see [Legacy HMAC-SHA256 fallback](#legacy-hmac-sha256-fallback-deprecated) below. Because the inbound request that registers the webhook is typically not 9421-signed in 3.0, the `authentication` block is susceptible to on-path strip/inject — see [Downgrade and injection resistance](/docs/building/by-layer/L1/security#webhook-callbacks) for the operational mitigations.
 :::
 
 ## Naming: snake_case vs camelCase
@@ -76,10 +76,18 @@ Include `push_notification_config` as a task argument, merged with the rest of y
 
 ```json
 {
-  "brand": { "brand_id": "acme" },
-  "start_time": { "type": "date", "date": "2025-03-01" },
-  "end_time": "2025-06-30T23:59:59Z",
-  "packages": [...],
+  "idempotency_key": "4f8b2a1c-6d3e-4a7b-9c2d-1e5f3a6b8c9d",
+  "account": { "account_id": "acct_acme" },
+  "brand": { "domain": "acmecorp.com" },
+  "start_time": "2027-03-01T00:00:00Z",
+  "end_time": "2027-06-30T23:59:59Z",
+  "packages": [
+    {
+      "product_id": "ctv_sports_premium",
+      "budget": 50000,
+      "pricing_option_id": "cpm_standard"
+    }
+  ],
   "push_notification_config": {
     "url": "https://you.com/webhooks/adcp/create_media_buy/route_abc123",
     "operation_id": "op_abc123"
@@ -138,7 +146,8 @@ Operation IDs let you correlate incoming webhooks to the right task invocation. 
 
 **Normative wire contract:**
 
-- **Buyers SHOULD** supply `operation_id` to the seller for every webhook registration and generate a unique value per task invocation (UUID recommended). Sellers MAY reject a webhook registration that omits `operation_id` with `INVALID_REQUEST`.
+- **Buyers MUST** supply `operation_id` in every `push_notification_config` they send, and SHOULD generate a unique value per task invocation (UUID recommended).
+- **Sellers MUST** reject a task whose `push_notification_config` omits `operation_id`, with `INVALID_REQUEST`, as [`push-notification-config.json`](https://adcontextprotocol.org/schemas/v3/core/push-notification-config.json) requires: without it the seller cannot emit the required webhook envelope. The schema keeps the field optional only for 3.x schema compatibility. The rule covers registrations whose deliveries use the AdCP webhook envelope. It does not cover `revocation_webhook` on [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights), whose deliveries are [`revocation-notification`](https://adcontextprotocol.org/schemas/v3/brand/revocation-notification.json) documents that identify the grant by `rights_id` and carry no `operation_id`.
 - **Sellers MUST** echo the buyer-supplied `operation_id` value in every webhook payload exactly as received. The payload field is the **only** source of truth for correlation.
 - **Sellers MUST NOT** derive `operation_id` by parsing `push_notification_config.url` — the URL structure (path template, query parameters, opaque token, etc.) is implementation-defined from the seller's point of view and cannot be reliably reversed across implementations. A buyer's URL convention is not part of the protocol.
 - **Receivers MAY** dispatch HTTP endpoints by URL path or query string, but **MUST NOT** use URL-derived values as the operation correlation key. The wire-level correlation identifier is the payload field.
@@ -270,7 +279,9 @@ This inner result object is valid delivery-report content, but it is **not valid
 
 The top-level `status` is the async webhook status (`completed`, `failed`, `working`, and so on). The nested `media_buy_deliveries[].status` is the media buy lifecycle or reporting state (`active`, `paused`, `reporting_delayed`, and so on). Do not collapse the two fields.
 
-For delivery-report data events such as `scheduled`, `final`, `delayed`, `adjusted`, and `window_update`, `notification_id` is absent by design; dedupe the transport event with `idempotency_key`. The `aggregated_totals` field is API-only for `get_media_buy_delivery` responses and must not be emitted in reporting webhook result payloads.
+For delivery-report data events such as `scheduled`, `final`, `delayed`, `adjusted`, and `window_update`, `notification_id` is absent by design; dedupe the transport event with `idempotency_key`. 4.0 removes `aggregated_totals`, which 3.x returned only from `get_media_buy_delivery`. A receiver MUST ignore it if a 3.x sender still puts it in a webhook result and MUST NOT treat it as authoritative, but MUST NOT reject the payload for carrying it. Reconcile totals from the per-delivery rows.
+
+AdCP schemas are open by policy ([DR-0009](https://github.com/adcontextprotocol/adcp/blob/main/governance/decisions/DR-0009-additional-properties-default-true.md)), so a prose MUST NOT on a field that is absent from the schema is normative even though schema validation will not flag it. Conformance is meant to grade it through storyboards rather than schema validation.
 
 Signatures and content digests are computed over the exact raw JSON bytes sent as this full envelope. Re-serializing just the `result` object, adding whitespace, or changing field order before verification changes the bytes and breaks signature validation.
 
@@ -322,7 +333,7 @@ Webhook envelope shape is determined by **which registration mechanism the buyer
 |---|---|
 | AdCP `push_notification_config` (task argument, MCP/A2A/REST) | [`mcp-webhook-payload.json`](#mcp) |
 | A2A `TaskPushNotificationConfig` ([`CreateTaskPushNotificationConfig`](https://a2a-protocol.org/latest/specification/) RPC, or inline `configuration.taskPushNotificationConfig` on `SendMessage`) | A2A native `Task` / `TaskStatusUpdateEvent` per A2A 1.0 §4.3.3 |
-| Account-level `sync_accounts.accounts[].notification_configs[]` | Event-specific payloads such as `creative-status-changed-webhook.json`, `creative-assignment-changed-webhook.json`, `indicators-changed-webhook.json`, `account-status-changed-webhook.json`, or `wholesale-feed-webhook.json` |
+| Account-level `sync_accounts.accounts[].notification_configs[]` | Event-specific payloads such as `creative-status-changed-webhook.json`, `creative-assignment-changed-webhook.json`, `indicators-changed-webhook.json`, `account-status-changed-webhook.json`, `proposal-offered-webhook.json`, or `wholesale-feed-webhook.json` |
 | Agent-level `sync_principal.configuration.notification_configs[]` or `sync_agent_notification_configs.notification_configs[]` | Event-specific AdCP payload schemas such as `capabilities-changed-webhook.json` |
 
 The two channels are independent. A buyer MAY register both for the same task and receive both webhooks per status change.
@@ -342,6 +353,15 @@ The two channels are independent. A buyer MAY register both for the same task an
 | `input-required` | Reason and any validation errors |
 | `submitted` | Minimal acknowledgment |
 
+### Dispatching a result by `task_type`
+
+[`async-response-data.json`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json) is a validation union, not a dispatch table. Its branches share no discriminator, so picking a branch by structure can pick the wrong task. A generated model that doesn't enforce the `get_products` branch's `if`/`then` rules, for example, admits a failed `create_media_buy` result as a `get_products` response ([#9302](https://github.com/adcontextprotocol/adcp/issues/9302)). Receivers MUST therefore select the schema for `result` by the envelope's `task_type`, a required field of [`mcp-webhook-payload.json`](https://adcontextprotocol.org/schemas/v3/core/mcp-webhook-payload.json), not by matching `result` against the union's branches:
+
+- For a terminal status (`completed`, `failed`, `rejected`), resolve the schema the way polling does, through the release manifest's `task_result_resolution`: `terminal_schema_overrides[task_type]` when present, otherwise `/tools/{task_type}/response_schema`. See [Typed task results in SDKs](/docs/building/by-layer/L3/task-lifecycle#typed-task-results-in-sdks).
+- For `working`, `input-required` and `submitted`, use that task's status-specific schema.
+
+A delivery registered through A2A `TaskPushNotificationConfig` arrives in the A2A envelope, which has no `task_type` (see [Registration channel determines envelope shape](#registration-channel-determines-envelope-shape)). Its receiver knows the task from the request that created it. A union that discriminates on its own is a 4.0 change.
+
 ## Signature verification
 
 Every AdCP 3.0 webhook is signed under the [RFC 9421 webhook profile](/docs/building/by-layer/L1/security#webhook-callbacks). The seller signs with its `adcp_use: "request-signing"` key published in its own brand.json `agents[]` entry; deprecated `webhook-signing` keys remain accepted during the compatibility window. You verify against the seller's published JWKS. No shared secret crosses the wire.
@@ -360,7 +380,7 @@ These two binary headers use the webhook-v1 legacy encoding. The AdCP 3.2 reques
 
 Covered components are fixed: `@method`, `@target-uri`, `@authority`, `content-type`, `content-digest`. `content-digest` is REQUIRED — the body is the event; a signature that doesn't cover it isn't protecting the attack surface that matters.
 
-Property-list change payloads retain a required body-level `signature: "rfc9421"` compatibility marker through 3.x because the previously published schema required a string at that location without defining interoperable signature semantics. Receivers MUST accept any string in that field from an older 3.x sender, ignore it for authentication, and verify only the HTTP signature headers above. Property-list registration exposes no legacy authentication selector, so this delivery surface is RFC 9421-only. The marker is removed in 4.0. Collection-list webhook schema and behavior remain unchanged; migrating that contract requires separately versioned work.
+Property-list change payloads carry no body-level signature in 4.0. 3.x required a `signature` string there, set to `rfc9421`, without defining signature semantics, and 4.0 removes it ([#8384](https://github.com/adcontextprotocol/adcp/issues/8384)). A receiver ignores the field if an older 3.x sender still includes it, and verifies only the HTTP signature headers above. Property-list registration exposes no legacy authentication selector, so this delivery surface is RFC 9421-only. Collection-list webhook schema and behavior remain unchanged; migrating that contract requires separately versioned work.
 
 **Verification** follows the 14-step [request verifier checklist](/docs/building/by-layer/L1/security#verifier-checklist-requests) with three webhook substitutions:
 
@@ -637,7 +657,7 @@ function detectFormat(payload) {
 ### Security requirements
 
 - **Content-Type validation**: Senders MUST send `application/json`. Receivers MUST reject other types before signature verification.
-- **Payload size limit**: Receivers SHOULD enforce a 1MB limit. Reject before signature verification — computing a digest or HMAC over large payloads is a DoS vector. Return `413 Payload Too Large`.
+- **Payload size limit**: Receivers SHOULD enforce a 1MB limit. Reject before signature verification — computing a digest or HMAC over large payloads is a DoS vector. Return `413 Content Too Large`. This is the tighter per-feature cap under the [inbound body bounds](/docs/building/by-layer/L1/security#inbound-body-bounds) precedence rule, so it governs webhook deliveries over the 4 MiB default; the depth and member bounds there apply too.
 - **Deduplication**: `idempotency_key` is the canonical dedup field. Signature verification (9421 or legacy HMAC) plus replay dedup protect the transport; `idempotency_key` protects against duplicate side effects at the application layer.
 - **Format detection**: Auto-detection is a defensive fallback. Receivers SHOULD use the known format from their transport configuration (`knownFormat` parameter) rather than relying solely on payload inspection. A compromised intermediary could craft an ambiguous payload that routes extraction to the wrong path.
 
@@ -649,11 +669,15 @@ Machine-readable test vectors are available at [`/static/test-vectors/webhook-pa
 
 Reporting webhooks are separate from task status webhooks. They deliver periodic performance data for active media buys and are configured via `reporting_webhook` in `create_media_buy`, not via `push_notification_config`.
 
+As of AdCP 3.3, each `reporting_webhook` registration MAY carry a buyer-supplied `operation_id` (same constraints as `push_notification_config.operation_id`); the seller MUST echo it verbatim in every delivery payload's `operation_id`, and MUST NOT derive it by parsing the registration URL. Sellers MUST NOT emit delivery reports to a registration that omits it — fail closed rather than emitting a schema-invalid payload.
+
+`reporting_webhook` is the row-payload push transport for Core reporting offerings: it carries rows in the HTTP request body, authenticated like every other webhook (see [Signature verification](#signature-verification)). It is not a [Reliable Reporting](/docs/media-buy/task-reference/get_reporting_status) managed delivery method, and it has no destination, manifest, materialization, or receipt. Rows in an HTTP request body are always `reporting_webhook`, never `file_transfer`. Durable object delivery to a buyer HTTPS endpoint is the `file_transfer` transport `https_put` ([HTTPS object writes](/docs/media-buy/task-reference/get_reporting_status#https-object-writes)). The deprecated `authentication` block on `reporting_webhook` does not extend to managed destinations: a seller MUST NOT hold a buyer-issued secret to deliver through any managed pattern.
+
 ### AdCP 3.2 interim reporting correlation
 
-AdCP 3.2.1 requires `operation_id` in the `media_buy_delivery` webhook envelope, but its `reporting_webhook` registration schema does not define that field. This gap is tracked in [#7885](https://github.com/adcontextprotocol/adcp/issues/7885); [#7895](https://github.com/adcontextprotocol/adcp/pull/7895) proposes a core field for AdCP 3.3.
+AdCP 3.2.1 requires `operation_id` in the `media_buy_delivery` webhook envelope, but its `reporting_webhook` registration schema does not define that field ([#7885](https://github.com/adcontextprotocol/adcp/issues/7885)). The field is standardized as an optional field in AdCP 3.3; the 3.2 interim wire shape is identical. The fail-closed `MUST NOT` above applies from 3.3; on 3.2 it remains opt-in guidance.
 
-Until that field is standardized, cooperating buyers and sellers can agree to carry `reporting_webhook.operation_id` as an additive field. The published 3.2.1 registration schema has `additionalProperties: true`, so this uses the existing [extensibility allowance](/docs/reference/versioning#extensibility). No `ext.{namespace}` wrapper is needed inside this container. This is opt-in implementation guidance, not a new requirement for all 3.2 implementations; accepting the field does not establish that a seller supports it. Confirm support during integration onboarding before depending on scheduled delivery.
+On the 3.2 line, cooperating buyers and sellers can agree to carry `reporting_webhook.operation_id` as an additive field. The published 3.2.1 registration schema has `additionalProperties: true`, so this uses the existing [extensibility allowance](/docs/reference/versioning#extensibility). No `ext.{namespace}` wrapper is needed inside this container. This is opt-in implementation guidance, not a new requirement for all 3.2 implementations; accepting the field does not establish that a seller supports it. Confirm support during integration onboarding before depending on scheduled delivery.
 
 For integrations adopting this interim agreement:
 
@@ -677,7 +701,7 @@ For example, the reporting registration below validates against the published 3.
 }
 ```
 
-The Python SDK restoration is tracked in [adcp-client-python#1092](https://github.com/adcontextprotocol/adcp-client-python/issues/1092). Adding model support alone does not persist the seller's registration or resume existing subscriptions. Verify registration → storage → scheduled send → authenticated receipt together. When a later release defines this field in core, its definition takes precedence over the interim agreement.
+The Python SDK restoration is tracked in [adcp-client-python#1092](https://github.com/adcontextprotocol/adcp-client-python/issues/1092). Adding model support alone does not persist the seller's registration or resume existing subscriptions. Verify registration → storage → scheduled send → authenticated receipt together. Where a release defines this field in core (3.3 and later), its definition takes precedence over the interim agreement.
 
 See [Task Reference](/docs/media-buy/task-reference) for details on `reporting_webhook`.
 

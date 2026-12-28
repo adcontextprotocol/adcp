@@ -10,6 +10,7 @@
       "type": "array",
       "items": {
         "type": "string",
+        "maxLength": 64,
         "pattern": "^\\d+\\.\\d+$"
       },
       "minItems": 1,
@@ -19,6 +20,7 @@
     },
     "webhook_signing_algorithms": {
       "type": "array",
+      "maxItems": 32,
       "items": {
         "type": "string",
         "enum": ["ed25519", "ecdsa-p256-sha256"]
@@ -38,5 +40,5 @@
       "description": "Experimental feature identifiers, matching the seller's experimental_features vocabulary, that the caller opts into receiving in asynchronous payloads. Unknown identifiers are accepted and excluded from the intersection rather than rejected, so a caller can declare once across sellers with different surfaces."
     }
   },
-  "additionalProperties": false
+  "additionalProperties": true
 }

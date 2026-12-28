@@ -109,7 +109,7 @@ export function isProtocolMethodName(value: string): boolean {
 export function mcpOperationResolver(req: { rawBody?: string }): string | undefined {
   const raw = req.rawBody;
   if (!raw) return undefined;
-  let body: { method?: unknown; params?: { name?: unknown } } | null = null;
+  let body: { method?: unknown; params?: { name?: unknown } } | null;
   try {
     body = JSON.parse(raw) as { method?: unknown; params?: { name?: unknown } };
   } catch {
@@ -308,7 +308,7 @@ export function requestSigningProfileVersion(ctx: SigningRouteContext): RequestS
  * lose cross-instance replay protection — production must have a pool.
  */
 let _replayStore: ReplayStore | null = null;
-function getReplayStore(): ReplayStore {
+export function getReplayStore(): ReplayStore {
   if (_replayStore) return _replayStore;
   try {
     _replayStore = new PostgresReplayStore(getPool());

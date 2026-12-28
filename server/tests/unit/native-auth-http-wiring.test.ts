@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   consumeAccountLinkCorrelation: vi.fn(),
   recordProactiveEvent: vi.fn(),
   sendAccountLinkedMessage: vi.fn().mockResolvedValue(true),
+  reporting: vi.fn(),
+  reportingProbe: vi.fn(),
 }));
 
 vi.hoisted(() => {
@@ -97,6 +99,11 @@ vi.mock('../../src/db/migrate.js', () => ({
   runMigrations: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('../../src/training-agent/gcs-reporting.js', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../src/training-agent/gcs-reporting.js')>(),
+  getTrainingGcsReporting: mocks.reporting,
+}));
+
 vi.mock('../../src/db/native-auth-state-db.js', () => ({
   NATIVE_PENDING_TTL_MS: 10 * 60 * 1000,
   NATIVE_GRANT_TTL_MS: 2 * 60 * 1000,
@@ -139,6 +146,16 @@ vi.mock('../../src/addie/index.js', async (importOriginal) => {
   };
 });
 
+// Native auth and health checks do not use chat. Keep this fixture from
+// scheduling chat's deferred filesystem indexing and repository sync.
+vi.mock('../../src/routes/addie-chat.js', async () => {
+  const { Router } = await import('express');
+  return {
+    createAddieChatRouter: () => ({ pageRouter: Router(), apiRouter: Router() }),
+    isWebChatReady: () => false,
+  };
+});
+
 const { HTTPServer } = await import('../../src/http.js');
 const { SlackDatabase } = await import('../../src/db/slack-db.js');
 const {
@@ -175,6 +192,31 @@ describe('native OAuth HTTPServer wiring', () => {
     await server?.stop();
     server = undefined;
     vi.clearAllMocks();
+    mocks.reporting.mockReset();
+  });
+
+  it.each(['unavailable', 'throwing', 'stalled'])('keeps /health independent of a %s reporting provider', async failure => {
+    mocks.reporting.mockReturnValue({ probe: mocks.reportingProbe });
+    if (failure === 'throwing') mocks.reportingProbe.mockRejectedValue(new Error('GCS unavailable'));
+    else if (failure === 'stalled') mocks.reportingProbe.mockImplementation(() => new Promise(() => {}));
+    else mocks.reportingProbe.mockResolvedValue(false);
+    server = new HTTPServer();
+    const response = await request(appFor(server)).get('/health');
+    expect(response.status).toBe(200);
+    expect(response.body.checks.database).toBe(true);
+    expect(mocks.reporting).not.toHaveBeenCalled();
+    expect(mocks.reportingProbe).not.toHaveBeenCalled();
+  });
+
+  it.each(['unavailable', 'throwing'])('holds /ready traffic on a %s reporting provider', async failure => {
+    mocks.reporting.mockReturnValue({ probe: mocks.reportingProbe });
+    if (failure === 'throwing') mocks.reportingProbe.mockRejectedValue(new Error('GCS unavailable'));
+    else mocks.reportingProbe.mockResolvedValue(false);
+    server = new HTTPServer();
+    const response = await request(appFor(server)).get('/ready');
+    expect(response.status).toBe(503);
+    expect(response.body.checks.reporting).toBe(false);
+    expect(mocks.reportingProbe).toHaveBeenCalledOnce();
   });
 
   it('mounts native start and binds the upstream WorkOS transaction with PKCE', async () => {

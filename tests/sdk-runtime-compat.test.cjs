@@ -3,24 +3,38 @@ const fs = require('node:fs');
 const path = require('node:path');
 const semver = require('semver');
 const test = require('node:test');
+const { sdkCheckpoints } = require('./helpers/sdk-checkpoint.cjs');
 
-// Runtime surfaces must name the SDK the repository actually installs: learners
-// run these commands against the hosted training agent today.
-const CURRENT_SDK_CHECKPOINT_FILES = [
-  'server/src/addie/mcp/certification-tools.ts',
-];
+// Learner and production guidance names the stable SDK checkpoint: the
+// installed SDK when it is stable, otherwise the stable SDK on npm `latest`
+// (see tests/helpers/sdk-checkpoint.cjs). Learners run these commands against
+// the hosted training agent today.
+const CURRENT_SDK_CHECKPOINT_FILES = ['server/src/addie/mcp/certification-tools.ts'];
 
-// GA release docs are snapshotted at the release tag and describe the stable
-// SDK that ships alongside that release. They name the stable version of the
-// installed SDK line (for example 14.0.0 while package.json is 14.0.0-rc.N)
-// and no prerelease of it. Historical records (the prerelease history and the
-// versions table) intentionally list prerelease pins and are not checked.
-const GA_RELEASE_DOC_FILES = [
-  'docs/building/by-layer/L4/choose-your-sdk.mdx',
-  'docs/learning/tracks/buyer.mdx',
-  'docs/reference/migration/3-1-to-3-2.mdx',
-  'docs/reference/release-notes.mdx',
-  'docs/reference/whats-new-in-3-2.mdx',
+// The SDK page documents the SDK release that ships with the protocol release
+// the docs describe. At a protocol GA the docs flip lands before that SDK is
+// published, so the page names the stable release the installed prerelease
+// leads to (17.0.0 while package.json runs 17.0.0-beta.N), or the installed
+// SDK itself once it is stable.
+const RELEASE_SDK_CHECKPOINT_VERSION = '17.1.0';
+const RELEASE_SDK_CHECKPOINT_FILES = ['docs/building/by-layer/L4/choose-your-sdk.mdx'];
+
+// GA history and minimum-version guidance retain the stable SDK that shipped
+// at launch, independently of later dependency upgrades. Mixed pages can also
+// recommend the current SDK without rewriting their launch checkpoint.
+const GA_SDK_CHECKPOINTS = [
+  {
+    version: '14.0.0',
+    files: [
+      'docs/reference/migration/3-1-to-3-2.mdx',
+      'docs/reference/release-notes.mdx',
+      'docs/reference/whats-new-in-3-2.mdx',
+      'docs/learning/tracks/buyer.mdx',
+    ],
+  },
+  // The release notes list the 17.0.0 prereleases that bundled each 3.3
+  // checkpoint, so only the overview is held to the bare launch SDK.
+  { version: '17.0.0', files: ['docs/reference/whats-new-in-3-3.mdx'] },
 ];
 
 async function loadInstalledSingleAgentClients() {
@@ -76,6 +90,14 @@ function sdkCheckpointVersions(source, expectedVersion) {
   return [...new Set(source.match(currentSdkVersionPattern) ?? [])];
 }
 
+function sdkCheckpointPrereleases(source, stableTarget) {
+  const pattern = new RegExp(
+    String.raw`(?<![0-9A-Za-z.+-])${stableTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9A-Za-z.-]+`,
+    'g',
+  );
+  return source.match(pattern) ?? [];
+}
+
 test('SDK checkpoint matching compares complete SemVer tokens', () => {
   assert.deepEqual(
     sdkCheckpointVersions('114.0.0-rc.33 14.0.0-rc.33+build.1 14.0.0-rc.33', '14.0.0-rc.33'),
@@ -88,49 +110,112 @@ test('SDK checkpoint matching compares complete SemVer tokens', () => {
 });
 
 test('current exact SDK checkpoint references match package.json', () => {
-  const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
-  const expectedVersion = packageJson.dependencies['@adcp/sdk'];
+  const { installed, stable, prerelease } = sdkCheckpoints();
 
   for (const relativePath of CURRENT_SDK_CHECKPOINT_FILES) {
     const source = fs.readFileSync(path.resolve(__dirname, '..', relativePath), 'utf8');
-    const versions = sdkCheckpointVersions(source, expectedVersion);
-    assert.deepEqual(versions, [expectedVersion], `${relativePath} must use the package.json SDK checkpoint`);
+    const versions = sdkCheckpointVersions(source, stable);
+    assert.deepEqual(versions, [stable], `${relativePath} must use the stable SDK checkpoint ${stable}`);
+    assert.deepEqual(
+      sdkCheckpointPrereleases(source, stable),
+      [],
+      `${relativePath} must not pin a ${stable} prerelease`,
+    );
+    if (prerelease) {
+      assert.deepEqual(
+        sdkCheckpointVersions(source, installed),
+        [],
+        `${relativePath} must not tell learners to install the prerelease ${installed}`,
+      );
+    }
   }
 });
 
-test('GA release docs name the stable version of the installed SDK line', () => {
-  const packageJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, '..', 'package.json'), 'utf8'));
-  const installed = semver.parse(packageJson.dependencies['@adcp/sdk']);
-  const stableTarget = `${installed.major}.${installed.minor}.${installed.patch}`;
-  const prereleaseOfTarget = new RegExp(
-    String.raw`(?<![0-9A-Za-z.+-])${stableTarget.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-[0-9A-Za-z.-]+`,
-    'g',
+test('the SDK page names the SDK release paired with the documented protocol release', () => {
+  const { installed, stable } = sdkCheckpoints();
+  const release = semver.parse(RELEASE_SDK_CHECKPOINT_VERSION);
+  assert.equal(release?.version, RELEASE_SDK_CHECKPOINT_VERSION, 'the paired SDK release must be an exact version');
+  assert.equal(release.prerelease.length, 0, 'the paired SDK release must be stable');
+  const installedVersion = semver.parse(installed);
+  // A prerelease of a later SDK major previews the next protocol major (SDK
+  // 18 betas for AdCP 4.0 betas) while the docs still describe the released
+  // line, so the page keeps naming that line's SDK until the docs flip.
+  const previewsLaterMajor = installedVersion.prerelease.length > 0 && installedVersion.major > release.major;
+  assert.ok(
+    previewsLaterMajor
+      || `${installedVersion.major}.${installedVersion.minor}.${installedVersion.patch}` === RELEASE_SDK_CHECKPOINT_VERSION,
+    `package.json installs @adcp/sdk ${installed}, which is neither ${RELEASE_SDK_CHECKPOINT_VERSION}, one of its prereleases, nor a later major's prerelease`,
   );
 
-  for (const relativePath of GA_RELEASE_DOC_FILES) {
+  for (const relativePath of RELEASE_SDK_CHECKPOINT_FILES) {
     const source = fs.readFileSync(path.resolve(__dirname, '..', relativePath), 'utf8');
     assert.deepEqual(
-      sdkCheckpointVersions(source, stableTarget),
-      [stableTarget],
-      `${relativePath} must name the stable SDK ${stableTarget}`,
+      sdkCheckpointVersions(source, RELEASE_SDK_CHECKPOINT_VERSION),
+      [RELEASE_SDK_CHECKPOINT_VERSION],
+      `${relativePath} must name the paired SDK release ${RELEASE_SDK_CHECKPOINT_VERSION}`,
     );
     assert.deepEqual(
-      source.match(prereleaseOfTarget) ?? [],
+      sdkCheckpointPrereleases(source, RELEASE_SDK_CHECKPOINT_VERSION),
       [],
-      `${relativePath} must not pin a ${stableTarget} prerelease`,
+      `${relativePath} must not pin a ${RELEASE_SDK_CHECKPOINT_VERSION} prerelease`,
     );
+    if (previewsLaterMajor) {
+      assert.deepEqual(
+        sdkCheckpointVersions(source, installed),
+        [],
+        `${relativePath} must not send readers to the prerelease ${installed}`,
+      );
+    }
+    if (stable !== RELEASE_SDK_CHECKPOINT_VERSION) {
+      assert.deepEqual(
+        sdkCheckpointVersions(source, stable),
+        [],
+        `${relativePath} must not send readers to the previous line's SDK ${stable}`,
+      );
+    }
   }
 });
+
+test('GA and minimum-version docs retain the stable SDK launch checkpoint', () => {
+  for (const { version: stableTarget, files } of GA_SDK_CHECKPOINTS) {
+    for (const relativePath of files) {
+      const source = fs.readFileSync(path.resolve(__dirname, '..', relativePath), 'utf8');
+      assert.deepEqual(
+        sdkCheckpointVersions(source, stableTarget),
+        [stableTarget],
+        `${relativePath} must retain the stable launch SDK ${stableTarget}`,
+      );
+      assert.deepEqual(
+        sdkCheckpointPrereleases(source, stableTarget),
+        [],
+        `${relativePath} must not pin a ${stableTarget} prerelease`,
+      );
+    }
+  }
+});
+
+// An SDK prerelease pins a protocol prerelease (SDK 17 beta: 3.3.0-beta.0) and
+// retains stable bundles. The training agent keeps serving the newest stable
+// release the SDK bundles until the protocol line itself goes stable.
+function newestStableBundledAdcpVersion(sdk) {
+  const stable = sdk.listBundledAdcpVersions()
+    .filter(version => /^\d+\.\d+\.\d+$/.test(version));
+  assert.ok(stable.length > 0, 'installed SDK must bundle a stable AdCP release');
+  return stable.sort(semver.compare).at(-1);
+}
 
 test('training-agent current AdCP version exactly matches the installed SDK schema release', async () => {
   const currentVersion = trainingAgentAdcpVersion('TRAINING_AGENT_CURRENT_ADCP_VERSION');
-  const sdkVersion = installedSdkAdcpVersion();
   for (const sdk of [require('@adcp/sdk'), await import('@adcp/sdk')]) {
+    const primaryVersion = installedSdkAdcpVersion();
+    const sdkVersion = semver.prerelease(canonicalAdcpVersion(primaryVersion)) === null
+      ? primaryVersion
+      : newestStableBundledAdcpVersion(sdk);
     const resolvedVersion = sdk.resolveAdcpVersion(currentVersion);
     assert.equal(
       adcpReleaseLine(resolvedVersion),
       adcpReleaseLine(sdkVersion),
-      `training-agent current ${currentVersion} must track the installed SDK schema ${sdkVersion}`,
+      `training-agent current ${currentVersion} must track the installed SDK's newest stable schema ${sdkVersion}`,
     );
     assert.ok(
       sdk.listBundledAdcpVersions().includes(resolvedVersion),

@@ -64,6 +64,7 @@ const AcceptancePolicyRequirementSchema = z.discriminatedUnion('kind', [
       'biometric_data',
       'age',
       'familial_status',
+      'sex_gender',
     ])).min(1).optional(),
     description: RequirementDescriptionSchema.optional(),
   }).strict(),
@@ -172,7 +173,6 @@ const CanonicalPolicyDocumentSchema = z.object({
   }).strict().optional(),
   ext: z.record(z.string(), z.unknown()).optional(),
 }).strict();
-type CanonicalPolicyDocument = z.infer<typeof CanonicalPolicyDocumentSchema>;
 
 export interface Policy {
   policy_id: string;

@@ -343,10 +343,279 @@ describe('GET /api/brands/enrich', () => {
   });
 });
 
+describe('GET /api/brands/enrich registry write rules (#9024)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.isBrandfetchConfigured.mockReturnValue(true);
+  });
+
+  function brandfetchHit(domain: string, brandDomain = domain) {
+    return {
+      success: true,
+      domain,
+      raw: { id: 'bf_1', name: 'Nova Brands', domain: brandDomain, claimed: true, verified: true },
+      manifest: { name: 'Nova Brands', url: `https://${brandDomain}`, description: 'Fictional brand.' },
+      highQuality: true,
+    };
+  }
+
+  function emptyRegistry() {
+    return {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue(null),
+      upsertDiscoveredBrand: vi.fn().mockResolvedValue({}),
+    };
+  }
+
+  it('does not save a reserved name, and still answers the lookup', async () => {
+    const brandDb = emptyRegistry();
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('novabrands-ai-9384-20260918t0035z.example.org'));
+
+    const res = await request(buildApp(brandDb, true))
+      .get('/api/brands/enrich?domain=novabrands-ai-9384-20260918t0035z.example.org');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      success: true,
+      domain: 'novabrands-ai-9384-20260918t0035z.example.org',
+      cached: false,
+      manifest: { name: 'Nova Brands' },
+      source_type: 'enriched',
+    });
+    expect(brandDb.upsertDiscoveredBrand).not.toHaveBeenCalled();
+  });
+
+  it('does not save a subdomain as its own brand', async () => {
+    const brandDb = emptyRegistry();
+    mocks.fetchBrandData.mockResolvedValue(
+      brandfetchHit('e2e-1787388722440-443399.novabrands.com', 'novabrands.com'),
+    );
+
+    const res = await request(buildApp(brandDb, true))
+      .get('/api/brands/enrich?domain=e2e-1787388722440-443399.novabrands.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      success: true,
+      domain: 'e2e-1787388722440-443399.novabrands.com',
+      manifest: { name: 'Nova Brands', url: 'https://novabrands.com' },
+    });
+    expect(brandDb.upsertDiscoveredBrand).not.toHaveBeenCalled();
+  });
+
+  it('does not save a result Brandfetch answered with another domain', async () => {
+    const brandDb = emptyRegistry();
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('novabrands.net', 'novabrands.com'));
+
+    const res = await request(buildApp(brandDb, true)).get('/api/brands/enrich?domain=novabrands.net');
+
+    expect(res.status).toBe(200);
+    expect(brandDb.upsertDiscoveredBrand).not.toHaveBeenCalled();
+  });
+
+  it('does not let an unauthenticated lookup create a record', async () => {
+    const brandDb = emptyRegistry();
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com'));
+
+    const res = await request(buildApp(brandDb)).get('/api/brands/enrich?domain=acme.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, domain: 'acme.com', cached: false, source_type: 'enriched' });
+    expect(brandDb.upsertDiscoveredBrand).not.toHaveBeenCalled();
+  });
+
+  it('lets an unauthenticated lookup refresh a stale enriched record', async () => {
+    const brandDb = {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue({
+        id: 'brand-1',
+        domain: 'acme.com',
+        has_brand_manifest: true,
+        brand_manifest: { name: 'Acme', url: 'https://acme.com' },
+        source_type: 'enriched',
+        last_validated: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+      }),
+      upsertDiscoveredBrand: vi.fn().mockResolvedValue({}),
+    };
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com'));
+
+    const res = await request(buildApp(brandDb)).get('/api/brands/enrich?domain=acme.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body.cached).toBe(false);
+    expect(brandDb.upsertDiscoveredBrand).toHaveBeenCalledWith(expect.objectContaining({
+      domain: 'acme.com',
+      source_type: 'enriched',
+    }));
+  });
+
+  it('does not let an anonymous lookup of a www. row create the apex record', async () => {
+    const brandDb = {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue({
+        id: 'brand-www',
+        domain: 'www.acme.com',
+        has_brand_manifest: true,
+        brand_manifest: { name: 'Acme', url: 'https://acme.com' },
+        source_type: 'enriched',
+        last_validated: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000),
+      }),
+      upsertDiscoveredBrand: vi.fn().mockResolvedValue({}),
+    };
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com'));
+
+    const res = await request(buildApp(brandDb)).get('/api/brands/enrich?domain=www.acme.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ success: true, domain: 'acme.com' });
+    expect(brandDb.upsertDiscoveredBrand).not.toHaveBeenCalled();
+  });
+
+  it('still saves an authenticated lookup of a registrable domain', async () => {
+    const brandDb = emptyRegistry();
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com'));
+
+    const res = await request(buildApp(brandDb, true)).get('/api/brands/enrich?domain=acme.com');
+
+    expect(res.status).toBe(200);
+    expect(brandDb.upsertDiscoveredBrand).toHaveBeenCalledWith({
+      domain: 'acme.com',
+      brand_name: 'Nova Brands',
+      brand_manifest: {
+        name: 'Nova Brands',
+        url: 'https://acme.com',
+        description: 'Fictional brand.',
+        logos: undefined,
+        colors: undefined,
+        fonts: undefined,
+      },
+      has_brand_manifest: true,
+      source_type: 'enriched',
+      enrichment_provider: 'brandfetch',
+    });
+  });
+
+  it('returns the same response whether or not the result is saved', async () => {
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com'));
+    const saved = emptyRegistry();
+    const savedRes = await request(buildApp(saved, true)).get('/api/brands/enrich?domain=acme.com');
+    expect(saved.upsertDiscoveredBrand).toHaveBeenCalledTimes(1);
+
+    mocks.fetchBrandData.mockResolvedValue(brandfetchHit('acme.com', 'acme-parent.com'));
+    const refused = emptyRegistry();
+    const refusedRes = await request(buildApp(refused, true)).get('/api/brands/enrich?domain=acme.com');
+    expect(refused.upsertDiscoveredBrand).not.toHaveBeenCalled();
+
+    const { manifest: savedManifest, ...savedRest } = savedRes.body;
+    const { manifest: refusedManifest, ...refusedRest } = refusedRes.body;
+    expect(refusedRest).toEqual(savedRest);
+    expect(Object.keys(refusedManifest)).toEqual(Object.keys(savedManifest));
+  });
+});
+
 describe('public registry brand read paths', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.isBrandfetchConfigured.mockReturnValue(true);
+  });
+
+  const completeEntry = {
+    id: 'acme',
+    names: [{ 'en-GB': 'Acme' }, { fr: 'Acme France' }],
+    properties: [{ type: 'website', identifier: 'acme.com', relationship: 'owned' }],
+    tagline: [{ 'en-GB': 'Made for everyday' }],
+    fonts: { primary: { family: 'Example Sans' } },
+    tone: { voice: [{ 'en-GB': 'Warm and direct' }] },
+    colors: { primary: '#047857' },
+  };
+  const completePortfolio = {
+    house: { domain: 'nova-brands.example', name: 'Nova Brands' },
+    brands: [{ id: 'glow', names: [{ en: 'Glow' }] }, completeEntry],
+  };
+  const storedPortfolio = () => ({
+    ...discoveredBrandWithContext(),
+    source_type: 'brand_json',
+    brand_manifest: completePortfolio,
+  });
+
+  it('returns the selected stored portfolio entry without flattening or replacing the manifest', async () => {
+    const brandDb = { getDiscoveredBrandByDomain: vi.fn().mockResolvedValue(storedPortfolio()), upsertDiscoveredBrand: vi.fn() };
+    const res = await request(buildApp(brandDb)).get('/api/brands/resolve?domain=acme.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body.brand).toEqual(completeEntry);
+    expect(res.body.brand_manifest).toEqual(completePortfolio);
+    expect(res.body.source).toBe('brand_json');
+  });
+
+  it('returns a complete flat entry while excluding historical enrichment context', async () => {
+    const brandDb = {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue({
+        ...storedPortfolio(), brand_manifest: { ...completeEntry, brand_context: { private_notes: 'not public' } },
+      }),
+      upsertDiscoveredBrand: vi.fn(),
+    };
+    const res = await request(buildApp(brandDb)).get('/api/brands/resolve?domain=acme.com');
+
+    expect(res.body.brand).toEqual(completeEntry);
+    expect(res.body.brand_manifest).toEqual(completeEntry);
+    expect(JSON.stringify(res.body)).not.toContain('private_notes');
+  });
+
+  it('selects the full entry from the stored winner on a tie and the live winner on a fresh read', async () => {
+    const liveEntry = { ...completeEntry, tagline: [{ en: 'Live tagline' }] };
+    const live = {
+      canonical_id: 'acme', canonical_domain: 'acme.com', brand_name: 'Acme',
+      source: 'brand_json' as const, brand: liveEntry, brand_manifest: { tagline: liveEntry.tagline },
+    };
+    const app = buildApp({ getDiscoveredBrandByDomain: vi.fn().mockResolvedValue(storedPortfolio()), upsertDiscoveredBrand: vi.fn() }, false, {
+      resolveBrandWithDiagnostics: vi.fn().mockResolvedValue({ brand: live }),
+    });
+
+    const normal = await request(app).get('/api/brands/resolve?domain=acme.com');
+    const fresh = await request(app).get('/api/brands/resolve?domain=acme.com&fresh=true');
+    expect(normal.body.brand).toEqual(completeEntry);
+    expect(normal.body.brand_manifest).toEqual(completePortfolio);
+    expect(fresh.body.brand).toEqual(liveEntry);
+    expect(fresh.body.brand_manifest).toEqual(live.brand_manifest);
+  });
+
+  it('does not borrow a lower-provenance live entry when the stored winner has no complete entry', async () => {
+    const brandDb = {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue({
+        ...discoveredBrandWithContext(), source_type: 'community',
+        workos_organization_id: 'org_owner', domain_verified: true,
+      }),
+      upsertDiscoveredBrand: vi.fn(),
+    };
+    const res = await request(buildApp(brandDb, false, {
+      resolveBrandWithDiagnostics: vi.fn().mockResolvedValue({ brand: {
+        canonical_id: 'acme', canonical_domain: 'acme.com', brand_name: 'Acme',
+        source: 'brand_json', brand: completeEntry,
+      } }),
+    })).get('/api/brands/resolve?domain=acme.com&fresh=true');
+
+    expect(res.body.source).toBe('hosted');
+    expect(res.body.brand).toBeUndefined();
+  });
+
+  it('omits the new entry for an ambiguous stored portfolio without altering its legacy manifest', async () => {
+    const ambiguous = { ...completePortfolio, brands: [completeEntry, { ...completeEntry, id: 'another_acme' }] };
+    const brandDb = {
+      getDiscoveredBrandByDomain: vi.fn().mockResolvedValue({ ...storedPortfolio(), brand_manifest: ambiguous }),
+      upsertDiscoveredBrand: vi.fn(),
+    };
+    const res = await request(buildApp(brandDb)).get('/api/brands/resolve?domain=acme.com');
+
+    expect(res.status).toBe(200);
+    expect(res.body.brand).toBeUndefined();
+    expect(res.body.brand_manifest).toEqual(ambiguous);
+  });
+
+  it('returns the same selected complete entry on the bulk read path', async () => {
+    const brandDb = { getDiscoveredBrandByDomain: vi.fn().mockResolvedValue(storedPortfolio()), upsertDiscoveredBrand: vi.fn() };
+    const res = await request(buildApp(brandDb)).post('/api/brands/resolve/bulk').send({ domains: ['acme.com'] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.results['acme.com'].brand).toEqual(completeEntry);
+    expect(res.body.results['acme.com'].brand_manifest).toEqual(completePortfolio);
   });
 
   it('strips legacy brand_context from /api/brands/resolve fallback manifests', async () => {

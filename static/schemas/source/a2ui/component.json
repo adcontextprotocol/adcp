@@ -11,7 +11,7 @@
     },
     "parentId": {
       "type": "string",
-      "description": "ID of the parent component (null for root)"
+      "description": "ID of the parent component. Omit this field on the root component; null is not a valid value."
     },
     "component": {
       "type": "object",

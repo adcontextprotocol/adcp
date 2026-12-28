@@ -1,3 +1,5 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import {
   listStoryboards,
@@ -8,7 +10,6 @@ import {
   compareAdcpVersions,
   getStoryboardsForVersion,
   getStoryboardIdsForVersion,
-  type Storyboard,
   type StoryboardSummary,
 } from '../../src/services/storyboards.js';
 import {
@@ -25,6 +26,7 @@ import {
   isDefaultHostedComplianceTarget,
   agentAdvertisesHostedComplianceTarget,
   agentAdvertisesBadgeEligibleHostedComplianceTarget,
+  badgeEligibleVersionsForGradedTarget,
   selectCanonicalHostedComplianceTargetForSupportedVersions,
   selectHostedComplianceTargetForSupportedVersions,
   withHostedAuthTestKit,
@@ -32,20 +34,61 @@ import {
   withHostedTestOptions,
 } from '../../src/services/hosted-compliance-version.js';
 import {
+  getComplianceStoryboardById,
   isComplianceVersionSupported,
   loadComplianceIndex,
   resolveStoryboardsForCapabilities,
 } from '@adcp/sdk/testing';
 import {
   badgeEligibleVersionsForTargetSelection,
+  isTrustedAdcp3_0OnlyGrade,
+  recordAdcp3_0OnlyGradeProvenance,
   selectedComplianceTargetMatchesObservedProfile,
 } from '../../src/addie/services/compliance-testing.js';
+import { complianceRunProvenance } from '../../src/compliance/run-provenance.js';
+import { SUPPORTED_BADGE_VERSIONS } from '../../src/services/adcp-taxonomy.js';
 
 /**
  * These tests cover the wrapper in services/storyboards.ts. Catalog content
  * (which storyboards exist, their tasks, phases, etc.) is owned upstream by
  * @adcp/sdk's compliance cache; upstream has its own catalog tests.
  */
+
+const REGISTERED_COMPLIANCE_VERSIONS: readonly string[] = (
+  JSON.parse(
+    readFileSync(resolve(process.cwd(), 'static', 'compliance', 'published-versions.json'), 'utf8'),
+  ) as { published_versions: string[] }
+).published_versions;
+
+function releaseVersionKey(version: string): number[] {
+  const match = version.match(/^(\d+)\.(\d+)\.(\d+)(?:-(beta|rc)\.(\d+))?$/);
+  if (!match) throw new Error(`Unexpected compliance version ${version}`);
+  const stage = match[4] === 'beta' ? 0 : match[4] === 'rc' ? 1 : 2;
+  return [Number(match[1]), Number(match[2]), Number(match[3]), stage, Number(match[5] ?? 0)];
+}
+
+function compareReleaseVersions(a: string, b: string): number {
+  const aKey = releaseVersionKey(a);
+  const bKey = releaseVersionKey(b);
+  for (let i = 0; i < aKey.length; i++) {
+    if (aKey[i] !== bKey[i]) return aKey[i] - bKey[i];
+  }
+  return 0;
+}
+
+function highestRegisteredComplianceVersion(channel: RegExp): string {
+  const registered = REGISTERED_COMPLIANCE_VERSIONS.filter(version => channel.test(version)).sort(compareReleaseVersions);
+  const highest = registered.at(-1);
+  if (!highest) throw new Error(`No registered compliance version matches ${channel}`);
+  return highest;
+}
+
+function checkedInComplianceBundles(): string[] {
+  const complianceRoot = resolve(process.cwd(), 'dist', 'compliance');
+  return readdirSync(complianceRoot, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && existsSync(join(complianceRoot, entry.name, 'index.json')))
+    .map(entry => entry.name);
+}
 
 describe('listStoryboards', () => {
   it('returns a non-empty list from the compliance cache', () => {
@@ -193,7 +236,7 @@ describe('wrapper contract', () => {
     const target = hostedComplianceTarget();
     const index = loadComplianceIndex(hostedComplianceOptions(target));
     expect(index.adcp_version).toBe(DEFAULT_HOSTED_COMPLIANCE_VERSION);
-    expect(DEFAULT_HOSTED_COMPLIANCE_VERSION).toBe('3.0.25');
+    expect(DEFAULT_HOSTED_COMPLIANCE_VERSION).toBe('3.0.28');
     expect(DEFAULT_HOSTED_COMPLIANCE_LINE).toBe('3.0');
     expect(HOSTED_FULL_COMPLIANCE_TIMEOUT_MS).toBe(600_000);
     expect(HOSTED_INTERACTIVE_COMPLIANCE_TIMEOUT_MS).toBe(1_800_000);
@@ -206,7 +249,7 @@ describe('wrapper contract', () => {
   it('resolves compliance target aliases against checked-in caches', () => {
     const stable = hostedComplianceTarget('3.0');
     expect(stable.requested).toBe('3.0');
-    expect(stable.version).toBe('3.0.25');
+    expect(stable.version).toBe('3.0.28');
     expect(stable.version).toMatch(/^3\.0\.\d+$/);
 
     const beta = hostedComplianceTarget('3.1-beta');
@@ -246,10 +289,13 @@ describe('wrapper contract', () => {
   });
 
   it('selects the highest hosted target advertised by the agent', () => {
+    // 3.3 is newest first: its stable alias resolves now that 3.3.x is
+    // registered in published-versions.json, ahead of its prerelease aliases.
     expect(hostedComplianceTargetPreference().map(t => t.requested)).toEqual([
+      '3.3',
+      '3.3-rc',
+      '3.3-beta',
       '3.2',
-      '3.2-rc',
-      '3.2-beta',
       '3.1',
       '3.1-rc',
       '3.1-beta',
@@ -259,10 +305,27 @@ describe('wrapper contract', () => {
     // 3.2 GA: stable 3.2 wins over 3.1, and a 3.2 prerelease pin stays on
     // that prerelease instead of being upgraded to the GA bundle.
     expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2']).requested).toBe('3.2');
-    expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2']).version).toBe('3.2.1');
-    expect(selectHostedComplianceTargetForSupportedVersions(['3.2-rc.7']).version).toBe('3.2.0-rc.7');
-    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2']).version).toBe('3.2.1');
-    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2-rc.7']).version).toBe('3.1.24');
+    const latestRegistered32 = highestRegisteredComplianceVersion(/^3\.2\.\d+$/);
+    const latestRegistered31 = highestRegisteredComplianceVersion(/^3\.1\.\d+$/);
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2']).version).toBe(latestRegistered32);
+    // The 3.2.0 prereleases left hosted grading once 3.2 shipped, so a pin to
+    // one falls back to the canonical 3.0 target instead of being upgraded.
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.2-rc.7']).requested).toBe('3.0');
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2']).version).toBe(latestRegistered32);
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2-rc.7']).version).toBe(latestRegistered31);
+
+    // 3.3 GA: an agent advertising 3.3 alongside older lines grades on the
+    // newest registered 3.3.x patch, in preferred and canonical selection.
+    const latestRegistered33 = highestRegisteredComplianceVersion(/^3\.3\.\d+$/);
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2', '3.3']).requested).toBe('3.3');
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2', '3.3']).version).toBe(latestRegistered33);
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.1', '3.2', '3.3']).version).toBe(latestRegistered33);
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.3']).requested).toBe('3.3');
+    // A pin to the retained 3.3 release candidate grades the 3.3.0-rc.3 bundle
+    // in preferred selection and falls back to 3.0 in canonical selection.
+    expect(selectHostedComplianceTargetForSupportedVersions(['3.3-rc.3']).version).toBe('3.3.0-rc.3');
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.3-rc.3']).requested).toBe('3.0');
+    expect(selectCanonicalHostedComplianceTargetForSupportedVersions(['3.2', '3.3-rc.2']).version).toBe(latestRegistered32);
 
     expect(selectHostedComplianceTargetForSupportedVersions(['3.0']).requested).toBe('3.0');
     expect(selectHostedComplianceTargetForSupportedVersions(['3.0', '3.1-beta.7']).requested).toBe('3.1-beta');
@@ -284,37 +347,108 @@ describe('wrapper contract', () => {
   });
 
   it('caps hosted aliases at explicitly registered released compliance bundles', () => {
-    expect(hostedComplianceTarget('3.0').version).toBe('3.0.25');
-    expect(hostedComplianceTarget('3.1').version).toBe('3.1.24');
-    expect(hostedComplianceTarget('3.1-beta').version).toBe('3.1.0-beta.7');
-    expect(hostedComplianceTarget('3.1-rc').version).toBe('3.1.0-rc.14');
-    expect(hostedComplianceTarget('3.2').version).toBe('3.2.1');
-    expect(hostedComplianceTarget('3.2-rc').version).toBe('3.2.0-rc.7');
+    // The release `version` script registers each new patch in
+    // static/compliance/published-versions.json, and a forward merge carries a
+    // maintenance line's registration onto main, so the alias legitimately
+    // moves. Expect the highest registered version per channel rather than a
+    // literal, and pin a floor so the manifest cannot silently lose a hosted
+    // release.
+    const aliases: Array<{ alias: string; channel: RegExp; floor: string }> = [
+      { alias: '3.0', channel: /^3\.0\.\d+$/, floor: '3.0.28' },
+      { alias: '3.1', channel: /^3\.1\.\d+$/, floor: '3.1.35' },
+      { alias: '3.2', channel: /^3\.2\.\d+$/, floor: '3.2.14' },
+      { alias: '3.3', channel: /^3\.3\.\d+$/, floor: '3.3.7' },
+      { alias: '3.1-beta', channel: /^3\.1\.0-beta\.\d+$/, floor: '3.1.0-beta.7' },
+      { alias: '3.1-rc', channel: /^3\.1\.0-rc\.\d+$/, floor: '3.1.0-rc.14' },
+      { alias: '3.3-beta', channel: /^3\.3\.0-beta\.\d+$/, floor: '3.3.0-beta.6' },
+      { alias: '3.3-rc', channel: /^3\.3\.0-rc\.\d+$/, floor: '3.3.0-rc.3' },
+    ];
+    for (const retired of ['3.2-rc', '3.2-beta', '3.2-rc.7']) {
+      expect(() => hostedComplianceTarget(retired), retired).toThrow();
+    }
+    const checkedIn = checkedInComplianceBundles();
+    const cappedAliases: string[] = [];
+    for (const { alias, channel, floor } of aliases) {
+      const ceiling = highestRegisteredComplianceVersion(channel);
+      expect(compareReleaseVersions(ceiling, floor), alias).toBeGreaterThanOrEqual(0);
+      expect(hostedComplianceTarget(alias).version, alias).toBe(ceiling);
+      if (checkedIn.some(version => channel.test(version) && compareReleaseVersions(version, ceiling) > 0)) {
+        cappedAliases.push(alias);
+      }
+    }
+    // A newer checked-in bundle that is not registered (3.1.0-rc.15 when this
+    // was written) proves the cap is exercised: an alias that resolved to the
+    // newest bundle on disk would fail above.
+    expect(cappedAliases.length).toBeGreaterThan(0);
+    expect(hostedComplianceTarget('3.2.2').version).toBe('3.2.2');
+    expect(hostedComplianceTarget('3.2.3').version).toBe('3.2.3');
+    expect(hostedComplianceTarget('3.2.4').version).toBe('3.2.4');
+    expect(hostedComplianceTarget('3.1.27').version).toBe('3.1.27');
     expect(() => hostedComplianceTarget('3.2.0')).toThrow(/not available from a published/);
     expect(() => hostedComplianceTarget('3.1.12')).toThrow(/not available from a published/);
+    // 3.1.28's records are on main, but the hosted 3.1 alias moved straight
+    // from 3.1.27 to 3.1.29, so 3.1.28 is not a hosted grading target.
+    expect(() => hostedComplianceTarget('3.1.28')).toThrow(/not available from a published/);
     expect(() => hostedComplianceTarget('3.1-rc.15')).toThrow(/not available from a published/);
   });
 
-  it('loads the released 3.1.24 bundle with the pinned hosted SDK', () => {
+  it('loads the released 3.0.28 bundle with the pinned hosted SDK', () => {
+    const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0']);
+    const options = hostedComplianceOptions(target);
+
+    expect(target.requested).toBe('3.0');
+    expect(target.version).toBe('3.0.28');
+    expect(options.complianceDir).toMatch(/\/dist\/compliance\/3\.0\.28$/);
+    expect(options.schemaRoot).toMatch(/\/dist\/schemas\/3\.0\.28$/);
+    expect(loadComplianceIndex(options).adcp_version).toBe('3.0.28');
+  });
+
+  // #7908 backported `depends_on: []` onto the three deterministic_testing
+  // phases that establish their own state. Without it the 3.0.x runner falls
+  // back to "depend on all prior phases", so a seller with no Sponsored
+  // Intelligence loses deterministic_delivery and deterministic_budget to a
+  // prerequisite_failed cascade behind deterministic_session's missing
+  // si_initiate_session (#7824). The backport exists only from 3.0.28, so this
+  // asserts the hosted 3.0 alias resolves to a bundle that carries it — the
+  // runner behaviour itself is graded by the 3.0-compat storyboard matrix.
+  it('grades hosted 3.0 on a bundle whose deterministic_testing phases are independent', () => {
+    const options = hostedComplianceOptions(hostedComplianceTarget('3.0'));
+    const storyboard = getComplianceStoryboardById('deterministic_testing', options);
+
+    for (const phaseId of ['deterministic_session', 'deterministic_delivery', 'deterministic_budget']) {
+      const phase = storyboard.phases.find(item => item.id === phaseId);
+      expect(phase, `${phaseId} is missing from the hosted 3.0 deterministic_testing storyboard`).toBeDefined();
+      expect(phase?.depends_on, `${phaseId} must declare no prior-phase dependency`).toEqual([]);
+    }
+  });
+
+  it('loads the current released 3.1 bundle with the pinned hosted SDK', () => {
     const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.0', '3.1']);
     const options = hostedComplianceOptions(target);
 
     expect(target.requested).toBe('3.1');
-    expect(target.version).toBe('3.1.24');
-    expect(options.complianceDir).toMatch(/\/dist\/compliance\/3\.1\.24$/);
-    expect(options.schemaRoot).toMatch(/\/dist\/schemas\/3\.1\.24$/);
-    expect(loadComplianceIndex(options).adcp_version).toBe('3.1.24');
+    expect(target.version).toBe(highestRegisteredComplianceVersion(/^3\.1\.\d+$/));
+    expect(options.complianceDir).toBe(resolve('dist/compliance', target.version));
+    expect(options.schemaRoot).toBe(resolve('dist/schemas', target.version));
+    expect(loadComplianceIndex(options).adcp_version).toBe(target.version);
   });
 
-  it('loads the released 3.2.1 bundle with the pinned hosted SDK', () => {
-    const target = selectCanonicalHostedComplianceTargetForSupportedVersions(['3.1', '3.2']);
+  it.each([
+    ['3.1.29', /\/dist\/compliance\/3\.1\.29$/, /\/dist\/schemas\/3\.1\.29$/],
+    ['3.2.1', /\/dist\/compliance\/3\.2\.1$/, /\/dist\/schemas\/3\.2\.1$/],
+    ['3.2.2', /\/dist\/compliance\/3\.2\.2$/, /\/dist\/schemas\/3\.2\.2$/],
+    ['3.2.3', /\/dist\/compliance\/3\.2\.3$/, /\/dist\/schemas\/3\.2\.3$/],
+    ['3.2.4', /\/dist\/compliance\/3\.2\.4$/, /\/dist\/schemas\/3\.2\.4$/],
+    ['3.2.5', /\/dist\/compliance\/3\.2\.5$/, /\/dist\/schemas\/3\.2\.5$/],
+  ] as const)('loads the explicitly pinned %s bundle with the hosted SDK', (version, complianceDir, schemaRoot) => {
+    const target = hostedComplianceTarget(version);
     const options = hostedComplianceOptions(target);
 
-    expect(target.requested).toBe('3.2');
-    expect(target.version).toBe('3.2.1');
-    expect(options.complianceDir).toMatch(/\/dist\/compliance\/3\.2\.1$/);
-    expect(options.schemaRoot).toMatch(/\/dist\/schemas\/3\.2\.1$/);
-    expect(loadComplianceIndex(options).adcp_version).toBe('3.2.1');
+    expect(target.requested).toBe(version);
+    expect(target.version).toBe(version);
+    expect(options.complianceDir).toMatch(complianceDir);
+    expect(options.schemaRoot).toMatch(schemaRoot);
+    expect(loadComplianceIndex(options).adcp_version).toBe(version);
   });
 
   it('uses canonical hosted targets without silently upgrading 3.0-only agents', () => {
@@ -380,6 +514,123 @@ describe('wrapper contract', () => {
       liveSelection,
       { adcp_supported_versions: ['3.1'] },
     )).toBe(false);
+    // A range-confirmed selection still needs the run to list that range.
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      liveSelection,
+      { adcp_major_versions: [3] },
+    )).toBe(false);
+  });
+
+  it('keeps a 3.0-only selection while the run still answers as AdCP 3 without versions', () => {
+    const stable = hostedComplianceTarget('3.0');
+    const selection = { target: stable, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_major_versions: [3], adcp_version: 'v3' },
+    )).toBe(true);
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_supported_versions: ['3.0'] },
+    )).toBe(true);
+    // Newer evidence that contradicts the 3.0-only answer supersedes it.
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { adcp_supported_versions: ['3.1'] },
+    )).toBe(false);
+    expect(selectedComplianceTargetMatchesObservedProfile(
+      selection,
+      { capabilities_probe_error: 'connect ECONNREFUSED' },
+    )).toBe(false);
+    expect(selectedComplianceTargetMatchesObservedProfile(selection, undefined)).toBe(false);
+  });
+
+  describe('3.0 badges for agents that serve only AdCP 3.0', () => {
+    const stable = hostedComplianceTarget('3.0');
+    const adcp3_0Only = { target: stable, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+    // What a 3.0-only agent returns: an AdCP 3 answer without supported_versions.
+    const answeredAs3_0 = { adcp_major_versions: [3], adcp_version: 'v3' };
+
+    it('lets a trusted 3.0-only grade update the 3.0 badge', () => {
+      expect(isTrustedAdcp3_0OnlyGrade(adcp3_0Only, answeredAs3_0)).toBe(true);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, answeredAs3_0)).toEqual(['3.0']);
+    });
+
+    it('never lets an untrusted, stored or explicit selection qualify as 3.0-only', () => {
+      for (const source of ['default', 'stored', 'explicit'] as const) {
+        const selection = { ...adcp3_0Only, source };
+        expect(isTrustedAdcp3_0OnlyGrade(selection, answeredAs3_0)).toBe(false);
+        expect(badgeEligibleVersionsForTargetSelection(selection, answeredAs3_0)).toEqual([]);
+      }
+      const unconfirmed = { ...adcp3_0Only, confirmed: false };
+      expect(badgeEligibleVersionsForTargetSelection(unconfirmed, answeredAs3_0)).toEqual([]);
+      // The ordinary live selection of an agent that lists no versions is unchanged.
+      const plainLive = { target: stable, confirmed: true, source: 'live' as const };
+      expect(badgeEligibleVersionsForTargetSelection(plainLive, answeredAs3_0)).toEqual([]);
+    });
+
+    it('requires the completed run to answer as AdCP 3 again', () => {
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, undefined)).toEqual([]);
+      expect(badgeEligibleVersionsForTargetSelection(
+        adcp3_0Only,
+        { capabilities_probe_error: 'connect ECONNREFUSED' },
+      )).toEqual([]);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_major_versions: [4] })).toEqual([]);
+    });
+
+    it('never yields a 3.1+ badge from 3.0-only evidence', () => {
+      for (const line of SUPPORTED_BADGE_VERSIONS.filter(version => version !== '3.0')) {
+        const newer = hostedComplianceTarget(line);
+        const forged = { target: newer, confirmed: true, source: 'live' as const, adcp3_0Only: true as const };
+        expect(isTrustedAdcp3_0OnlyGrade(forged, answeredAs3_0)).toBe(false);
+        expect(badgeEligibleVersionsForTargetSelection(forged, answeredAs3_0)).toEqual([]);
+        expect(badgeEligibleVersionsForGradedTarget(newer, undefined, { adcp3_0Only: true })).toEqual([]);
+        expect(badgeEligibleVersionsForGradedTarget(newer, [], { adcp3_0Only: true })).toEqual([]);
+      }
+      expect(badgeEligibleVersionsForGradedTarget(stable, undefined, { adcp3_0Only: true })).toEqual(['3.0']);
+      expect(badgeEligibleVersionsForGradedTarget(stable, undefined)).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.0.5'), undefined, { adcp3_0Only: true }))
+        .toEqual([]);
+    });
+
+    it('follows the listed range once the agent lists supported versions', () => {
+      expect(isTrustedAdcp3_0OnlyGrade(adcp3_0Only, { adcp_supported_versions: ['3.0'] })).toBe(false);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_supported_versions: ['3.0'] }))
+        .toEqual(['3.0']);
+      expect(badgeEligibleVersionsForTargetSelection(adcp3_0Only, { adcp_supported_versions: ['3.1'] }))
+        .toEqual([]);
+      // Stored evidence too: the listed range decides, whatever the provenance says.
+      expect(badgeEligibleVersionsForGradedTarget(stable, ['3.1'], { adcp3_0Only: true })).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(stable, ['3.0', '3.1'], { adcp3_0Only: true })).toEqual(['3.0']);
+    });
+
+    it('leaves agents with stored or listed versions on the existing rule', () => {
+      const listed = { target: hostedComplianceTarget('3.1'), confirmed: true, source: 'live' as const, supportedVersions: ['3.1'] };
+      expect(badgeEligibleVersionsForTargetSelection(listed, { adcp_supported_versions: ['3.1'] })).toEqual(['3.1']);
+      expect(badgeEligibleVersionsForTargetSelection(listed, { adcp_supported_versions: ['3.0'] })).toEqual([]);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.1'), ['3.1'])).toEqual(['3.1']);
+      expect(badgeEligibleVersionsForGradedTarget(hostedComplianceTarget('3.1'), ['3.0'])).toEqual([]);
+    });
+
+    it('records the 3.0-only grade on the run provenance, and nothing else', () => {
+      const provenance = complianceRunProvenance({ adcp_version: stable.version, agent_profile: undefined });
+
+      const trusted = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(trusted, adcp3_0Only, answeredAs3_0)).toBe(true);
+      expect(trusted.provenance_json).toEqual({ ...provenance, adcp3_0_only: true });
+
+      const listed = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(listed, adcp3_0Only, { adcp_supported_versions: ['3.0'] })).toBe(false);
+      expect(listed.provenance_json).toEqual(provenance);
+
+      const untrusted = { provenance_json: { ...provenance } };
+      expect(recordAdcp3_0OnlyGradeProvenance(
+        untrusted,
+        { ...adcp3_0Only, source: 'default' },
+        answeredAs3_0,
+      )).toBe(false);
+      expect(untrusted.provenance_json).not.toHaveProperty('adcp3_0_only');
+    });
   });
 
   it('rejects unsupported compliance targets before path resolution', () => {
@@ -588,8 +839,20 @@ describe('compareAdcpVersions', () => {
 });
 
 describe('getStoryboardsForVersion', () => {
-  it('preserves introduced storyboards for exact stable and prerelease versions', () => {
-    expect(getStoryboardsForVersion('3.1.18').length).toBe(getStoryboardsForVersion('3.1').length);
+  it('keeps exact stable snapshots pinned while line aliases advance', () => {
+    const frozen = getStoryboardsForVersion('3.1.18');
+    const current = getStoryboardsForVersion('3.1');
+    expect(frozen).toHaveLength(122);
+    expect(frozen.every(storyboard => storyboard.adcp_version === '3.1.18')).toBe(true);
+    expect(current.every(storyboard => storyboard.adcp_version === hostedComplianceTarget('3.1').version)).toBe(true);
+    for (const id of [
+      'media_buy_seller/canonical_custom_formats',
+      'media_buy_seller/canonical_experimental_formats',
+      'media_buy_seller/product_filter_behavior',
+    ]) {
+      expect(current.some(storyboard => storyboard.id === id)).toBe(true);
+      expect(frozen.some(storyboard => storyboard.id === id)).toBe(false);
+    }
     expect(getStoryboardsForVersion('3.2.0-beta.9').length).toBe(
       getStoryboardsForVersion('3.2-beta.9').length,
     );

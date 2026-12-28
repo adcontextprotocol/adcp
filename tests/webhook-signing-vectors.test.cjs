@@ -121,20 +121,23 @@ describe('RFC 9421 webhook-signing vectors', () => {
 });
 
 describe('property-list webhook signature compatibility', () => {
-  it('keeps the deprecated property-list body marker required through 3.x', () => {
-    const schema = JSON.parse(fs.readFileSync(path.join(
-      __dirname,
-      '..',
-      'static',
-      'schemas',
-      'source',
-      'property/property-list-changed-webhook.json',
-    ), 'utf8'));
+  const read = (...segments) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', ...segments), 'utf8'));
 
-    assert.equal(schema.required.includes('signature'), true);
-    assert.equal(schema.properties.signature.deprecated, true);
-    assert.equal(schema.properties.signature.const, undefined);
-    assert.match(schema.properties.signature.description, /MUST ignore it when authenticating/);
+  it('keeps the deprecated property-list body marker required through 3.x', () => {
+    for (const release of ['3.2.14', '3.3.7']) {
+      const schema = read('dist', 'schemas', release, 'property', 'property-list-changed-webhook.json');
+      assert.equal(schema.required.includes('signature'), true, release);
+      assert.equal(schema.properties.signature.deprecated, true, release);
+      assert.equal(schema.properties.signature.const, undefined, release);
+      assert.match(schema.properties.signature.description, /MUST ignore it when authenticating/, release);
+      assert.match(schema.description, /RFC 9421 webhook profile/, release);
+    }
+  });
+
+  it('removes the body marker in 4.0, leaving the RFC 9421 headers as the only authentication (#8384)', () => {
+    const schema = read('static', 'schemas', 'source', 'property', 'property-list-changed-webhook.json');
+    assert.equal(schema.required.includes('signature'), false);
+    assert.equal(schema.properties.signature, undefined);
     assert.match(schema.description, /RFC 9421 webhook profile/);
   });
 });

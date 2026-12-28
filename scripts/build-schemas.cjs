@@ -38,10 +38,26 @@ const {
   generateMcpSchemaProjection,
 } = require('./mcp-schema-projection.cjs');
 
-const SOURCE_DIR = path.join(__dirname, '../static/schemas/source');
-const DIST_DIR = path.join(__dirname, '../dist/schemas');
-const PACKAGE_JSON = path.join(__dirname, '../package.json');
-const SKILLS_DIR = path.join(__dirname, '../skills');
+// The repository tree the build reads and writes. `--root <dir>` points a
+// command-line build at another tree with the same layout (tests build a
+// small fixture this way); it is honored only when this file is the entry
+// point, so modules that require it always see this repository.
+const DEFAULT_REPO_ROOT = path.join(__dirname, '..');
+function repoRootFromArgs(argv) {
+  const index = argv.indexOf('--root');
+  if (index === -1) return DEFAULT_REPO_ROOT;
+  if (!argv[index + 1]) throw new Error('--root requires a directory argument');
+  return path.resolve(argv[index + 1]);
+}
+const REPO_ROOT = require.main === module ? repoRootFromArgs(process.argv.slice(2)) : DEFAULT_REPO_ROOT;
+// scripts/built-schemas.cjs locks and stamps this repository's
+// dist/schemas/latest; a build of another tree must not touch either.
+const BUILDS_THIS_REPOSITORY = REPO_ROOT === DEFAULT_REPO_ROOT;
+
+const SOURCE_DIR = path.join(REPO_ROOT, 'static/schemas/source');
+const DIST_DIR = path.join(REPO_ROOT, 'dist/schemas');
+const PACKAGE_JSON = path.join(REPO_ROOT, 'package.json');
+const SKILLS_DIR = path.join(REPO_ROOT, 'skills');
 const SCHEMA_ORIGIN = 'https://adcontextprotocol.org';
 
 function resolveBuildTimestamp(env = process.env, now = new Date()) {
@@ -77,6 +93,7 @@ const MCP_ROLE_PROFILE_TOOLS = {
     'get_reporting_status',
     'get_task_status',
     'list_accounts',
+    'list_collections',
     'list_creatives',
     'list_products',
     'list_tasks',
@@ -116,6 +133,31 @@ const MCP_ROLE_PROFILE_TOOLS = {
     'validate_input',
   ],
 };
+// Role-profile tools introduced by a later minor. Each joins its role catalog
+// once the package enters that line (the build rejects inactive tools), so a
+// version bump never needs a hand edit to the base lists above.
+const MCP_ROLE_PROFILE_LINE_TOOLS = {
+  'media-buy': {
+    '3.3.0': ['list_proposals', 'report_media_buy_issue', 'get_media_buy_issue', 'request_account'],
+  },
+  creative: {
+    '3.3.0': ['request_account'],
+  },
+};
+
+/** The role profile's tools for an active surface version, in catalog order. */
+function mcpRoleProfileTools(profileName, surfaceVersion) {
+  const lineTools = Object.entries(MCP_ROLE_PROFILE_LINE_TOOLS[profileName] || {})
+    .filter(([addedIn]) => semver.lte(addedIn, surfaceVersion))
+    .flatMap(([, toolNames]) => toolNames);
+  return [...MCP_ROLE_PROFILE_TOOLS[profileName], ...lineTools];
+}
+
+/** Compatibility scope label for a role profile, e.g. `active-3.3-only`. */
+function mcpRoleProfileCompatibilityScope(surfaceVersion) {
+  return `active-${semver.major(surfaceVersion)}.${semver.minor(surfaceVersion)}-only`;
+}
+
 const MCP_ROLE_PROFILE_TASK_RESULT_OVERRIDES = {
   'media-buy': ['media_buy_delivery'],
   creative: [],
@@ -163,10 +205,14 @@ function transformPublishedSchemaText(content, version) {
 // artifacts remain available, but non-selectable releases must never win
 // latest/major/minor aliases. 3.2.0 is the permanently withdrawn June 2026
 // accidental cut; 3.2 GA ships as 3.2.1 (.changeset/withdrawn-release.json).
+// 3.2.0-rc.5 and 3.3.0-rc.1 are committed candidates that were superseded
+// without publication (RELEASING.md, "Superseding an unpublishable committed
+// prerelease").
 const RELEASE_STATUS_OVERRIDES = new Map([
   ['3.1.3', 'withdrawn'],
   ['3.2.0-rc.5', 'unpublished'],
   ['3.2.0', 'unpublished'],
+  ['3.3.0-rc.1', 'unpublished'],
 ]);
 
 function isSelectableRelease(version) {
@@ -832,7 +878,8 @@ function discoverExtensions(extensionsDir) {
         path: filePath
       });
     } catch (error) {
-      console.warn(`   ⚠️  Failed to parse extension ${file}: ${error.message}`);
+      // Dropping the extension would publish a registry without it.
+      throw new Error(`Extension ${file}: ${error.message}`);
     }
   }
 
@@ -852,10 +899,9 @@ function filterExtensionsForVersion(extensions, targetVersion) {
   return extensions.filter(ext => {
     const { valid_from, valid_until } = ext.schema;
 
-    // Must have valid_from
+    // Must have valid_from; without it the extension fits no version.
     if (!valid_from) {
-      console.warn(`   ⚠️  Extension ${ext.namespace} missing valid_from, skipping`);
-      return false;
+      throw new Error(`Extension ${ext.namespace} is missing valid_from`);
     }
 
     // Check valid_from <= targetVersion
@@ -883,7 +929,7 @@ function generateExtensionRegistry(extensions, targetVersion) {
     $schema: 'http://json-schema.org/draft-07/schema#',
     $id: `/schemas/${targetVersion}/extensions/index.json`,
     title: 'AdCP Extension Registry',
-    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in their agent card.',
+    description: 'Auto-generated registry of formal AdCP extensions. Extensions provide typed schemas for vendor-specific or domain-specific data within the ext field. Agents declare which extensions they support in `extensions_supported` on the get_adcp_capabilities response.',
     _generated: true,
     _generatedAt: BUILD_TIMESTAMP,
     extensions: {}
@@ -1083,8 +1129,10 @@ function indexScenarioTasks(repoRoot) {
       }
       if (!entry.name.endsWith('.yaml')) continue;
       let doc;
+      // A storyboard that does not parse would drop its tasks from the
+      // manifest's specialisms, so it fails the build.
       try { doc = yaml.load(fs.readFileSync(p, 'utf8')); }
-      catch { continue; }
+      catch (error) { throw new Error(`Manifest generation: cannot parse ${path.relative(repoRoot, p)}: ${error.message}`); }
       if (!doc || typeof doc !== 'object' || typeof doc.id !== 'string') continue;
       if (!Array.isArray(doc.phases)) continue;
       index.set(doc.id, collectTasksFromPhases(doc.phases));
@@ -1438,6 +1486,9 @@ function writeManifest(sourceDir, targetDir, urlVersion, semverVersion, repoRoot
   const manifest = buildManifest(sourceDir, urlVersion, semverVersion, repoRoot);
   const ajv = new Ajv({ allErrors: true, strict: false });
   addFormats(ajv);
+  // The manifest meta-schema's `generated_at` refs the shared timestamp schema.
+  const timestampPath = path.join(sourceDir, 'core', 'timestamp.json');
+  if (fs.existsSync(timestampPath)) ajv.addSchema(JSON.parse(fs.readFileSync(timestampPath, 'utf8')));
   const validateManifest = ajv.compile(
     JSON.parse(fs.readFileSync(path.join(sourceDir, 'manifest.schema.json'), 'utf8'))
   );
@@ -1600,20 +1651,34 @@ function findSchemaFiles(dir, baseDir = dir) {
  * true circular references (A → B → A). This is different from multiple
  * references to the same schema from different locations, which should
  * all be resolved.
+ *
+ * `options.hoistRefs` (a Map of `/schemas/...` ref -> `{ defName, count }`)
+ * is set only by `hoistBySourceIdentity`: listed refs are rewritten to
+ * `#/$defs/<defName>` instead of inlined, and `count` tallies call-sites.
+ * `options.inlineNodes` (a Set of source nodes) names `$ref` nodes that are
+ * inlined even when their target is listed.
  */
-function resolveRefs(schema, sourceDir, ancestorRefs = new Set()) {
+function resolveRefs(schema, sourceDir, ancestorRefs = new Set(), options = {}) {
   if (!schema || typeof schema !== 'object') {
     return schema;
   }
 
   if (Array.isArray(schema)) {
-    return schema.map(item => resolveRefs(item, sourceDir, ancestorRefs));
+    return schema.map(item => resolveRefs(item, sourceDir, ancestorRefs, options));
   }
 
   const result = {};
 
   for (const [key, value] of Object.entries(schema)) {
-    if (key === '$ref' && typeof value === 'string' && value.startsWith('/schemas/')) {
+    if (key === '$ref' && typeof value === 'string' && options.hoistRefs && options.hoistRefs.has(value)
+      && !(options.inlineNodes && options.inlineNodes.has(schema))) {
+      // Source-identity hoist (see `hoistBySourceIdentity`): point at the
+      // root `$defs` entry instead of inlining. Sibling keys (notably the
+      // per-call-site `description`) are visited as ordinary keys of this
+      // object and survive untouched.
+      options.hoistRefs.get(value).count++;
+      result[key] = `#/$defs/${options.hoistRefs.get(value).defName}`;
+    } else if (key === '$ref' && typeof value === 'string' && value.startsWith('/schemas/')) {
       // Resolve the reference
       const externalRef = value.replace('/schemas/', '');
       const hashIndex = externalRef.indexOf('#');
@@ -1629,8 +1694,12 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set()) {
         continue;
       }
 
+      // A `$ref` the bundler cannot resolve is a build failure: keeping it
+      // would publish a bundle that claims to be self-contained but points
+      // at a schema that does not exist.
+      let refContent;
       try {
-        let refContent = JSON.parse(fs.readFileSync(refPath, 'utf8'));
+        refContent = JSON.parse(fs.readFileSync(refPath, 'utf8'));
         if (fragment) {
           if (!fragment.startsWith('/')) throw new Error(`Unsupported schema fragment: ${value}`);
           refContent = fragment
@@ -1644,32 +1713,140 @@ function resolveRefs(schema, sourceDir, ancestorRefs = new Set()) {
               return current[segment];
             }, refContent);
         }
-        // Create a new set including this ref for the recursive call
-        const newAncestors = new Set(ancestorRefs);
-        newAncestors.add(ancestorKey);
-        // Recursively resolve refs in the referenced schema
-        const resolvedRef = resolveRefs(refContent, sourceDir, newAncestors);
-        // Merge the resolved content. Drop `$schema` (only meaningful at
-        // document root). Preserve `$id` on the inlined subtree so SDK
-        // error reporting can name the deep sub-schema (#3868) — if the
-        // parent already declared its own `$id` (the deprecated-alias
-        // pattern: `{ $id: ".../signal-pricing-option.json", $ref: ".../vendor-pricing-option.json" }`),
-        // keep the parent's `$id` so the alias's identity wins over the
-        // target's.
-        const { $schema, $id: refId, ...rest } = resolvedRef;
-        Object.assign(result, rest);
-        if (refId !== undefined && result.$id === undefined) {
-          result.$id = refId;
-        }
       } catch (error) {
-        // If we can't resolve, keep the original $ref
-        result[key] = value;
+        throw new Error(`Cannot resolve $ref ${value}: ${error.message}`);
+      }
+      // Create a new set including this ref for the recursive call
+      const newAncestors = new Set(ancestorRefs);
+      newAncestors.add(ancestorKey);
+      // Recursively resolve refs in the referenced schema
+      const resolvedRef = resolveRefs(refContent, sourceDir, newAncestors, options);
+      // Merge the resolved content. Drop `$schema` (only meaningful at
+      // document root). Preserve `$id` on the inlined subtree so SDK
+      // error reporting can name the deep sub-schema (#3868) — if the
+      // parent already declared its own `$id` (the deprecated-alias
+      // pattern: `{ $id: ".../signal-pricing-option.json", $ref: ".../vendor-pricing-option.json" }`),
+      // keep the parent's `$id` so the alias's identity wins over the
+      // target's.
+      const { $schema, $id: refId, ...rest } = resolvedRef;
+      if (rest[HOIST_MARKER] === true && Object.keys(schema).some(k => k !== '$ref')) {
+        // The target is a canonical named type (`x-adcp-hoist`) and the
+        // call-site adds keys beside the `$ref` (e.g. `deprecated` and a
+        // `description` on one branch of a union). Merging would produce
+        // a second, different copy of the named type, so keep the target
+        // body intact for `hoistMarkedSchemas`, which turns this node
+        // into `{ $ref: "#/$defs/<Title>", ...call-site keys }`.
+        result[HOIST_TARGET_KEY] = refId === undefined ? rest : { ...rest, $id: refId };
+        continue;
+      }
+      Object.assign(result, rest);
+      if (refId !== undefined && result.$id === undefined) {
+        result.$id = refId;
       }
     } else {
-      result[key] = resolveRefs(value, sourceDir, ancestorRefs);
+      result[key] = resolveRefs(value, sourceDir, ancestorRefs, options);
     }
   }
 
+  return result;
+}
+
+/**
+ * Resolve every `$ref` like `resolveRefs`, except that refs to the listed
+ * source schemas are NOT inlined. Each one is written once to the root
+ * `$defs` (named after the source schema's `title`) and every call-site
+ * becomes `{ "$ref": "#/$defs/<Title>", ...siblings }`.
+ *
+ * Why identity-based and not `x-adcp-hoist`: `hoistMarkedSchemas` matches
+ * on inlined content and replaces the whole node, which drops `$ref`
+ * siblings. Call-site `description`s (e.g. "overrides manifest-level
+ * provenance") are real adopter information, so they must stay next to the
+ * `$ref`. Siblings are already merged into the inlined body by the time
+ * a post-inline pass runs, so the hoist has to happen while resolving.
+ *
+ * Wire-neutral: the sibling keys are annotation-only (`description`), and
+ * the `$defs` entry is the same body that used to be inlined at each site.
+ * Source schemas are untouched.
+ *
+ * `refPaths` are `/schemas/...` refs without a fragment, e.g.
+ * `/schemas/core/provenance.json`. A listed ref is hoisted only when it
+ * appears 2+ times in the resolved schema; otherwise it is inlined as
+ * before and no `$defs` entry is added.
+ */
+function hoistBySourceIdentity(schema, sourceDir, refPaths, ancestorRefs = new Set()) {
+  const hoistRefs = new Map();
+  // The documents a root composes in its own `allOf` stay inline, so the
+  // bundle root states what it composes (title and all) where a reader looks
+  // for it, as before this hoist.
+  const inlineNodes = new Set(
+    schema && Array.isArray(schema.allOf) ? schema.allOf.filter(m => m && typeof m === 'object' && typeof m.$ref === 'string') : []
+  );
+  const bodies = new Map();
+  for (const refPath of refPaths) {
+    if (!refPath.startsWith('/schemas/') || refPath.includes('#')) {
+      throw new Error(`hoistBySourceIdentity: expected a /schemas/ ref without a fragment, got '${refPath}'.`);
+    }
+    // A missing source file just means this tree never references it
+    // (synthetic fixtures); a real dangling ref is handled by `resolveRefs`.
+    const sourceFile = path.join(sourceDir, refPath.replace('/schemas/', ''));
+    if (!fs.existsSync(sourceFile)) continue;
+    const source = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+    const defName = typeof source.title === 'string' ? source.title.replace(/[^A-Za-z0-9_]/g, '') : '';
+    if (!defName || ['__proto__', 'constructor', 'prototype'].includes(defName)) {
+      throw new Error(`hoistBySourceIdentity: ${refPath} needs a usable \`title\` to name its $defs entry.`);
+    }
+    hoistRefs.set(refPath, { defName, count: 0 });
+    bodies.set(refPath, source);
+  }
+
+  let options = { hoistRefs, inlineNodes };
+  let result = resolveRefs(schema, sourceDir, ancestorRefs, options);
+  // A listed ref is written once, so call-sites inside its body count once:
+  // resolve the body of every listed ref the bundle reaches, once each, and
+  // count the listed refs it holds.
+  const counted = new Set();
+  for (let changed = true; changed;) {
+    changed = false;
+    for (const [refPath, entry] of hoistRefs) {
+      if (entry.count === 0 || counted.has(refPath)) continue;
+      counted.add(refPath);
+      changed = true;
+      const refFile = path.join(sourceDir, refPath.replace('/schemas/', ''));
+      resolveRefs(bodies.get(refPath), sourceDir, new Set([...ancestorRefs, refFile]), options);
+    }
+  }
+
+  // Like `hoistDuplicateInlineEnums`, only hoist what repeats. A single
+  // call-site gains nothing from a `$defs` indirection, and the local
+  // `#/$defs/...` ref would make `stripIdsFromSubtreesWithLocalRefs` drop
+  // the `$id` of every enclosing inlined schema. Re-resolve without the
+  // singletons so those bundles stay byte-identical to before.
+  let hasSingleton = false;
+  for (const [refPath, entry] of [...hoistRefs]) {
+    if (entry.count === 1) hasSingleton = true;
+    if (entry.count < 2) hoistRefs.delete(refPath);
+  }
+  if (hasSingleton) {
+    for (const refPath of [...bodies.keys()]) if (!hoistRefs.has(refPath)) bodies.delete(refPath);
+    for (const entry of hoistRefs.values()) entry.count = 0;
+    options = { hoistRefs, inlineNodes };
+    result = resolveRefs(schema, sourceDir, ancestorRefs, options);
+  }
+  if (!result || typeof result !== 'object' || Array.isArray(result)) return result;
+
+  for (const [refPath, entry] of hoistRefs) {
+    // Resolve the body once; its internal refs (enums, ext) inline exactly
+    // as they did at every old call-site.
+    const refFile = path.join(sourceDir, refPath.replace('/schemas/', ''));
+    const { $schema, ...body } = resolveRefs(bodies.get(refPath), sourceDir, new Set([...ancestorRefs, refFile]), options);
+    result.$defs = result.$defs || {};
+    if (Object.prototype.hasOwnProperty.call(result.$defs, entry.defName)) {
+      throw new Error(
+        `hoistBySourceIdentity: root $defs already defines '${entry.defName}'; cannot hoist ${refPath} under that name.`
+      );
+    }
+    result.$defs[entry.defName] = body;
+  }
   return result;
 }
 
@@ -1777,6 +1954,26 @@ function hoistNestedDefsToRoot(schema) {
 }
 
 /**
+ * Whether `key` names a definitions block (`$defs` or `definitions`).
+ *
+ * The content-based hoists below look inside such a block but never count or
+ * replace an entry itself: the entry is already a named definition. What an
+ * entry contains is ordinary schema, and a large one can be the bulk of a
+ * bundle. `hoistNestedDefsToRoot` moves an inlined document's `definitions`
+ * to the root (`creative-manifest.json#/definitions/...`, say), so skipping
+ * the block would leave its marked schemas and repeated enums inline.
+ */
+function isDefinitionsKey(key) {
+  return key === '$defs' || key === 'definitions';
+}
+
+/** Calls `visit` on each entry of a definitions block. */
+function forEachDefinition(block, visit) {
+  if (!block || typeof block !== 'object' || Array.isArray(block)) return;
+  for (const entry of Object.values(block)) visit(entry);
+}
+
+/**
  * After resolveRefs inlines every $ref, the same pure-enum schema can appear
  * at multiple paths in the bundled output. json-schema-to-typescript sees two
  * structurally identical inline shapes and emits both as Foo and Foo1, making
@@ -1784,13 +1981,60 @@ function hoistNestedDefsToRoot(schema) {
  *
  * This function detects pure-enum schemas (type === 'string', has enum,
  * ≤ 4 top-level keys — allows title, description alongside type+enum) that
- * appear at 2+ distinct non-$defs locations, hoists each into root $defs, and
+ * appear at 2+ locations, hoists each into root $defs, and
  * replaces every occurrence with a $ref pointer. Single-occurrence enums are
- * left inline — no change to those bundled schemas.
+ * left inline — no change to those bundled schemas. Occurrences that
+ * validate alike share one entry even when their annotations differ: an
+ * annotation that not every occurrence states alike (`deprecated` on one
+ * branch of a union, a field's own `description` or `default`) stays beside
+ * that occurrence's $ref, and the $defs body omits it; see
+ * `canonicalEnumBody`.
  *
  * Complex object schemas ($defs hoisting for objects) is intentionally out of
  * scope — see issue #3145 for the RFC on opt-in x-hoist markers.
  */
+// Keys that describe a schema without constraining what it accepts.
+// `resolveRefs` merges keys written beside a `$ref` into the inlined body, so
+// `{ "$ref": "enums/x.json", "deprecated": true, "description": "..." }`
+// reaches the hoist as an inline enum carrying the call-site's own
+// annotations. Such a key is part of the enum's own definition only when
+// every occurrence carries it with the same value.
+const ANNOTATION_KEYS = new Set([
+  'title', 'description', 'default', 'examples', 'deprecated', 'readOnly', 'writeOnly',
+  'enumDescriptions', '$comment',
+]);
+function isAnnotationKey(key) {
+  return ANNOTATION_KEYS.has(key) || key.startsWith('x-');
+}
+
+/**
+ * Pick the `$defs` body for a duplicated enum from its inline occurrences.
+ * Returns the body and the annotation keys that belong to call-sites, not to
+ * the enum: those some occurrences carry and others lack or carry with
+ * another value. The body keeps every other key, which all occurrences
+ * share. It is the first occurrence that carries none of the call-site keys,
+ * or the first occurrence with them removed. A `description` stays in the
+ * body only if every occurrence has one and, when no occurrence is free of
+ * call-site keys, all agree; `pointerFor` gives each occurrence whose
+ * description differs from the body's its own.
+ */
+function canonicalEnumBody(occurrences) {
+  const has = (o, key) => Object.prototype.hasOwnProperty.call(o, key);
+  const annotationKeys = new Set(occurrences.flatMap(o => Object.keys(o))
+    .filter(key => key !== 'description' && isAnnotationKey(key)));
+  const callSiteKeys = new Set([...annotationKeys].filter(key => {
+    const first = JSON.stringify(occurrences[0][key]);
+    return occurrences.some(o => !has(o, key) || JSON.stringify(o[key]) !== first);
+  }));
+  const annotated = o => Object.keys(o).some(key => callSiteKeys.has(key));
+  const unannotated = occurrences.find(o => !annotated(o));
+  const body = { ...(unannotated || occurrences[0]) };
+  for (const key of callSiteKeys) delete body[key];
+  if (!unannotated && occurrences.some(o => o.description !== body.description)) delete body.description;
+  if (occurrences.some(o => o.description === undefined)) delete body.description;
+  return { body, callSiteKeys };
+}
+
 function hoistDuplicateInlineEnums(schema) {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
     return schema;
@@ -1808,18 +2052,26 @@ function hoistDuplicateInlineEnums(schema) {
   function fingerprint(s) {
     // Preserve enum value order — order-different arrays are distinct schemas.
     // Include title so two enums with same values but different titles are NOT
-    // collapsed into one $ref (would silently rename one of them).
-    return JSON.stringify({ type: s.type, enum: s.enum, title: s.title || null });
+    // collapsed into one $ref (would silently rename one of them). Include
+    // every other key that is not an annotation, so only occurrences that
+    // validate alike share an entry.
+    const validation = Object.keys(s)
+      .filter(key => !isAnnotationKey(key) && key !== '$id' && key !== '$schema')
+      .sort()
+      .map(key => [key, s[key]]);
+    return JSON.stringify({ title: s.title || null, validation });
   }
 
-  // Pass 1: count occurrences of each pure-enum shape, excluding $defs blocks.
-  // Check array elements directly (symmetry with Pass 2's array branch).
+  // Pass 1: count occurrences of each pure-enum shape. Inside a `$defs` or
+  // `definitions` block, only what the entries contain counts; an entry is
+  // already a definition. Check array elements directly (symmetry with
+  // Pass 2's array branch).
   const seen = new Map(); // fingerprint -> { schema, count }
 
   function track(s) {
     const fp = fingerprint(s);
     const entry = seen.get(fp);
-    if (entry) { entry.count++; } else { seen.set(fp, { schema: s, count: 1 }); }
+    if (entry) { entry.count++; entry.occurrences.push(s); } else { seen.set(fp, { schema: s, count: 1, occurrences: [s] }); }
   }
 
   function collect(node) {
@@ -1832,7 +2084,7 @@ function hoistDuplicateInlineEnums(schema) {
       return;
     }
     for (const [key, val] of Object.entries(node)) {
-      if (key === '$defs' || key === 'definitions') continue;
+      if (isDefinitionsKey(key)) { forEachDefinition(val, collect); continue; }
       if (isPureEnum(val)) track(val);
       collect(val);
     }
@@ -1862,29 +2114,53 @@ function hoistDuplicateInlineEnums(schema) {
 
   const rootDefs = { ...(schema.$defs || {}) };
   // Pre-populate $defs with all hoisted definitions before the replace pass.
+  // The body holds only what every occurrence shares, so a `$ref` that marks
+  // one use of the enum (the deprecated single-value branch of a
+  // scalar-or-list union, a field's own `default`) does not mark the named
+  // type.
+  const hoisted = new Map(); // fingerprint -> { ref, body, callSiteKeys }
   for (const [fp, defName] of hoistMap) {
-    rootDefs[defName] = seen.get(fp).schema;
+    const { body, callSiteKeys } = canonicalEnumBody(seen.get(fp).occurrences);
+    rootDefs[defName] = body;
+    hoisted.set(fp, { ref: `#/$defs/${defName}`, body, callSiteKeys });
   }
 
-  // Pass 2: replace duplicate inline occurrences with $ref pointers.
+  // An occurrence becomes a `$ref` that keeps its call-site annotations
+  // beside it, with its description when that differs from the hoisted one
+  // (a field's own description, or the deprecation note): the same form
+  // `hoistMarkedSchemas` writes. An occurrence that adds nothing to the
+  // hoisted body becomes a bare `$ref`.
+  function pointerFor(occurrence, { ref, body, callSiteKeys }) {
+    const pointer = { $ref: ref };
+    for (const key of Object.keys(occurrence)) {
+      if (callSiteKeys.has(key)) pointer[key] = occurrence[key];
+    }
+    if (occurrence.description !== undefined && occurrence.description !== body.description) {
+      pointer.description = occurrence.description;
+    }
+    return pointer;
+  }
+
+  // Pass 2: replace duplicate inline occurrences with $ref pointers, inside
+  // definitions entries too, leaving the entries themselves in place.
   function replace(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
       for (let i = 0; i < node.length; i++) {
         if (isPureEnum(node[i])) {
           const fp = fingerprint(node[i]);
-          if (hoistMap.has(fp)) { node[i] = { $ref: `#/$defs/${hoistMap.get(fp)}` }; continue; }
+          if (hoisted.has(fp)) { node[i] = pointerFor(node[i], hoisted.get(fp)); continue; }
         }
         replace(node[i]);
       }
       return;
     }
     for (const key of Object.keys(node)) {
-      if (key === '$defs' || key === 'definitions') continue;
       const val = node[key];
+      if (isDefinitionsKey(key)) { forEachDefinition(val, replace); continue; }
       if (isPureEnum(val)) {
         const fp = fingerprint(val);
-        if (hoistMap.has(fp)) { node[key] = { $ref: `#/$defs/${hoistMap.get(fp)}` }; continue; }
+        if (hoisted.has(fp)) { node[key] = pointerFor(val, hoisted.get(fp)); continue; }
       }
       replace(val);
     }
@@ -1906,8 +2182,8 @@ function hoistDuplicateInlineEnums(schema) {
  * Spec authors opt in per-schema by setting `x-adcp-hoist: true` on the
  * source schema's root. The marker is a build-time directive, not a wire
  * contract — it is stripped from the bundled output (both at canonical
- * `$defs` entries and anywhere a stray marker survived a pre-existing
- * `$defs` block).
+ * `$defs` entries and on a pre-existing `$defs` or `definitions` entry
+ * that is not itself hoisted).
  *
  * Name derivation: uses `title`, sanitized to PascalCase, suffixed with an
  * integer ONLY when colliding with a pre-existing `$defs` key. Two marked
@@ -1924,6 +2200,10 @@ function hoistDuplicateInlineEnums(schema) {
  * See issue #4557.
  */
 const HOIST_MARKER = 'x-adcp-hoist';
+// Build-time key set by `resolveRefs` on a `$ref` call-site whose target is
+// marked and which carries sibling keys. Holds the unmerged target body;
+// `hoistMarkedSchemas` replaces it with the `$ref` to the hoisted entry.
+const HOIST_TARGET_KEY = 'x-adcp-hoist-target';
 
 function hoistMarkedSchemas(schema) {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) {
@@ -1952,8 +2232,9 @@ function hoistMarkedSchemas(schema) {
     return name.charAt(0).toUpperCase() + name.slice(1);
   }
 
-  // Pass 1: collect every marked schema, excluding existing $defs blocks
-  // (those are already canonical). Recurse into marked nodes too so nested
+  // Pass 1: collect every marked schema. An entry of a `$defs` or
+  // `definitions` block is already canonical and is not collected, but the
+  // marked schemas it contains are. Recurse into marked nodes too so nested
   // markers (a marked schema referenced inside another marked schema) are
   // also tracked.
   const seen = new Map(); // fingerprint -> { schema, title }
@@ -1973,7 +2254,7 @@ function hoistMarkedSchemas(schema) {
       return;
     }
     for (const [key, val] of Object.entries(node)) {
-      if (key === '$defs' || key === 'definitions') continue;
+      if (isDefinitionsKey(key)) { forEachDefinition(val, collect); continue; }
       if (isMarked(val)) track(val);
       collect(val);
     }
@@ -1983,9 +2264,10 @@ function hoistMarkedSchemas(schema) {
 
   if (seen.size === 0) {
     // No markers found at hoist-eligible sites. Still strip any stray
-    // markers that may live inside pre-existing $defs entries — the
-    // directive must not leak into the bundled output regardless of
-    // where it was authored.
+    // marker on a `$defs` or `definitions` entry itself — the directive
+    // must not leak into the bundled output regardless of where it was
+    // authored.
+    collapseHoistTargets(schema);
     stripStrayMarkers(schema);
     return schema;
   }
@@ -2068,12 +2350,42 @@ function hoistMarkedSchemas(schema) {
 
   replace(schema);
 
+  // Call-sites that carried keys beside a `$ref` to a marked schema now hold
+  // `{ [HOIST_TARGET_KEY]: { $ref }, ...siblings }`; fold them into
+  // `{ $ref, ...siblings }`.
+  collapseHoistTargets(schema);
+
   // Final sweep: delete any stray `x-adcp-hoist` keys that survived (e.g.
-  // markers authored inside a pre-existing $defs entry that Pass 1
-  // skipped). The directive must never appear in bundled output.
+  // the marker on a `$defs` or `definitions` entry that Pass 1 does not
+  // collect). The directive must never appear in bundled output.
   stripStrayMarkers(schema);
 
   return schema;
+}
+
+/**
+ * Fold every `HOIST_TARGET_KEY` left by `resolveRefs` back into its node.
+ * A hoisted target (now `{ $ref }`) becomes the node's `$ref`, so the
+ * call-site keeps its sibling keys next to the pointer, the same form
+ * `hoistBySourceIdentity` writes. A target that was not hoisted is merged
+ * as `resolveRefs` would have merged it, with the call-site keys winning.
+ */
+function collapseHoistTargets(node) {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const item of node) collapseHoistTargets(item);
+    return;
+  }
+  if (Object.prototype.hasOwnProperty.call(node, HOIST_TARGET_KEY)) {
+    const target = node[HOIST_TARGET_KEY];
+    delete node[HOIST_TARGET_KEY];
+    const siblings = { ...node };
+    for (const key of Object.keys(node)) delete node[key];
+    const hoisted = target && typeof target === 'object' && !Array.isArray(target)
+      && Object.keys(target).length === 1 && typeof target.$ref === 'string';
+    Object.assign(node, hoisted ? { $ref: target.$ref } : target, siblings);
+  }
+  for (const val of Object.values(node)) collapseHoistTargets(val);
 }
 
 function stripStrayMarkers(node) {
@@ -2182,10 +2494,10 @@ function stripIdsFromSubtreesWithLocalRefs(schema) {
  */
 function dedupBundledSchemaIds(schema) {
   const seen = new Set();
-  function walk(node, isRoot) {
+  function walk(node) {
     if (!node || typeof node !== 'object') return;
     if (Array.isArray(node)) {
-      for (const item of node) walk(item, false);
+      for (const item of node) walk(item);
       return;
     }
     if (typeof node.$id === 'string') {
@@ -2196,22 +2508,84 @@ function dedupBundledSchemaIds(schema) {
       }
     }
     for (const value of Object.values(node)) {
-      if (value && typeof value === 'object') walk(value, false);
+      if (value && typeof value === 'object') walk(value);
     }
   }
-  walk(schema, true);
+  walk(schema);
+}
+
+/**
+ * Source schemas that are hoisted to root `$defs` by identity rather than
+ * inlined at every `$ref` call-site. `core/provenance.json` is referenced
+ * from ~25 asset/manifest schemas, so inlining multiplied its ~300-line
+ * body 40-80x per bundled response. See #4875.
+ */
+/**
+ * The source documents a bundle states once, under root `$defs`, instead of
+ * inlining at every call-site: every whole document the root reaches through
+ * `$ref`, except enum documents (`hoistDuplicateInlineEnums` names those),
+ * `x-adcp-hoist` documents (`hoistMarkedSchemas` names those), documents
+ * with no usable `title`, and documents whose title another reached document
+ * shares. `hoistBySourceIdentity` hoists the ones the bundle references
+ * twice or more and inlines the rest, so each document's body appears once.
+ * Started with `core/provenance.json` (#4875); generalized for #9129.
+ */
+function sharedDocumentRefs(schema, sourceDir, rootFile) {
+  const visited = new Set();
+  const byTitle = new Map();
+  const visit = (node) => {
+    if (!node || typeof node !== 'object') return;
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
+    for (const [key, value] of Object.entries(node)) {
+      if (key !== '$ref' || typeof value !== 'string') {
+        visit(value);
+        continue;
+      }
+      if (!value.startsWith('/schemas/') || visited.has(value)) continue;
+      visited.add(value);
+      const [docRef, fragment = ''] = value.split('#');
+      const file = path.join(sourceDir, docRef.replace('/schemas/', ''));
+      if (!fs.existsSync(file)) continue; // resolveRefs reports a dangling ref
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (fragment) {
+        // A fragment ref inlines that node only; follow what it reaches.
+        const target = fragment.slice(1).split('/').reduce(
+          (n, seg) => (n && typeof n === 'object' ? n[seg.replace(/~1/g, '/').replace(/~0/g, '~')] : undefined),
+          doc
+        );
+        visit(target);
+        continue;
+      }
+      if (file === rootFile) continue;
+      const defName = typeof doc.title === 'string' ? doc.title.replace(/[^A-Za-z0-9_]/g, '') : '';
+      const isEnum = Array.isArray(doc.enum);
+      if (defName && !isEnum && doc[HOIST_MARKER] !== true && !['__proto__', 'constructor', 'prototype'].includes(defName)) {
+        if (!byTitle.has(defName)) byTitle.set(defName, []);
+        byTitle.get(defName).push(value);
+      }
+      visit(doc);
+    }
+  };
+  visit(schema);
+  return [...byTitle.values()].filter(refs => refs.length === 1).map(([ref]) => ref);
 }
 
 /**
  * Generate bundled (dereferenced) schemas
  * These have all $ref resolved inline for tools that can't handle references
+ * @returns {{ successCount: number, failures: Array<{ schema: string, message: string }> }}
  */
 async function generateBundledSchemas(sourceDir, bundledDir, version) {
   ensureDir(bundledDir);
 
   const schemaFiles = findSchemaFiles(sourceDir);
   let successCount = 0;
-  let errorCount = 0;
+  // Every root that fails to bundle, as { schema, message }. The loop keeps
+  // going so one build lists every failure; main() fails the build on any.
+  const failures = [];
 
   // Only bundle request/response schemas - these are the "root" schemas
   // that tools actually validate against. Core objects like product.json
@@ -2246,8 +2620,13 @@ async function generateBundledSchemas(sourceDir, bundledDir, version) {
       // Read the schema
       const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 
-      // Resolve all $refs
-      const dereferenced = resolveRefs(schema, sourceDir, new Set([schemaPath]));
+      // Resolve all $refs. A document the bundle references twice or more
+      // is written once to root $defs instead of being inlined at every
+      // call-site, keeping per-call-site `description` siblings. See #4875
+      // and #9129.
+      const dereferenced = hoistBySourceIdentity(
+        schema, sourceDir, sharedDocumentRefs(schema, sourceDir, schemaPath), new Set([schemaPath])
+      );
 
       // After inlining, referenced schemas that carried local `#/$defs/...`
       // pointers leave their `$defs` nested wherever they were inlined —
@@ -2297,7 +2676,7 @@ async function generateBundledSchemas(sourceDir, bundledDir, version) {
       // Add metadata indicating this is bundled
       dereferenced._bundled = {
         generatedAt: BUILD_TIMESTAMP,
-        note: 'This is a bundled schema with all $ref resolved inline. For the modular version with references, use the parent directory.'
+        note: 'This is a bundled schema: every $ref resolves within this document. A schema it uses more than once is stated once under $defs. For the modular version with references, use the parent directory.'
       };
 
       // Write bundled schema
@@ -2306,17 +2685,36 @@ async function generateBundledSchemas(sourceDir, bundledDir, version) {
       fs.writeFileSync(outputPath, JSON.stringify(dereferenced, null, 2));
       successCount++;
     } catch (error) {
-      console.warn(`   ⚠️  Failed to bundle ${relativePath}: ${error.message}`);
-      errorCount++;
+      console.error(`   ❌ Failed to bundle ${relativePath}: ${error.message}`);
+      failures.push({ schema: relativePath, message: error.message });
     }
   }
 
-  return { successCount, errorCount };
+  return { successCount, failures };
+}
+
+/**
+ * Fails the build when any root failed to bundle. main() calls it after it
+ * writes every other output, so one run lists every failure.
+ * @param {Array<{ bundledDir: string, schema: string, message: string }>} failures
+ */
+function assertNoBundleFailures(failures) {
+  if (failures.length === 0) return;
+  const lines = failures.map(({ bundledDir, schema, message }) =>
+    `   ${path.relative(REPO_ROOT, path.join(bundledDir, schema))}: ${message}`);
+  throw new Error(`${failures.length} bundled schema(s) failed to build:\n${lines.join('\n')}`);
 }
 
 function generateMcpProjectionForVersion(versionDir, urlVersion) {
   const targetDir = path.join(versionDir, 'mcp', MCP_PROTOCOL_VERSION);
   const manifestPath = path.join(versionDir, 'manifest.json');
+  // The projection and its role profiles project the manifest's tools. A
+  // tree with none (a `--root` fixture; this repository's manifest schema
+  // requires at least one) has nothing to project.
+  if (Object.keys(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).tools || {}).length === 0) {
+    console.log(`   ✓ No tools in manifest.json; MCP ${MCP_PROTOCOL_VERSION} projection skipped`);
+    return;
+  }
   const stats = generateMcpSchemaProjection({
     sourceDir: SOURCE_DIR,
     targetDir,
@@ -2325,6 +2723,10 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
     manifestMetadata: {
       canonical_wire_manifest: '../../manifest.json',
     },
+    // Compliance and media-buy schemas carry the full product/package graph.
+    // Rewrite root-anchored cross-def refs to embedded-resource canonical $id
+    // URIs to avoid ~100-byte URL-prefix overhead per cross-def pointer (#8041).
+    schemaRewriteEmbeddedRefs: (_toolName, tool) => tool.protocol === 'compliance' || tool.protocol === 'media-buy',
   });
   console.log(
     `   ✓ MCP ${MCP_PROTOCOL_VERSION} projection: ${stats.toolCount} tools, ${stats.schemaCount} schemas, `
@@ -2333,10 +2735,25 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
   );
 
   const canonicalManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-  const surfaceVersion = [
+  // A surface is a release line, never a prerelease checkpoint: an x.y
+  // prerelease (the manifest's adcp_version during a beta, such as
+  // 4.0.0-beta.0) exposes the x.y.0 surface, as the package cap below does.
+  const surfaceOf = version => (semver.prerelease(version)
+    ? `${semver.major(version)}.${semver.minor(version)}.0`
+    : version);
+  const declaredSurfaceVersion = [
     canonicalManifest.adcp_version,
     ...Object.values(canonicalManifest.tools || {}).map(tool => tool.added_in).filter(Boolean),
-  ].filter(version => semver.valid(version)).sort(semver.rcompare)[0];
+  ].filter(version => semver.valid(version)).map(surfaceOf).sort(semver.rcompare)[0];
+  // A tool added for the next minor (for example added_in 3.3.0 while the
+  // package is still 3.2.x) is not part of the active surface until the
+  // package enters that line, so cap the surface at the package's active
+  // version: x.y.0 for an x.y prerelease, otherwise the released version.
+  const packageVersion = JSON.parse(fs.readFileSync(PACKAGE_JSON, 'utf8')).version;
+  const packageSurfaceVersion = surfaceOf(packageVersion);
+  const surfaceVersion = semver.lte(declaredSurfaceVersion, packageSurfaceVersion)
+    ? declaredSurfaceVersion
+    : packageSurfaceVersion;
   const isActiveProductionTool = tool => (
     tool.protocol !== 'compliance'
     && (!tool.added_in || semver.lte(tool.added_in, surfaceVersion))
@@ -2368,7 +2785,8 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
       + `${(productionStats.totalBytes / (1024 * 1024)).toFixed(2)} MiB structural projection`
   );
 
-  for (const [profileName, toolNames] of Object.entries(MCP_ROLE_PROFILE_TOOLS)) {
+  for (const profileName of Object.keys(MCP_ROLE_PROFILE_TOOLS)) {
+    const toolNames = mcpRoleProfileTools(profileName, surfaceVersion);
     const missingTools = toolNames.filter(toolName => !canonicalManifest.tools?.[toolName]);
     if (missingTools.length > 0) {
       throw new Error(`${profileName} MCP profile names unknown tools: ${missingTools.join(', ')}`);
@@ -2398,12 +2816,12 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
         profile: profileName,
         profile_kind: 'active-role-catalog',
         surface_version: surfaceVersion,
-        compatibility_scope: 'active-3.2-only',
+        compatibility_scope: mcpRoleProfileCompatibilityScope(surfaceVersion),
         filters: {
           include_tools: toolNames,
           exclude_deprecated: true,
         },
-        delivery: 'active 3.2 role-filtered discovery inputs and response schemas; canonical wire schemas remain the call-validation authority',
+        delivery: `active ${semver.major(surfaceVersion)}.${semver.minor(surfaceVersion)} role-filtered discovery inputs and response schemas; canonical wire schemas remain the call-validation authority`,
         complete_discovery_projection: '../../manifest.json',
         canonical_wire_manifest: '../../../../manifest.json',
       },
@@ -2429,7 +2847,7 @@ function generateMcpProjectionForVersion(versionDir, urlVersion) {
         profile_kind: 'active-role-catalog',
         view: 'client-prompt-inputs',
         surface_version: surfaceVersion,
-        compatibility_scope: 'active-3.2-only',
+        compatibility_scope: mcpRoleProfileCompatibilityScope(surfaceVersion),
         filters: {
           include_tools: toolNames,
           exclude_deprecated: true,
@@ -2525,7 +2943,6 @@ function generateSkillSchemas(versionDir, version) {
 async function main() {
   const version = getVersion();
   const majorVersion = getMajorVersion(version);
-  const minorVersion = getMinorVersion(version);
   const latestReleasedVersion = findLatestReleasedVersion();
 
   if (isRelease) {
@@ -2565,6 +2982,9 @@ async function main() {
   // Ensure dist directory exists
   ensureDir(DIST_DIR);
 
+  // Roots that failed to bundle, across every tree this run builds.
+  const bundleFailures = [];
+
   if (isRelease) {
     // RELEASE MODE: Create a new versioned directory
     const versionDir = path.join(DIST_DIR, version);
@@ -2590,14 +3010,15 @@ async function main() {
     }
 
     // Generate the canonical tool/error/specialism manifest (adcp#3725).
-    const manifestStats = writeManifest(SOURCE_DIR, versionDir, version, version, path.join(__dirname, '..'));
+    const manifestStats = writeManifest(SOURCE_DIR, versionDir, version, version, REPO_ROOT);
     console.log(`📑 Generated manifest.json (${manifestStats.tools} tools, ${manifestStats.mutating} mutating, ${manifestStats.error_codes} error codes, ${manifestStats.specialisms} specialisms)`);
 
     // Generate bundled schemas for release
     const bundledDir = path.join(versionDir, 'bundled');
     console.log(`📦 Generating bundled schemas to dist/schemas/${version}/bundled/`);
-    const { successCount, errorCount } = await generateBundledSchemas(SOURCE_DIR, bundledDir, version);
-    console.log(`   ✓ Bundled ${successCount} schemas${errorCount > 0 ? ` (${errorCount} failed)` : ''}`);
+    const { successCount, failures } = await generateBundledSchemas(SOURCE_DIR, bundledDir, version);
+    bundleFailures.push(...failures.map(failure => ({ bundledDir, ...failure })));
+    console.log(`   ✓ Bundled ${successCount} schemas${failures.length > 0 ? ` (${failures.length} failed)` : ''}`);
     console.log(`🔀 Generating MCP ${MCP_PROTOCOL_VERSION} JSON Schema projection`);
     generateMcpProjectionForVersion(versionDir, version);
 
@@ -2619,11 +3040,12 @@ async function main() {
     buildExtensions(SOURCE_DIR, latestDir, version);
 
     // Manifest for latest/.
-    writeManifest(SOURCE_DIR, latestDir, 'latest', version, path.join(__dirname, '..'));
+    writeManifest(SOURCE_DIR, latestDir, 'latest', version, REPO_ROOT);
 
     // Generate bundled schemas for latest
     const latestBundledDir = path.join(latestDir, 'bundled');
-    await generateBundledSchemas(SOURCE_DIR, latestBundledDir, 'latest');
+    const latestBundled = await generateBundledSchemas(SOURCE_DIR, latestBundledDir, 'latest');
+    bundleFailures.push(...latestBundled.failures.map(failure => ({ bundledDir: latestBundledDir, ...failure })));
     generateMcpProjectionForVersion(latestDir, 'latest');
 
     // Generate skill schemas from the release version
@@ -2632,9 +3054,10 @@ async function main() {
     // Stage the new versioned directory for git commit
     // This is needed for the changesets workflow to include it in the version commit
     writeRootSchemaDiscovery();
+    assertNoBundleFailures(bundleFailures);
     console.log(`📝 Staging dist/schemas/${version}/ for git commit`);
     try {
-      execSync(`git add dist/schemas/${version}/ dist/schemas/index.json dist/schemas/latest.json`, { cwd: path.join(__dirname, '..'), stdio: 'inherit' });
+      execSync(`git add dist/schemas/${version}/ dist/schemas/index.json dist/schemas/latest.json`, { cwd: REPO_ROOT, stdio: 'inherit' });
     } catch (error) {
       // Not in a git repo or git add failed - that's okay for non-CI builds
       console.log(`   (git add skipped - not in git context or git not available)`);
@@ -2687,14 +3110,15 @@ async function main() {
     }
 
     // Generate the canonical tool/error/specialism manifest (adcp#3725).
-    const manifestStats = writeManifest(SOURCE_DIR, latestDir, 'latest', version, path.join(__dirname, '..'));
+    const manifestStats = writeManifest(SOURCE_DIR, latestDir, 'latest', version, REPO_ROOT);
     console.log(`📑 Generated manifest.json (${manifestStats.tools} tools, ${manifestStats.mutating} mutating, ${manifestStats.error_codes} error codes, ${manifestStats.specialisms} specialisms)`);
 
     // Generate bundled schemas for latest
     const bundledDir = path.join(latestDir, 'bundled');
     console.log(`📦 Generating bundled schemas to dist/schemas/latest/bundled/`);
-    const { successCount, errorCount } = await generateBundledSchemas(SOURCE_DIR, bundledDir, 'latest');
-    console.log(`   ✓ Bundled ${successCount} schemas${errorCount > 0 ? ` (${errorCount} failed)` : ''}`);
+    const { successCount, failures } = await generateBundledSchemas(SOURCE_DIR, bundledDir, 'latest');
+    bundleFailures.push(...failures.map(failure => ({ bundledDir, ...failure })));
+    console.log(`   ✓ Bundled ${successCount} schemas${failures.length > 0 ? ` (${failures.length} failed)` : ''}`);
     console.log(`🔀 Generating MCP ${MCP_PROTOCOL_VERSION} JSON Schema projection`);
     generateMcpProjectionForVersion(latestDir, 'latest');
 
@@ -2704,6 +3128,7 @@ async function main() {
     // Note: Version aliases (v2, v2.5, v1) are handled by HTTP middleware
     // No symlinks needed - the server rewrites URLs dynamically
     writeRootSchemaDiscovery();
+    assertNoBundleFailures(bundleFailures);
 
     // Show available paths
     const latestPerMinor = getLatestPatchPerMinor();
@@ -2729,12 +3154,18 @@ async function main() {
     }
   }
 
+  // Record the inputs latest/ was built from, so tests and tooling that read
+  // the built tree (scripts/built-schemas.cjs) rebuild only when they change.
+  if (BUILDS_THIS_REPOSITORY) require('./built-schemas.cjs').writeBuildStamp();
+
   console.log('');
   console.log('📖 See docs/reference/versioning.mdx for guidance on which to use.');
 }
 
 module.exports = {
   MCP_ROLE_PROFILE_TOOLS,
+  mcpRoleProfileTools,
+  mcpRoleProfileCompatibilityScope,
   MCP_ROLE_PROFILE_TASK_RESULT_OVERRIDES,
   canonicalPublishedSchemaUri,
   canonicalizePublishedSchemaUris,
@@ -2745,6 +3176,8 @@ module.exports = {
   buildExtensions,
   hoistDuplicateInlineEnums,
   hoistMarkedSchemas,
+  hoistBySourceIdentity,
+  sharedDocumentRefs,
   resolveRefs,
   versionInlineSchemaIds,
   dedupBundledSchemaIds,
@@ -2752,6 +3185,7 @@ module.exports = {
   copyAsyncResponseRefsToCore,
   getReleaseMetadata,
   buildRootSchemaDiscovery,
+  writeRootSchemaDiscovery,
   isSelectableRelease,
   RELEASE_STATUS_OVERRIDES,
   supersedingStableVersion,
@@ -2765,7 +3199,9 @@ module.exports = {
 };
 
 if (require.main === module) {
-  main().catch(err => {
+  // One build of dist/schemas/latest at a time (scripts/built-schemas.cjs).
+  const build = BUILDS_THIS_REPOSITORY ? require('./built-schemas.cjs').withBuildLock(main) : main();
+  build.catch(err => {
     console.error('❌ Build failed:', err.message);
     process.exit(1);
   });

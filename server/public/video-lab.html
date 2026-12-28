@@ -380,6 +380,19 @@
       text-transform: uppercase;
     }
     .speaking-pill.active { display: inline-flex; }
+    /* Shown only when the server confirmed a guest (event) session. */
+    .guest-pill {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--color-warning-50, #fef3c7);
+      color: var(--color-warning-700, #92400e);
+      border: 1px solid var(--color-warning-100, #fde68a);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .guest-pill[hidden], .guest-row[hidden], fieldset.lab-mode label[hidden] { display: none; }
+    .guest-briefing { flex: 1 1 100%; }
 
     .call-controls {
       display: flex;
@@ -426,6 +439,48 @@
       font-size: 13px;
     }
 
+    /* Pipeline switch (LiveKit mode is admin-only and hidden unless available) */
+    fieldset.lab-mode {
+      border: 1px solid var(--color-border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      font-size: 13px;
+    }
+    fieldset.lab-mode[hidden] { display: none; }
+    fieldset.lab-mode legend {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--color-text-secondary);
+      padding: 0 4px;
+    }
+    fieldset.lab-mode label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+    .stream-panel {
+      margin-top: 16px;
+      border-top: 1px solid var(--color-border);
+      padding-top: 12px;
+      display: grid;
+      gap: 8px;
+    }
+    .stream-panel[hidden] { display: none; }
+    .stream-panel .stream-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .stream-panel input,
+    .stream-panel select {
+      padding: 6px 8px;
+      border: 1px solid var(--color-border);
+      border-radius: 6px;
+      background: var(--color-bg-page);
+      color: var(--color-text);
+      font-size: 13px;
+      font-family: inherit;
+      min-width: 0;
+      flex: 1 1 180px;
+    }
+
     .hint {
       color: var(--color-text-secondary);
       font-size: 12px;
@@ -437,7 +492,7 @@
 <body>
   <header class="lab-header">
     <img src="/addie-avatar.svg" alt="Addie">
-    <h1>Video chat with Addie · Daily SDK</h1>
+    <h1 id="lab-title">Video chat with Addie · Daily SDK</h1>
     <span class="lab-badge">Beta</span>
     <div class="lab-header-spacer"></div>
     <a href="/video">→ Standard version</a>
@@ -449,6 +504,18 @@
     <!-- ============ Pre-call ============ -->
     <section id="pre-call" class="panel">
       <h2>Pre-call device test</h2>
+      <fieldset class="lab-mode" id="lab-mode" hidden>
+        <legend>Pipeline</legend>
+        <label><input type="radio" name="lab-mode" id="mode-tavus" value="tavus" checked> Tavus (Daily)</label>
+        <label id="mode-livekit-label"><input type="radio" name="lab-mode" id="mode-livekit" value="livekit"> LiveKit pipeline (admin beta)</label>
+        <label class="guest-row" id="tavus-guest-row" hidden><input type="checkbox" id="tavus-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
+        <label class="guest-row" id="lk-guest-row" hidden><input type="checkbox" id="lk-guest-session" checked> Guest session (knowledge-only, 15 min): Addie answers as the public event guest, with no member data or account tools</label>
+        <div class="setting-row guest-row guest-briefing" id="guest-briefing-row" hidden>
+          <label for="guest-briefing">Briefing for Addie (optional)</label>
+          <textarea id="guest-briefing" rows="4" maxlength="2000" placeholder="Facts Addie may state on this call, with the date they were checked."></textarea>
+          <span class="hint-inline"><span id="guest-briefing-count">0</span> / 2000 characters. Sent only with a guest session; Addie may state these as fact, and they cannot change her tools or rules.</span>
+        </div>
+      </fieldset>
       <div class="device-test">
         <div class="preview-tile" id="preview-tile">
           <video id="preview-video" autoplay muted playsinline></video>
@@ -499,7 +566,7 @@
           </div>
           <div class="setting-row checkbox">
             <input type="checkbox" id="opt-greenscreen">
-            <label for="opt-greenscreen">Greenscreen background <span class="hint-inline">(transparent — useful for keynote compositing)</span></label>
+            <label for="opt-greenscreen">Greenscreen background <span class="hint-inline">(no longer applied — Tavus ignores it on Phoenix-4.5 faces)</span></label>
           </div>
           <div class="setting-row checkbox">
             <input type="checkbox" id="opt-disable-fillers">
@@ -544,6 +611,7 @@
                 <span id="resolution-label">—</span>
               </span>
               <span class="speaking-pill" id="speaking-pill">Speaking</span>
+              <span class="guest-pill" id="lk-guest-pill" hidden>Guest session · knowledge-only</span>
             </div>
           </div>
           <div class="call-controls">
@@ -555,6 +623,27 @@
             <button class="btn danger" id="leave-btn" type="button">End call</button>
           </div>
           <p class="hint">Push-to-interrupt: hold <kbd>Space</kbd> to send an interrupt app-message to the Tavus persona while she's speaking.</p>
+          <div class="stream-panel" id="livekit-stream-panel" hidden>
+            <h2>Live stream (RTMP)</h2>
+            <div class="stream-row">
+              <label for="lk-rtmp-url" class="hint">Ingest URL</label>
+              <input type="text" id="lk-rtmp-url" placeholder="rtmps://… (blank uses the server default)" autocomplete="off">
+            </div>
+            <div class="stream-row">
+              <label for="lk-stream-key" class="hint">Stream key</label>
+              <input type="password" id="lk-stream-key" placeholder="Blank uses the server default" autocomplete="off">
+              <select id="lk-stream-layout" aria-label="Stream layout">
+                <option value="speaker">Speaker layout</option>
+                <option value="grid">Grid layout</option>
+                <option value="single-speaker">Single speaker</option>
+              </select>
+            </div>
+            <div class="stream-row">
+              <button class="btn" id="lk-stream-start" type="button">Start stream</button>
+              <button class="btn" id="lk-stream-stop" type="button">Stop stream</button>
+              <span class="hint" id="lk-stream-status">Not streaming</span>
+            </div>
+          </div>
         </div>
 
         <div class="panel">
@@ -566,6 +655,7 @@
     </section>
   </main>
 
+  <script src="/js/video-lab-livekit.js"></script>
   <script>
     // ====================================================================
     // State + helpers
@@ -648,7 +738,7 @@
       const line = document.createElement('div');
       const klass = kind === 'emit' ? 'evt-emit' : kind === 'recv' ? 'evt-recv' : kind === 'error' ? 'evt-error' : 'evt-info';
       const dataStr = data ? ' ' + JSON.stringify(data) : '';
-      line.innerHTML = `<span class="ts">${ts}</span> <span class="${klass}">${kind}</span> ${msg}${dataStr ? ' <span class="evt-info">' + escapeHtml(dataStr) + '</span>' : ''}`;
+      line.innerHTML = `<span class="ts">${ts}</span> <span class="${klass}">${kind}</span> ${escapeHtml(String(msg))}${dataStr ? ' <span class="evt-info">' + escapeHtml(dataStr) + '</span>' : ''}`;
       el.appendChild(line);
       el.scrollTop = el.scrollHeight;
     };
@@ -732,10 +822,30 @@
       clearError();
       $('join-btn').disabled = true;
 
+      // Experimental LiveKit pipeline (admin only; see /js/video-lab-livekit.js).
+      if (window.AddieLiveKitLab?.isSelected()) {
+        await window.AddieLiveKitLab.start({
+          settings: readSettingsFromForm(),
+          micId: $('mic-select').value,
+          camId: $('cam-select').value,
+          spkId: $('spk-select').value,
+        });
+        return;
+      }
+
       // Bundle the advanced-settings form values into the session create body
       // so this user's settings shape this Tavus session only.
       const formSettings = readSettingsFromForm();
-      const body = {
+      // Admin guest (event) session: knowledge-only, run as the public event
+      // guest, on the server's 15-minute default (the Tavus plan's call cap).
+      const guest = window.AddieLiveKitLab?.tavusGuestSelected?.() === true;
+      const body = guest ? {
+        label: 'Addie lab guest session',
+        greeting: formSettings.greeting || undefined,
+        extraContext: formSettings.extraContext || undefined,
+        language: formSettings.language || undefined,
+        briefing: window.AddieLiveKitLab?.guestBriefing?.(),
+      } : {
         greeting: formSettings.greeting || undefined,
         extraContext: formSettings.extraContext || undefined,
         maxDurationSec: formSettings.durationMin ? formSettings.durationMin * 60 : undefined,
@@ -744,15 +854,19 @@
         disableFillers: formSettings.disableFillers || undefined,
       };
       const sentKeys = Object.keys(body).filter((k) => body[k] !== undefined);
-      log('info', `POST /api/addie/video/session${sentKeys.length ? ` (settings: ${sentKeys.join(', ')})` : ''}`);
+      const sessionPath = guest ? '/api/admin/addie/video/event-session' : '/api/addie/video/session';
+      log('info', `POST ${sessionPath}${sentKeys.length ? ` (settings: ${sentKeys.join(', ')})` : ''}`);
 
       let conversationUrl;
       try {
-        const res = await fetch('/api/addie/video/session', {
+        const init = {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
-        });
+        };
+        const res = guest
+          ? await fetch('/api/admin/addie/video/event-session', init)
+          : await fetch('/api/addie/video/session', init);
         if (!res.ok) {
           const data = await res.json().catch(() => ({}));
           throw new Error(data.error || `HTTP ${res.status}`);
@@ -761,7 +875,9 @@
         conversationUrl = data.conversation_url;
         conversationId = data.conversation_id;
         threadId = data.thread_id;
-        log('info', `session created: ${conversationId} thread=${threadId}`);
+        // The indicator trusts only the server's answer, never the toggle.
+        window.AddieLiveKitLab?.setGuestPill(data.mode === 'event');
+        log('info', `${data.mode === 'event' ? 'guest ' : ''}session created: ${conversationId} thread=${threadId}`);
       } catch (err) {
         showError(`Could not create Tavus session: ${err.message}`);
         $('join-btn').disabled = false;
@@ -957,6 +1073,7 @@
     // Controls
     // ====================================================================
     function toggleMute() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.toggleMute();
       if (!call) return;
       muted = !muted;
       call.setLocalAudio(!muted);
@@ -965,6 +1082,7 @@
     }
 
     function toggleCam() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.toggleCam();
       if (!call) return;
       camOff = !camOff;
       call.setLocalVideo(!camOff);
@@ -973,6 +1091,7 @@
     }
 
     function sendInterrupt() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.interrupt();
       if (!call) return;
       // Tavus listens for this app-message and stops the replica mid-utterance.
       const payload = {
@@ -989,6 +1108,7 @@
     }
 
     async function leave() {
+      if (window.AddieLiveKitLab?.isActive()) return window.AddieLiveKitLab.leave();
       if (!call) return;
       // Tell Tavus to end the conversation server-side so the session
       // releases immediately instead of holding a concurrent slot until
@@ -1011,6 +1131,7 @@
       threadId = null;
       if (resolutionPollTimer) { clearInterval(resolutionPollTimer); resolutionPollTimer = null; }
       $('resolution-pill').style.display = 'none';
+      window.AddieLiveKitLab?.setGuestPill(false);
       $('in-call').classList.remove('active');
       $('pre-call').style.display = '';
       $('join-btn').disabled = true;
@@ -1068,16 +1189,45 @@
       $('fullscreen-btn').addEventListener('click', toggleFullscreen);
       $('leave-btn').addEventListener('click', leave);
 
+      // LiveKit mode: hidden unless the server says this admin may use it.
+      window.AddieLiveKitLab?.init({
+        log,
+        showError,
+        startResolutionPolling,
+        onCallStarted() {
+          if (localPreviewStream) {
+            localPreviewStream.getTracks().forEach(t => t.stop());
+            localPreviewStream = null;
+          }
+          $('pre-call').style.display = 'none';
+          $('in-call').classList.add('active');
+        },
+        onCallEnded(message) {
+          if (resolutionPollTimer) { clearInterval(resolutionPollTimer); resolutionPollTimer = null; }
+          $('resolution-pill').style.display = 'none';
+          $('addie-video').srcObject = null;
+          $('stage-empty').style.display = 'flex';
+          $('stage-empty').textContent = 'Waiting for Addie to join…';
+          $('in-call').classList.remove('active');
+          $('pre-call').style.display = '';
+          $('join-btn').disabled = true;
+          $('prejoin-hint').textContent = message;
+          $('preview-tile').classList.remove('streaming');
+          $('preview-video').srcObject = null;
+        },
+      });
+
       // Keyboard shortcuts during a call:
       //   Space → interrupt
       //   F     → toggle fullscreen
       window.addEventListener('keydown', (e) => {
         const t = e.target;
         if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-        if (e.code === 'Space' && call) {
+        const inCall = call || window.AddieLiveKitLab?.isActive();
+        if (e.code === 'Space' && inCall) {
           e.preventDefault();
           sendInterrupt();
-        } else if ((e.key === 'f' || e.key === 'F') && call) {
+        } else if ((e.key === 'f' || e.key === 'F') && inCall) {
           e.preventDefault();
           toggleFullscreen();
         }
@@ -1085,11 +1235,13 @@
     });
 
     window.addEventListener('beforeunload', () => {
-      // Best-effort end-session ping. Use sendBeacon since fetch promises
-      // can be cancelled when the page unloads.
-      if (conversationId && navigator.sendBeacon) {
+      window.AddieLiveKitLab?.unload();
+      // Best-effort end-session ping. A keepalive fetch survives the unload
+      // and, unlike sendBeacon, carries csrf.js's X-CSRF-Token header.
+      if (conversationId) {
         try {
-          navigator.sendBeacon(`/api/addie/video/session/${encodeURIComponent(conversationId)}/end`);
+          fetch(`/api/addie/video/session/${encodeURIComponent(conversationId)}/end`, { method: 'POST', keepalive: true })
+            .catch(() => {});
         } catch (_) {}
       }
       if (call) {

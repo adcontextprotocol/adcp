@@ -276,9 +276,15 @@ function lintStoryboardIdempotency(sourceDir, schemasDir) {
   const duplicateGeneratedKeyAllowedReplayKeys = new Set([
     'universal/principal.yaml:$generate:uuid_v4#principal_apply',
     'protocols/media-buy/scenarios/catalog_item_availability_updates.yaml:$generate:uuid_v4#catalog_item_availability_suppress',
+    'protocols/media-buy/scenarios/compact_direct_buy_lifecycle.yaml:$context.first_control_key',
     'protocols/media-buy/scenarios/get_products_async.yaml:$context.submitted_products_idempotency_key',
     'protocols/media-buy/scenarios/proposal_finalize.yaml:$context.finalize_idempotency_key',
     'protocols/media-buy/scenarios/typed_proposal_negotiation.yaml:$context.finalize_idempotency_key',
+    // Exact retries of a hold placement (experimental media_buy.hold_policy):
+    // the retry must return the original hold_placed_at and expires_at.
+    'protocols/media-buy/scenarios/hold_policy_bounds.yaml:$context.window_finalize_key',
+    'protocols/media-buy/scenarios/hold_policy_bounds.yaml:$context.fixed_finalize_key',
+    'protocols/media-buy/scenarios/hold_unavailable_batch.yaml:$context.batch_finalize_key',
     'protocols/creative/scenarios/creative_features_idempotency.yaml:$context.sync_replay_key',
     'protocols/creative/scenarios/creative_features_idempotency.yaml:$context.async_replay_key',
     'specialisms/buyer-activation/index.yaml:$generate:uuid_v4#buyer_activation_retry_first',
@@ -496,6 +502,7 @@ function verifyEnumParity(specialisms, protocols) {
 }
 
 const { lint: lintUniversalDocParity } = require('./lint-universal-storyboard-doc-parity.cjs');
+const { lint: lintV4CompatibilityRegistry } = require('./lint-v4-compatibility-registry.cjs');
 const {
   formatViolation: formatComplianceSourceAuthorityViolation,
   lintBuiltMirror: lintComplianceBuiltMirror,
@@ -809,6 +816,20 @@ function main() {
     process.exit(1);
   }
 
+  // Controller-requires lint: storyboards that seed through
+  // comply_test_controller (prerequisites.controller_seeding: true) MUST
+  // declare requires: [controller] so a seller without a controller gets one
+  // storyboard-level requirement_unmet skip, not per-step
+  // missing_test_controller grades. adcontextprotocol/adcp#7858.
+  try {
+    execSync('node scripts/lint-storyboard-controller-requires.cjs', {
+      cwd: path.join(__dirname, '..'),
+      stdio: 'inherit',
+    });
+  } catch {
+    process.exit(1);
+  }
+
   // Upstream-traffic path lint: identifier_paths use a small portable
   // request-payload-relative grammar so runners don't diverge on JSONPath
   // variants, numeric indexes, or explicit roots. adcontextprotocol/adcp#5073.
@@ -826,6 +847,19 @@ function main() {
   // different ID. Cross-phase values must travel through context_outputs.
   try {
     execSync('node scripts/lint-storyboard-generate-phase-scope.cjs', {
+      cwd: path.join(__dirname, '..'),
+      stdio: 'inherit',
+    });
+  } catch {
+    process.exit(1);
+  }
+
+  // $context resolution lint: a `$context.<key>` the storyboard never seeds or
+  // captures makes the runner skip the step with `prerequisite_failed`, so the
+  // storyboard can never pass — and once a bundle ships, dist/** is immutable
+  // and the only remedy is another release (#7797 / #7801 / #8317).
+  try {
+    execSync('node scripts/lint-storyboard-context-resolution.cjs', {
       cwd: path.join(__dirname, '..'),
       stdio: 'inherit',
     });
@@ -917,6 +951,12 @@ function main() {
   const docParityErrors = lintUniversalDocParity({ sourceDir: SOURCE_DIR });
   if (docParityErrors.length) {
     console.error('Universal-storyboard doc parity drift:\n  - ' + docParityErrors.join('\n  - '));
+    process.exit(1);
+  }
+
+  const v4CompatibilityErrors = lintV4CompatibilityRegistry({ sourceDir: SOURCE_DIR });
+  if (v4CompatibilityErrors.length) {
+    console.error('AdCP 4.0 compatibility registry drift:\n  - ' + v4CompatibilityErrors.join('\n  - '));
     process.exit(1);
   }
 }

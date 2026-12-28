@@ -15,7 +15,7 @@ import {
   isDevModeEnabled,
   DEV_USERS,
 } from "../middleware/auth.js";
-import { query, getPool } from "../db/client.js";
+import { getPool } from "../db/client.js";
 import { MemberDatabase } from "../db/member-db.js";
 import { BrandDatabase, canSurfaceBrandForMember, resolveBrandFromJson } from "../db/brand-db.js";
 import { BrandManager } from "../brand-manager.js";
@@ -43,14 +43,13 @@ import { AgentSnapshotDatabase } from "../db/agent-snapshot-db.js";
 import { validateCrawlDomain } from "../utils/url-security.js";
 import { canonicalizeBrandDomain } from "../services/identifier-normalization.js";
 import { issueDomainChallenge, verifyDomainChallenge } from "../services/brand-claim.js";
-import { resolveUserRole } from "../utils/resolve-user-role.js";
 import { resolveUserOrgMembership } from "../utils/resolve-user-org-membership.js";
 import { updateBrandIdentity, BrandIdentityError } from "../services/brand-identity.js";
 import { renameDefaultedAgentLabels, sameName } from "../services/identity-rename.js";
 import { createEscalation } from "../db/escalation-db.js";
 import { insertTypeReclassification } from "../db/type-reclassification-log-db.js";
 import { recordProfilePublishedIfNeeded } from "../services/profile-publish-event.js";
-import { gateAgentVisibilityForCaller, computeAgentVisibilityGate, type VisibilityWarning, type AgentVisibilityGate } from "../services/agent-visibility-gate.js";
+import { gateAgentVisibilityForCaller, computeAgentVisibilityGate, type VisibilityWarning } from "../services/agent-visibility-gate.js";
 import { getBrandPrimaryDomain, getBrandPrimaryDomainRecord } from "../services/brand-domain-resolver.js";
 import { normalizeFoundingMemberGrant } from "../services/founding-member-grant.js";
 import { validateMemberProfileUrlFields } from "../utils/member-profile-url.js";
@@ -512,14 +511,24 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
               message: `agents[${i}].url must not contain query strings or fragments`,
             });
           }
-          const canonical = canonicalizeAgentUrl(a.url);
+          const rawUrl = a.url.trim();
+          const canonical = canonicalizeAgentUrl(rawUrl);
           if (!canonical) {
             return res.status(400).json({
               error: 'invalid_agent_url',
               message: `agents[${i}].url is not a valid agent URL`,
             });
           }
+          // Keep the registered spelling when the identity key folded one
+          // away (#8322). The key folds a trailing slash; AUTHORIZATION
+          // matching against a publisher's adagents.json does not (#7829),
+          // so without this an agent registered as `/mcp/` through this
+          // surface loses an authorization it still holds. The per-agent
+          // POST and the admin writers already do this; the bulk paths were
+          // the gap. `gateAgentVisibilityForCaller` below preserves it,
+          // because it keys back to this exact agent.
           a.url = canonical;
+          if (rawUrl !== canonical) (a as AgentConfig).declared_url = rawUrl;
         }
       }
 
@@ -847,14 +856,19 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
               message: `agents[${i}].url must not contain query strings or fragments`,
             });
           }
-          const canonical = canonicalizeAgentUrl(a.url);
+          const rawUrl = a.url.trim();
+          const canonical = canonicalizeAgentUrl(rawUrl);
           if (!canonical) {
             return res.status(400).json({
               error: 'invalid_agent_url',
               message: `agents[${i}].url is not a valid agent URL`,
             });
           }
+          // Same as the POST create path: preserve the registered spelling
+          // the identity key folded away, so spec-exact authorization
+          // matching still sees the bytes the member registered (#8322).
           a.url = canonical;
+          if (rawUrl !== canonical) (a as AgentConfig).declared_url = rawUrl;
         }
 
         // Hostname ownership check (#4499 MVP). The bulk PUT had been a
@@ -1289,7 +1303,21 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
         }
       }
 
-      agents[index] = { ...agent, visibility: target };
+      // Visibility belongs to the AGENT, not to one row (#8322). A profile
+      // can hold two spellings of one agent — legacy rows predate the
+      // identity fold — and the public-effect gates that read this field
+      // (`ComplianceDatabase.setComplianceOptOut`, `isAgentPublic`) ask by
+      // identity, "did an owner list THIS agent publicly". Flipping only the
+      // indexed row would leave a sibling spelling public after the owner
+      // demoted the agent to private, so apply the change to every entry
+      // that is the same agent.
+      const targetKey = canonicalizeAgentUrl(agent.url) ?? agent.url;
+      for (let i = 0; i < agents.length; i++) {
+        const entry = agents[i];
+        if (!entry || typeof entry.url !== 'string') continue;
+        if (i !== index && (canonicalizeAgentUrl(entry.url) ?? entry.url) !== targetKey) continue;
+        agents[i] = { ...entry, visibility: target };
+      }
       await client.query(
         `UPDATE member_profiles
          SET agents = $1::jsonb, updated_at = NOW()
@@ -1644,7 +1672,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
             await brandDb.claimOrphanedHostedBrand(hosted.id, orgId);
           } else {
             await brandDb.updateHostedBrand(hosted.id, {
-              domain_verified: true,
+              verified_by_brand_json_pointer: true,
               workos_organization_id: orgId,
             });
           }
@@ -1717,8 +1745,17 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
         brandDb,
         orgId,
         rawDomain,
+        replaceManualDomain: req.body?.replace_manual_domain === true,
       });
       if (!result.ok) {
+        if (result.code === 'manual_domain_upgrade') {
+          return res.status(409).json({
+            error: 'Administrator-added domain',
+            code: 'manual_domain_upgrade',
+            message: result.message,
+            domain: canonicalizeBrandDomain(rawDomain),
+          });
+        }
         if (result.code === 'collision') {
           return res.status(409).json({
             error: 'Domain already registered',
@@ -1777,7 +1814,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
   // DNS lookup against its issued challenge. On success WorkOS marks the
   // domain Verified, emits an organization_domain.verified webhook, and the
   // service mirrors state into the brand registry — webhook handler also
-  // writes through idempotently via markBrandDomainVerified.
+  // writes through idempotently via syncBrandDomainFromWorkos.
   router.post('/brand-claim/verify', requireAuth, async (req, res) => {
     try {
       const orgId = await resolveBrandClaimOrgOr401(req, res);
@@ -1810,7 +1847,16 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
             domain: canonical,
             state: result.state,
             ...(result.dns_record_name !== undefined ? { dns_record_name: result.dns_record_name } : {}),
+            ...(result.dns_record_value !== undefined ? { dns_record_value: result.dns_record_value } : {}),
             ...(result.retry_after_seconds !== undefined ? { retry_after_seconds: result.retry_after_seconds } : {}),
+          });
+        }
+        if (result.code === 'manual_domain' || result.code === 'verified_elsewhere') {
+          return res.status(409).json({
+            error: result.code === 'manual_domain' ? 'Domain not proven' : 'Domain verified by another organization',
+            code: result.code,
+            message: result.message,
+            domain: canonical,
           });
         }
         return res.status(500).json({ error: 'Failed to verify brand claim challenge', code: 'workos_error' });
@@ -1973,7 +2019,7 @@ export function createMemberProfileRouter(config: MemberProfileRoutesConfig): Ro
               code: 'cross_org_ownership',
               message: escalation
                 ? `We filed a ticket so the team can review. If you actually control ${brandDomain}, you can prove it via the domain verification challenge — call POST ${selfServicePath} and follow the instructions.`
-                : 'We could not file a ticket automatically — please email support@agenticadvertising.org.',
+                : 'We could not file a ticket automatically — please email hello@agenticadvertising.org.',
               escalation_id: escalation?.id ?? null,
               brand_domain: brandDomain,
               self_service_path: selfServicePath,
@@ -2251,9 +2297,76 @@ export function createAdminMemberProfileRouter(config: MemberProfileRoutesConfig
         });
       }
 
-      // Even an admin caller cannot pin an agent type that contradicts the
-      // probed capability snapshot — see resolveAgentTypes() + issue #3495.
+      // Key every agent URL to the registry identity before the write
+      // (#8322). Every other writer keys it — `routes/member-agents.ts`,
+      // `routes/admin/agents.ts`, and the member create/update paths above —
+      // so without this, the handler was the one surface still producing
+      // unfolded `agents[].url` rows, which every identity-keyed reader then
+      // missed. The registered spelling is preserved in `declared_url`,
+      // because AUTHORIZATION matching against a publisher's adagents.json is
+      // spec-exact and must still see the registered bytes (#7829/#7830).
+      //
+      // This is keying only. The admin surface stays deliberately more
+      // permissive than the member ones in every other respect (it does not
+      // reject query strings, gate visibility by tier, or drop an unknown
+      // `type`) — this loop does not change that.
       if (Array.isArray(updates.agents)) {
+        // A URL the key rejects is grandfathered when the profile already
+        // holds it byte for byte, mirroring how the bulk member PUT above
+        // grandfathers its hostname gate. This handler is the last-resort
+        // repair surface for exactly the legacy rows this issue is about;
+        // 400ing the whole PUT would lock an admin out of every other field
+        // on the profile. A NEW unkeyable URL is still rejected.
+        const existingAgentUrls = new Set(
+          (existingProfile.agents ?? [])
+            .map((a) => (a && typeof a.url === 'string' ? a.url : null))
+            .filter((u): u is string => u !== null),
+        );
+        for (let i = 0; i < updates.agents.length; i++) {
+          const a = updates.agents[i] as AgentConfig & { url?: unknown; declared_url?: unknown };
+          // Reject malformed entries outright rather than skipping them, the
+          // same way the member paths do — a skipped entry is an unkeyed row
+          // written by the back door this change is closing.
+          if (!a || typeof a.url !== 'string') {
+            return res.status(400).json({
+              error: 'invalid_agent_url',
+              message: `agents[${i}] must be an object with a string url`,
+            });
+          }
+          const rawUrl = a.url.trim();
+          const canonical = canonicalizeAgentUrl(rawUrl);
+          if (!canonical) {
+            if (existingAgentUrls.has(a.url)) continue;
+            return res.status(400).json({
+              error: 'invalid_agent_url',
+              message: `agents[${i}].url is not a valid agent URL`,
+            });
+          }
+          // `declared_url` is the URL authorization matching compares
+          // against, so a supplied one is honoured only when it keys back to
+          // this exact agent — otherwise an admin write could point a
+          // member's agent at someone else's authorization. Same rule as
+          // `gateAgentVisibilityForCaller` (#7829/#7830); honouring a valid
+          // one is what makes a GET→PUT round trip lossless. A mismatched
+          // one is rejected rather than silently replaced: on a field that
+          // decides authorization, a quiet substitution leaves the admin
+          // believing they set something they did not.
+          const suppliedDeclared = typeof a.declared_url === 'string'
+            ? a.declared_url.trim()
+            : undefined;
+          if (suppliedDeclared !== undefined
+            && canonicalizeAgentUrl(suppliedDeclared) !== canonical) {
+            return res.status(400).json({
+              error: 'invalid_declared_url',
+              message: `agents[${i}].declared_url must be another spelling of agents[${i}].url`,
+            });
+          }
+          const declared = suppliedDeclared ?? rawUrl;
+          a.url = canonical;
+          if (declared === canonical) delete a.declared_url;
+          else a.declared_url = declared;
+        }
+
         const adminAgentsBeforeWrite = updates.agents;
         updates.agents = await resolveAgentTypes(updates.agents);
         // Audit-log any flips (closes #3550). `id` here is the profile id

@@ -31,6 +31,12 @@ interface CircuitState {
 }
 
 export interface ProviderHealthConfig {
+  /**
+   * Names a circuit kept apart from the channel's shared one (for example the
+   * response canary's), so its logs and alerts can be told apart. Unset for
+   * the shared circuit, whose logs and alert sources are unchanged.
+   */
+  label?: string;
   failureThreshold: number;
   failureWindowMs: number;
   transientCooldownMs: number;
@@ -73,6 +79,10 @@ export class ProviderHealthController {
   constructor(config: Partial<ProviderHealthConfig> = {}, now: () => number = Date.now) {
     this.config = { ...DEFAULT_CONFIG, ...config };
     this.now = now;
+  }
+
+  private labelFields(): { circuit?: string } {
+    return this.config.label ? { circuit: this.config.label } : {};
   }
 
   acquire(provider: ModelProviderId, service: ProviderService): ProviderAvailability {
@@ -131,7 +141,7 @@ export class ProviderHealthController {
     const serviceDeleted = this.serviceStates.delete(circuitKey(provider, service));
     const accountDeleted = this.accountStates.delete(provider);
     if (serviceDeleted || accountDeleted) {
-      logger.info({ provider, service, event: 'provider_circuit_recovered' }, 'Provider circuit recovered');
+      logger.info({ provider, service, ...this.labelFields(), event: 'provider_circuit_recovered' }, 'Provider circuit recovered');
     }
   }
 
@@ -200,7 +210,7 @@ export class ProviderHealthController {
         probeLeaseUntilMs: 0,
       });
       logger.warn(
-        { provider, service, category: failure.category, consecutiveFailures, event: 'provider_degraded' },
+        { provider, service, ...this.labelFields(), category: failure.category, consecutiveFailures, event: 'provider_degraded' },
         'Provider health degraded',
       );
       return { allowed: true, provider, service, status: 'degraded', category: failure.category };
@@ -244,6 +254,7 @@ export class ProviderHealthController {
       {
         provider,
         service,
+        ...this.labelFields(),
         category: failure.category,
         retryAfterSeconds: retrySeconds,
         consecutiveFailures,
@@ -251,13 +262,15 @@ export class ProviderHealthController {
       },
       'Provider circuit opened',
     );
+    const label = this.config.label;
     notifySystemError({
       source: failure.category === 'billing_exhausted'
-        ? `${provider}-billing-exhausted`
-        : `${provider}-${service}-circuit-open`,
+        ? `${provider}${label ? `-${label}` : ''}-billing-exhausted`
+        : `${provider}-${service}${label ? `-${label}` : ''}-circuit-open`,
       errorMessage: [
         `provider=${provider}`,
         `service=${service}`,
+        ...(label ? [`circuit=${label}`] : []),
         `category=${failure.category}`,
         `retry_after_seconds=${retrySeconds}`,
         `consecutive_failures=${consecutiveFailures}`,

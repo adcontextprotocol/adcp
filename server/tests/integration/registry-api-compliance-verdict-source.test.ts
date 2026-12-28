@@ -22,7 +22,8 @@
  *     npx vitest run server/tests/integration/registry-api-compliance-verdict-source.test.ts
  */
 
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import type { Pool } from 'pg';
 import { HTTPServer } from '../../src/http.js';
@@ -30,6 +31,13 @@ import { initializeDatabase, closeDatabase } from '../../src/db/client.js';
 import { ComplianceDatabase } from '../../src/db/compliance-db.js';
 import { complianceResultToDbInput, type ComplianceResult } from '../../src/addie/services/compliance-testing.js';
 import { runMigrations } from '../../src/db/migrate.js';
+import { NEEDS_CREDENTIALS_HEADLINE } from '../../src/compliance/auth-refusal.js';
+
+const SDK_PACKAGE_VERSION = (
+  JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
+    dependencies: Record<string, string>;
+  }
+).dependencies['@adcp/sdk'];
 
 vi.hoisted(() => {
   process.env.WORKOS_API_KEY ||= 'sk_test_registry_debug';
@@ -43,6 +51,23 @@ const STATIC_ADMIN_USER_ID = 'admin_api_key';
 const OWNER_ORG_ID = `org_verdict_owner_${RUN_SUFFIX}`;
 const CROSS_ORG_ID = `org_verdict_cross_${RUN_SUFFIX}`;
 const AGENT_URL = `https://verdict-source-${RUN_SUFFIX}.example.com/mcp`;
+const DEBUG_VERDICT_EXPLANATION = {
+  reason: 'controller_prerequisite_unmet',
+  detail: 'Required steps did not run because comply_test_controller or its seeding was unavailable: seed skipped (missing_test_controller).',
+  contributing: [
+    {
+      kind: 'step',
+      id: 'seed',
+      reason: 'controller_prerequisite_unmet',
+      status: 'skipped',
+      phase_id: 'lifecycle',
+      pass_index: null,
+      skip_reason: 'missing_test_controller',
+      requirement: null,
+      message: 'Not testable: requires comply_test_controller',
+    },
+  ],
+};
 const DEBUG_SKIPPED_STEP = {
   step_id: 'debug_followup',
   title: 'Debug follow-up',
@@ -234,11 +259,11 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
          agent_url, storyboard_id, status, last_tested_at, run_id,
          steps_passed, steps_total, failure_count, skipped_count,
          first_failed_step_id, first_failed_step_title, first_failed_step_task, first_failure_message,
-         skipped_steps_jsonb, triggered_by
+         skipped_steps_jsonb, verdict_explanation_jsonb, triggered_by
        ) VALUES (
          $1, 'debug_storyboard', 'failing', NOW(), $2, 1, 2, 1, 1,
          'debug_step', 'Debug step', 'get_products', 'debug failure',
-         $3::jsonb, 'owner_test'
+         $3::jsonb, $4::jsonb, 'owner_test'
        )
        ON CONFLICT (agent_url, storyboard_id) DO UPDATE
          SET status = EXCLUDED.status,
@@ -253,8 +278,9 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
              first_failed_step_task = EXCLUDED.first_failed_step_task,
              first_failure_message = EXCLUDED.first_failure_message,
              skipped_steps_jsonb = EXCLUDED.skipped_steps_jsonb,
+             verdict_explanation_jsonb = EXCLUDED.verdict_explanation_jsonb,
              triggered_by = EXCLUDED.triggered_by`,
-      [AGENT_URL, complianceRunId, JSON.stringify([DEBUG_SKIPPED_STEP])],
+      [AGENT_URL, complianceRunId, JSON.stringify([DEBUG_SKIPPED_STEP]), JSON.stringify(DEBUG_VERDICT_EXPLANATION)],
     );
     await pool.query(
       `INSERT INTO agent_compliance_step_diagnostics (
@@ -358,6 +384,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
   const OWNER_ONLY_KEYS = [
     'verdict_source',
     'latest_attempt',
+    'heartbeat_timeout',
     'membership_tier',
     'membership_tier_label',
     'subscription_status',
@@ -382,6 +409,9 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         // callers still see the denormalized first-failure fields above.
         first_failure_validations: [],
         skipped_steps: options.includeDiagnostics ? [DEBUG_SKIPPED_STEP] : [],
+        // Owner-only, like the other diagnostics: the public view keeps
+        // "details are available to the owner or operator" (adcp#8576).
+        verdict_explanation: options.includeDiagnostics ? DEBUG_VERDICT_EXPLANATION : null,
       }),
     ]);
     expect(body.storyboards_passing).toBe(0);
@@ -463,6 +493,154 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
     }
   });
 
+  // adcp#8268 — a heartbeat that runs out of time is recorded audit-only and
+  // never published. `latest_attempt` can't show it when the agent has no
+  // saved credentials (the run then carries no triggered_org_id), which is
+  // exactly the case that went silent in production.
+  describe('timed-out heartbeat visibility', () => {
+    const TIMEOUT_MESSAGE =
+      'Compliance timeout budget of 600000ms was reached. Stopped starting new storyboards after 68/74 selected storyboard(s).';
+    const insertedRunIds: string[] = [];
+
+    const insertHeartbeatRun = async (opts: {
+      completeness: 'timed_out' | 'complete' | 'not_completed';
+      offsetSeconds: number;
+      durationMs?: number | null;
+      headline?: string;
+      orgId?: string | null;
+    }) => {
+      const inserted = await pool.query<{ id: string }>(
+        `INSERT INTO agent_compliance_runs (
+           agent_url, lifecycle_stage, overall_status, headline,
+           tracks_json, tracks_passed, tracks_failed, tracks_skipped, tracks_partial,
+           triggered_by, triggered_org_id, dry_run, tested_at, adcp_version,
+           requested_compliance_target, total_duration_ms,
+           completeness, is_authoritative, observations_json, provenance_json
+         ) VALUES ($1, 'production', 'partial', $7,
+                   '[]'::jsonb, 0, 0, 0, 0, 'heartbeat', $8, FALSE,
+                   NOW() + ($2 || ' seconds')::interval, '3.1.20', '3.1', $3,
+                   $4, FALSE, $5::jsonb, $6::jsonb)
+         RETURNING id`,
+        [
+          AGENT_URL,
+          String(opts.offsetSeconds),
+          opts.durationMs ?? null,
+          opts.completeness,
+          JSON.stringify([{ category: 'performance', severity: 'warning', message: TIMEOUT_MESSAGE }]),
+          JSON.stringify({ timeout_ms: 600_000 }),
+          opts.headline ?? 'Assessment stopped at the time budget',
+          opts.orgId ?? null,
+        ],
+      );
+      insertedRunIds.push(inserted.rows[0].id);
+      return inserted.rows[0].id;
+    };
+
+    afterEach(async () => {
+      if (insertedRunIds.length === 0) return;
+      await pool.query('DELETE FROM agent_compliance_runs WHERE id = ANY($1::uuid[])', [insertedRunIds]);
+      insertedRunIds.length = 0;
+    });
+
+    it('shows the owner a credential-free timed-out heartbeat the published verdict hides', async () => {
+      const runId = await insertHeartbeatRun({
+        completeness: 'timed_out', offsetSeconds: 1, durationMs: 654_321,
+      });
+
+      currentUserId = OWNER_USER_ID;
+      const owner = await request(app).get(endpoint);
+      expect(owner.status).toBe(200);
+      // Publication is untouched: the card still grades on the last complete run.
+      expect(owner.body.status).toBe('passing');
+      // The org-scoped projection cannot see this run — that is the gap.
+      expect(owner.body.latest_attempt?.id).not.toBe(runId);
+      expect(owner.body.heartbeat_timeout).toMatchObject({
+        run_id: runId,
+        duration_ms: 654_321,
+        timeout_ms: 600_000,
+        storyboards_completed: 68,
+        storyboards_total: 74,
+        consecutive: 1,
+        consecutive_capped: false,
+      });
+      expect(owner.body.heartbeat_timeout.summary)
+        .toContain('after 654s of its 600s budget (68/74 storyboards completed)');
+      expect(owner.body.heartbeat_timeout.published_at).not.toBeNull();
+    });
+
+    // A hard-deadline abort means the runner blew past its own budget. It is
+    // recorded `not_completed` so it never earns the extended budget, but it
+    // leaves the published grade just as stale, so the owner still sees it.
+    it('shows a hard-deadline abort the worker had to record as not_completed', async () => {
+      const runId = await insertHeartbeatRun({
+        completeness: 'not_completed',
+        offsetSeconds: 1,
+        durationMs: 912_000,
+        headline: 'Timed out: assessment did not complete within 600s',
+      });
+
+      currentUserId = OWNER_USER_ID;
+      const owner = await request(app).get(endpoint);
+      expect(owner.body.heartbeat_timeout).toMatchObject({ run_id: runId, duration_ms: 912_000 });
+      expect(owner.body.heartbeat_timeout.summary).toContain('after 912s of its 600s budget');
+    });
+
+    it('does not treat other incomplete heartbeats as timeouts', async () => {
+      await insertHeartbeatRun({
+        completeness: 'not_completed', offsetSeconds: 1, headline: 'Unreachable: ECONNRESET',
+      });
+
+      currentUserId = OWNER_USER_ID;
+      const owner = await request(app).get(endpoint);
+      expect(owner.body.heartbeat_timeout).toBeNull();
+    });
+
+    it('counts a timed-out streak and clears once a heartbeat completes', async () => {
+      await insertHeartbeatRun({ completeness: 'timed_out', offsetSeconds: 1 });
+      await insertHeartbeatRun({ completeness: 'timed_out', offsetSeconds: 2 });
+
+      currentUserId = OWNER_USER_ID;
+      const streak = await request(app).get(endpoint);
+      expect(streak.body.heartbeat_timeout).toMatchObject({ consecutive: 2, consecutive_capped: false });
+      expect(streak.body.heartbeat_timeout.summary).toContain('2 heartbeats in a row have timed out.');
+
+      await insertHeartbeatRun({ completeness: 'complete', offsetSeconds: 3 });
+      const recovered = await request(app).get(endpoint);
+      expect(recovered.body.heartbeat_timeout).toBeNull();
+    });
+
+    it('stays owner-scoped for anonymous and cross-org callers', async () => {
+      await insertHeartbeatRun({ completeness: 'timed_out', offsetSeconds: 1 });
+
+      currentUserId = null;
+      const anonymous = await request(app).get(endpoint);
+      expect(anonymous.status).toBe(200);
+      expect(anonymous.body).toHaveProperty('heartbeat_timeout');
+      expect(anonymous.body.heartbeat_timeout).toBeNull();
+
+      currentUserId = CROSS_ORG_USER_ID;
+      const cross = await request(app).get(endpoint);
+      expect(cross.status).toBe(200);
+      expect(cross.body).toHaveProperty('heartbeat_timeout');
+      expect(cross.body.heartbeat_timeout).toBeNull();
+      expect(JSON.stringify(cross.body)).not.toContain('storyboards completed');
+    });
+
+    // Coverage and duration on a credentialed heartbeat would tell a
+    // co-claiming org that someone else holds working credentials for the URL.
+    it('hides a heartbeat charged to another organization, keeping the unattributed one', async () => {
+      await insertHeartbeatRun({ completeness: 'timed_out', offsetSeconds: 1, orgId: CROSS_ORG_ID });
+
+      currentUserId = OWNER_USER_ID;
+      const owner = await request(app).get(endpoint);
+      expect(owner.body.heartbeat_timeout).toBeNull();
+
+      const ownRunId = await insertHeartbeatRun({ completeness: 'timed_out', offsetSeconds: 2 });
+      const withOwnRun = await request(app).get(endpoint);
+      expect(withOwnRun.body.heartbeat_timeout).toMatchObject({ run_id: ownRunId, consecutive: 1 });
+    });
+  });
+
   it('keeps same-URL run details inside the selected organization', async () => {
     const crossDetail = 'cross org private validation detail';
     await pool.query(
@@ -529,6 +707,37 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
       await pool.query('DELETE FROM agent_compliance_runs WHERE id = $1', [crossRunId]);
       await pool.query("UPDATE agent_compliance_status SET headline = 'all clear' WHERE agent_url = $1", [AGENT_URL]);
       await pool.query('DELETE FROM member_profiles WHERE workos_organization_id = $1', [CROSS_ORG_ID]);
+    }
+  });
+
+  it('tells the public an agent is not graded because it needs credentials, without older track details', async () => {
+    await pool.query(
+      `UPDATE agent_compliance_runs SET tracks_json = $2::jsonb WHERE id = $1`,
+      [complianceRunId, JSON.stringify([{ track: 'media_buy', status: 'fail', scenario_count: 2, passed_count: 0,
+        duration_ms: 1, has_coverage_gap_skip: true }])],
+    );
+    await pool.query(
+      `UPDATE agent_compliance_status SET status = 'unknown', headline = $2, tracks_summary_json = '{}'::jsonb
+       WHERE agent_url = $1`,
+      [AGENT_URL, NEEDS_CREDENTIALS_HEADLINE],
+    );
+    try {
+      currentUserId = null;
+      const res = await request(app).get(endpoint);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'unknown',
+        headline: NEEDS_CREDENTIALS_HEADLINE,
+        tracks: {},
+        track_details: [],
+        coverage_incomplete: false,
+      });
+    } finally {
+      await pool.query(`UPDATE agent_compliance_runs SET tracks_json = '[]'::jsonb WHERE id = $1`, [complianceRunId]);
+      await pool.query(
+        "UPDATE agent_compliance_status SET status = 'passing', headline = 'all clear' WHERE agent_url = $1",
+        [AGENT_URL],
+      );
     }
   });
 
@@ -666,6 +875,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         first_failed_step_task: 'get_products',
         first_failure_message: 'debug failure',
         skipped_steps: [DEBUG_SKIPPED_STEP],
+        verdict_explanation: DEBUG_VERDICT_EXPLANATION,
       }),
     ]));
   });
@@ -687,6 +897,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         first_failed_step_task: null,
         first_failure_message: null,
         skipped_steps: [],
+        verdict_explanation: null,
       }),
     ]));
   });
@@ -755,7 +966,7 @@ describe('GET /api/registry/agents/:encodedUrl/compliance — owner-scope gate (
         const response = await request(app).get(`/api/registry/agents/${encodeURIComponent(AGENT_URL)}/compliance/diagnostics?run_id=${run.id}`);
         expect(response.status).toBe(200);
         expect(response.body).toMatchObject({ run_id: run.id, completeness: 'timed_out', is_authoritative: false,
-          provenance: { compliance_bundle_version: '3.1.20', sdk_version: '14.0.0', agent_build_version: 'build-immutable-42', agent_library_version: 'seller-sdk-2' },
+          provenance: { compliance_bundle_version: '3.1.20', sdk_version: SDK_PACKAGE_VERSION, agent_build_version: 'build-immutable-42', agent_library_version: 'seller-sdk-2' },
           diagnostics_visibility: 'owner_or_operator' });
         expect(response.body.diagnostics[0].error_text).toBe('Expected products array');
         expect(JSON.stringify(response.body)).not.toContain('fixture-secret-value');

@@ -48,15 +48,12 @@
       "description": "Replace this package's hard daily cap; null removes it. Numeric changes apply immediately with current-day package spend counted. A cap below that spend pauses the package for the day; the aggregate cap remains independently binding."
     },
     "start_time": {
-      "type": "string",
-      "format": "date-time",
-      "not": { "const": "asap" },
-      "description": "Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time",
-      "description": "Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range."
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "paused": {
       "type": "boolean",
@@ -113,7 +110,7 @@
           }
         },
         "required": ["keyword", "match_type"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
@@ -133,7 +130,7 @@
           }
         },
         "required": ["keyword", "match_type"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
@@ -153,7 +150,7 @@
           }
         },
         "required": ["keyword", "match_type"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
@@ -173,13 +170,13 @@
           }
         },
         "required": ["keyword", "match_type"],
-        "additionalProperties": false
+        "additionalProperties": true
       },
       "minItems": 1
     },
     "creative_assignments": {
       "type": "array",
-      "description": "Replace creative assignments for this package with optional rotation, grouping, weights, and placement routing. Uses replacement semantics - omit to leave assignments unchanged. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before mutation. When the same mutation narrows or clears targeting_overlay.placement_selection, this complete replacement MUST remove or reroute every assignment reference that would otherwise be orphaned; the seller validates both changes atomically.",
+      "description": "Replace creative assignments for this package with optional rotation, grouping, weights, and placement routing. Uses replacement semantics - omit to leave assignments unchanged. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before mutation. When the same mutation narrows or clears targeting_overlay.placement_selection, this complete replacement MUST remove or reroute every assignment reference that would otherwise be orphaned; the seller validates both changes atomically. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review.",
       "x-adcp-validation": {
         "verifier_constraints": {
           "package_rotation_policy": {
