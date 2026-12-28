@@ -142,20 +142,21 @@ function respellCodes<T>(value: T, respell: Respell): T {
       return out ?? node;
     }
     if (node === null || typeof node !== 'object') return node;
-    let out: Record<string, unknown> | undefined;
-    for (const [key, item] of Object.entries(node as Record<string, unknown>)) {
-      if (OPAQUE.has(key) || PROTOTYPE_KEYS.has(key)) continue;
+    // Rebuild a changed object from its entries (Object.fromEntries defines own
+    // properties), so no property is ever assigned by a key the payload chose.
+    let changed = false;
+    const entries = Object.entries(node as Record<string, unknown>).map(([key, item]): [string, unknown] => {
+      if (OPAQUE.has(key) || PROTOTYPE_KEYS.has(key)) return [key, item];
       let next: unknown;
       if (typeof item === 'string') next = respell(key, item);
       else if (Array.isArray(item) && item.some(entry => typeof entry === 'string')) {
         const spelled = item.map(entry => (typeof entry === 'string' ? respell(key, entry) : walk(entry)));
         next = spelled.every((entry, index) => entry === item[index]) ? item : spelled;
       } else next = walk(item);
-      if (next === item) continue;
-      out ??= { ...(node as Record<string, unknown>) };
-      Object.defineProperty(out, key, { value: next, enumerable: true, writable: true, configurable: true });
-    }
-    return out ?? node;
+      if (next !== item) changed = true;
+      return [key, next];
+    });
+    return changed ? Object.fromEntries(entries) : node;
   };
   return walk(value) as T;
 }
