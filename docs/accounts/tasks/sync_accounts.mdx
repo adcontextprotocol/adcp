@@ -229,7 +229,7 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 | `identity_change` | **Deprecated in 3.3.** Pending or rejected desired operator identity. Current values remain in `operator` and `operator_unit`. |
 | `identity_change_preview` | **Deprecated in 3.3.** Dry-run-only disposition and resource-impact preview. Current values and revision remain unchanged. |
 | `currency` | Fixed account currency, echoed when supplied. |
-| `name` | Seller's display name for the account. |
+| `name` | Seller's display name for the account: the same value as the Account's `name`, as [`list_accounts`](/docs/accounts/tasks/list_accounts) returns it. A seller that omits it here must still assign one before the account appears anywhere else. It should be a real label, not `""`. |
 | `action` | What happened: `created`, `updated`, `unchanged`, or `failed`. |
 | `status` | Current state of the account (see [Account status](#account-status)). On a settings-update row, `pending_approval` means the seller is reviewing the entry's `countries` change. Required except when `action: "failed"`, where the seller may not know a lifecycle state to report. |
 | `billing` | Billing model applied. Matches the requested value. |
