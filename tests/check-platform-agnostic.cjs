@@ -145,6 +145,12 @@ const ENUM_VALUE_ALLOWLIST = [
   { value: 'instagram_handle',     pathContains: 'enums/identifier-types.json' },
   { value: 'facebook_page_id',     pathContains: 'enums/identifier-types.json' },
   { value: 'facebook_page_handle', pathContains: 'enums/identifier-types.json' },
+  // core/identifier.json names the same identifier types in the if/then
+  // branches that check each value against its issuer's format rule.
+  { value: 'apple_tv_bundle',      pathContains: 'core/identifier.json' },
+  { value: 'google_play_id',       pathContains: 'core/identifier.json' },
+  { value: 'facebook_page_id',     pathContains: 'core/identifier.json' },
+  { value: 'facebook_page_handle', pathContains: 'core/identifier.json' },
 
   // enums/metro-system.json — Nielsen DMA is the industry-standard geographic
   // division (same justification as FIELD_ALLOWLIST entry).

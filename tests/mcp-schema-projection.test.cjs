@@ -143,9 +143,20 @@ const ACTIVE_SURFACE_VERSION = semver.prerelease(PACKAGE_VERSION)
 // brand_kit_override.fonts (#9604) reaches 15 media-buy inputs through the brand
 // reference; the context measures 499,254 bytes / 487.55 KiB (487,104 without
 // fonts), so bound it at 488 KiB.
+// One typed identifier (#6538) gives every identifier position the merged type
+// list, the extension-term branch and the issuer format checks, which the
+// model-context view keeps as conditional structure without their patterns.
+// Main measures 499,625 bytes; the merged list and the refs that replace inline
+// copies bring it to 501,068, and the format checks to 502,558 / 490.78 KiB, so
+// bound it at 491 KiB. The five creative inputs that carry a published-post
+// asset (build_creative, sync_creatives, preview_creative,
+// get_creative_features, validate_input) each gain one identifier copy for
+// identity_ref, about 1.4 KB for the type list and 1.5 KB for the format
+// checks: main's 417,754 bytes become 432,389 / 422.25 KiB, so bound it at
+// 423 KiB.
 const MODEL_CONTEXT_BUDGET_KIB = {
-  'media-buy': 488,
-  creative: 410,
+  'media-buy': 491,
+  creative: 423,
 };
 // Keep parity compilation materially tighter than the 4 MiB protocol schema
 // bound while allowing example-bearing schemas to carry the complete Product
@@ -1323,8 +1334,14 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // is longer than the inline format it replaces (117,436 bytes; most are
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
-  // cap moves to 24 MiB.
-  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // cap moves to 24 MiB. One typed identifier (#6538) takes main's 24,752,397
+  // bytes to 25,316,950 (+564,553): every tool bundles its own copy of
+  // core/identifier.json, which gains the merged type list (47 values, from 21
+  // at property sites and 32 at distribution sites), the extension-term branch
+  // and the domain checks at the positions that had inline copies (+324,170),
+  // and the 13 issuer format checks (+240,383). That is past 24 MiB, so the cap
+  // moves to 25 MiB.
+  assert.ok(totalBytes < 25 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);
