@@ -59,6 +59,7 @@ a `REVISION_UNREADABLE` issue for each affected obligation.
 |-----------|------|----------|-------------|
 | `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Only returns media buys belonging to this account. When omitted, returns data across all accessible accounts. |
 | `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
+| `package_ids` | string[] | No | Added in 4.0. Narrow to a subset of packages within the selected media buy(s). For a dated read, lets a buyer pick packages that share one reporting timezone instead of narrowing `media_buy_ids` or dropping the date bound entirely. |
 | `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
 | `start_date` | string | No | Report start date (YYYY-MM-DD), inclusive, as a calendar date in the product's reporting timezone (`reporting_capabilities.timezone`). Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `end_date` | string | No | Report end date (YYYY-MM-DD), **exclusive**, in the same reporting timezone as `start_date`. Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
@@ -72,10 +73,13 @@ a `REVISION_UNREADABLE` issue for each affected obligation.
 
 ### Deterministic filter contract
 
-`media_buy_ids` and accepted date bounds MUST observably scope the response.
-Every `media_buy_deliveries[]` row MUST have a `media_buy_id` in
+`media_buy_ids`, `package_ids`, and accepted date bounds MUST observably scope
+the response. Every `media_buy_deliveries[]` row MUST have a `media_buy_id` in
 `media_buy_ids` when that filter is present. A seller MUST NOT accept the filter
-and return delivery rows for other buys.
+and return delivery rows for other buys. When `package_ids` is present, every
+`by_package[]` row MUST have a `package_id` in `package_ids`, and `totals` MUST
+be computed only over those packages; a seller MUST NOT accept the filter and
+return rows or totals for other packages.
 
 Dates are calendar dates in the **reporting timezone**: the
 `reporting_capabilities.timezone` of the products behind the in-scope packages.
@@ -98,10 +102,12 @@ A date-bounded request covers one reporting timezone. When its in-scope packages
 span products with different reporting timezones, the seller MUST reject it with
 [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error)
 rather than pick a timezone. The buyer narrows `media_buy_ids` to buys that
-share one reporting timezone, or omits both dates. There is no package filter,
-so a single buy whose own packages span reporting timezones can only be read
-without dates. Two additional constraints apply to lifetime reads when packages
-span multiple reporting timezones:
+share one reporting timezone, narrows `package_ids` to packages of one buy that
+share one reporting timezone, or omits both dates. `package_ids` lets a single
+buy whose own packages span reporting timezones still get a dated read, scoped
+to the packages in one of them; `by_package`, totals, and `reporting_period`
+are all limited to that subset. Two additional constraints apply to lifetime
+reads when packages span multiple reporting timezones:
 - **Buy-level `daily_breakdown`**: Sellers MUST omit this aggregate breakdown when the media buy's packages span more than one reporting timezone. Package-level `daily_breakdown` remains, each in its own product's reporting timezone.
 - **`time_granularity` of `daily`, `weekly`, `monthly` or `quarterly`**: Sellers MUST reject with [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) when the in-scope packages span more than one reporting timezone. The buyer narrows `media_buy_ids` to buys sharing one reporting timezone.
 
@@ -703,7 +709,7 @@ asyncio.run(main())
 | [`AUTH_INVALID`](/docs/building/verification/compliance-catalog#error-code-auth-invalid) | Credentials rejected (expired / revoked) | Human credential rotation required; do not auto-retry |
 | [`MEDIA_BUY_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-media-buy-not-found) | Media buy doesn't exist | Verify `media_buy_id`; for legacy correlation use [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) + `context.internal_campaign_id` |
 | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) | A date string or filter violates its schema constraints | Use YYYY-MM-DD dates and a documented status value |
-| [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) | Only one date is present, `end_date` is not after `start_date`, or a dated request spans products with different reporting timezones | Supply both dates with `start_date < end_date`. Narrow `media_buy_ids` to buys sharing one reporting timezone, or omit both dates for lifetime delivery |
+| [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) | Only one date is present, `end_date` is not after `start_date`, or a dated request spans products with different reporting timezones | Supply both dates with `start_date < end_date`. Narrow `media_buy_ids` or `package_ids` to a scope sharing one reporting timezone, or omit both dates for lifetime delivery |
 | [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Product only supports lifetime reporting | Omit `start_date` and `end_date`. Check `reporting_capabilities.date_range_support` on the product. |
 | [`UNSUPPORTED_GRANULARITY`](/docs/building/verification/compliance-catalog#error-code-unsupported-granularity) | Requested `time_granularity` is not in the product's `windowed_pull_granularities` | Re-issue with a granularity from `error.details.supported_granularities`, or omit `time_granularity` to fall back to cumulative date-range pulls. See [Windowed pull recovery](#windowed-pull-recovery). |
 | [`REFERENCE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-reference-not-found) | Unknown or unauthorized `reporting_revision_id` + account combination (nondisclosing — expired, compacted, inaccessible, and absent revisions return the same response) | Verify the revision ID exists and is accessible to the authenticated account |
