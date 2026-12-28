@@ -99,7 +99,7 @@ Following [RFC 8615](https://datatracker.ietf.org/doc/html/rfc8615) well-known U
       "signal_tags": ["automotive"]
     }
   ],
-  "last_updated": "2025-01-15T10:00:00Z"
+  "updated_at": "2025-01-15T10:00:00Z"
 }
 ```
 
@@ -476,7 +476,7 @@ A full `adagents.json` signal definition set for an automotive data provider:
       "signal_ids": ["likely_ev_buyers"]
     }
   ],
-  "last_updated": "2025-01-15T10:00:00Z"
+  "updated_at": "2025-01-15T10:00:00Z"
 }
 ```
 
@@ -632,7 +632,7 @@ For categorical signals, always include `allowed_values`. For numeric signals, i
 
 ### 5. Keep Files Updated
 
-Update `last_updated` timestamp when signals change. Buyers cache these files - stale data causes authorization failures.
+Update `updated_at` timestamp when signals change. Buyers cache these files - stale data causes authorization failures.
 
 ## Declaring governance metadata
 

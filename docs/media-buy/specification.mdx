@@ -161,8 +161,8 @@ the separate `frequency_cap_support` field instead:
       "supported_control_modes": ["max_impressions"],
       "supported_per_units": ["individuals"],
       "max_impressions_constraints": {
-        "minimum": 1,
-        "maximum": 10
+        "min": 1,
+        "max": 10
       },
       "window_constraints": [{
         "unit": "days",
@@ -659,7 +659,7 @@ Match keys describe what a party can resolve now. Resolution can change without
 a spec change, for example when a browser or OS release blocks a resolution
 vendor's domains. A change to `supported_match_keys` is a material capability
 change: the seller advances `adcp.capability_changes.capabilities_version` and
-`last_modified` and, for subscribers, fires `capabilities.changed` with
+`updated_at` and, for subscribers, fires `capabilities.changed` with
 `/media_buy/supported_match_keys` in `changed_paths`. Buyers SHOULD NOT rely
 on a cached declaration past `cache_ttl_seconds`. A product-level change is a
 product change and follows the catalog's revision rules.
@@ -1277,7 +1277,7 @@ Send conversion or marketing events for attribution and optimization.
 
 **Requirements:**
 - Orchestrators MUST include `event_source_id` referencing a configured event source
-- Orchestrators MUST include at least one event with `event_id`, `event_type`, and `event_time`
+- Orchestrators MUST include at least one event with `event_id`, `event_type`, and `occurred_at`
 - Sales agents MUST return `events_received` and `events_processed` counts
 - Sales agents MUST deduplicate events by `event_id` + `event_type` + `event_source_id`
 - Sales agents SHOULD report `partial_failures` for individually failed events

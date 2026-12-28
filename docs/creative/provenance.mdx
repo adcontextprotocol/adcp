@@ -30,8 +30,8 @@ Provenance is an optional object that can attach to creative assets, creative ma
 | `ai_tool` | object | AI system used (`name` required, plus optional `version` and `provider`) |
 | `human_oversight` | enum | Level of human involvement in the creation process |
 | `declared_by` | object | Party attaching this provenance claim (`role` required, plus optional `agent_url`) |
-| `declared_at` | string (date-time) | When this provenance claim was made (ISO 8601), distinct from `created_time` |
-| `created_time` | string (date-time) | When the content was created (ISO 8601) |
+| `declared_at` | string (date-time) | When this provenance claim was made (ISO 8601), distinct from `created_at` |
+| `created_at` | string (date-time) | When the content was created (ISO 8601). The old name `created_time` stays, deprecated, until 5.0 for readers on 3.x, because some documents that carry provenance are read without version negotiation. |
 | `c2pa` | object | C2PA sidecar manifest reference (`manifest_url` required). Breaks under ad-server transcoding — use `embedded_provenance` for pipelines with intermediaries |
 | `embedded_provenance` | array | Provenance metadata embedded *within* the content stream (manifest wrapper or invisible markers); survives transcoding and re-encoding |
 | `watermarks` | array | Content watermarks encoding an identifier or fingerprint; survives perceptual transformations |
@@ -98,7 +98,7 @@ Both `true` and `false` mean the creative was assessed. Omission means unassesse
     "role": "agency"
   },
   "declared_at": "2026-02-15T14:35:00Z",
-  "created_time": "2026-02-15T14:30:00Z",
+  "created_at": "2026-02-15T14:30:00Z",
   "c2pa": {
     "manifest_url": "https://cdn.pinnaclemedia.example.com/c2pa/manifests/hero_img_abc123.c2pa"
   },

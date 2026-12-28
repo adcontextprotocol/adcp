@@ -263,7 +263,7 @@ custom or brief-specific signals return deeper inline context when useful.
     - **pricing_option_id**: Unique identifier for this pricing option
     - **model**: Pricing model — `cpm`, `percent_of_media`, `flat_fee`, `per_unit`, or `custom`
     - `model: "cpm"` — `cpm` (number, cost per thousand impressions), `currency` (ISO 4217)
-    - `model: "percent_of_media"` — `percent` (0–100), `currency` (ISO 4217), `max_cpm` (optional CPM cap: effective charge = `min(percent × media_spend_per_mille, max_cpm)`)
+    - `model: "percent_of_media"` — `percentage` (0–100), `currency` (ISO 4217), `max_cpm` (optional CPM cap: effective charge = `min(percentage × media_spend_per_mille, max_cpm)`)
     - `model: "flat_fee"` — `amount` (fixed charge), `currency` (ISO 4217), `period` (`monthly`, `quarterly`, `annual`, or `campaign`)
     - `model: "per_unit"` — `unit` (what is counted), `unit_price` (cost per one unit), `currency` (ISO 4217)
     - `model: "custom"` — `description` (human-readable), `metadata` (structured parameters), `currency` (optional). Escape hatch for performance kickers, tiered volume, hybrid formulas, or any construct the standard models cannot express. Buyers SHOULD route custom pricing through operator review before commitment.
@@ -460,7 +460,7 @@ Some signals offer multiple pricing models. The buyer selects one and passes its
         {
           "pricing_option_id": "po_eco_pom",
           "model": "percent_of_media",
-          "percent": 15,
+          "percentage": 15,
           "max_cpm": 1.50,
           "currency": "USD"
         },
@@ -1270,7 +1270,7 @@ def generate_signals_message(signals, request):
                 price_commentary = f"Priced at ${p.cpm:.2f} CPM {p.currency}."
             elif p.model == "percent_of_media":
                 cap = f", capped at ${p.max_cpm:.2f} CPM" if getattr(p, "max_cpm", None) else ""
-                price_commentary = f"Priced at {p.percent}% of media spend{cap}."
+                price_commentary = f"Priced at {p.percentage}% of media spend{cap}."
             elif p.model == "flat_fee":
                 price_commentary = f"Flat fee of {p.amount} {p.currency} per {p.period}."
             else:

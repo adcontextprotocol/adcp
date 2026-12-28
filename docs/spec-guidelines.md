@@ -79,7 +79,7 @@ A rate is read off the world: it is an observed outcome over an observed populat
 
 ### Time and Date Field Names: `_at`, `_time`, `_date`
 
-**RULE**: A suffix, when present, fixes the type. `_at` and `_time` name a timestamp (`core/timestamp.json`, a UTC date-time with `Z`). `_date` names a calendar date. A name with none of these suffixes is free: its `$ref` carries the type, so `valid_from`, `valid_until`, `as_of` and `posting_period_start` keep their names.
+**RULE**: A suffix, when present, fixes the type. `_at` and `_time` name a timestamp (`core/timestamp.json`, a UTC date-time with `Z`). `_date` names a calendar date. A name with none of these suffixes is free: its `$ref` carries the type, so `valid_from`, `as_of` and `posting_period_start` keep their names. A synonym group in the registry may still make another spelling canonical: `expires_at` replaces `valid_until`.
 
 **Examples**:
 

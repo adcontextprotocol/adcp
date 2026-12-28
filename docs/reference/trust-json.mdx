@@ -32,7 +32,7 @@ The record answers one question: which agents does this organization run, who ma
 | Field | Purpose |
 |---|---|
 | `agents[]` | Agents the organization runs: `url`, namespaced `roles`, optional `protocols`, `countries`, and per-protocol `profiles`; the `adcp` profile can carry `onboarding`, a buying agent's posture toward sellers. One agent per origin, and no keys |
-| `grants[]` | Authority the organization delegates: `grantee` registrable domain, optional `agents[]` narrowing, namespaced `scopes`, `countries`, `valid_from` and `valid_until`. Grants never carry keys |
+| `grants[]` | Authority the organization delegates: `grantee` registrable domain, optional `agents[]` narrowing, namespaced `scopes`, `countries`, `valid_from` and `expires_at`. Grants never carry keys. The old name `valid_until` stays, deprecated, until 5.0 for readers on 3.x, because the document is read without version negotiation |
 | `exclusive_grants` | When true, `grants[]` is exhaustive |
 | `acknowledgements[]` or `acknowledgements_url` (not both) | Grants the organization accepts, by reference: `grantor`, `agent_url`, and `via`. Terms stay in the grantor's document |
 | `profiles` | Record-level per-protocol data. The `adcp` profile can carry `onboarding`, a buying agent's default posture toward sellers |
@@ -49,7 +49,7 @@ A publisher that runs one sales agent. Validated against the schema:
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
-  "last_updated": "2026-09-30T00:00:00Z",
+  "updated_at": "2026-09-30T00:00:00Z",
   "agents": [
     {
       "url": "https://ads.streamhaus.example/mcp",
@@ -65,14 +65,14 @@ A parent organization that delegates authority and runs no agents. A grant names
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
-  "last_updated": "2026-09-30T00:00:00Z",
+  "updated_at": "2026-09-30T00:00:00Z",
   "exclusive_grants": true,
   "grants": [
     {
       "grantee": "pinnacle-agency.example",
       "scopes": ["adcp:media_buying", "adcp:creative_generation"],
       "countries": ["US", "CA"],
-      "valid_until": "2027-06-30T00:00:00Z",
+      "expires_at": "2027-06-30T00:00:00Z",
       "profiles": { "adcp": { "brands": ["nova_cola", "nova_snacks"] } }
     },
     {
@@ -91,7 +91,7 @@ An ad network that accepts publisher grants by reference, with the bulk entries 
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
-  "last_updated": "2026-09-30T00:00:00Z",
+  "updated_at": "2026-09-30T00:00:00Z",
   "agents": [
     {
       "url": "https://streamhaus.northwind.example/mcp",
@@ -105,7 +105,7 @@ An ad network that accepts publisher grants by reference, with the bulk entries 
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust-acknowledgements.json",
-  "last_updated": "2026-09-30T00:00:00Z",
+  "updated_at": "2026-09-30T00:00:00Z",
   "acknowledgements": [
     {
       "grantor": "streamhaus.example",

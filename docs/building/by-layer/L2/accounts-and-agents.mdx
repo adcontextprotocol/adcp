@@ -366,7 +366,7 @@ From 3.3, a brand's parent organization can publish demand-side grants in its `/
       "scopes": ["adcp:media_buying"],
       "agents": [{ "url": "https://buyer.pinnacle-agency.example/mcp" }],
       "profiles": { "adcp": { "brands": ["nova_motors"] } },
-      "valid_until": "2027-06-30T00:00:00Z"
+      "expires_at": "2027-06-30T00:00:00Z"
     }
   ],
   "exclusive_grants": true
@@ -386,7 +386,7 @@ This section is the normative home for evaluating grants. Spec R6 and DR-0025 re
   - `profiles.adcp.brands` covers `account.brand.brand_id` (`["*"]` or an omitted list covers every brand the grantor owns). A brand reference with no `brand_id` is covered only by `["*"]` or an omitted list;
   - `countries` covers every value in `account.brand.countries`. A grant with no `countries` is global; a brand reference with no `countries` is covered only by a global grant;
   - `scopes` covers the operation;
-  - the window runs from the latest `valid_from` to the earliest `valid_until` along the chain, and the check time falls inside it.
+  - the window runs from the latest `valid_from` to the earliest `expires_at` along the chain, and the check time falls inside it.
 - **Absence.** `exclusive_grants: true` on the parent organization's record makes `grants[]` the complete list. A claim no delegation chain covers then fails with `grant_absent`, whatever its scope. Implicit authority still applies. Without `exclusive_grants: true`, the claim stays at the seller's discretion: its own onboarding records, never the parent organization's brand.json. A grant that doesn't cover the claim never narrows that discretion. Only the parent organization's `exclusive_grants` counts. The seller ignores it in an intermediary's record, and in the brand's own record when the brand has a separate parent organization.
 - **Fetch failure.** A grantor's trust record that can't be fetched is never absence and never `grant_absent`; the outage rules in [Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities) apply to a grantor's record as to the operator's.
 - **No downgrade.** A 200 from the parent organization's trust.json makes it the only source of grants, as the Coexistence rules in [Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities) set out. Through 3.x, `authorized_operators` in brand.json stays a valid source only for a parent organization that has never published a trust.json.

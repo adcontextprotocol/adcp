@@ -89,7 +89,7 @@ Publish `trust.json` at `https://{your-registrable-domain}/.well-known/trust.jso
 | `scopes` | Activities: `adcp:media_buying`, `adcp:creative_generation`, `adcp:measurement`, and others | Required |
 | `profiles.adcp.brands` | Which of your brands | Every brand you own |
 | `countries` | Markets | Global |
-| `valid_from`, `valid_until` | The time window | No start or end date |
+| `valid_from`, `expires_at` | The time window | No start or end date |
 | `agents` | Specific agent origins the grantee runs | Any of the grantee's agents |
 
 At `https://nova-brands.example/.well-known/trust.json`:
@@ -97,7 +97,7 @@ At `https://nova-brands.example/.well-known/trust.json`:
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
-  "last_updated": "2026-10-25T00:00:00Z",
+  "updated_at": "2026-10-25T00:00:00Z",
   "exclusive_grants": true,
   "agents": [
     { "url": "https://buyer.nova-brands.example", "roles": ["adcp:buying"] }
@@ -109,12 +109,12 @@ At `https://nova-brands.example/.well-known/trust.json`:
       "agents": [{ "url": "https://buyer.pinnacle-agency.example" }],
       "profiles": { "adcp": { "brands": ["nova_motors"] } },
       "countries": ["US", "GB"],
-      "valid_until": "2027-06-30T00:00:00Z"
+      "expires_at": "2027-06-30T00:00:00Z"
     },
     {
       "grantee": "lumen-studio.example",
       "scopes": ["adcp:creative_generation"],
-      "valid_until": "2027-06-30T00:00:00Z"
+      "expires_at": "2027-06-30T00:00:00Z"
     }
   ]
 }
@@ -135,7 +135,7 @@ At `https://pinnacle-agency.example/.well-known/trust.json`:
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
-  "last_updated": "2026-10-25T00:00:00Z",
+  "updated_at": "2026-10-25T00:00:00Z",
   "agents": [
     { "url": "https://buyer.pinnacle-agency.example", "roles": ["adcp:buying"] }
   ]

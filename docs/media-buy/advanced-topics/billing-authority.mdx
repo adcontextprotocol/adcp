@@ -29,7 +29,7 @@ this page's `billing_measurement` does.
 
 So both surfaces can read green while an invoice is still disputed: a buyer's
 consumer status can be `received` and the seller's health `complete` on a feed
-whose numbers sit outside `max_variance_percent` of the authoritative party's.
+whose numbers sit outside `max_variance_percentage` of the authoritative party's.
 `reporting-delivery-config.json` reserves an `authoritative_party` field
 (`seller` | `consumer`, default `seller`) so the two models can be unified
 additively. In 3.2 the only accepted value is `seller`; sellers MUST reject
@@ -45,7 +45,7 @@ buyer-deposited revision task. Tracked in
 | Field | Meaning |
 |---|---|
 | `vendor` (required, [BrandRef](/docs/brand-protocol/brand-json)) | The party whose count of the billing metric governs invoicing. Same field shape covers seller's ad server, buyer's 3PAS, or a third-party vendor — the BrandRef domain disambiguates. |
-| `max_variance_percent` | Tolerance above which the seller's and authoritative party's counts trigger resolution under `makegood_policy`. IAB default is 10%; broadcast/CTV often 5%. |
+| `max_variance_percentage` | Tolerance above which the seller's and authoritative party's counts trigger resolution under `makegood_policy`. IAB default is 10%; broadcast/CTV often 5%. |
 | `measurement_window` | Which maturation stage of the data is the reconciliation point (`c7`, `post_sivt`, `downloads_30d`, etc.) — references a `window_id` from the product's `reporting_capabilities.measurement_windows`. |
 | `finalization_deadline_hours` | Maximum hours by which the authoritative party MUST publish a final record. When `measurement_window` is set, hours are counted from the window's close (not from `reporting_period.end`); when absent, from `reporting_period.end`. The deadline applies symmetrically to whichever party is named in `vendor`. On miss, the counterparty MAY fall back to its own attestation; the breach is handled under `makegood_policy`. |
 
@@ -110,7 +110,7 @@ Seller invoices off `get_media_buy_delivery` rows where `is_final: true` for the
 
 ```
 billing_measurement.vendor.domain = "campaignmanager.google.com" (buyer's CM360)
-billing_measurement.max_variance_percent = 10
+billing_measurement.max_variance_percentage = 10
 billing_measurement.measurement_window = "post_sivt"
 billing_measurement.finalization_deadline_hours = 240   // 10 days after post_sivt close
 ```
@@ -119,7 +119,7 @@ Sequence:
 
 1. Buyer's CM360 settles post-SIVT for the period.
 2. The buyer's operator — in practice a holdco platform (e.g., Choreograph, Annalect, Acxiom) or an in-house agency engineering team that wraps the CM360 export — calls `report_usage` with the media-buy record: `media_buy_id`, `impressions`, `vendor_cost`, `currency`, `final: true`, `finalized_at`, `measurement_window: "post_sivt"`. Daily pacing pushes (if used) set `final: false`; only the settled file sets `final: true`.
-3. Seller compares against its own post-SIVT row from `get_media_buy_delivery` (`is_final: true`, same `measurement_window`). If `|seller - buyer| / max ≤ max_variance_percent`, the seller invoices on the buyer's numbers.
+3. Seller compares against its own post-SIVT row from `get_media_buy_delivery` (`is_final: true`, same `measurement_window`). If `|seller - buyer| / max ≤ max_variance_percentage`, the seller invoices on the buyer's numbers.
 4. If variance exceeds threshold, the seller proposes a remedy from `makegood_policy.available_remedies`.
 5. If the buyer doesn't publish a final record within `finalization_deadline_hours`, the seller MAY invoice off its own seller-attested numbers and treat the late finalization as a breach under `makegood_policy`.
 
@@ -129,7 +129,7 @@ Sequence:
 
 ```
 billing_measurement.vendor.domain = "nielsen.com"
-billing_measurement.max_variance_percent = 5
+billing_measurement.max_variance_percentage = 5
 billing_measurement.measurement_window = "c7"
 billing_measurement.finalization_deadline_hours = 528   // 22 days after c7 close
 ```
@@ -141,11 +141,11 @@ Two operational patterns, depending on who holds the vendor relationship:
 
 The `vendor.domain` BrandRef identifies who the contract names, not who calls the API. The vendor's own integration (NPower feed, IAS API, DV pinnacle) is out of AdCP scope.
 
-> **Today's reality:** SSPs running RTB will keep being seller-attested for the foreseeable future — their billing systems were never designed for buyer-attested invoice basis and `max_variance_percent` plus `makegood_policy` is not enough commercial cover for them to retrofit it. The first real adopters here are CTV direct sellers (e.g., Disney, NBCU, Paramount) whose Nielsen-backed guarantees already invoice on a measurement vendor's count — for them this PR just describes existing practice in structured terms.
+> **Today's reality:** SSPs running RTB will keep being seller-attested for the foreseeable future — their billing systems were never designed for buyer-attested invoice basis and `max_variance_percentage` plus `makegood_policy` is not enough commercial cover for them to retrofit it. The first real adopters here are CTV direct sellers (e.g., Disney, NBCU, Paramount) whose Nielsen-backed guarantees already invoice on a measurement vendor's count — for them this PR just describes existing practice in structured terms.
 
 ## Resolving disagreements today
 
-When numbers disagree beyond `max_variance_percent`, AdCP 3.0–3.1 expects out-of-band resolution between counterparties, backed by:
+When numbers disagree beyond `max_variance_percentage`, AdCP 3.0–3.1 expects out-of-band resolution between counterparties, backed by:
 
 - The buy's `makegood_policy.available_remedies` — the menu of remedies (additional delivery, credit, invoice adjustment) the seller has pre-committed to.
 - Final records on both sides with `finalized_at` timestamps — a full audit trail of who said what was final, when.
@@ -153,7 +153,7 @@ When numbers disagree beyond `max_variance_percent`, AdCP 3.0–3.1 expects out-
 
 A structured dispute task — opening a dispute on the wire, transitioning it through `under_review` / `seller_proposed_adjustment` / `buyer_accepted` / `unresolved_arbitration`, and recording resolution in the audit log — does not exist in 3.2 and is not scheduled for it. The data shape needed to dispute (final records, attestation, measurement window, makegood menu) is already on the wire in 3.1, and Reliable Reporting has since added the first piece of the eventual lifecycle: `reporting-status-issue.json` carries `issue_state` (`open` / `acknowledged` / `resolved` / `waived`), `opened_at`, and an inert `external_ref` for correlation with each side's own ticketing. A shared dispute lifecycle built on those fields is tracked in [#7440](https://github.com/adcontextprotocol/adcp/issues/7440).
 
-A variance beyond `max_variance_percent` is **not** a
+A variance beyond `max_variance_percentage` is **not** a
 `sync_reporting_status` `content_mismatch`. That consumer status is reserved
 for contract facts the accepted reporting configuration generation already
 fixed — a frozen media buy missing from the denominator, a promised metric
@@ -167,7 +167,7 @@ is a measurement dispute and stays here, under `makegood_policy`.
   "measurement_terms": {
     "billing_measurement": {
       "vendor": { "domain": "campaignmanager.google.com" },
-      "max_variance_percent": 10,
+      "max_variance_percentage": 10,
       "measurement_window": "post_sivt",
       "finalization_deadline_hours": 240
     },

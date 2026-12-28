@@ -92,7 +92,7 @@ Returns financial data for the account. Only `account`, `currency`, `period`, an
 | `period` | Actual period covered (`start`, `end`). May differ from requested period if adjusted to billing cycle boundaries. |
 | `timezone` | IANA timezone of the seller's billing day boundaries (e.g., `America/New_York`). All dates in the response are calendar dates in this timezone. It may differ from `Account.timezone`, reporting timezone, or a feature-specific cap timezone; use this explicit value for financial periods. |
 | `spend` | Spend summary: `total_spend` (amount in `currency`) and optional `media_buy_count`. |
-| `credit` | Present for credit-based accounts. Contains `credit_limit`, `available_credit`, and optional `utilization_percent` (0-100). |
+| `credit` | Present for credit-based accounts. Contains `credit_limit`, `available_credit`, and optional `utilization_percentage` (0-100). |
 | `balance` | Present for prepay accounts. Contains `available` balance and optional `last_top_up` (`amount`, `date`). |
 | `payment_status` | `current`, `past_due`, or `suspended`. |
 | `payment_terms` | Payment terms in effect: `net_15`, `net_30`, `net_45`, `net_60`, `net_90`, or `prepay`. |
@@ -132,7 +132,7 @@ if (credit && credit.available_credit < campaignBudget) {
   console.log(
     `Insufficient credit: $${credit.available_credit} available, ` +
     `$${campaignBudget} needed. ` +
-    `Credit utilization: ${credit.utilization_percent}%`
+    `Credit utilization: ${credit.utilization_percentage}%`
   );
 } else {
   console.log("Budget check passed — proceeding with campaign");
@@ -158,7 +158,7 @@ async def main():
         print(
             f"Insufficient credit: ${credit.available_credit} available, "
             f"${campaign_budget} needed. "
-            f"Credit utilization: {credit.utilization_percent}%"
+            f"Credit utilization: {credit.utilization_percentage}%"
         )
     else:
         print("Budget check passed — proceeding with campaign")

@@ -151,7 +151,7 @@ This gives each side a distinct responsibility:
   than evidence that no activity occurred. When the seller advertises
   `consumer_status_task`, sync the resulting consumer status back and update it
   whenever consumption state changes.
-- **Both:** calculate `expected_at` as `period.end + delivery_sla`. The
+- **Both:** calculate `expected_at` as `period.end + delivery_sla_duration`. The
   obligation is committed at period close and appears in the first ledger
   snapshot strictly after it; the report becomes late only at
   `expected_at`.
@@ -159,7 +159,7 @@ This gives each side a distinct responsibility:
 For example, a configuration activated at `00:20Z` with hourly aligned periods
 starts at the next full boundary. Its first period is `[01:00Z, 02:00Z)`. The
 obligation appears in the first ledger snapshot strictly after `02:00Z`; with
-`delivery_sla: PT1H`, it stays `waiting` through `03:00Z` and becomes
+`delivery_sla_duration: PT1H`, it stays `waiting` through `03:00Z` and becomes
 `delayed` after that if no revision has been produced. A snapshot exactly at
 `02:00Z` does not expose it.
 
@@ -210,14 +210,14 @@ digest is intentionally retained).
 
 1. **Advertise the tier.** In `get_adcp_capabilities`, add
    `media_buy.reporting_delivery` with `supported: true`, `configuration_task`,
-   `configuration_tasks` (3.3), `status_task`, at least one offering, `automated_recovery_window_seconds`,
+   `config_tasks` (3.3), `status_task`, at least one offering, `automated_recovery_window_seconds`,
    and `status_retention_days` — and add `media_buy.reporting_delivery` to
    `experimental_features`. Do not set `managed_delivery` or
    `reconciled_billing` until you implement them.
 2. **Define one Core offering.** Feed purpose, an immutable
    `report_definition_id`, a content-addressed reporting profile (schema URI
    + SHA-256, grain, primary keys), a schedule (`period_duration`,
-   `alignment`, `delivery_sla`), supported finality, and
+   `alignment`, `delivery_sla_duration`), supported finality, and
    `reconciliation_mode: "delivery_only"`. No `method`.
 3. **Generate obligations.** When an account installs a delivery
    configuration through [`sync_accounts`](/docs/accounts/tasks/sync_accounts),
@@ -286,7 +286,7 @@ digest is intentionally retained).
    `CONSUMER_STATUS_MISMATCH` follows the same discipline: every conflict is
    `action_required` immediately *except* a `received` status made stale only by
    your own restatement, which is `delayed` until the first superseding
-   revision's `created_at + delivery_sla` (or
+   revision's `created_at + delivery_sla_duration` (or
    `automated_recovery_window_seconds` when that SLA resolves to zero) and
    `action_required` after. Later restatements do not restart that window. Carry
    one `issue_id` and one `opened_at` across the transition. If you advertise
@@ -396,7 +396,7 @@ Experimental in 3.3 under `media_buy.reporting_subscriptions`.
 
 [`sync_accounts`](/docs/accounts/tasks/sync_accounts) configures reporting one
 account at a time, so every new account reports nothing until someone configures
-it. A seller that lists `sync_principal` in `configuration_tasks` and advertises
+it. A seller that lists `sync_principal` in `config_tasks` and advertises
 `media_buy.reporting_delivery.subscriptions` also accepts principal-level
 [reporting subscriptions](/docs/protocol/sync_principal#reporting-subscriptions):
 
@@ -467,7 +467,7 @@ authoritative party's. Until they are unified, keep the distinction explicit:
   ledger.
 - **`content_mismatch`** on `sync_reporting_status` covers contract facts the
   accepted configuration generation already fixed. It is not the channel for
-  "your count and mine differ by 12%"; that is `max_variance_percent` and
+  "your count and mine differ by 12%"; that is `max_variance_percentage` and
   `makegood_policy`.
 
 `reporting-delivery-config.json` reserves an `authoritative_party` field for

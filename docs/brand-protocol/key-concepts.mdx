@@ -216,7 +216,7 @@ Brand information changes infrequently (logo updates, guideline refreshes). Reco
 - **HTTP headers**: Use standard `ETag`, `Last-Modified`, and `Cache-Control` headers
 - **Default TTL**: 24 hours for validated brand.json files
 - **Failed lookups**: Cache for 1 hour before retrying
-- **last_updated field**: Informational timestamp in brand.json for staleness checks
+- **updated_at field**: Informational timestamp in brand.json for staleness checks
 
 Agents should respect HTTP caching headers when fetching brand.json files.
 

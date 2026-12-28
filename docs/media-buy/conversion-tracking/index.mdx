@@ -85,7 +85,7 @@ Send events with [`log_event`](/docs/media-buy/task-reference/log_event):
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/event.json",
   "event_id": "evt_purchase_12345",
   "event_type": "purchase",
-  "event_time": "2026-01-15T14:30:00Z",
+  "occurred_at": "2026-01-15T14:30:00Z",
   "action_source": "website",
   "event_source_url": "https://www.example.com/checkout/confirm",
   "user_match": {
@@ -97,7 +97,7 @@ Send events with [`log_event`](/docs/media-buy/task-reference/log_event):
     "value": 149.99,
     "currency": "USD",
     "order_id": "order_98765",
-    "num_items": 3
+    "item_count": 3
   }
 }
 ```
@@ -106,7 +106,7 @@ Send events with [`log_event`](/docs/media-buy/task-reference/log_event):
 |-------|------|----------|-------------|
 | `event_id` | string | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id). Max 256 chars. |
 | `event_type` | [EventType](#event-types) | Yes | Standard event type |
-| `event_time` | date-time | Yes | ISO 8601 timestamp when the event occurred |
+| `occurred_at` | date-time | Yes | ISO 8601 timestamp when the event occurred |
 | `user_match` | [UserMatch](#user-match) | No | User identifiers for attribution matching |
 | `custom_data` | [CustomData](#custom-data) | No | Event-specific data (value, currency, items) |
 | `action_source` | [ActionSource](#action-sources) | No | Where the event occurred |
@@ -159,7 +159,7 @@ Event-specific data for attribution and reporting. Sources used for canonical RO
   "currency": "USD",
   "order_id": "order_98765",
   "content_ids": ["SKU-1234", "SKU-5678"],
-  "num_items": 3,
+  "item_count": 3,
   "contents": [
     { "id": "SKU-1234", "quantity": 2, "price": 49.99, "brand": "Acme" },
     { "id": "SKU-5678", "quantity": 1, "price": 50.01, "brand": "Nova" }
@@ -176,9 +176,9 @@ Event-specific data for attribution and reporting. Sources used for canonical RO
 | `content_type` | string | Category of content (product, service, etc.) |
 | `content_name` | string | Name of the product or content |
 | `content_category` | string | Category of the product or content |
-| `num_items` | integer | Number of items in the event |
+| `item_count` | integer | Number of items in the event |
 | `search_string` | string | Search query (for search events) |
-| `progress_percent` | number | Content progress percentage reached, primarily for `watch_milestone` events |
+| `progress_percentage` | number | Content progress percentage reached, primarily for `watch_milestone` events |
 | `progress_seconds` | number | Content progress duration reached in seconds, primarily for time-based `watch_milestone` events |
 | `contents` | Content[] | Per-item details: `id` (required), `quantity`, `price`, `brand` |
 
@@ -220,7 +220,7 @@ Standard marketing event types, aligned with IAB ECAPI:
 | `submit_application` | User submitted an application (loan, job, etc.) |
 | `custom` | Custom event type (specify in `custom_event_name`) |
 
-Use `view_content` for a product, article, or page content view where the view is mostly context for a lower-funnel goal. Use `content_view` when meaningful consumption of the content unit is itself the event being optimized or attributed. For `watch_milestone`, put the threshold in `custom_data.progress_percent` or `custom_data.progress_seconds`; reserve `custom_data.value` for monetary event value.
+Use `view_content` for a product, article, or page content view where the view is mostly context for a lower-funnel goal. Use `content_view` when meaningful consumption of the content unit is itself the event being optimized or attributed. For `watch_milestone`, put the threshold in `custom_data.progress_percentage` or `custom_data.progress_seconds`; reserve `custom_data.value` for monetary event value.
 
 ## Action sources
 

@@ -16,7 +16,7 @@ Both are produced from [`get_plan_audit_logs`](/docs/governance/campaign/tasks/g
 
 Three reasons buyers maintain distinct views:
 
-1. **Strategy leakage.** Total authorized budget, channel allocation, and remaining headroom across all sellers are competitive signals. Note that derived ratios are not safer than raw amounts — `budget.utilization_pct` is a one-step inverse problem if a seller knows their own committed share. A single seller does not need to know the buyer's full plan to verify their own buy.
+1. **Strategy leakage.** Total authorized budget, channel allocation, and remaining headroom across all sellers are competitive signals. Note that derived ratios are not safer than raw amounts — `budget.utilization_percentage` is a one-step inverse problem if a seller knows their own committed share. A single seller does not need to know the buyer's full plan to verify their own buy.
 2. **Cross-counterparty isolation.** Seller A has no business seeing the findings, governance contexts, or outcomes for Seller B. A shareable view is always scoped to the requesting party's `governance_context` values.
 3. **Internal review fields.** Human review reasons, drift metrics, and oversight thresholds are the buyer's own governance posture. They protect the buyer in a regulator audit; they are not addressed to a counterparty.
 
@@ -31,14 +31,14 @@ The table below classifies every field in the [`get_plan_audit_logs`](/docs/gove
 | `plans[].budget.authorized` | yes | no | yes |
 | `plans[].budget.committed` | yes | no | yes |
 | `plans[].budget.remaining` | yes | no | yes |
-| `plans[].budget.utilization_pct` | yes | no | yes |
+| `plans[].budget.utilization_percentage` | yes | no | yes |
 | `plans[].channel_allocation.*` | yes | no | yes |
 | `plans[].governed_actions[].governance_context` | yes | yes (own context only) | yes |
 | `plans[].governed_actions[].purchase_type` | yes | yes (own context only) | yes |
 | `plans[].governed_actions[].status` | yes | yes (own context only) | yes |
 | `plans[].governed_actions[].committed` | yes | yes (own context only) | yes |
 | `plans[].governed_actions[].check_count` | yes | yes (own context only) | yes |
-| `plans[].summary.checks_performed`, `outcomes_reported` | yes | no | yes |
+| `plans[].summary.check_count`, `outcomes_reported` | yes | no | yes |
 | `plans[].summary.statuses` | yes | no | yes |
 | `plans[].summary.findings_count` | yes | no | yes |
 | `plans[].summary.escalations[]` | yes | no | redact reason; share resolution + timestamp on request |
@@ -119,7 +119,7 @@ A plan with $500K authorized for an OLV/display campaign. The orchestrator runs 
         "authorized": 500000,
         "committed": 150000,
         "remaining": 350000,
-        "utilization_pct": 30
+        "utilization_percentage": 30
       },
       "governed_actions": [
         {
@@ -131,7 +131,7 @@ A plan with $500K authorized for an OLV/display campaign. The orchestrator runs 
         }
       ],
       "summary": {
-        "checks_performed": 2,
+        "check_count": 2,
         "outcomes_reported": 1,
         "statuses": { "approved": 2, "denied": 0, "conditions": 0 },
         "findings_count": 0

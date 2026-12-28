@@ -177,7 +177,7 @@ The venue-network owner publishes the property, placement, and seller authorizat
     "placement_ids": ["harbor_tavern_12345_audio"],
     "delegation_type": "delegated"
   }],
-  "last_updated": "2026-08-30T00:00:00Z"
+  "updated_at": "2026-08-30T00:00:00Z"
 }
 ```
 
@@ -217,7 +217,7 @@ The seller then references that publisher-owned inventory during product discove
     "pricing_model": "flat_rate",
     "currency": "USD",
     "fixed_price": 1200,
-    "parameters": {
+    "params": {
       "type": "dooh",
       "min_plays_per_hour": 4,
       "duration_hours": 168
@@ -337,7 +337,7 @@ For a concrete single-screen or single-venue placement, disclose `dooh_placement
       "lat": 40.7527,
       "lon": -73.9772,
       "address": {
-        "line1": "89 E 42nd St",
+        "street": "89 E 42nd St",
         "city": "New York",
         "region": "US-NY",
         "postal_code": "10017",
@@ -370,7 +370,7 @@ For a network or regional product where per-screen location is not practical to 
 
 `geo_level`/`system`/`geo_code` reuse the same vocabulary as `forecast-dimension-geo.json`. The two disclosure shapes are not mutually exclusive: a product may disclose concrete placement locations, an aggregate summary, or both. `coverage_polygon` remains deferred until sellers demonstrate reliable fill-rate; if added later, it will reuse the existing `catchment.json` GeoJSON geometry pattern rather than a new polygon primitive.
 
-If loop position, share of voice, or scheduling changes what the buyer can purchase, expose it as a distinct product or public placement with the applicable commercial terms. Put canonical slot and loop duration on `dooh_placement_attributes`. Existing fixed-allocation DOOH offers can also declare `pricing_options[].parameters` on a `flat_rate` option with `type: "dooh"`, plus `sov_percentage`, `min_plays_per_hour`, `venue_package`, `duration_hours`, and `daypart`. The deprecated pricing-layer copy of `loop_duration_seconds`, when present on a migrated offer, must agree with the placement declaration. Guaranteed-only offers use the `sales-guaranteed` profile.
+If loop position, share of voice, or scheduling changes what the buyer can purchase, expose it as a distinct product or public placement with the applicable commercial terms. Put canonical slot and loop duration on `dooh_placement_attributes`. Existing fixed-allocation DOOH offers can also declare `pricing_options[].params` on a `flat_rate` option with `type: "dooh"`, plus `sov_percentage`, `min_plays_per_hour`, `venue_package`, `duration_hours`, and `daypart`. The deprecated pricing-layer copy of `loop_duration_seconds`, when present on a migrated offer, must agree with the placement declaration. Guaranteed-only offers use the `sales-guaranteed` profile.
 
 For CPM discovery, use existing `forecast`, `delivery_measurement`, and `measurement_terms` fields to explain projected plays or impressions, the audience currency and methodology, and which measurement governs billing. Placement attributes make slot and loop duration machine-readable, but AdCP does not yet have an equivalent standard allocation or share-of-voice block on auction CPM pricing. Until that gap is addressed, put material allocation terms in distinct product or placement identity plus buyer-readable descriptions, and do not imply that free text is structurally comparable across sellers. When inventory is assembled only for one discovery request, return an `is_custom: true` product with `expires_at` rather than inventing a persistent catalog identity.
 

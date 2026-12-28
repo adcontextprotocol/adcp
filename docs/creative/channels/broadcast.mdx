@@ -225,7 +225,7 @@ Pinnacle Media buys for Nova Brands from Harbor Broadcasting. Nova wants five mi
 
 This works today with four gaps. Read them before building on it:
 
-- **The demo is bound on the forecast, not on the price.** A CPM pricing option has no demographic parameters, unlike a CPP option (`parameters.demographic_system`, `demographic`). `measurement_terms.billing_measurement` binds the vendor, the window, and the variance, but has no demographic field.
+- **The demo is bound on the forecast, not on the price.** A CPM pricing option has no demographic parameters, unlike a CPP option (`params.demographic_system`, `demographic`). `measurement_terms.billing_measurement` binds the vendor, the window, and the variance, but has no demographic field.
 - **The guaranteed volume has no typed definition.** `purchases[].impressions` is the contracted volume, and a buyer can require a floor on it with `refine_proposals` `constraints.impressions` (a hard minimum summed across purchases). The schema does not say that number counts measured audience, in which demo, from which vendor, or on which window. Those facts sit on the forecast and `billing_measurement`, and the forecast is outside `commercial_terms`, so it is not covered by `terms_digest`. Treat the demo as a term agreed in the human contract outside AdCP, not one a protocol agent can verify.
 - **:30 equivalization is not expressible.** Rate-side spot-length indexing needs a separately priced option or product per spot length; a rate table for it is [planned for 4.0](/docs/reference/migration/v4-compatibility#canonical_price_adjustments_required_in_4_0). Impression-side :30 equivalization and demo-bound CPM remain open and are tracked for 4.0 in [#8001](https://github.com/adcontextprotocol/adcp/issues/8001). Nothing declares whether a :15 impression counts as half a :30 unit or the factor to apply, so on a buy that mixes :15 and :30 spots the impression-side rule is a term to settle outside the protocol.
 - **No under-delivery trigger, and the schedule on the wire is experimental.** `makegood_policy` does not name a volume shortfall as a trigger. A seller may report the planned schedule as `scheduled` rows in `by_spot`, but that field is experimental and seller-declared, so a buyer cannot assume one. See [Makegoods](#makegoods).
@@ -306,7 +306,7 @@ The product is a `linear_tv` package with two `video_hosted` format options, one
     "billing_measurement": {
       "vendor": { "domain": "videoamp.com" },
       "measurement_window": "c7",
-      "max_variance_percent": 5,
+      "max_variance_percentage": 5,
       "finalization_deadline_hours": 360
     },
     "makegood_policy": {
@@ -436,7 +436,7 @@ The draft states the guaranteed volume, the price, the formats, and the agreed m
           "billing_measurement": {
             "vendor": { "domain": "videoamp.com" },
             "measurement_window": "c7",
-            "max_variance_percent": 5,
+            "max_variance_percentage": 5,
             "finalization_deadline_hours": 360
           },
           "makegood_policy": {
@@ -595,7 +595,7 @@ The buyer reconciles two streams, each against its own evidence:
 
 1. **Did it air?** Start from the schedule. This seller reports `scheduled` rows (experimental, declared in `available_statuses`), so the planned spots arrive on the wire and each `spot_id` later resolves to an `aired` row or a `preempted` row. A seller that does not declare `scheduled` leaves the schedule outside the protocol, in the buyer's traffic confirmation or the contract. Compare it against the complete `by_spot` log (`by_spot_truncated: false`). A scheduled spot that resolves to a row with `aired_at` is evidenced. A `preempted` row did not air, and the log here shows the replacement: `spot_0431` is a `makegood` row whose `replaces_spot_id` is `spot_0408`. A scheduled spot with no row at all is unevidenced, and it is the basis for a makegood claim. `creative_id` and `daypart` on each aired row confirm that the right cut ran in the daypart the buyer bought, and `break_position` (experimental, `supports_break_position`) places the spot in its break. None of this involves an audience number.
 2. **How many people?** Read the `by_demographic` row for the contracted demo (`A25-54` in `nielsen` notation, with the `age` interval echoed) and confirm `by_demographic_suppressed` is false. The package row must match the agreed `billing_measurement`: `measurement_window: "c7"` with `is_final: true` and `measurement_source: "videoamp"`. The package row carries no demographic of its own, so the `by_demographic` row is how the buyer confirms the number is for the demo. 4,870,000 against the 5,000,000 guarantee is a shortfall of 130,000 impressions.
-3. **What is billed?** This example bills delivered impressions at the CPM, capped at the purchase `budget`: 4,870,000 ÷ 1,000 × $32 = $155,840, the `spend` on the final row. Over-delivery is not billed beyond the cap. That convention is a term of the deal. `max_variance_percent` is not a tolerance on the shortfall against the guarantee; it bounds how far two counts of the same thing may diverge before resolution is triggered. A buyer that holds its own VideoAmp or iSpot subscription reports its count with `report_usage`, as described in [Billing authority](/docs/media-buy/advanced-topics/billing-authority).
+3. **What is billed?** This example bills delivered impressions at the CPM, capped at the purchase `budget`: 4,870,000 ÷ 1,000 × $32 = $155,840, the `spend` on the final row. Over-delivery is not billed beyond the cap. That convention is a term of the deal. `max_variance_percentage` is not a tolerance on the shortfall against the guarantee; it bounds how far two counts of the same thing may diverge before resolution is triggered. A buyer that holds its own VideoAmp or iSpot subscription reports its count with `report_usage`, as described in [Billing authority](/docs/media-buy/advanced-topics/billing-authority).
 4. **Is the shortfall remedied?** The invoice above already prices out the 130,000 impressions, so an `invoice_adjustment` would be redundant here. Whether a volume shortfall triggers a remedy at all is a term of the deal (see [Makegoods](#makegoods)); `additional_delivery` would fill toward the guarantee and `credit` would carry the value forward.
 
 If the C7 row has not arrived by the deadline (`finalization_deadline_hours`, counted from the close of the C7 window), the counterparty may fall back to its own attestation for invoicing. After the deadline the buyer is exposed: the seller's own attestation could rest on provisional Live or C3 numbers, which understate C7. Set the deadline to match the vendor's published availability, and watch `expected_availability` on the delivery row (or a `reporting_delayed` webhook) before it elapses.

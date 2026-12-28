@@ -646,7 +646,7 @@ interface Offering {
 
   // Validity window
   valid_from?: string;  // ISO 8601 datetime
-  valid_to?: string;    // ISO 8601 datetime
+  expires_at?: string;  // ISO 8601 datetime
 
   // Destinations
   checkout_url?: string;  // Purchase/conversion URL
@@ -676,7 +676,7 @@ interface Offering {
 | `description` | string | No | Detailed description |
 | `tagline` | string | No | Short promotional tagline |
 | `valid_from` | datetime | No | When offering becomes available |
-| `valid_to` | datetime | No | When offering expires |
+| `expires_at` | datetime | No | When offering expires |
 | `checkout_url` | uri | No | URL for purchase flow |
 | `landing_url` | uri | No | Per-item click-through URL. For catalog-driven formats, this is the destination platforms map to the ad's link-out. Every offering should have one. |
 | `assets` | OfferingAssetGroup[] | No | Structured asset groups for this offering |
@@ -728,7 +728,7 @@ interface OfferingAssetConstraint {
 | `required` | boolean | No | Whether the group must be present. Defaults to `true`. |
 | `min_count` | integer | No | Minimum items required |
 | `max_count` | integer | No | Maximum items allowed |
-| `asset_requirements` | object | No | Technical requirements per item (e.g., `max_length` for text, `min_width` for images) |
+| `asset_requirements` | object | No | Technical requirements per item (e.g., `max_chars` for text, `min_width` for images) |
 
 ### Format requirements for offerings
 
@@ -751,7 +751,7 @@ Read the selected canonical declaration's `params.slots[]` for catalog assets to
             "required": true,
             "min_count": 3,
             "max_count": 15,
-            "asset_requirements": {"max_length": 30}
+            "asset_requirements": {"max_chars": 30}
           },
           {
             "asset_group_id": "descriptions",
@@ -759,7 +759,7 @@ Read the selected canonical declaration's `params.slots[]` for catalog assets to
             "required": true,
             "min_count": 2,
             "max_count": 5,
-            "asset_requirements": {"max_length": 90}
+            "asset_requirements": {"max_chars": 90}
           },
           {
             "asset_group_id": "images_landscape",
@@ -948,7 +948,7 @@ Offerings in a catalog can be promoted through Sponsored Intelligence conversati
 The `offering_id` connects a catalog item to a conversation:
 
 1. **User expresses intent** — "I need flights to LA next week"
-2. **Publisher matches to offering** — Uses `keywords` to find relevant offerings, checks `valid_from`/`valid_to`
+2. **Publisher matches to offering** — Uses `keywords` to find relevant offerings, checks `valid_from`/`expires_at`
 3. **Publisher initiates SI session** — Passes `offering_id` and user context to the brand's SI agent
 4. **Brand agent responds** — With contextual information, UI elements, and a conversational experience
 
@@ -1169,7 +1169,7 @@ Formats that use asset pools select the best-performing combination. Providing t
 
 ### Set validity windows
 
-For time-limited promotions, always set `valid_from` and `valid_to`. Publishers filter expired offerings automatically.
+For time-limited promotions, always set `valid_from` and `expires_at`. Publishers filter expired offerings automatically.
 
 ### Use `geo_targets` for inherently location-specific offerings
 

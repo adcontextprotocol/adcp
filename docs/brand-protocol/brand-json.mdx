@@ -280,7 +280,7 @@ Use this when a brand has its own domain and wants self-publish authority for it
 | `id` | string | Yes | Brand identifier (lowercase alphanumeric with underscores) |
 | `names` | array | Yes | Localized names |
 | `house_domain` | string (domain) | No | Pointer to the corporate house this brand belongs to. The brand is treated as standalone if omitted. Single-hop — a brand cannot itself declare `brand_refs[]`. |
-| `$schema`, `version`, `last_updated` | string | No | Document metadata |
+| `$schema`, `version`, `updated_at` | string | No | Document metadata. The old name `last_updated` stays, deprecated, until 5.0 for readers on 3.x, because the document is read without version negotiation. |
 
 **All other brand-identity fields apply** (`logos`, `colors`, `fonts`, `tone`, `tagline`, `visual_guidelines`, `keller_type`, `parent_brand`, `properties[]`, `industries[]`, `target_audience`, `description`, `agents[]`, `contact`, `trademarks[]`, `data_subject_contestation`, etc. — see [Brand definition](#brand-definition) for the full field list). The document MUST NOT carry house-only fields (`house`, `brands`, `brand_refs`, `authorized_operators`) or redirect fields (`authoritative_location`, `house` as string, `region`, `note`, `redirect_reason`, `redirect_effective_at`).
 
@@ -351,7 +351,7 @@ There is no inheritance/override block. Each consumer-side question has a single
 
 Each entry's `domain` is the operator's registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections), such as `pinnacle-media.com`, not a subdomain of it. It names the same organization as the `operator` on an account; see [Account identity](/docs/accounts/overview#account-identity).
 
-`authorized_operators[]` entries may be scoped by brand, country, activity, and time. Consumers evaluating an operator relationship MUST ignore an entry when the current time is before `valid_from` or at/after `valid_until`. Omitted validity fields mean the house has not published a machine-readable start or end bound.
+`authorized_operators[]` entries may be scoped by brand, country, activity, and time. Consumers evaluating an operator relationship MUST ignore an entry when the current time is before `valid_from` or at/after `expires_at`. The old name `valid_until` stays, deprecated, until 5.0 for readers on 3.x, because the document is read without version negotiation. Omitted validity fields mean the house has not published a machine-readable start or end bound.
 
 When `scopes` is omitted, consumers should treat the entry as backwards-compatible broad authorization for the listed brands and countries. When `scopes` is present, the operator is authorized only for the listed activities, or for all activities when it explicitly contains `all`.
 
@@ -787,7 +787,7 @@ Spacing system for consistent layout rhythm. A base unit plus a named scale enab
       "md": "16px",
       "lg": "24px",
       "xl": "32px",
-      "2xl": "48px"
+      "xxl": "48px"
     }
   }
 }
@@ -796,9 +796,9 @@ Spacing system for consistent layout rhythm. A base unit plus a named scale enab
 | Field | Type | Description |
 |-------|------|-------------|
 | `unit` | string | Base grid unit this scale was designed from (e.g., `8px`). Informational — agents should use the named scale values directly. |
-| `scale` | object | Named spacing scale (`xs` through `2xl`) |
+| `scale` | object | Named spacing scale (`xs` through `xxl`) |
 
-The `scale` object supports standard sizes (`xs`, `sm`, `md`, `lg`, `xl`, `2xl`) and can include additional named values (e.g., `3xl`, `section`).
+The `scale` object supports standard sizes (`xs`, `sm`, `md`, `lg`, `xl`, `xxl`) and can include additional named values (e.g., `3xl`, `section`). The old name `2xl` stays, deprecated, until 5.0 for readers on 3.x, because the document is read without version negotiation.
 
 ### Graphic elements
 
@@ -921,7 +921,7 @@ Canonical creative formats still use `asset_group_id: "logo"` for the manifest a
       {
         "logo_id": "primary_horizontal",
         "slots": ["logo_card_light", "marketplace_listing"],
-        "minimum_size": { "height": "18px" },
+        "min_size": { "height": "18px" },
         "clear_space": "1x cap height",
         "forbidden_contexts": ["photography_without_knockout"],
         "severity": "must"

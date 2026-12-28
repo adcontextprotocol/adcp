@@ -121,7 +121,7 @@ The agent sends one request. Each section is the complete desired state for that
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/sync-principal-request.json",
   "idempotency_key": "5b6a3d1e-0c8f-4e49-9a2f-71c2f0d4b8a3",
-  "configuration": {
+  "config": {
     "declarations": {
       "async_adcp_versions": ["3.2"],
       "webhook_signing_algorithms": ["ed25519"],
@@ -169,8 +169,8 @@ StreamHaus validates the destination against its offering, issues a `destination
     "dry_run": false,
     "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F",
     "principal_kind": "buyer_agent",
-    "configuration_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
-    "configuration": {
+    "config_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
+    "config": {
       "notification_configs": [
         {
           "subscriber_id": "pinnacle-events",
@@ -185,7 +185,7 @@ StreamHaus validates the destination against its offering, issues a `destination
           "destination_ref": "dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV",
           "state": "action_required",
           "setup": { "action": "prove_control" },
-          "configuration": {
+          "config": {
             "pattern": "file_transfer",
             "destination_id": "pinnacle-archive",
             "active": true,
@@ -218,7 +218,7 @@ StreamHaus validates the destination against its offering, issues a `destination
 The loop from here:
 
 1. **Do the typed action.** AdCP carries only the action name (`prove_control`, `grant_access`, `accept_share`, or `contact_support`), an optional `setup_url`, and an optional expiry. The details, such as which proof object to write under the bucket prefix, come from StreamHaus's onboarding material or its `setup_url`. Treat `setup_url` as an untrusted link, surface it to Sam, and never fetch or execute it. Credentials stay in the provider's own control plane.
-2. **Wait for the doorbell, or poll.** StreamHaus fires `principal.changed` when the destination moves. The agent can also call `get_principal` until the state reaches `ready`; if `setup.expires_at` passes first, resubmit the destination to obtain a fresh action. Reading never advances `configuration_version`, and neither does the seller's own transition, so a read-then-write loop stays safe.
+2. **Wait for the doorbell, or poll.** StreamHaus fires `principal.changed` when the destination moves. The agent can also call `get_principal` until the state reaches `ready`; if `setup.expires_at` passes first, resubmit the destination to obtain a fresh action. Reading never advances `config_version`, and neither does the seller's own transition, so a read-then-write loop stays safe.
 3. **Treat `ready` as the gate.** Only a `ready` destination may be bound to an account feed. `rejected` means StreamHaus cannot use those coordinates and the request needs a different destination.
 
 If the agent later changes the provider, transport, location, accepted formats, or accepted verification profiles, StreamHaus issues a *new* `destination_ref` and requires fresh proof. The old reference stays resolvable for existing bindings and reporting history and is listed under `prior_destination_refs`. Existing feed bindings do not move on their own: to redirect delivery, bind a new `delivery_config_version` to the new reference once it is `ready`. Resubmitting the identical destination is a no-op: `action: "unchanged"` and the same reference.
@@ -256,7 +256,7 @@ The declarations section returns the negotiated contract. If the agent had decla
           "schedule": {
             "period_duration": "PT1H",
             "alignment": "utc",
-            "delivery_sla": "PT1H"
+            "delivery_sla_duration": "PT1H"
           },
           "method": {
             "pattern": "file_transfer",
@@ -284,7 +284,7 @@ The same destination can serve several accounts, each bound and authorized separ
 
 ## 6. Read it back, and know the kill switch
 
-[`get_principal`](/docs/protocol/get_principal) is the durable answer to "what does StreamHaus think my standing configuration is?". The agent uses it to bootstrap `expected_configuration_version` before a guarded replacement, to recover after a restart, and to observe setup transitions.
+[`get_principal`](/docs/protocol/get_principal) is the durable answer to "what does StreamHaus think my standing configuration is?". The agent uses it to bootstrap `expected_config_version` before a guarded replacement, to recover after a restart, and to observe setup transitions.
 
 **Schema:** [`get-principal-response.json`](https://adcontextprotocol.org/schemas/v3/protocol/get-principal-response.json)
 
@@ -296,8 +296,8 @@ The same destination can serve several accounts, each bound and authorized separ
     "kind": "current",
     "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F",
     "principal_kind": "buyer_agent",
-    "configuration_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
-    "configuration": {
+    "config_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
+    "config": {
       "notification_configs": [
         {
           "subscriber_id": "pinnacle-events",
@@ -311,7 +311,7 @@ The same destination can serve several accounts, each bound and authorized separ
           "destination_id": "pinnacle-archive",
           "destination_ref": "dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV",
           "state": "ready",
-          "configuration": {
+          "config": {
             "pattern": "file_transfer",
             "destination_id": "pinnacle-archive",
             "active": true,
@@ -341,7 +341,7 @@ The same destination can serve several accounts, each bound and authorized separ
 }
 ```
 
-Pass `configuration_version` back as `expected_configuration_version` on a guarded `sync_principal`. If two services share one principal and one is stale, StreamHaus rejects the stale write with `CONFLICT` and changes nothing; read again, reconcile, and resubmit under a **new** `idempotency_key`. Retries of one logical request reuse both the key and the body.
+Pass `config_version` back as `expected_config_version` on a guarded `sync_principal`. If two services share one principal and one is stale, StreamHaus rejects the stale write with `CONFLICT` and changes nothing; read again, reconcile, and resubmit under a **new** `idempotency_key`. Retries of one logical request reuse both the key and the body.
 
 ### The kill switch
 
@@ -393,7 +393,7 @@ The runnable subset of step 4. Use your own `destination_id` so the sequence is 
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/sync-principal-request.json",
   "idempotency_key": "1d0b7c44-6b0e-4f0b-8a43-9d3c5a2f7e10",
-  "configuration": {
+  "config": {
     "declarations": {
       "async_adcp_versions": ["3.2"],
       "webhook_signing_algorithms": ["ed25519"]
@@ -422,7 +422,7 @@ The full error table is in the [`sync_principal` reference](/docs/protocol/sync_
 
 - **`AUTH_REQUIRED`.** The call carried no stable principal. Authenticate with a credential the seller maps to one.
 - **`UNSUPPORTED_FEATURE`.** A section, destination, or event type is outside what the seller advertised. Re-read capabilities and choose from the offering.
-- **`CONFLICT`.** `expected_configuration_version` did not match. Nothing changed; read with `get_principal`, reconcile, and resubmit under a new key.
+- **`CONFLICT`.** `expected_config_version` did not match. Nothing changed; read with `get_principal`, reconcile, and resubmit under a new key.
 - **A destination stays `action_required`.** The typed action is incomplete or unverified. Complete it in the provider and poll; resubmit only if `setup.expires_at` has passed.
 - **A destination is `rejected`.** Those coordinates cannot be used. Register a different destination rather than retrying.
 - **The feed binding is refused.** The destination is not `ready`, or the account relationship does not authorize the feed. Fix whichever side failed; one does not substitute for the other.
