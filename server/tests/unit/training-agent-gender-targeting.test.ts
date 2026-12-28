@@ -4,6 +4,7 @@ import { createTrainingAgentServer, clearTaskStore, invalidateCache } from '../.
 import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
+import { CAPABILITIES_FIELDS_RENAMED_IN_4_0, namesIn4_0 } from '../../src/training-agent/served-field-renames.js';
 const CANDIDATE_VERSION = '3.3-beta.1';
 
 const account = { brand: { domain: 'acmeoutdoor.example' }, operator: 'pinnacle-agency.example', sandbox: true };
@@ -72,7 +73,8 @@ describe('training seller core gender targeting', () => {
     const candidate = await call('get_adcp_capabilities', {});
     expect(candidate.media_buy.execution.targeting.demographics.gender.supported).toBe(true);
     expect(candidate.experimental_features).toContain('media_buy.gender_targeting');
-    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', candidate);
+    // A 3.x response carries the 3.x names (#8902): grade its shape under the 4.0 names.
+    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', namesIn4_0(candidate, CAPABILITIES_FIELDS_RENAMED_IN_4_0));
     expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
     const stable = await call('get_adcp_capabilities', { adcp_version: '3.2' });
     expect(stable.media_buy.execution.targeting).not.toHaveProperty('demographics.gender');

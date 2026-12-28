@@ -36,6 +36,12 @@ export const IMPRESSION_CONSTRAINT_FIELDS_RENAMED_IN_4_0: Readonly<Record<string
   max: 'maximum',
 });
 
+/** media_buy.reporting_delivery in capabilities (core/reporting-delivery-capabilities.json). */
+export const REPORTING_DELIVERY_CAPABILITIES_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
+  fields: { config_tasks: 'configuration_tasks' },
+  nested: { offerings: { nested: { schedule: { fields: { delivery_sla_duration: 'delivery_sla' } } } } },
+});
+
 /** get_adcp_capabilities response. */
 export const CAPABILITIES_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
   fields: { updated_at: 'last_updated' },
@@ -47,10 +53,7 @@ export const CAPABILITIES_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
         aggregate_frequency_capping: {
           nested: { max_impressions_constraints: { fields: IMPRESSION_CONSTRAINT_FIELDS_RENAMED_IN_4_0 } },
         },
-        reporting_delivery: {
-          fields: { config_tasks: 'configuration_tasks' },
-          nested: { offerings: { nested: { schedule: { fields: { delivery_sla_duration: 'delivery_sla' } } } } },
-        },
+        reporting_delivery: REPORTING_DELIVERY_CAPABILITIES_FIELDS_RENAMED_IN_4_0,
       },
     },
   },
@@ -135,6 +138,16 @@ const FREQUENCY_CAP_CONSTRAINTS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
   nested: { max_impressions_constraints: { fields: IMPRESSION_CONSTRAINT_FIELDS_RENAMED_IN_4_0 } },
 });
 
+/** A pricing option (pricing-options/*.json, core/canonical-pricing-option.json): products, proposal terms, buy_products. */
+export const PRICING_OPTION_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
+  fields: { params: 'parameters' },
+});
+
+/** core/delivery-forecast.json and core/canonical-delivery-forecast.json. */
+export const FORECAST_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
+  fields: { expires_at: 'valid_until' },
+});
+
 /** core/measurement-terms.json, on products and packages. */
 export const MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
   nested: { billing_measurement: { fields: { max_variance_percentage: 'max_variance_percent' } } },
@@ -148,9 +161,9 @@ export const AUDIENCE_EVIDENCE_REQUIREMENTS_FIELDS_RENAMED_IN_4_0: RenamedFields
 /** A product in get_products and list_products (core/product.json, core/canonical-product.json). */
 export const PRODUCT_FIELDS_RENAMED_IN_4_0: RenamedFields = Object.freeze({
   nested: {
-    pricing_options: { fields: { params: 'parameters' } },
+    pricing_options: PRICING_OPTION_FIELDS_RENAMED_IN_4_0,
     measurement_terms: MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0,
-    forecast: { fields: { expires_at: 'valid_until' } },
+    forecast: FORECAST_FIELDS_RENAMED_IN_4_0,
     audience_evidence: { fields: { updated_at: 'last_updated' }, after: withContentDigest },
     installments: { fields: { expires_at: 'valid_until' } },
     overlay_support: { nested: { frequency_cap_support: FREQUENCY_CAP_CONSTRAINTS_RENAMED_IN_4_0 } },

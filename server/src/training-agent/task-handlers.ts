@@ -140,6 +140,7 @@ import {
   CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0,
   CREATIVE_FIELDS_RENAMED_IN_4_0,
   fieldNameIn4_0,
+  FORECAST_FIELDS_RENAMED_IN_4_0,
   FORMAT_FIELDS_RENAMED_IN_4_0,
   GET_SIGNALS_FIELDS_RENAMED_IN_4_0,
   namesAtServedRelease,
@@ -147,6 +148,7 @@ import {
   namesIn4_0,
   AUDIENCE_EVIDENCE_REQUIREMENTS_FIELDS_RENAMED_IN_4_0,
   MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0,
+  PRICING_OPTION_FIELDS_RENAMED_IN_4_0,
   PRODUCT_FIELDS_RENAMED_IN_4_0,
   QUERY_SUMMARY_FIELDS_RENAMED_IN_4_0,
   renameKeys,
@@ -8192,7 +8194,13 @@ const CANONICAL_PRICING_FIELDS = [
   'commission_rate', 'commission_basis_description',
 ] as const;
 
-function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string): Record<string, unknown> {
+/**
+ * The canonical pricing snapshot under the served release's names: the
+ * option's `params` is `parameters` in 3.x (#8902). Proposal terms and their
+ * digests are built with the names of the release the proposal is served at,
+ * and buy_products compares a buyer's echo under the buyer's names.
+ */
+function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string, servedAdcpVersion: string | undefined): Record<string, unknown> {
   const source = isRecord(raw) ? raw : {};
   const snapshot: Record<string, unknown> = {};
   for (const field of CANONICAL_PRICING_FIELDS) {
@@ -8208,7 +8216,7 @@ function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string): Record
   // snapshot; the schema intentionally forbids carrying both.
   if (typeof source.fixed_price === 'number') snapshot.fixed_price = source.fixed_price;
   else if (typeof source.floor_price === 'number') snapshot.floor_price = source.floor_price;
-  return snapshot;
+  return namesAtServedRelease(snapshot, PRICING_OPTION_FIELDS_RENAMED_IN_4_0, servedAdcpVersion);
 }
 
 function proposalTermsDigest(commercialTerms: Record<string, unknown>): string {
@@ -8312,7 +8320,11 @@ function buildCanonicalCommercialTerms(
     return {
       product_id: allocation.product_id,
       pricing_option_id: pricingOptionId,
-      pricing: canonicalPricingSnapshot(pricing, pricingOptionId),
+      pricing: canonicalPricingSnapshot(
+        pricing,
+        pricingOptionId,
+        typeof internal.__served_adcp_version === 'string' ? internal.__served_adcp_version : undefined,
+      ),
       start_time: startTime,
       end_time: endTime,
       ...(typeof recommendedBudget === 'number' && {
@@ -8366,13 +8378,15 @@ function withCanonicalProposalEnvelope(
   proposal: Proposal,
   products: Map<string, Product>,
   brand: { domain: string; brand_id?: string; countries?: string[] },
-  options: { rebuild?: boolean } = {},
+  options: { rebuild?: boolean; servedAdcpVersion?: string } = {},
 ): Proposal {
   const internal = { ...proposal } as unknown as Record<string, unknown>;
   if (options.rebuild) {
     delete internal.__canonical_commercial_terms;
     delete internal.__canonical_terms_digest;
   }
+  // The release the proposal is served at names its terms (#8902).
+  if (options.servedAdcpVersion !== undefined) internal.__served_adcp_version = options.servedAdcpVersion;
   internal.__commercial_start_time ??= new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   if (internal.__commercial_end_time === undefined) {
     // A 3.3 hold plan (holds/context.ts) stretches the flight over the
@@ -8577,7 +8591,7 @@ export function compactLifecycleProduct(
   if (selectedFields.has('pricing_options') && Array.isArray(product.pricing_options)) {
     projected.pricing_options = product.pricing_options
       .filter(isRecord)
-      .map(option => canonicalPricingSnapshot(option, String(option.pricing_option_id ?? '')));
+      .map(option => canonicalPricingSnapshot(option, String(option.pricing_option_id ?? ''), servedAdcpVersion));
   }
   // pickCompactFields copies installments verbatim, so clear it before the
   // guard: a non-array value must never reach the closed canonical shape.
@@ -9934,7 +9948,11 @@ function bindConfiguredTargetingToProposal(proposal: Proposal, session: SessionS
   return proposal;
 }
 
-function outwardProposal(proposal: Record<string, unknown>, products: Map<string, Product>): Record<string, unknown> {
+function outwardProposal(
+  proposal: Record<string, unknown>,
+  products: Map<string, Product>,
+  servedAdcpVersion?: string,
+): Record<string, unknown> {
   const brand = {
     domain: typeof proposal.__brand_domain === 'string' ? proposal.__brand_domain : 'advertiser.example',
     ...(typeof proposal.__brand_id === 'string' && { brand_id: proposal.__brand_id }),
@@ -9942,7 +9960,15 @@ function outwardProposal(proposal: Record<string, unknown>, products: Map<string
   };
   const terms = isRecord(proposal.__canonical_commercial_terms)
     ? structuredClone(proposal.__canonical_commercial_terms)
-    : buildCanonicalCommercialTerms(proposal as unknown as Proposal, products, brand);
+    : buildCanonicalCommercialTerms(
+      // Terms built here take the served release's names unless the
+      // proposal recorded the release it was made at (#8902).
+      (proposal.__served_adcp_version === undefined && servedAdcpVersion !== undefined
+        ? { ...proposal, __served_adcp_version: servedAdcpVersion }
+        : proposal) as unknown as Proposal,
+      products,
+      brand,
+    );
   const status = proposalLifecycle(proposal as unknown as Proposal).proposal_status ?? 'draft';
   return {
     proposal_id: proposal.proposal_id,
@@ -9970,7 +9996,12 @@ function outwardProposal(proposal: Record<string, unknown>, products: Map<string
       total_budget_guidance: structuredClone(proposal.__outcome_target_guidance),
     }),
     ...(isRecord(proposal.__outcome_target_forecast) && {
-      forecast: structuredClone(proposal.__outcome_target_forecast),
+      // 3.x names the forecast's end valid_until (#8902).
+      forecast: namesAtServedRelease(
+        structuredClone(proposal.__outcome_target_forecast),
+        FORECAST_FIELDS_RENAMED_IN_4_0,
+        typeof proposal.__served_adcp_version === 'string' ? proposal.__served_adcp_version : servedAdcpVersion,
+      ),
     }),
   };
 }
@@ -10829,7 +10860,7 @@ export function projectProductDiscoveryResult(
   }
 
   if (toolName === 'request_proposals') {
-    const outwardProposals = proposals.map(proposal => outwardProposal(proposal, proposalProducts));
+    const outwardProposals = proposals.map(proposal => outwardProposal(proposal, proposalProducts, servedAdcpVersion));
     if (outwardProposals.length === 0 && products.length > 0) {
       // Native sellers cannot emit the SDK-only products_available projection,
       // and proposed requires a genuine seller-authored proposal. Fail closed
@@ -10864,12 +10895,12 @@ export function projectProductDiscoveryResult(
       proposal,
     ]));
     const outwardProposals = Array.from(proposalsBySource.values())
-      .map(proposal => outwardProposal(proposal, proposalProducts));
+      .map(proposal => outwardProposal(proposal, proposalProducts, servedAdcpVersion));
     return {
       results: sourceIds.map(sourceProposalId => {
         const request = requestBySource.get(sourceProposalId);
         const internalProposal = proposalsBySource.get(sourceProposalId);
-        const proposal = internalProposal && outwardProposal(internalProposal, proposalProducts);
+        const proposal = internalProposal && outwardProposal(internalProposal, proposalProducts, servedAdcpVersion);
         const isFinalize = request?.action === 'finalize';
         const constraints = isRecord(request?.constraints) ? request.constraints : undefined;
         const hasTypedRevision = constraints !== undefined
@@ -13489,6 +13520,7 @@ async function handleGetProductsUnlocked(
             ...(Array.isArray(requestBrand?.countries)
               && { countries: [...requestBrand.countries].filter(country => typeof country === 'string').sort() }),
           },
+          { servedAdcpVersion: ctx.servedAdcpVersion },
         ), session)];
     });
     if (outcomeTargetCostPer && proposalsBeforeCostPlan > 0 && costPlanCurrencyDrops === proposalsBeforeCostPlan) {
@@ -13591,7 +13623,7 @@ async function handleGetProductsUnlocked(
             ...(typeof brandId === 'string' && { brand_id: brandId }),
             ...(Array.isArray(brandCountries) && { countries: brandCountries }),
           },
-          { rebuild: true },
+          { rebuild: true, servedAdcpVersion: ctx.servedAdcpVersion },
         );
       // A 3.3 hold plan (holds/service.ts) sets the hold deadline it placed.
       const plannedExpiry = refinement?.action === 'finalize' ? plannedHoldExpiry(sourceId) : undefined;
@@ -13695,6 +13727,7 @@ async function handleGetProductsUnlocked(
           proposal: outwardProposal(
             internal,
             canonicalProducts,
+            ctx.servedAdcpVersion,
           ) as unknown as CanonicalProposal,
           version: 1,
           ...(ownerAccountId && { ownerAccountId }),
@@ -16957,7 +16990,7 @@ async function handleCreateMediaBuyUnlocked(
     // already executed under a different digest falls through to it.
     const suppliedTermsDigest = (req as unknown as { proposal_terms_digest?: unknown }).proposal_terms_digest;
     const termsDigestMismatch = typeof suppliedTermsDigest === 'string'
-      && suppliedTermsDigest !== outwardProposal(internalProposal, productMap).terms_digest;
+      && suppliedTermsDigest !== outwardProposal(internalProposal, productMap, ctx.servedAdcpVersion).terms_digest;
     if (internalProposal.__declined === true) {
       return {
         errors: [{
@@ -24289,7 +24322,7 @@ function internalProposalFromCanonical(successor: CanonicalProposal, source: Pro
   return internal as unknown as Proposal;
 }
 
-function purchaseForTrainingProduct(productId: string, source: CanonicalProposal): ProposalPurchase | undefined {
+function purchaseForTrainingProduct(productId: string, source: CanonicalProposal, servedAdcpVersion: string | undefined): ProposalPurchase | undefined {
   const product = getCatalog().find(entry => entry.product.product_id === productId)?.product;
   if (!product) return undefined;
   const pricing = product.pricing_options?.[0];
@@ -24298,7 +24331,7 @@ function purchaseForTrainingProduct(productId: string, source: CanonicalProposal
   return {
     product_id: productId,
     pricing_option_id: pricingOptionId,
-    pricing: canonicalPricingSnapshot(pricing, pricingOptionId) as unknown as ProposalPurchase['pricing'],
+    pricing: canonicalPricingSnapshot(pricing, pricingOptionId, servedAdcpVersion) as unknown as ProposalPurchase['pricing'],
     start_time: source.commercial_terms.start_time,
     end_time: source.commercial_terms.end_time,
   };
@@ -24600,7 +24633,7 @@ async function handleTypedProposalRefinement(args: ToolArgs, ctx: TrainingContex
       now,
       activeHoldCount,
       ...(forcedHoldUnavailable.size > 0 && { forcedHoldUnavailable }),
-      purchaseForProduct: purchaseForTrainingProduct,
+      purchaseForProduct: (productId, source) => purchaseForTrainingProduct(productId, source, ctx.servedAdcpVersion),
       productForPurchase: productId => refinementProducts.get(productId),
     };
     const handler = createProposalRefinementHandler<
@@ -24912,7 +24945,7 @@ export async function handleBuyProducts(
         }],
       };
     }
-    const canonicalPricing = canonicalPricingSnapshot(pricing, purchase.pricing_option_id);
+    const canonicalPricing = canonicalPricingSnapshot(pricing, purchase.pricing_option_id, ctx.servedAdcpVersion);
     if (
       purchase.pricing !== undefined
       && canonicalize(purchase.pricing) !== canonicalize(canonicalPricing)

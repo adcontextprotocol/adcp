@@ -16,6 +16,7 @@ import {
 } from '../../src/training-agent/reporting-reliability.js';
 import { TRAINING_SALES_CAPABILITIES } from '../../src/training-agent/v6-sales-platform.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
+import { namesIn4_0, REPORTING_DELIVERY_CAPABILITIES_FIELDS_RENAMED_IN_4_0 } from '../../src/training-agent/served-field-renames.js';
 
 const PRINCIPAL = 'buyer:consumer-status';
 const ACCOUNT_ID = 'acc_consumer_status';
@@ -103,9 +104,12 @@ describe('training-agent Reliable Reporting consumer status', () => {
     });
     // Declaring the clock requires declaring the contact; the schema's
     // conditionals are what make that binding real rather than advisory.
-    const validation = validateSourceSchema('core/reporting-delivery-capabilities.json', advertised);
+    // The SDK capability slot is typed with the 3.x schedule name; the router
+    // serves the release's names (#8902), so grade the shape under the 4.0 names.
+    const advertisedIn4_0 = namesIn4_0(advertised, REPORTING_DELIVERY_CAPABILITIES_FIELDS_RENAMED_IN_4_0);
+    const validation = validateSourceSchema('core/reporting-delivery-capabilities.json', advertisedIn4_0);
     expect(validation.errors, JSON.stringify(validation.errors)).toEqual([]);
-    const withoutContact = { ...advertised } as Record<string, unknown>;
+    const withoutContact = { ...advertisedIn4_0 } as Record<string, unknown>;
     delete withoutContact.operations_contact;
     expect(validateSourceSchema('core/reporting-delivery-capabilities.json', withoutContact).valid).toBe(false);
 
