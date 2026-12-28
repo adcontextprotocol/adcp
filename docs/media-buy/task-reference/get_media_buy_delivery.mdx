@@ -789,10 +789,12 @@ A seller MAY emit `projection` without advertising `pacing_risk`, and the revers
 When the seller supports creative-level reporting (`supports_creative_breakdown` in reporting capabilities), each package includes a `by_creative` array with per-creative delivery metrics.
 
 Each creative entry includes:
-- **`creative_id`**: Creative identifier matching the creative assignment
-- **`creative_name`**: Optional human-readable name current when the report is generated. This is convenience metadata; use `creative_id` as the stable identity.
-- **`weight`**: Delivery weight for this creative during the reporting period (0-100)
+- **`creative_id`**: Creative identifier matching the creative assignment. Absent on a row grouped by `creative_name`.
+- **`creative_name`**: Optional human-readable name current when the report is generated. This is convenience metadata; use `creative_id` as the stable identity. Required, and the grouping key, on a row grouped by `creative_name`.
+- **`weight`**: Delivery weight for this creative during the reporting period (0-100). Not meaningful, and omitted, on a grouped row.
 - All standard delivery metrics (impressions, spend, clicks, ctr, etc.)
+
+**Added in 4.0: grouping by creative name.** Many platforms name one ad many times — the same ad name reused across ad sets, placements or flights, each with its own `creative_id`. `reporting_dimensions.creative.group_by: "creative_name"` combines those into one row, keyed by the trimmed, exact-match `creative_name` (no case folding or fuzzy matching). A grouped row carries `creative_name`, `creative_ids` (the combined ids, capped at 50), and `creative_count` (the exact count, even past the cap) in place of `creative_id`, with the same metric fields and rules as an ungrouped row: summable counters summed, rates derived from the sums, currencies never mixed. A creative with no `creative_name` is never grouped and keeps its own `creative_id` row. The default, and a seller that does not support grouping, is `"creative_id"` — today's behavior. The seller echoes the row grain it actually applied in `by_creative_grouped_by`.
 
 ```json
 {
@@ -834,7 +836,7 @@ Each creative entry includes:
 
 For deeper creative analytics including variant-level delivery data (asset combination optimization, generative creative), use [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery). This is a Creative Protocol task — call it on any agent that implements the Creative Protocol, which may be the same sales agent if it declares `"creative"` in `supported_protocols`. See [Creative capabilities on sales agents](/docs/creative/sales-agent-creative-capabilities).
 
-By default `by_creative` is returned automatically at the seller's discretion, with no limit, sort, or truncation contract. To answer questions like "top creatives by completion rate," include `reporting_dimensions: { "creative": { "limit": 10, "sort_by": "quartile_100" } }` in the request — this negotiates the breakdown, making `by_creative_truncated`, `by_creative_sorted_by`, and `by_creative_sort_direction` binding. See [Dimension Breakdowns](#dimension-breakdowns).
+By default `by_creative` is returned automatically at the seller's discretion, with no limit, sort, group, or truncation contract. To answer questions like "top creatives by completion rate," include `reporting_dimensions: { "creative": { "limit": 10, "sort_by": "quartile_100" } }` in the request — this negotiates the breakdown, making `by_creative_truncated`, `by_creative_sorted_by`, `by_creative_sort_direction`, and `by_creative_grouped_by` binding. See [Dimension Breakdowns](#dimension-breakdowns).
 
 ## Catalog-item reporting
 
@@ -1016,7 +1018,7 @@ Geo, device, format, audience, demographic, placement, property, collection, ins
 | Installment × property | `by_installment_property` | `installment_ref`, `publisher_domain`, `identifier`, `spend` | `property_ref`, `installment_name`, `scheduled_at`, `property_name` | `supports_installment_property_breakdown` |
 | Placement × property | `by_placement_property` | `placement_id`, `placement_identity`, `publisher_domain`, `identifier`, `spend` | `property_ref`, convenience names | `supports_placement_property_breakdown` |
 | Spot/as-run | `by_spot` | `spot_id`; `aired_at` on aired and makegood rows, `scheduled_at` on scheduled and preempted rows | `creative_id`, `impressions`, `network`, `station`, `daypart`, other delivery metrics; experimental `spot_status`, `scheduled_at`, `replaces_spot_id`, `break_position` | `supports_spot_breakdown` |
-| Creative | `by_creative` | `creative_id`, `spend` | `creative_name`, `weight`, other delivery metrics | `supports_creative_breakdown` (automatic; `reporting_dimensions.creative` optionally negotiates limit/sort) |
+| Creative | `by_creative` | `spend`, and either `creative_id` or (`creative_name`, `creative_ids`, `creative_count`) on a row grouped by name | `creative_name`, `weight`, other delivery metrics | `supports_creative_breakdown` (automatic; `reporting_dimensions.creative` optionally negotiates limit/sort/`group_by`) |
 | Keyword | `by_keyword` | `keyword`, `match_type`, `spend` | other delivery metrics | Search/retail media capability (automatic; `reporting_dimensions.keyword` optionally negotiates limit/sort) |
 | Catalog item | `by_catalog_item` | `content_id`, `spend` | `content_id_type`, other delivery metrics | Catalog-driven packages only (automatic; `reporting_dimensions.catalog_item` optionally negotiates limit/sort) |
 

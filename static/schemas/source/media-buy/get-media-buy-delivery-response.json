@@ -369,6 +369,12 @@
                       "$ref": "/schemas/enums/sort-direction.json",
                       "description": "The direction actually applied to by_creative ordering. Sellers MUST return this field whenever by_creative is present and the request included reporting_dimensions.creative, alongside by_creative_sorted_by. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
                     },
+                    "by_creative_grouped_by": {
+                      "type": "string",
+                      "enum": ["creative_id", "creative_name"],
+                      "x-added-in": "4.0.0",
+                      "description": "The row grain actually applied to by_creative, echoing the request's reporting_dimensions.creative.group_by. Sellers MUST return this field whenever by_creative is present and the request included reporting_dimensions.creative.group_by. A seller that does not support 'creative_name' grouping returns 'creative_id' here even when the buyer requested 'creative_name'. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
+                    },
                     "by_keyword": {
                       "type": "array",
                       "description": "Metrics broken down by keyword within this package. One row per (keyword, match_type) pair — the same keyword with different match types appears as separate rows. Keyword-grain only: rows reflect aggregate performance of each targeted keyword, not individual search queries. Rows may not sum to package totals when a single impression is attributed to the triggering keyword only. Available for search and retail media packages when the seller supports keyword-level reporting.",

@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": minor
+---
+
+Add an opt-in `group_by: "creative_name"` on `get_media_buy_delivery`'s creative breakdown (`reporting_dimensions.creative`), scoped to the per-package `by_creative[]` case. Many platforms name one ad many times — the same ad name reused across ad sets, placements or flights, each with its own `creative_id` — so a buyer asking "which creatives worked" must match names and recompute rates by hand today, and ranking with `sort_by`/`limit` can't answer it since the rows rank apart. A grouped row combines rows sharing an exact, trimmed `creative_name` match, carrying `creative_name`, `creative_ids` (capped at 50) and `creative_count` (the exact count) in place of `creative_id`; a creative with no `creative_name` is never grouped. The default and fallback is `"creative_id"`, today's behavior; the applied grain is echoed in `by_creative_grouped_by`. Does not cover the cross-package rollup (`creative_rollup.scope: "request"`), which does not exist yet. Closes #9250.
