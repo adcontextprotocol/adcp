@@ -28,6 +28,7 @@ Documentation aliases may redirect only to the same page in a versioned snapshot
 
 ## Action entry points — redirects expected
 
+- https://agenticadvertising.org/team — Member roles (owner/admin)
 - https://agenticadvertising.org/connect/github — Session-aware bouncer that starts the WorkOS Pipes GitHub OAuth flow on click. It may redirect through sign-in or directly into WorkOS Pipes. Use when the user wants to **start** an OAuth connection from a Slack-shared link; the Connections card on /member-hub is where they go to manage or disconnect afterward.
 
 ## Stable documentation aliases — keep unversioned
