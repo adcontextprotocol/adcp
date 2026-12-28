@@ -357,6 +357,12 @@
                   "description": "DEPRECATED legacy bid representation. 3.2 sellers SHOULD normalize and echo package.bidding instead.",
                   "minimum": 0
                 },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "x-added-in": "4.0.0",
+                  "description": "The unit price the seller's system currently applies to this package's delivery, in media_buy.currency and per the booked pricing option's unit, including any signal or data price that belongs to the package. This is what the buyer is charged per unit now, which MAY differ from the rate the buyer booked if the seller's own system changed the price afterward. The seller reports it only when its system was read for this response; absence means not read, not that the rate is unchanged. Distinct from bid_price (an auction bid) and the delivery report's rate (the booked rate)."
+                },
                 "bidding": {
                   "allOf": [
                     { "$ref": "/schemas/core/bidding-policy.json" }
