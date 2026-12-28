@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/requirements/asset-requirements.json",
   "title": "Asset Requirements",
-  "description": "Technical requirements for creative assets. The applicable schema is determined by the sibling asset_type field.",
+  "description": "Technical requirements for creative assets. The applicable schema is determined by the sibling asset_type field: core/requirements/offering-asset-constraint.json enforces the pairing with a conditional per asset_type value. This union carries no discriminator of its own, so a bare reference to this document outside that context is unconstrained.",
   "anyOf": [
     { "$ref": "/schemas/core/requirements/image-asset-requirements.json" },
     { "$ref": "/schemas/core/requirements/video-asset-requirements.json" },

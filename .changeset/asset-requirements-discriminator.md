@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": patch
+---
+
+`core/requirements/asset-requirements.json` is a 12-branch `anyOf` with no discriminator of its own — every branch is a bare `$ref` with no required property or `const`, so `{}` (and any object whose keys none of them declare) satisfies all twelve. Its own description says the applicable branch is picked by the sibling `asset_type` field on `core/requirements/offering-asset-constraint.json`, but nothing enforced that pairing. Added one `allOf` conditional per covered `asset_type` value, narrowing `asset_requirements` to the one schema that actually applies. Each of the 12 target requirements schemas is itself `additionalProperties: true` with no required fields, so this changes no validation outcome — the value is for generators, which can now emit one concrete type per `asset_type` instead of an untyped 12-way union. The 5 `asset_type` values with no dedicated requirements schema (`zip`, `brief`, `video_brief`, `catalog`, `published_post`) carry no conditional and stay exactly as permissive as before. Closes #8476.
