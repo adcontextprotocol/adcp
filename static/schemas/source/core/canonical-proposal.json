@@ -58,6 +58,21 @@
       "x-added-in": "3.3.0",
       "description": "Experimental (media_buy.hold_ranking). Advisory readback of the buyer's own position in the seller's queue of holds on the inventory this committed proposal holds: 1 is first position, and n means n - 1 other holds are ahead. A hold is ahead when its booking could prevent this one from booking; holds on capacity this hold does not need are not counted. Required on a committed proposal whose hold_policy has available true and rankable true; forbidden on drafts and whenever hold_policy is absent, has available false, or does not have rankable true. When the hold covers inventory at different positions, this is the worst (largest) of them, because acceptance is all or none. It is a point-in-time snapshot taken when the seller created this committed proposal (hold_placed_at for a finalize, the extension for an extend_hold successor). The proposal is immutable, so the value is never updated, an exact retry replays it, and no notification reports a change. A seller MUST NOT move a live hold to a worse position after placing it: no later hold or booking stands ahead of it, and commitments the seller must honor, such as renewal rights, are counted when the hold is placed. The buyer's current position is therefore never worse than the reported one; it improves as holds ahead lapse, are released, or are declined. A buyer reads a newer position from an extend_hold successor, or learns whether it can book by calling accept_proposal. The value discloses only how many holds are ahead: a seller MUST NOT disclose any other buyer's identity or terms through any field, reason, or error, and MUST NOT disclose another hold's expiry except that expected_confirmation_at on a submitted accept_proposal MAY reflect when a hold ahead is due to resolve. It returns hold_rank only on proposals it returns to the buyer that holds them. Sellers emitting it MUST list media_buy.hold_ranking in experimental_features. Omitted, with hold_policy, for callers below 3.3."
     },
+    "products_without_hold": {
+      "type": "array",
+      "maxItems": 100,
+      "minItems": 1,
+      "uniqueItems": true,
+      "x-status": "experimental",
+      "x-added-in": "4.0.0",
+      "description": "Experimental (media_buy.hold_policy). Present when hold_policy.available is false because at least one allocated product cannot be held, and the seller has a per-product reason to give. Lists the product_id values, from this proposal's own commercial_terms.purchases, that prevent the proposal from holding — not every product the seller does not hold. Absent when hold_policy.available is true, and also absent when the seller has no per-product reason, for example because it doesn't hold at all. Informational: it binds nothing and does not change how finalize works. It carries forward unchanged from a draft to the committed proposal that finalize returns, as hold_policy does.",
+      "items": {
+        "type": "string",
+        "maxLength": 255,
+        "minLength": 1,
+        "x-entity": "product"
+      }
+    },
     "holds": {
       "type": "array",
       "maxItems": 100,
@@ -207,6 +222,16 @@
         "properties": {
           "proposal_status": { "not": { "const": "draft" } },
           "hold_policy": { "properties": { "available": { "const": true } } }
+        }
+      }
+    },
+    {
+      "description": "products_without_hold is a reason the proposal does not hold, so it requires hold_policy.available false.",
+      "if": { "required": ["products_without_hold"] },
+      "then": {
+        "required": ["hold_policy"],
+        "properties": {
+          "hold_policy": { "properties": { "available": { "const": false } }, "required": ["available"] }
         }
       }
     },

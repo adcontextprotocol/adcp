@@ -119,5 +119,5 @@
   "irregularPlurals": { "children": "child", "people": "person", "leaves": "leaf" },
   "unitTokens": ["ms", "bytes", "seconds", "minutes", "hours", "days", "weeks", "months", "years"],
   "qualifierTokens": ["any", "all", "none", "include", "exclude", "included", "excluded", "allowed", "blocked", "add", "remove", "added", "removed", "evaluated", "applied", "pending", "supported", "requested", "required", "unauthorized", "override", "contains"],
-  "relationTokens": ["by", "per", "to", "for", "on", "with", "of", "in"]
+  "relationTokens": ["by", "per", "to", "for", "on", "with", "of", "in", "without"]
 }
