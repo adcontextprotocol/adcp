@@ -1522,6 +1522,11 @@
           "type": "string",
           "enum": ["light_only", "dark_only", "any"],
           "description": "Permitted background contrast behind logo"
+        },
+        "severity": {
+          "$ref": "#/definitions/guideline_severity",
+          "x-added-in": "4.0.0",
+          "description": "Strength of this placement guideline, as logo_usage_rules/color_constraints/mark_lockups already carry. Absent means must, so a receiver without an explicit value still holds the brand's line rather than guessing leniency."
         }
       },
       "additionalProperties": true
@@ -1681,8 +1686,21 @@
         },
         "restrictions": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Visual prohibitions and guardrails (e.g., 'Never use black backgrounds', 'Do not crop the logo', 'No stock photography of people on phones')"
+          "items": {
+            "oneOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string" },
+                  "severity": { "$ref": "#/definitions/guideline_severity" }
+                },
+                "required": ["text", "severity"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Visual prohibitions and guardrails (e.g., 'Never use black backgrounds', 'Do not crop the logo', 'No stock photography of people on phones'). Each entry is a plain string (unchanged; severity undeclared, treat as must) or an object `{text, severity}` when the guideline's strength needs to be machine-readable. Added in 4.0: object form and severity."
         }
       },
       "additionalProperties": true

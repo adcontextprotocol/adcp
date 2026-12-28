@@ -882,6 +882,7 @@ Logo placement and clear space rules for automated creative production:
 | `min_clear_space` | string | Minimum clear space as a multiple of logo height (e.g., `0.5x`, `1x`) or fixed value (e.g., `16px`) |
 | `min_height` | string | Minimum logo height for legibility (e.g., `40px`) |
 | `background_contrast` | enum | `light_only`, `dark_only`, `any` |
+| `severity` | enum | Added in 4.0. `must` or `should`, as `logo_usage_rules[]`/`color_constraints[]`/`mark_lockups[]` already carry. Absent means `must`. |
 
 ### Logo selection slots
 
@@ -1193,11 +1194,13 @@ Visual prohibitions and guardrails — the visual equivalent of `tone.donts`. Th
   "restrictions": [
     "Never place text over the product",
     "Do not use black backgrounds",
-    "No stock photography of people on phones",
+    { "text": "No stock photography of people on phones", "severity": "should" },
     "No split-screen layouts"
   ]
 }
 ```
+
+Each entry is a plain string (unchanged; a receiver treats an undeclared severity as `must`) or, added in 4.0, an object `{text, severity}` when the guideline's strength needs to be machine-readable, as `logo_placement.severity` does above.
 
 ## Trademarks
 
