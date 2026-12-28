@@ -435,7 +435,7 @@ A 3.x peer may still send each of these. The capabilities `adcp` object and the 
 
 4.0 renames these schema positions with no 3.x alias: the old name is gone from the 4.0 schemas, and a 3.x peer still sends and reads it. An agent that serves both lines sends the 4.0 name to callers on a 4.0 release and the 3.x name to callers on a 3.x release. Each rename group is an entry in the registry's `renames` list, with its 3.3 site, its 4.0 site and a vector that holds one payload in both forms (`static/compliance/source/test-vectors/v4-renames/`). The list is the mechanical 3.3-to-4.0 mapping: applying it to a valid 3.3 payload gives the 4.0 payload.
 
-Documents that readers fetch without version negotiation keep the old name beside the new one until 5.0, marked `deprecated` with `x-removed-in: "5.0.0"`: `brand.json`, `adagents.json`, `trust.json`, the registry change feed (`core/registry-event.json`), the AAO publisher directory (`aao/agent-publishers.json`), the v1 canonical format mapping, and the schemas they reach. Publishers send both names there. The new name carries any requirement the old one had.
+Documents that readers fetch without version negotiation keep the old name beside the new one until 5.0, marked `deprecated` with `x-removed-in: "5.0.0"`: `brand.json`, `adagents.json`, `trust.json`, the registry change feed (`core/registry-event.json`), the AAO publisher directory (`aao/agent-publishers.json`), and the schemas they reach. Publishers send both names there. The new name carries any requirement the old one had.
 
 ### Property names
 
@@ -489,7 +489,7 @@ One spelling per concept, a suffix that names its type (`_duration` for an ISO 8
 | `min_pct` | `min_percentage` | 1 | `governance/sync-plans-request.json` |
 | `minimum_size` | `min_size` (both names until 5.0) | 3 | `brand.json`, `error-details/audience-too-small.json`, `media-buy/sync-audiences-response.json` |
 | `event_time` | `occurred_at` | 1 | `core/event.json` |
-| `parameters` | `params` (both names until 5.0) | 6 | `core/canonical-pricing-option.json`, `pricing-options/cpp-option.json`, `pricing-options/cpv-option.json`, `pricing-options/flat-rate-option.json` and 2 more |
+| `parameters` | `params` | 5 | `core/canonical-pricing-option.json`, `pricing-options/cpp-option.json`, `pricing-options/cpv-option.json`, `pricing-options/flat-rate-option.json` and 1 more |
 | `parameters_from_format_id` | `params_from_format_id` | 3 | `core/format.json`, `core/requirements/image-asset-requirements.json` |
 | `per_seller_max_pct` | `per_seller_max_percentage` | 1 | `governance/sync-plans-request.json` |
 | `pct` | `percentage` | 1 | `governance/get-plan-audit-logs-response.json` |
@@ -517,6 +517,8 @@ One spelling per concept, a suffix that names its type (`_duration` for an ISO 8
 | `utilization_percent` | `utilization_percentage` | 1 | `account/get-account-financials-response.json` |
 | `viewport_height_percent` | `viewport_height_percentage` (both names until 5.0) | 1 | `formats/canonical/seller_rendered_stateful_display.json` |
 | `2xl` | `xxl` (both names until 5.0) | 1 | `brand.json` |
+
+The `get_signals` `fields` selector follows its field: the value `last_updated` is now `updated_at`.
 
 ## Adding a check
 
