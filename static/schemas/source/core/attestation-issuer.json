@@ -60,7 +60,7 @@
         "origin": {
           "type": "string",
           "format": "uri",
-          "pattern": "^https://[^/?#@]+$",
+          "pattern": "^https://[^/?#@]+/?$",
           "description": "Canonical HTTPS origin with no path, query, fragment, or userinfo. This identifies the issuer; it does not authorize a fetch."
         },
         "ext": {
