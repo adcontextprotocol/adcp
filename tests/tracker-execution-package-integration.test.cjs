@@ -111,6 +111,20 @@ test('compact lifecycle responses accept every canonical format kind', async () 
       format_shape: 'branded_content', canonical_formats_only: true,
       format_schema: { uri: 'https://ads.acme.example/custom.json', digest: DIGEST_A }
     });
+    // These two canonical format files carry their own non-empty `required` list
+    // (unlike every other canonical, which is a pure narrowing object); an empty
+    // params would fail that canonical's own structural requirements.
+    if (kind === 'seller_rendered_stateful_display') format.params = {
+      states: [{ state_id: 's1', anchoring: 'inline', breakpoints: [{ breakpoint_id: 'default', width: 300, height: 250 }], close_affordance: false }],
+      initial_state_id: 's1',
+      user_controls: { dismissible: false, user_collapsible: false }
+    };
+    if (kind === 'coordinated_placements') format.params = {
+      components: [
+        { component_id: 'a', placement_ref: { placement_id: 'p1' }, required: true, format_option_ref: { scope: 'product', format_option_id: 'ref1' } },
+        { component_id: 'b', placement_ref: { placement_id: 'p2' }, required: true, format_option_ref: { scope: 'product', format_option_id: 'ref2' } }
+      ]
+    };
     const products = [{
       product_id: 'creative-format-product', name: 'Creative format product', format_options: [format]
     }];
