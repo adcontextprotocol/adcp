@@ -181,7 +181,7 @@
     "test:rewrite-dist-redirect-links": "node --test --test-force-exit --test-timeout=30000 tests/rewrite-dist-redirect-links.test.cjs",
     "test:rewrite-dist-links-idempotency": "node --test --test-force-exit --test-timeout=30000 tests/rewrite-dist-links-idempotency.test.cjs",
     "test:docs-error-handling-copy": "node --test --test-force-exit --test-timeout=30000 tests/docs-error-handling-copy.test.cjs",
-    "test:platform-agnostic": "node tests/check-platform-agnostic.cjs",
+    "test:platform-agnostic": "node tests/check-platform-agnostic.cjs && node --test --test-force-exit tests/check-platform-agnostic.test.cjs",
     "test:oneof-discriminators": "node scripts/audit-oneof.mjs --check",
     "audit:oneof": "node scripts/audit-oneof.mjs",
     "audit:verification-profile-shadow": "tsx server/src/scripts/audit-verification-profile-shadow.ts",
