@@ -2160,6 +2160,12 @@
               "description": "Whether this seller accepts start_time and end_time on individual packages of a create_media_buy or update_media_buy. When false, a request that sets them on a package is refused with UNSUPPORTED_FEATURE and the field naming the package date; the buyer sets the flight on the media buy and omits package dates.",
               "x-added-in": "4.0.0"
             },
+            "task_webhooks": {
+              "type": "boolean",
+              "default": false,
+              "x-added-in": "4.0.0",
+              "description": "Whether this seller delivers a task-completion webhook when a media-buy task (for example update_media_buy) takes longer than immediate response time. Absent or false means it does not: the seller MUST still accept push_notification_config on such a task, complete or accept it normally, and let the buyer poll with tasks/get, rather than refuse the operation because of the field. A seller MUST NOT reject a request as UNSUPPORTED_FEATURE solely because it carries push_notification_config, and the envelope fields adcp_version and adcp_major_version are never updates, so a seller MUST NOT reject them as unsupported either."
+            },
             "trusted_match": {
               "type": "object",
               "description": "Trusted Match Protocol (TMP) support. Presence of this object indicates the seller has TMP infrastructure deployed. Check individual products via get_products for per-product TMP capabilities.",

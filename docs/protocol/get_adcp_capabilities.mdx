@@ -1257,12 +1257,19 @@ Technical execution capabilities:
 | `creative_specs`   | object   | Creative specification support (VAST versions, MRAID, etc.)                                                                                                                       |
 | `targeting`        | object   | Targeting capabilities (geo granularity)                                                                                                                                          |
 | `package_flight_dates` | boolean | Whether packages may carry their own `start_time` and `end_time`. Default `true`. See [package_flight_dates](#package_flight_dates). |
+| `task_webhooks` | boolean | Whether the seller delivers a task-completion webhook when a media-buy task takes longer than immediate response time. Default `false`. See [task_webhooks](#task_webhooks). |
 
 ##### package_flight_dates
 
 **Added in 4.0.** Whether the seller accepts `start_time` and `end_time` on individual packages of [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy#flight-date-validation) or `update_media_buy`, including `new_packages`. Absent means `true`.
 
 When `false`, the seller refuses a request that sets either field on a package with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` naming it, such as `packages[0].end_time`. The buyer sets the flight on the media buy and omits package dates. Reading the capability first avoids the refusal and the retry under a new `idempotency_key`.
+
+##### task_webhooks
+
+**Added in 4.0.** Whether the seller delivers a task-completion webhook when a media-buy task (for example [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy)) takes longer than immediate response time. Absent means `false`.
+
+`push_notification_config` on such a task is a buyer-side request, not a feature the operation itself needs: a seller that does not deliver task-completion webhooks MUST still accept the field, complete or accept the task normally, and let the buyer poll with `tasks/get`, rather than refuse the operation because the request carries it. See [Task lifecycle: a seller that does not deliver task-completion webhooks](/docs/building/by-layer/L3/task-lifecycle#operations-over-30-seconds).
 
 ##### axe_integrations
 
