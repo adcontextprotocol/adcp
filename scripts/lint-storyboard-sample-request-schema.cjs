@@ -25,6 +25,7 @@ const path = require('node:path');
 const yaml = require('js-yaml');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
+const { readRetiredSchema } = require('./retired-4-0-tasks.cjs');
 
 const STORYBOARD_DIR = path.resolve(__dirname, '..', 'static', 'compliance', 'source');
 const SCHEMA_DIR = path.resolve(__dirname, '..', 'static', 'schemas', 'source');
@@ -53,7 +54,9 @@ function loadSchema(ref) {
   if (schemaCache.has(full)) return schemaCache.get(full);
   let doc;
   try {
-    doc = JSON.parse(fs.readFileSync(full, 'utf8'));
+    // A step that calls a 3.x-only task is checked against the last 3.x
+    // release; without this it would be skipped as schema_not_found.
+    doc = readRetiredSchema(ref) ?? JSON.parse(fs.readFileSync(full, 'utf8'));
   } catch {
     doc = null;
   }

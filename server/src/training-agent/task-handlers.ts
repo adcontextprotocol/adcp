@@ -57,7 +57,7 @@ import { isSellerOptimizedProposalId, sellerOptimizedDeclarationForVersion, sell
 import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
-import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
+import { listedAdcpVersion, TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
 import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
@@ -81,7 +81,7 @@ import {
   resolveReportingAccountDurably,
 } from './reporting-reliability.js';
 import { loadSourceSchema, validateSourceSchema } from './source-schema.js';
-import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolAddedAfterRelease, undeclaredMembers } from './served-release-fields.js';
+import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolAddedAfterRelease, toolRemovedFromRelease, undeclaredMembers } from './served-release-fields.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
   TRAINING_PACKAGE_FREQUENCY_CAPPING,
@@ -11849,6 +11849,7 @@ function trainingToolAvailableForContext(toolName: string, ctx: TrainingContext)
 }
 
 function toolAvailableForServedAdcpVersion(toolName: string, servedAdcpVersion: string): boolean {
+  if (toolRemovedFromRelease(toolName, servedAdcpVersion)) return false;
   if (toolName === 'validate_input') return !servedAdcpVersion.startsWith('3.0');
   if (COMPACT_MEDIA_BUY_TOOLS.has(toolName)) {
     return supportsGetProductsRejected(servedAdcpVersion);
@@ -21724,8 +21725,9 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
   const parsedServedAdcpVersion = parseAdcpReleaseVersion(servedAdcpVersion);
   const isThreeZeroResponse = isThreeZeroStoryboardCompat(ctx)
     || (parsedServedAdcpVersion?.major === 3 && parsedServedAdcpVersion.minor === 0);
-  const requiredFor = signingCap.required_for.filter(op => !isProtocolMethodName(op));
-  const supportedFor = signingCap.supported_for?.filter(op => !isProtocolMethodName(op));
+  const servesOperation = (op: string): boolean => !toolRemovedFromRelease(op, servedAdcpVersion);
+  const requiredFor = signingCap.required_for.filter(op => !isProtocolMethodName(op) && servesOperation(op));
+  const supportedFor = signingCap.supported_for?.filter(op => !isProtocolMethodName(op) && servesOperation(op));
   // AdCP 3.1 limits protocol method names to one lowercase slash path
   // (`tasks/cancel`); 3.2 widened the grammar to nested A2A 0.3 paths and
   // A2A 1.0 PascalCase names. Before 3.2, advertise only names the 3.1
@@ -21784,7 +21786,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
     // which this facade deliberately serves through the stable 3.0 shape.
     supportedReleaseVersions.push(requestedRelease.raw);
   }
-  const governanceEnforcementTasks = ctx.tenantId === 'sales'
+  const governanceEnforcementTasks = (ctx.tenantId === 'sales'
     ? supportsGetProductsRejected(servedAdcpVersion)
       ? [
           { task: 'buy_products', modes: ['signed_context'] },
@@ -21799,7 +21801,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
         ? [{ task: 'acquire_rights', modes: ['signed_context'] }]
         : ctx.tenantId === 'creative' || ctx.tenantId === 'creative-builder'
           ? [{ task: 'build_creative', modes: ['signed_context'] }]
-          : [];
+          : []).filter(claim => servesOperation(claim.task));
   const experimentalFeatures = [
     ...(coreGenderVersionSupported(ctx) && genderSupported ? ['media_buy.gender_targeting'] : []),
     ...((governanceEnforcementTasks.length > 0 || ctx.tenantId === 'governance')
@@ -26380,8 +26382,11 @@ export function createTrainingAgentServer(ctx: TrainingContext): Server {
     },
   );
 
-  server.setRequestHandler(ListToolsRequestSchema, async () => {
-    return { tools: visibleToolsForContext(ctx) };
+  server.setRequestHandler(ListToolsRequestSchema, async (request) => {
+    const listed = listedAdcpVersion(request);
+    return {
+      tools: visibleToolsForContext(ctx).filter(tool => !listed || !toolRemovedFromRelease(tool.name, listed)),
+    };
   });
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {

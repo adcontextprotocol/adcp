@@ -18,14 +18,54 @@ const schemaRoot = join(process.cwd(), 'static/schemas/source');
  * (scripts/built-schemas.cjs).
  */
 const builtSchemaRoot = join(process.cwd(), 'dist/schemas/latest');
-const BUILT_SCHEMA_ORIGIN = 'https://adcontextprotocol.org/schemas/latest/';
-const BUILT_COPY_DIRECTORIES = new Set(
-  ['bundled', 'mcp', 'core/async-response-refs'].map(directory => join(builtSchemaRoot, directory)),
-);
+/**
+ * 4.0 removed the 3.x compatibility tasks and the schemas only they used from
+ * the source tree (adcp#8757). The agent still serves those tasks at 3.x
+ * releases, so their contracts come from the last 3.x release bundle, which is
+ * committed and ships in the runtime image.
+ */
+export const RETIRED_IN_4_0_BUNDLE = '3.3.7';
+const RETIRED_IN_4_0_SCHEMAS = new Set([
+  'core/canonical-projection-ref.json',
+  'core/canonical-projection-slot-override.json',
+  'core/format.json',
+  'core/overlay.json',
+  'core/product-allocation.json',
+  'core/product-filters.json',
+  'core/proposal.json',
+  'creative/list-creative-formats-request.json',
+  'creative/list-creative-formats-response.json',
+  'enums/creative-agent-capability.json',
+  'enums/format-id-parameter.json',
+  'enums/wcag-level.json',
+  'media-buy/create-media-buy-async-response-input-required.json',
+  'media-buy/create-media-buy-async-response-submitted.json',
+  'media-buy/create-media-buy-async-response-working.json',
+  'media-buy/create-media-buy-request.json',
+  'media-buy/create-media-buy-response.json',
+  'media-buy/get-products-async-response-input-required.json',
+  'media-buy/get-products-async-response-submitted.json',
+  'media-buy/get-products-async-response-working.json',
+  'media-buy/get-products-rejected.json',
+  'media-buy/get-products-request.json',
+  'media-buy/get-products-response.json',
+  'media-buy/list-creative-formats-request.json',
+  'media-buy/list-creative-formats-response.json',
+  'media-buy/package-request.json',
+  'media-buy/package-update.json',
+  'media-buy/update-media-buy-async-response-input-required.json',
+  'media-buy/update-media-buy-async-response-submitted.json',
+  'media-buy/update-media-buy-async-response-working.json',
+  'media-buy/update-media-buy-request.json',
+  'media-buy/update-media-buy-response.json',
+]);
+const retiredSchemaRoot = join(process.cwd(), 'dist/schemas', RETIRED_IN_4_0_BUNDLE);
+const BUILT_SCHEMA_ORIGIN = 'https://adcontextprotocol.org/schemas/';
+const BUILT_COPY_DIRECTORIES = ['bundled', 'mcp', 'core/async-response-refs'];
 const VERSION_ENVELOPE_DEFINITION_REF = '#/$defs/core~1version-envelope';
 const parsedSchemas = new Map<string, JsonSchema>();
 const sourceValidators = new Map<string, ValidateFunction>();
-let sourceAjv: Ajv | undefined;
+const builtAjvs = new Map<string, Ajv>();
 const definitionAnnotationKeys = new Set([
   '$comment',
   'default',
@@ -43,7 +83,12 @@ const definitionAnnotationKeys = new Set([
 function readSchema(relativePath: string): JsonSchema {
   const cached = parsedSchemas.get(relativePath);
   if (cached) return cached;
-  const parsed = JSON.parse(readFileSync(join(schemaRoot, relativePath), 'utf8')) as JsonSchema;
+  // A released bundle names schemas by their published URL. Rewriting to the
+  // source form lets one `$ref` walk cross both trees.
+  const parsed = JSON.parse(RETIRED_IN_4_0_SCHEMAS.has(relativePath)
+    ? readFileSync(join(retiredSchemaRoot, relativePath), 'utf8')
+      .replaceAll(`${BUILT_SCHEMA_ORIGIN}${RETIRED_IN_4_0_BUNDLE}/`, '/schemas/')
+    : readFileSync(join(schemaRoot, relativePath), 'utf8')) as JsonSchema;
   parsedSchemas.set(relativePath, parsed);
   return parsed;
 }
@@ -233,41 +278,49 @@ export function sourceSchemaDocument(relativePath: string): Readonly<JsonSchema>
   return readSchema(relativePath);
 }
 
-function builtSchemaFiles(directory: string): string[] {
+function builtSchemaFiles(root: string, directory = root): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) {
       // The bundled and MCP projections and the async-response-refs copies
       // reuse the $ids of the schemas they project.
-      return BUILT_COPY_DIRECTORIES.has(path) ? [] : builtSchemaFiles(path);
+      return BUILT_COPY_DIRECTORIES.some(copy => path === join(root, copy)) ? [] : builtSchemaFiles(root, path);
     }
     return entry.name.endsWith('.json') ? [path] : [];
   });
 }
 
-/** A validator for a schema as the build publishes it (dist/schemas/latest). */
+function builtAjv(root: string): Ajv {
+  const cached = builtAjvs.get(root);
+  if (cached) return cached;
+  let files: string[];
+  try {
+    files = builtSchemaFiles(root);
+  } catch (error) {
+    throw new Error(
+      `Built schemas not found at ${root}; run npm run build:schemas (${(error as Error).message})`,
+    );
+  }
+  const ajv = new Ajv({ strict: false });
+  addFormats(ajv);
+  for (const path of files) {
+    const schema = JSON.parse(readFileSync(path, 'utf8')) as JsonSchema;
+    if (typeof schema.$id === 'string') ajv.addSchema(schema, schema.$id);
+  }
+  builtAjvs.set(root, ajv);
+  return ajv;
+}
+
+/** A validator for a schema as the build publishes it: dist/schemas/latest, or
+ * the last 3.x release for a contract 4.0 removed. */
 function sourceValidator(relativePath: string): ValidateFunction {
   const cached = sourceValidators.get(relativePath);
   if (cached) return cached;
 
-  if (!sourceAjv) {
-    let files: string[];
-    try {
-      files = builtSchemaFiles(builtSchemaRoot);
-    } catch (error) {
-      throw new Error(
-        `Built schemas not found at ${builtSchemaRoot}; run npm run build:schemas (${(error as Error).message})`,
-      );
-    }
-    sourceAjv = new Ajv({ strict: false });
-    addFormats(sourceAjv);
-    for (const path of files) {
-      const schema = JSON.parse(readFileSync(path, 'utf8')) as JsonSchema;
-      if (typeof schema.$id === 'string') sourceAjv.addSchema(schema, schema.$id);
-    }
-  }
-  const schemaId = `${BUILT_SCHEMA_ORIGIN}${relativePath}`;
-  const validator = sourceAjv.getSchema(schemaId);
+  const retired = RETIRED_IN_4_0_SCHEMAS.has(relativePath);
+  const ajv = builtAjv(retired ? retiredSchemaRoot : builtSchemaRoot);
+  const schemaId = `${BUILT_SCHEMA_ORIGIN}${retired ? RETIRED_IN_4_0_BUNDLE : 'latest'}/${relativePath}`;
+  const validator = ajv.getSchema(schemaId);
   if (!validator) throw new Error(`Built schema validator not found: ${relativePath}`);
   sourceValidators.set(relativePath, validator);
   return validator;

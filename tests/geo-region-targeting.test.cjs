@@ -145,17 +145,20 @@ test("region requirement matching uses exact containment", () => {
 
 test("targeting-aware discovery accepts structured region include and exclude support", async () => {
   const [validateRequest, validateProduct] = await Promise.all([
-    compile("/schemas/media-buy/get-products-request.json"),
+    compile("/schemas/media-buy/request-proposals-request.json"),
     compile("/schemas/core/product.json"),
   ]);
 
   const request = {
-    buying_mode: "brief",
+    idempotency_key: "550e8400-e29b-41d4-a716-446655440000",
+    brand: { domain: "acme.example" },
     brief: "Regional campaign with deferred holdouts",
-    targeting_overlay: { geo_regions: ["FR-49"] },
-    required_overlay_support: {
-      geo_regions: { countries: { FR: { values: ["FR-2A", "FR-971"] } } },
-      geo_regions_exclude: { countries: { FR: { all_values: true } } },
+    criteria: {
+      targeting_overlay: { geo_regions: ["FR-49"] },
+      required_overlay_support: {
+        geo_regions: { countries: { FR: { values: ["FR-2A", "FR-971"] } } },
+        geo_regions_exclude: { countries: { FR: { all_values: true } } },
+      },
     },
   };
   assert.equal(validateRequest(request), true, errors(validateRequest));

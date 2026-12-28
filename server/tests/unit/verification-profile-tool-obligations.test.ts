@@ -119,6 +119,17 @@ function requestSchemaAttribution(): Map<string, Set<string>> {
       if (protocol) attribution.get(task)!.add(protocol);
     }
   }
+  // 3.x agents still owe the tasks 4.0 removes from the source schemas
+  // (adcp#8757); attribute them from the last 3.x release.
+  const released3x = join(repoRoot, 'dist', 'schemas', '3.3.7');
+  for (const task of ['get_products', 'create_media_buy', 'update_media_buy', 'list_creative_formats']) {
+    const file = `${task.replace(/_/g, '-')}-request.json`;
+    for (const dir of ['media-buy', 'creative']) {
+      if (!existsSync(join(released3x, dir, file))) continue;
+      if (!attribution.has(task)) attribution.set(task, new Set());
+      attribution.get(task)!.add(SCHEMA_DIR_PROTOCOLS[dir]!);
+    }
+  }
   return attribution;
 }
 

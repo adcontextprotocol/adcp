@@ -101,8 +101,6 @@ test('buyer required_features filters may request a sub-capability alone', async
 
 test('every package-control field names its gating capability', () => {
   const surfaces = [
-    'static/schemas/source/media-buy/package-request.json',
-    'static/schemas/source/media-buy/package-update.json',
     'static/schemas/source/media-buy/product-purchase.json',
     'static/schemas/source/media-buy/package-control.json',
   ];
@@ -114,10 +112,6 @@ test('every package-control field names its gating capability', () => {
       assert.ok(description.includes('UNSUPPORTED_FEATURE'), `${surface} ${field} names the rejection code`);
     }
   }
-  const allocation = readJson('static/schemas/source/core/product-allocation.json').properties;
-  assert.ok(allocation.max_spend_percentage.description.includes('seller_optimized_package_budgets'));
-  assert.ok(allocation.min_spend_target_percentage.description.includes('seller_optimized_min_spend_targets'));
-  assert.ok(allocation.pacing.description.includes('seller_optimized_package_pacing'));
 });
 
 test('core storyboard phases use only core shared-budget controls', () => {
@@ -275,8 +269,6 @@ test('core media-buy pacing guarantees only omitted or even pacing without coerc
   assert.match(parent, /MAY reject `asap` or `front_loaded` with `UNSUPPORTED_FEATURE` \(error\.field `pacing`\)/);
   assert.match(parent, /MUST NOT silently coerce them to `even`/);
   for (const surface of [
-    'static/schemas/source/media-buy/create-media-buy-request.json',
-    'static/schemas/source/media-buy/update-media-buy-request.json',
     'static/schemas/source/media-buy/buy-products-request.json',
     'static/schemas/source/media-buy/control-media-buy-request.json',
   ]) {
@@ -294,11 +286,8 @@ test('core media-buy pacing guarantees only omitted or even pacing without coerc
 });
 
 test('buyer agents are told to send budget_allocation explicitly and ask when ambiguous', () => {
-  const create = readJson('static/schemas/source/media-buy/create-media-buy-request.json').properties.budget_allocation.description;
-  const core = readJson('static/schemas/source/core/budget-allocation.json').description;
-  for (const description of [create, core]) {
-    assert.match(description, /fixed allocation \(legacy-compatible\)/);
-    assert.match(description, /SHOULD send/);
-    assert.match(description, /SHOULD ask the principal rather than guess/);
-  }
+  const description = readJson('static/schemas/source/core/budget-allocation.json').description;
+  assert.match(description, /fixed allocation \(legacy-compatible\)/);
+  assert.match(description, /SHOULD send/);
+  assert.match(description, /SHOULD ask the principal rather than guess/);
 });

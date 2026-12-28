@@ -1271,34 +1271,6 @@
                 "oneOf": [
                   {
                     "properties": {
-                      "task": { "type": "string", "const": "create_media_buy" },
-                      "modes": {
-                        "type": "array",
-                        "items": { "type": "string", "enum": ["signed_context", "online_execution_check"] },
-                        "contains": { "const": "signed_context" },
-                        "minItems": 1,
-                        "uniqueItems": true
-                      }
-                    },
-                    "required": ["task", "modes"],
-                    "additionalProperties": true
-                  },
-                  {
-                    "properties": {
-                      "task": { "type": "string", "const": "update_media_buy" },
-                      "modes": {
-                        "type": "array",
-                        "items": { "type": "string", "enum": ["signed_context", "online_execution_check"] },
-                        "contains": { "const": "signed_context" },
-                        "minItems": 1,
-                        "uniqueItems": true
-                      }
-                    },
-                    "required": ["task", "modes"],
-                    "additionalProperties": true
-                  },
-                  {
-                    "properties": {
                       "task": { "type": "string", "const": "buy_products" },
                       "modes": {
                         "type": "array",
@@ -1834,7 +1806,7 @@
         },
         "lifecycle_tools": {
           "type": "array",
-          "description": "Compact product and MediaBuy lifecycle operation names this seller supports. Added in AdCP 3.2 as task-specific contracts that form the 4.0 lifecycle foundation. Sellers may advertise any supported subset while retaining the deprecated get_products/create_media_buy/update_media_buy facades throughout 3.x. Each stateful split task has its own idempotency identity; callers MUST retry with the same tool name.",
+          "description": "Compact product and MediaBuy lifecycle operation names this seller supports. Added in AdCP 3.2 as task-specific contracts that form the 4.0 lifecycle foundation. Sellers may advertise any supported subset. AdCP 3.x sellers also serve the get_products/create_media_buy/update_media_buy facades; 4.0 removes them. Each stateful split task has its own idempotency identity; callers MUST retry with the same tool name.",
           "items": {
             "type": "string",
             "enum": ["list_products", "request_proposals", "refine_proposals", "decline_proposals", "buy_products", "accept_proposal", "control_media_buy", "list_proposals"]

@@ -94,10 +94,8 @@ test('package conformance rejects mode conflicts and duplicate positions per gro
   ]), []);
 });
 
-test('create, update, and read schemas publish the same package rotation rule', () => {
+test('the package readback publishes the package rotation rule', () => {
   const locations = [
-    ['media-buy/package-request.json', schema => schema.properties.creative_assignments],
-    ['media-buy/package-update.json', schema => schema.properties.creative_assignments],
     ['core/package.json', schema => schema.properties.creative_assignments]
   ];
 

@@ -422,6 +422,8 @@ test('a failed currency capture skips the updates instead of sending a raw token
 });
 
 test('the committed currency is read from the only field the schemas require', () => {
+  // The scenario drives the 3.x create/update tasks, whose schemas 4.0 removes
+  // from source (adcp#8757), so those come from the last 3.x release.
   const getMediaBuys = readJson('static/schemas/source/media-buy/get-media-buys-response.json');
   const mediaBuy = getMediaBuys.properties.media_buys.items;
   assert.ok(
@@ -429,7 +431,7 @@ test('the committed currency is read from the only field the schemas require', (
     'get_media_buys is the authoritative read: media_buys[].currency is required'
   );
 
-  const createSuccess = readJson('static/schemas/source/media-buy/create-media-buy-response.json').oneOf.find(
+  const createSuccess = readJson('dist/schemas/3.3.7/media-buy/create-media-buy-response.json').oneOf.find(
     branch => branch.title === 'CreateMediaBuySuccess'
   );
   assert.equal(
@@ -438,7 +440,7 @@ test('the committed currency is read from the only field the schemas require', (
     'create_media_buy MAY omit currency, so capturing it there would fail a conformant seller'
   );
 
-  const updateSuccess = readJson('static/schemas/source/media-buy/update-media-buy-response.json').oneOf.find(
+  const updateSuccess = readJson('dist/schemas/3.3.7/media-buy/update-media-buy-response.json').oneOf.find(
     branch => branch.title === 'UpdateMediaBuySuccess'
   );
   assert.equal(
@@ -447,7 +449,7 @@ test('the committed currency is read from the only field the schemas require', (
     'update_media_buy MAY omit currency, so the scenario asserts it on the get_media_buys read-back'
   );
 
-  const requestCurrency = readJson('static/schemas/source/media-buy/update-media-buy-request.json').properties
+  const requestCurrency = readJson('dist/schemas/3.3.7/media-buy/update-media-buy-request.json').properties
     .total_budget;
   assert.ok(requestCurrency.required.includes('currency'), 'the scenario cannot simply drop the field');
   assert.match(requestCurrency.description, /currency MUST equal the existing media-buy currency/);

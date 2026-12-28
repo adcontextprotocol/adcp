@@ -146,10 +146,7 @@ test('legacy and canonical products carry hold_policy', async () => {
   assert.equal(validateCanonical({ ...CANONICAL_PRODUCT, hold_policy: { ...HOLDABLE, undeclared: 1 } }), true, errors(validateCanonical));
 });
 
-test('only canonical proposals carry hold_policy; the legacy proposal does not', async () => {
-  assert.equal(readSchema('core/proposal.json').properties.hold_policy, undefined, 'legacy proposal has no hold_policy');
-  assert.equal(readSchema('core/proposal.json').properties.hold_placed_at, undefined, 'legacy proposal has no hold_placed_at');
-
+test('canonical proposals carry hold_policy', async () => {
   const validateCanonical = await compile('/schemas/core/canonical-proposal.json');
   assert.equal(validateCanonical({ ...DRAFT, hold_policy: { available: false } }), true, errors(validateCanonical));
   assert.equal(validateCanonical({ ...DRAFT, hold_policy: HOLDABLE }), true, errors(validateCanonical));

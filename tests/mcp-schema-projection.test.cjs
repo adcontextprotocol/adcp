@@ -980,7 +980,6 @@ test('compact lifecycle routes every operational control and declares cross-item
     .properties.action.enum);
   const controlRequest = readJson(path.join(SOURCE_DIR, 'media-buy', 'control-media-buy-request.json'));
   const packageControl = readJson(path.join(SOURCE_DIR, 'media-buy', 'package-control.json'));
-  const legacyUpdate = readJson(path.join(SOURCE_DIR, 'media-buy', 'update-media-buy-request.json'));
   const fieldRoutes = {
     name: ['update_name'],
     paused: ['pause', 'resume'],
@@ -1005,11 +1004,6 @@ test('compact lifecycle routes every operational control and declares cross-item
     assert.ok(controlRequest.properties[field] || packageControl.properties[field], `${field} is not a control field`);
     for (const action of actions) assert.ok(controlActions.has(action), `${field} lacks routed action ${action}`);
   }
-  assert.deepEqual(legacyUpdate['x-superseded-by'], [
-    'control_media_buy',
-    'refine_proposals',
-    'sync_creatives',
-  ]);
   assert.equal(
     controlRequest.properties.packages['x-adcp-validation'].verifier_constraints.unique_package_ids.key,
     'package_id'
@@ -1089,34 +1083,23 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
     assert.equal(typeof selectedSchema, 'string', `${taskType} must resolve to a terminal schema`);
     assert.ok(fs.existsSync(path.join(LATEST_DIR, selectedSchema)), `${taskType} result schema must exist`);
   }
-  assert.deepEqual(canonicalManifest.tools.get_products.superseded_by, [
+  // 4.0 removed the 3.x facade tasks (#8757), so no compact tool names one to
+  // fall back to. A client reaches a 3.x seller through that seller's release.
+  for (const removedTool of ['get_products', 'create_media_buy', 'update_media_buy', 'list_creative_formats']) {
+    assert.equal(canonicalManifest.tools[removedTool], undefined, removedTool);
+    assert.equal(projectionManifest.tools[removedTool], undefined, removedTool);
+  }
+  for (const toolName of [
     'list_products',
     'request_proposals',
     'refine_proposals',
     'decline_proposals',
-  ]);
-  assert.deepEqual(canonicalManifest.tools.list_products.legacy_fallback, {
-    tool: 'get_products',
-    mode: 'orchestrated',
-  });
-  assert.equal(canonicalManifest.tools.request_proposals.legacy_fallback.mode, 'orchestrated');
-  assert.equal(canonicalManifest.tools.refine_proposals.legacy_fallback.mode, 'orchestrated');
-  assert.deepEqual(canonicalManifest.tools.decline_proposals.legacy_fallback, { mode: 'none' });
-  assert.deepEqual(canonicalManifest.tools.buy_products.legacy_fallback, {
-    tool: 'create_media_buy',
-    mode: 'orchestrated',
-  });
-  assert.equal(canonicalManifest.tools.accept_proposal.legacy_fallback.tool, 'create_media_buy');
-  assert.equal(canonicalManifest.tools.control_media_buy.legacy_fallback.tool, 'update_media_buy');
-  assert.deepEqual(canonicalManifest.tools.create_media_buy.superseded_by, [
     'buy_products',
     'accept_proposal',
-  ]);
-  assert.deepEqual(canonicalManifest.tools.update_media_buy.superseded_by, [
     'control_media_buy',
-    'refine_proposals',
-    'sync_creatives',
-  ]);
+  ]) {
+    assert.deepEqual(canonicalManifest.tools[toolName].legacy_fallback, { mode: 'none' }, toolName);
+  }
   for (const toolName of [
     'request_proposals',
     'refine_proposals',
@@ -1180,12 +1163,6 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
       `${compatibilityTool} must be absent from the clean 3.2 production profile`
     );
   }
-  const createMediaBuyInput = readJson(path.join(
-    PROJECTION_DIR,
-    projectionManifest.tools.create_media_buy.inputSchema
-  ));
-  assert.match(createMediaBuyInput.properties.packages.description, /Mutually exclusive.*packages or proposal_id/);
-  assert.match(createMediaBuyInput.properties.proposal_id.description, /Mutually exclusive.*packages or proposal_id/);
   const verifyBrandClaimInput = readJson(path.join(
     PRODUCTION_PROFILE_DIR,
     productionManifest.tools.verify_brand_claim.inputSchema
@@ -1687,8 +1664,8 @@ test('rewriteEmbeddedResourceRefs unit: root-$id collision causes projection to 
 });
 
 for (const [relativePath, expectedDefinition] of [
-  ['compliance/comply-test-controller-request.json', 'external:core/product.json'],
-  ['media-buy/get-products-response.json', 'external:core/product.json'],
+  ['compliance/comply-test-controller-request.json', 'external:core/delivery-metrics.json'],
+  ['media-buy/request-proposals-response.json', 'external:core/canonical-product.json'],
 ]) {
   test(`${relativePath} uses embedded-resource refs without long root-anchored pointers`, () => {
     // Regression for #8041: cross-definition refs within bundled sub-schemas must
@@ -2010,7 +1987,7 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(!mediaBuyTools.has('build_creative'));
   for (const compatibilityFacade of ['get_products', 'create_media_buy', 'update_media_buy']) {
     assert.ok(!mediaBuyTools.has(compatibilityFacade));
-    assert.ok(canonicalManifest.tools[compatibilityFacade].deprecated_in);
+    assert.equal(canonicalManifest.tools[compatibilityFacade], undefined);
   }
 
   const creativeTools = new Set(MCP_ROLE_PROFILE_TOOLS.creative);

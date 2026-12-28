@@ -100,8 +100,6 @@ const WITHDRAWN = {
   'compliance/comply-test-controller-response.json#/oneOf/3/properties/forced/properties/proposal_id': '#8765 (entry 1)',
   'core/sla-window.json#/properties/business_calendar_id': '#8762 (entries 11 and 12)',
   'creative/sync-creatives-request.json#/properties/assignments/items/properties/trackers': '#8758 (entry 21)',
-  'media-buy/get-products-response.json#/properties/refinement_applied/items/oneOf/1/properties/result_product_id': '#8758 (entry 23)',
-  'media-buy/get-products-response.json#/properties/execution_readiness/properties/version': '#8758 (moves to list_products)',
   'core/creative-assignment.json#/properties/trackers': '#8767',
   'core/measurement-terms.json#/properties/billing_measurement/properties/counting_mechanisms': '#8767',
 };

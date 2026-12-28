@@ -137,6 +137,56 @@ describe('local 4.x candidate wire contract', () => {
     },
   );
 
+  const REMOVED = ['get_products', 'create_media_buy', 'update_media_buy', 'list_creative_formats'];
+
+  const rpc = async (route: string, method: string, params: Record<string, unknown>) => {
+    const response = await fetch(`${baseUrl}/${route}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        authorization: `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    });
+    return (await response.json()).result;
+  };
+  const listed = async (route: string, adcp_version: string): Promise<string[]> => {
+    const result = await rpc(route, 'tools/list', { _meta: { adcp_version } });
+    return result.tools.map((tool: { name: string }) => tool.name);
+  };
+
+  // adcp#8757: the compatibility tasks leave at 4.0 and only there.
+  it.for([
+    ['sales/mcp', ['get_products', 'create_media_buy', 'update_media_buy', 'list_creative_formats']],
+    ['creative/mcp', ['list_creative_formats']],
+  ] as const)('neither advertises nor serves the removed tasks at 4.0 on /%s', { timeout: 60_000 }, async ([route, served3x]) => {
+    const at40 = await listed(route, CANDIDATE);
+    expect(at40.filter(name => REMOVED.includes(name))).toEqual([]);
+    expect(at40).toContain('get_adcp_capabilities');
+    for (const release of ['3.0', '3.3']) {
+      expect(await listed(route, release)).toEqual(expect.arrayContaining([...served3x]));
+    }
+    for (const name of served3x) {
+      const refused = await rpc(route, 'tools/call', { name, arguments: { adcp_version: CANDIDATE } });
+      expect(refused.structuredContent.adcp_error, name).toMatchObject({
+        code: 'INVALID_REQUEST',
+        message: `Unknown tool: ${name}`,
+      });
+      for (const release of ['3.0', '3.3']) {
+        const served = await rpc(route, 'tools/call', { name, arguments: { adcp_version: release } });
+        expect(JSON.stringify(served), `${name} at ${release}`).not.toContain('Unknown tool');
+      }
+    }
+  });
+
+  it('drops the create_media_buy governance claim at 4.0 and keeps it at 3.3', { timeout: 60_000 }, async () => {
+    const tasks = async (adcp_version: string): Promise<string[]> => (await capabilities('sales/mcp', adcp_version))
+      .adcp.governance_enforcement.tasks.map((claim: { task: string }) => claim.task);
+    expect(await tasks(CANDIDATE)).toEqual(['buy_products', 'accept_proposal', 'control_media_buy']);
+    expect(await tasks('3.3')).toContain('create_media_buy');
+  });
+
   it('keeps legacy signing routes from advertising or accepting the 4.x candidate', async () => {
     const legacy = createTrainingAgentServer({ mode: 'open', strict: true, legacySigningProfile: true });
     const handler = (legacy as unknown as { _requestHandlers: Map<string, Function> })._requestHandlers.get('tools/call')!;

@@ -22,18 +22,6 @@ async function compile(schema) {
 const lineage = { predecessor_media_buy_id: 'mb_pinnacle_q3', lineage_reason: 'renewal' };
 
 const REQUESTS = {
-  create_media_buy: {
-    uri: '/schemas/media-buy/create-media-buy-request.json',
-    base: {
-      idempotency_key: '6f1d0a52-7c3e-4b1a-9e0d-2a5b8c4d7e91',
-      account: { account_id: 'acct_nova_brands' },
-      brand: { domain: 'novabrands.example' },
-      start_time: '2026-10-01T00:00:00Z',
-      end_time: '2026-12-31T23:59:59Z',
-      total_budget: { amount: 40000, currency: 'USD' },
-      packages: [{ product_id: 'prod_d979b543', pricing_option_id: 'cpm_usd_auction', budget: 40000 }],
-    },
-  },
   buy_products: {
     uri: '/schemas/media-buy/buy-products-request.json',
     base: {
@@ -77,8 +65,6 @@ for (const [task, { uri, base }] of Object.entries(REQUESTS)) {
     }
   });
 
-  if (task === 'create_media_buy') continue; // deprecated task: 3.3 adds no lineage (adcp#8501)
-
   test(`${task} requires the two lineage fields together and rejects off-enum reasons`, async () => {
     const validate = await compile(readSchema(uri));
     assert.equal(validate({ ...base, predecessor_media_buy_id: 'mb_pinnacle_q3' }), false);
@@ -93,15 +79,6 @@ for (const [task, { uri, base }] of Object.entries(REQUESTS)) {
     assert.equal('replacement_media_buy_id' in props, false);
   });
 }
-
-test('create_media_buy is a deprecated task and declares no lineage field (adcp#8501)', () => {
-  const schema = readSchema(REQUESTS.create_media_buy.uri);
-  assert.equal('predecessor_media_buy_id' in schema.properties, false);
-  assert.equal('lineage_reason' in schema.properties, false);
-  const deps = schema.dependencies || {};
-  assert.equal('predecessor_media_buy_id' in deps, false);
-  assert.equal('lineage_reason' in deps, false);
-});
 
 test('the core media buy pairs the lineage fields', async () => {
   const validate = await compile(readSchema('/schemas/core/media-buy.json'));

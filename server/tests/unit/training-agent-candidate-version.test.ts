@@ -19,6 +19,7 @@ vi.hoisted(() => {
 import { trainingAgentCandidateVersion } from '../../src/training-agent/candidate-version.js';
 import { createTrainingAgentServer } from '../../src/training-agent/task-handlers.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION } from '../../src/training-agent/types.js';
+import { RETIRED_IN_4_0_BUNDLE } from '../../src/training-agent/source-schema.js';
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 
 describe('local candidate wire contract', () => {
@@ -30,11 +31,18 @@ describe('local candidate wire contract', () => {
     // Exercise the public external-root API against a disposable source copy;
     // no generated development output or immutable release files are changed.
     schemaRoot = mkdtempSync(path.join(tmpdir(), 'adcp-candidate-version-'));
-    cpSync(path.resolve('static/schemas/source'), schemaRoot, { recursive: true });
+    // The source tree is the 4.0 line, so a synthetic 3.x candidate is built
+    // from the last 3.x release: it keeps the tasks 4.0 removes (adcp#8757).
+    const released = path.resolve('dist/schemas', RETIRED_IN_4_0_BUNDLE);
+    cpSync(released, schemaRoot, {
+      recursive: true,
+      filter: source => !['bundled', 'mcp'].includes(path.relative(released, source)),
+    });
     for (const file of readdirSync(schemaRoot, { recursive: true }) as string[]) {
       if (!file.endsWith('.json')) continue;
       const filename = path.join(schemaRoot, file);
-      writeFileSync(filename, readFileSync(filename, 'utf8').replaceAll('"/schemas/', '"/schemas/latest/'));
+      writeFileSync(filename, readFileSync(filename, 'utf8')
+        .replaceAll(`https://adcontextprotocol.org/schemas/${RETIRED_IN_4_0_BUNDLE}/`, '/schemas/latest/'));
     }
     const indexPath = path.join(schemaRoot, 'index.json');
     const index = JSON.parse(readFileSync(indexPath, 'utf8'));

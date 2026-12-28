@@ -1624,7 +1624,7 @@
         },
         "result": {
           "$ref": "/schemas/compliance/task-completion-data.json",
-          "description": "Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_products, get_signals, create_media_buy, and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB."
+          "description": "Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_signals and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB."
         }
       },
       "additionalProperties": true
@@ -1685,11 +1685,11 @@
       }
     },
     {
-      "scenario": "force_create_media_buy_arm",
+      "scenario": "force_get_signals_arm",
       "params": {
         "arm": "submitted",
-        "task_id": "task_async_signed_io_q2",
-        "message": "Awaiting IO signature from sales team; typical turnaround 2–4 hours"
+        "task_id": "task_async_signals_q2",
+        "message": "Building a custom segment; typical turnaround 2–4 hours"
       },
       "account": {
         "sandbox": true
@@ -1698,19 +1698,11 @@
     {
       "scenario": "force_task_completion",
       "params": {
-        "task_id": "task_async_signed_io_q2",
+        "task_id": "task_async_signals_q2",
         "result": {
-          "media_buy_id": "mb_async_signed_io_q2",
-          "media_buy_status": "active",
-          "confirmed_at": "2026-08-12T12:00:00Z",
-          "revision": 1,
-          "packages": [
-            {
-              "package_id": "pkg-0",
-              "product_id": "async_signed_io_q2",
-              "budget": 30000
-            }
-          ]
+          "status": "completed",
+          "signals": [],
+          "cache_scope": "account"
         }
       },
       "account": {

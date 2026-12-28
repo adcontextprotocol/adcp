@@ -422,14 +422,6 @@ test('Frequency Cap example validates against schema', () => {
   );
 });
 
-test('Format example validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.format, 
-    '/schemas/core/format.json', 
-    'Format example'
-  );
-});
-
 test('Outcome Measurement example validates against schema', () => {
   return validateAgainstSchema(
     exampleData.outcome_measurement,
@@ -459,55 +451,6 @@ test('Response example validates against schema', () => {
     exampleData.response, 
     '/schemas/core/response.json', 
     'Response example'
-  );
-});
-
-// Request/Response tests
-test('get_products request validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.getProductsRequest, 
-    '/schemas/media-buy/get-products-request.json', 
-    'get_products request'
-  );
-});
-
-test('get_products response validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.getProductsResponse, 
-    '/schemas/media-buy/get-products-response.json', 
-    'get_products response'
-  );
-});
-
-test('create_media_buy request validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.createMediaBuyRequest, 
-    '/schemas/media-buy/create-media-buy-request.json', 
-    'create_media_buy request'
-  );
-});
-
-test('create_media_buy response validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.createMediaBuyResponse,
-    '/schemas/media-buy/create-media-buy-response.json',
-    'create_media_buy response'
-  );
-});
-
-test('create_media_buy request without account_id validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.createMediaBuyRequestNoAccountId,
-    '/schemas/media-buy/create-media-buy-request.json',
-    'create_media_buy request without account_id'
-  );
-});
-
-test('create_media_buy request with ASAP start validates against schema', () => {
-  return validateAgainstSchema(
-    exampleData.createMediaBuyRequestAsap,
-    '/schemas/media-buy/create-media-buy-request.json',
-    'create_media_buy request with ASAP start'
   );
 });
 

@@ -5,16 +5,20 @@ description: "Deprecated AdCP 3.x named-format discovery task and its canonical 
 testable: true
 ---
 
+<Warning>
+**AdCP 3.x only.** AdCP 4.0 removes `list_creative_formats`, on sales and creative agents; see [4.0 equivalents](/docs/reference/migration/v4-compatibility#compatibility-tasks).
+</Warning>
+
 `list_creative_formats` is deprecated in AdCP 3.2. It combined three different questions into one agent-global list and therefore could not accurately describe publisher acceptance, product deliverability, and creative production at the same time.
 
-Existing 3.x agents MAY continue serving the task for compatibility. New implementations MUST use the canonical surfaces below and SHOULD derive any legacy response mechanically from canonical declarations rather than maintaining a second catalog. The task follows its own compatibility schedule; removal of exact plural `format_ids` fields in AdCP 4.0 does not itself remove this task.
+Existing 3.x agents MAY continue serving the task for compatibility. New implementations MUST use the canonical surfaces below and SHOULD derive any legacy response mechanically from canonical declarations rather than maintaining a second catalog. AdCP 4.0 removes the task.
 
 ## Use the surface that owns the fact
 
 | Question | Canonical source |
 |---|---|
 | What formats does a publisher declare? | The publisher's `/.well-known/adagents.json` `formats[]`, with AgenticAdvertising.org community-mirror fallback when the publisher has not adopted |
-| What formats can this sales agent deliver for a product? | [`get_products`](/docs/media-buy/task-reference/get_products) → `Product.format_options[]` |
+| What formats can this sales agent deliver for a product? | [`list_products`](/docs/media-buy/task-reference/list_products) → `Product.format_options[]` |
 | What can this creative agent build, validate, or preview? | [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) → `creative.supported_formats[]` |
 
 Sales agents MUST NOT use an agent-global format list as a purchasability promise. Product `format_options[]` is the closed sellable set, and placement declarations may narrow it.

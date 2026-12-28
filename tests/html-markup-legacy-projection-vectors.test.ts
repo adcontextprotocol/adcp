@@ -49,6 +49,13 @@ function addSchemas(dir: string): void {
   }
 }
 addSchemas(path.join(root, 'static/schemas/source'));
+// Legacy named formats and their projection annotations are 3.x only, so read
+// those two schemas from the last 3.x release.
+for (const name of ['canonical-projection-slot-override', 'canonical-projection-ref']) {
+  const released = fs.readFileSync(path.join(root, 'dist/schemas/3.3.7/core', `${name}.json`), 'utf8');
+  const text = released.replaceAll('https://adcontextprotocol.org/schemas/3.3.7/', '/schemas/');
+  ajv.addSchema(JSON.parse(text), `/schemas/core/${name}.json`);
+}
 const schema = (id: string) => {
   const validate = ajv.getSchema(id);
   if (!validate) throw new Error(`missing schema ${id}`);

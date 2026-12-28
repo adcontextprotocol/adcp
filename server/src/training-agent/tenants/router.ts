@@ -19,7 +19,7 @@ import { createLogger } from '../../logger.js';
 import { runWithAccountIdAliasScope, runWithSessionContext, flushDirtySessions } from '../state.js';
 import { createRegistryHolder, pickStateStore, resolveTenantHost, type RegistryHolder } from './registry.js';
 import { createIdentity33Runtime, type Identity33Runtime } from '../identity33/runtime.js';
-import { requestPinsPreview, TRAINING_AGENT_SERVES_HOSTED_PREVIEW } from '../candidate-version.js';
+import { listedAdcpVersion, requestPinsPreview, TRAINING_AGENT_SERVES_HOSTED_PREVIEW } from '../candidate-version.js';
 import { IDENTITY33_ROUTE, PROPOSAL_NEGOTIATION_PROFILE_PATHS } from '../lab-route-paths.js';
 import { getReplayStore } from '../request-signing.js';
 import { advertiseIdentity33Capabilities, requireIdentity33, signedRequestUrl } from '../identity33/route.js';
@@ -60,13 +60,14 @@ import {
   acceptancePolicyDiscoveryCapability,
   creativePreviewCapability,
   resolveServedAdcpVersion,
+  resolveServedAdcpVersionForTool,
   supportedCanonicalFormatsCapability,
 } from '../task-handlers.js';
 import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
 import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
-import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolRemovedFromRelease } from '../served-release-fields.js';
 import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
 import { redactConflictEnvelopeInBody } from '../conflict-envelope.js';
@@ -714,6 +715,9 @@ function tenantMcpHandler(
       if (await tryHandleLocalComplyScenario(req, res, resolved.tenantId, principal, storyboardCompat, routeVersions)) {
         return;
       }
+      if (tryRefuseRemovedTool(req, res, routeVersions)) {
+        return;
+      }
       if (await tryRefuseByAccountGrant(req, res, principal, storyboardCompat, routeVersions)) {
         return;
       }
@@ -776,6 +780,29 @@ const GRANT_SELF_ENFORCING_TOOLS: ReadonlySet<string> = new Set([
   'request_account',
   'sync_accounts',
 ]);
+
+/** Refuse a `tools/call` for a task the served release no longer has
+ * (get_products and the rest at 4.0, adcp#8757), answering as the shared
+ * dispatch answers any tool it does not serve. */
+function tryRefuseRemovedTool(req: Request, res: Response, routeVersions: readonly string[]): boolean {
+  if (req.body?.method !== 'tools/call') return false;
+  const name = req.body.params?.name;
+  if (typeof name !== 'string') return false;
+  const { context, ...args } = (req.body.params.arguments ?? {}) as Record<string, unknown>;
+  const resolution = resolveServedAdcpVersionForTool(name, args, routeVersions);
+  if (!resolution.ok || !toolRemovedFromRelease(name, resolution.servedVersion)) return false;
+  res.json({
+    jsonrpc: '2.0',
+    id: req.body.id ?? null,
+    result: adcpError(
+      'INVALID_REQUEST',
+      { message: `Unknown tool: ${name}` },
+      context,
+      resolution.servedVersion,
+    ),
+  });
+  return true;
+}
 
 /**
  * Enforce the caller's sandbox grant (account-sandbox.ts) on account-scoped
@@ -1169,7 +1196,7 @@ function wrapTenantToolDiscoveryProjection(
   (res as unknown as { end: (...args: unknown[]) => Response }).end = (chunk?: unknown, ...rest: unknown[]) => {
     if (chunk !== null && chunk !== undefined) chunks.push(toBuffer(chunk));
     const body = Buffer.concat(chunks);
-    const patched = projectTenantToolDiscovery(body, tenantId, storyboardCompat);
+    const patched = projectTenantToolDiscovery(body, tenantId, storyboardCompat, listedAdcpVersion(req.body));
     if (patched !== body && !res.headersSent) {
       res.setHeader('content-length', String(patched.length));
     }
@@ -1181,6 +1208,7 @@ function projectTenantToolDiscovery(
   body: Buffer,
   tenantId: string,
   storyboardCompat?: TrainingContext['storyboardCompat'],
+  listedVersion?: string,
 ): Buffer {
   try {
     const parsed = JSON.parse(body.toString('utf8')) as {
@@ -1258,6 +1286,11 @@ function projectTenantToolDiscovery(
     }
     if (storyboardCompat?.version === '3.0') {
       parsed.result!.tools = tools.filter(tool => tool.name !== 'validate_input');
+    }
+    if (listedVersion) {
+      parsed.result!.tools = parsed.result!.tools!.filter(
+        tool => !toolRemovedFromRelease(tool.name ?? '', listedVersion),
+      );
     }
     return Buffer.from(JSON.stringify(parsed), 'utf8');
   } catch {
@@ -1474,7 +1507,8 @@ function projectTenantCapabilities(
         creative: [{ task: 'build_creative', modes: ['signed_context'] }],
         'creative-builder': [{ task: 'build_creative', modes: ['signed_context'] }],
       };
-      const tasks = governanceTasks[tenantId];
+      const tasks = governanceTasks[tenantId]
+        ?.filter(claim => !toolRemovedFromRelease(claim.task, servedVersion));
       if (tasks) {
         structured.adcp = {
           ...structured.adcp,

@@ -99,14 +99,12 @@ test('complete create, update, sync, list, and get messages validate optional as
   }
 });
 
-test('the deprecated create/update creative assignment rows carry no trackers (adcp#8501)', () => {
+test('the package creative assignment row carries no trackers (adcp#8501)', () => {
   const assignmentSchema = readSchema('core/creative-assignment.json');
   assert.equal(assignmentSchema.properties.trackers, undefined);
   // The row stays open (additionalProperties), so the schema no longer declares trackers;
   // a seller on the later schema ignores them like any unknown field.
-  for (const schema of ['media-buy/package-request.json', 'media-buy/package-update.json', 'core/package.json']) {
-    assert.equal(readSchema(schema).properties.creative_assignments.items.$ref, '/schemas/core/creative-assignment.json');
-  }
+  assert.equal(readSchema('core/package.json').properties.creative_assignments.items.$ref, '/schemas/core/creative-assignment.json');
 });
 
 test('sync supports multi-package assignment-only trafficking and atomic reset, limiting trackers to assign', async () => {

@@ -19,10 +19,10 @@
       "items": {
         "type": "string",
         "minLength": 1,
-        "examples": ["list_creatives", "sync_creatives", "create_media_buy", "get_media_buy_delivery", "get_creative_delivery"]
+        "examples": ["list_creatives", "sync_creatives", "buy_products", "get_media_buy_delivery", "get_creative_delivery"]
       },
       "uniqueItems": true,
-      "description": "Concrete AdCP protocol operation names that require this downstream connection. Sellers SHOULD include this in product declarations when the requirement is known ahead of time, and in AUTHORIZATION_REQUIRED details when it explains the failed operation. Prefer specific operation names such as `list_creatives`, `sync_creatives`, `create_media_buy`, `get_media_buy_delivery`, or `get_creative_delivery` over broad category labels such as `reporting`."
+      "description": "Concrete AdCP protocol operation names that require this downstream connection. Sellers SHOULD include this in product declarations when the requirement is known ahead of time, and in AUTHORIZATION_REQUIRED details when it explains the failed operation. Prefer specific operation names such as `list_creatives`, `sync_creatives`, `buy_products`, `get_media_buy_delivery`, or `get_creative_delivery` over broad category labels such as `reporting`."
     },
     "scope": {
       "type": "string",
@@ -109,14 +109,14 @@
     {
       "provider": "social.example",
       "connection_type": "advertiser_account",
-      "required_for": ["sync_creatives", "create_media_buy"],
+      "required_for": ["sync_creatives", "buy_products"],
       "scope": "account",
       "status": "connected"
     },
     {
       "provider": "social.example",
       "connection_type": "advertiser_identity",
-      "required_for": ["list_creatives", "sync_creatives", "create_media_buy"],
+      "required_for": ["list_creatives", "sync_creatives", "buy_products"],
       "scope": "identity",
       "status": "missing",
       "resource_ref": {

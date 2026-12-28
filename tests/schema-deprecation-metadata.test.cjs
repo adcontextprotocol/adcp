@@ -132,10 +132,6 @@ test('lifecycle status is metadata, not part of generated type names', () => {
 const FORMAT_IDS_REMOVED_PARENTS = [
   ['brand/acquire-rights-request.json', '/properties/campaign'],
   ['core/creative-filters.json', ''],
-  ['core/product-filters.json', ''],
-  ['creative/list-creative-formats-request.json', ''],
-  ['media-buy/list-creative-formats-request.json', ''],
-  ['media-buy/package-request.json', ''],
   ['core/package.json', ''],
   ['core/placement.json', ''],
   ['media-buy/acceptance-policy-requirement.json', '/oneOf/13'],

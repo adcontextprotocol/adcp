@@ -303,11 +303,6 @@ test('creative and legacy projection surfaces reject seller tracker authority', 
     input_formats: [contractDeclaration],
     output_capability_ids: ['homepage_image_builder']
   }), false, 'transformer input_formats leaked seller production authority');
-
-  // 4.0 removes canonical_parameters (#8377), so a legacy format has no
-  // declared path that could carry seller production authority.
-  const legacyFormat = JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, 'core/format.json'), 'utf8'));
-  assert.equal(legacyFormat.properties.canonical_parameters, undefined);
 });
 
 test('package snapshot is registered and all package projections reference it', () => {

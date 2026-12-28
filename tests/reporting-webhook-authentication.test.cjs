@@ -27,15 +27,3 @@ test('reporting_webhook accepts an instance without authentication and rejects o
   assert.equal(validate({ ...base, authentication: HMAC }), true, JSON.stringify(validate.errors));
   assert.equal(validate({ reporting_frequency: 'daily' }), false, 'url stays required');
 });
-
-test('artifact_webhook accepts {url, delivery_mode} without authentication and rejects one without url', async () => {
-  const create = await loadSchema('/schemas/media-buy/create-media-buy-request.json');
-  const validate = await compile({
-    ...create.properties.artifact_webhook,
-    $id: '/schemas/test/artifact-webhook.json',
-  });
-  const base = { url: 'https://buyer.example/artifacts', delivery_mode: 'realtime' };
-  assert.equal(validate(base), true, JSON.stringify(validate.errors));
-  assert.equal(validate({ ...base, authentication: HMAC }), true, JSON.stringify(validate.errors));
-  assert.equal(validate({ delivery_mode: 'realtime' }), false, 'url stays required');
-});

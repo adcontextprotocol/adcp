@@ -409,6 +409,22 @@ checks:
           The canonical performance standard is closed in 3.x and 3.3 has no
           wire form for the field after rc.0, so a 3.x run cannot observe it.
 
+  - id: compatibility_tasks_removed_in_4_0
+    issue: 8757
+    change: removal
+    applies_to: [sellers, creative_agents]
+    detection: "The agent lists get_products, create_media_buy, update_media_buy or list_creative_formats on a 4.x request, or offers one of them to 3.x callers without its 4.0 replacement."
+    fix: >-
+      Serve list_products, request_proposals and refine_proposals for
+      get_products; buy_products and accept_proposal for create_media_buy;
+      control_media_buy for update_media_buy; and creative.supported_formats
+      with product format_options for list_creative_formats. Keep the old
+      tasks for 3.x callers only: an agent that advertises 4.0 must neither
+      list nor serve them on a 4.x request.
+    observed_by:
+      notice:
+        storyboards: [capability_discovery]
+
 # Schema nodes marked for 4.0 removal that no check covers yet. `change` names
 # the removal, `issue` is its 4.0 tracking issue (required), and `reason` says
 # why a 3.x agent is not graded on it.
@@ -449,13 +465,9 @@ schema_removals_not_checked:
       Creative-agent surface deprecated in 3.1. The response fields are
       observable on list_creative_formats but not graded yet; the request
       fields are buyer-sent.
-      The two list_creative_formats account sites stay until #8757 retires
-      the task: the universal pagination-integrity-creative-formats
-      storyboard scopes its seeded formats by account.
-    sites:
+    removed_sites:
       - "creative/list-creative-formats-request.json#/properties/account"
       - "media-buy/list-creative-formats-request.json#/properties/account"
-    removed_sites:
       - "core/format.json#/properties/input_format_ids"
       - "core/format.json#/properties/output_format_ids"
       - "core/format.json#/properties/pricing_options"
@@ -473,6 +485,7 @@ schema_removals_not_checked:
       - "core/push-notification-config.json#/properties/authentication"
       - "core/reporting-webhook.json#/properties/authentication"
       - "enums/auth-scheme.json#"
+    removed_sites:
       - "media-buy/create-media-buy-request.json#/properties/artifact_webhook/properties/authentication"
 
   - change: "Major-precision version fields outside capabilities"

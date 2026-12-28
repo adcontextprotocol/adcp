@@ -558,10 +558,10 @@ async function runTests() {
     addFormats(enforcementAjv);
     enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/accepted-governance-agents.json')));
     const validateEnforcement = enforcementAjv.compile(enforcementSchema);
-    if (!validateEnforcement({ tasks: [{ task: 'create_media_buy', modes: ['signed_context', 'online_execution_check'] }] })) {
+    if (!validateEnforcement({ tasks: [{ task: 'buy_products', modes: ['signed_context', 'online_execution_check'] }] })) {
       return 'valid media-buy online enforcement claim was rejected';
     }
-    if (validateEnforcement({ tasks: [{ task: 'create_media_buy', modes: ['online_execution_check'] }] })) {
+    if (validateEnforcement({ tasks: [{ task: 'buy_products', modes: ['online_execution_check'] }] })) {
       return 'online execution must imply signed_context';
     }
     if (validateEnforcement({ tasks: [{ task: 'activate_signal', modes: ['signed_context', 'online_execution_check'] }] })) {
@@ -1138,58 +1138,6 @@ async function runTests() {
     return true;
   });
 
-  // Test 8: Validate list_creative_formats supported_macros permits universal and custom macro strings
-  await test('list_creative_formats supported_macros accepts universal and custom macro names', async () => {
-    const responseSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'creative/list-creative-formats-response.json'));
-    const formatSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/format.json'));
-    const supportedMacrosItems = formatSchema.properties?.supported_macros?.items;
-    const macroBranches = supportedMacrosItems?.anyOf || [];
-    if (supportedMacrosItems?.oneOf) {
-      return 'supported_macros.items must use anyOf, not oneOf';
-    }
-    if (!macroBranches.some(branch => branch.$ref === '/schemas/enums/universal-macro.json')) {
-      return 'supported_macros.items is missing the UniversalMacro enum branch';
-    }
-    if (!macroBranches.some(branch => branch.type === 'string')) {
-      return 'supported_macros.items is missing the custom string branch';
-    }
-
-    const testAjv = new Ajv({
-      allErrors: true,
-      verbose: true,
-      strict: false,
-      discriminator: true,
-      loadSchema: loadExternalSchema
-    });
-    addFormats(testAjv);
-
-    const validate = await testAjv.compileAsync(responseSchema);
-    const response = {
-      status: 'completed',
-      formats: [
-        {
-          format_id: {
-            agent_url: 'https://creative-agent.example.com',
-            id: 'display_standard'
-          },
-          name: 'Display standard',
-          supported_macros: [
-            'MEDIA_BUY_ID',
-            'CREATIVE_ID',
-            'CACHEBUSTER',
-            'CLICK_URL',
-            'PUBLISHER_CUSTOM_ID'
-          ]
-        }
-      ]
-    };
-
-    if (!validate(response)) {
-      return validate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ');
-    }
-    return true;
-  });
-
   // Test 9: Validate media-buy available_actions SLAWindow wire shape
   await test('get_media_buys available_actions uses generated SLAWindow duration shape', async () => {
     const responseSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/get-media-buys-response.json'));
@@ -1247,7 +1195,6 @@ async function runTests() {
 
   // Test 10: Validate provisional media-buy confirmation guards
   await test('provisional media buys cannot be active or carry committed_metrics', async () => {
-    const createSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json'));
     const getSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/get-media-buys-response.json'));
     const coreSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/media-buy.json'));
     const testAjv = new Ajv({
@@ -1259,7 +1206,6 @@ async function runTests() {
     });
     addFormats(testAjv);
 
-    const validateCreate = await testAjv.compileAsync(createSchema);
     const validateGet = await testAjv.compileAsync(getSchema);
     const validateCore = await testAjv.compileAsync(coreSchema);
     const committedMetric = {
@@ -1267,45 +1213,6 @@ async function runTests() {
       metric_id: 'impressions',
       committed_at: '2026-05-27T09:00:00Z'
     };
-
-    const provisionalCreate = {
-      status: 'completed',
-      media_buy_id: 'mb_provisional',
-      media_buy_status: 'pending_start',
-      confirmed_at: null,
-      revision: 1,
-      packages: [{ package_id: 'pkg_1' }]
-    };
-    if (!validateCreate(provisionalCreate)) {
-      return `Provisional create response unexpectedly failed validation: ${validateCreate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
-    }
-
-    const committedCreate = structuredClone(provisionalCreate);
-    committedCreate.media_buy_status = 'active';
-    committedCreate.confirmed_at = '2026-05-27T09:00:00Z';
-    committedCreate.packages[0].committed_metrics = [committedMetric];
-    if (!validateCreate(committedCreate)) {
-      return `Committed create response unexpectedly failed validation: ${validateCreate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
-    }
-
-    const activeProvisionalCreate = structuredClone(provisionalCreate);
-    activeProvisionalCreate.media_buy_status = 'active';
-    if (validateCreate(activeProvisionalCreate)) {
-      return 'create_media_buy accepted active media_buy_status with confirmed_at: null';
-    }
-
-    const legacyActiveProvisionalCreate = structuredClone(provisionalCreate);
-    delete legacyActiveProvisionalCreate.media_buy_status;
-    legacyActiveProvisionalCreate.status = 'active';
-    if (validateCreate(legacyActiveProvisionalCreate)) {
-      return 'create_media_buy accepted deprecated active status with confirmed_at: null';
-    }
-
-    const metricsProvisionalCreate = structuredClone(provisionalCreate);
-    metricsProvisionalCreate.packages[0].committed_metrics = [committedMetric];
-    if (validateCreate(metricsProvisionalCreate)) {
-      return 'create_media_buy accepted committed_metrics with confirmed_at: null';
-    }
 
     const provisionalGet = {
       status: 'completed',
@@ -1345,70 +1252,6 @@ async function runTests() {
     };
     if (validateCore(activeCore)) {
       return 'core media-buy accepted active status with confirmed_at: null';
-    }
-
-    return true;
-  });
-
-  // Test 11: Validate the 3.2 removal of body-level lifecycle status
-  await test('create/update success reserve status for the task envelope', async () => {
-    const createSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json'));
-    const updateSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/update-media-buy-response.json'));
-    const createSuccess = createSchema.oneOf.find(branch => branch.title === 'CreateMediaBuySuccess');
-    const updateSuccess = updateSchema.oneOf.find(branch => branch.title === 'UpdateMediaBuySuccess');
-
-    if (createSuccess?.properties?.status) {
-      return 'CreateMediaBuySuccess still declares deprecated body-level status';
-    }
-    if (updateSuccess?.properties?.status) {
-      return 'UpdateMediaBuySuccess still declares deprecated body-level status';
-    }
-
-    const testAjv = new Ajv({
-      allErrors: true,
-      verbose: true,
-      strict: false,
-      discriminator: true,
-      loadSchema: loadExternalSchema
-    });
-    addFormats(testAjv);
-    const validateCreate = await testAjv.compileAsync(createSchema);
-    const validateUpdate = await testAjv.compileAsync(updateSchema);
-
-    const createResponse = {
-      status: 'completed',
-      media_buy_id: 'mb_status_split',
-      media_buy_status: 'active',
-      confirmed_at: '2026-08-15T12:00:00Z',
-      revision: 1,
-      packages: [{ package_id: 'pkg_status_split' }]
-    };
-    if (!validateCreate(createResponse)) {
-      return `Canonical create response unexpectedly failed validation: ${validateCreate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
-    }
-
-    const legacyCreate = structuredClone(createResponse);
-    delete legacyCreate.media_buy_status;
-    legacyCreate.status = 'active';
-    if (validateCreate(legacyCreate)) {
-      return 'create_media_buy accepted legacy top-level MediaBuyStatus';
-    }
-
-    const updateResponse = {
-      status: 'completed',
-      media_buy_id: 'mb_status_split',
-      media_buy_status: 'paused',
-      revision: 2
-    };
-    if (!validateUpdate(updateResponse)) {
-      return `Canonical update response unexpectedly failed validation: ${validateUpdate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
-    }
-
-    const legacyUpdate = structuredClone(updateResponse);
-    delete legacyUpdate.media_buy_status;
-    legacyUpdate.status = 'paused';
-    if (validateUpdate(legacyUpdate)) {
-      return 'update_media_buy accepted legacy top-level MediaBuyStatus';
     }
 
     return true;
@@ -1619,7 +1462,7 @@ async function runTests() {
     addFormats(testAjv);
 
     const validateTargeting = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json')));
-    const validateProductFilters = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-filters.json')));
+    const validateProductFilters = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-offer-filters.json')));
     const validateCapabilities = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'protocol/get-adcp-capabilities-response.json')));
     const validateDimensions = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/forecast-point-dimensions.json')));
     const validateGeoBreakdownSupport = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/geo-breakdown-support.json')));
@@ -1706,41 +1549,15 @@ async function runTests() {
 
     result = assertValid(
       validateProductFilters,
-      {
-        required_geo_targeting: [
-          { level: 'postal_area', country: 'US', system: 'zip' }
-        ],
-        postal_areas: [
-          { country: 'ZA', system: 'postal_code', values: ['2196'] }
-        ]
-      },
-      'product filters with native postal systems'
+      { postal_areas: [{ country: 'ZA', system: 'postal_code', values: ['2196'] }] },
+      'offer filters with native postal systems'
     );
     if (result !== true) return result;
 
     result = assertValid(
       validateProductFilters,
-      {
-        required_geo_targeting: [
-          { level: 'postal_area', system: 'us_zip' }
-        ],
-        postal_areas: [
-          { system: 'us_zip', values: ['10001'] }
-        ]
-      },
-      'product filters with deprecated legacy postal systems'
-    );
-    if (result !== true) return result;
-
-    result = assertValid(
-      validateProductFilters,
-      {
-        required_geo_targeting: [
-          { level: 'metro' },
-          { level: 'postal_area' }
-        ]
-      },
-      'product filters preserve level-only geo targeting requests'
+      { postal_areas: [{ system: 'us_zip', values: ['10001'] }] },
+      'offer filters with deprecated legacy postal systems'
     );
     if (result !== true) return result;
 
@@ -2796,11 +2613,10 @@ async function runTests() {
     return true;
   });
 
-  await test('sync_creatives and create_media_buy accept inline VAST/DAAST percent macros', async () => {
+  await test('sync_creatives accepts inline VAST/DAAST percent macros', async () => {
     const testAjv = new Ajv({ allErrors: true, strict: false, discriminator: true, loadSchema: loadExternalSchema });
     addFormats(testAjv);
     const validateSync = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'creative/sync-creatives-request.json')));
-    const validateBuy = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-request.json')));
     for (const [assetType, formatKind] of [['vast', 'video_vast'], ['daast', 'audio_daast']]) {
       for (const url of [
         'https://ads.acme.example/tag?cb=%%CACHEBUSTER%%',
@@ -2813,22 +2629,11 @@ async function runTests() {
           assets: { tag: { asset_type: assetType, delivery_type: 'url', url } }
         };
         const common = { idempotency_key: 'macro-backport-test-7993', account: { account_id: 'account_acme' } };
-        const requests = [
-          [validateSync, { ...common, creatives: [creative] }],
-          [validateBuy, {
-            ...common,
-            brand: { domain: 'acme.example' },
-            start_time: '2026-10-10T00:00:00Z',
-            end_time: '2026-10-11T00:00:00Z',
-            packages: [{ product_id: 'product_acme', pricing_option_id: 'cpm_acme', budget: 100, creatives: [creative] }]
-          }]
-        ];
-        for (const [validate, request] of requests) {
-          if (!validate(request)) return `${assetType}: ${testAjv.errorsText(validate.errors)}`;
-          creative.assets.tag.url = 'https://ads.acme.example/tag?cb=%%CACHE BUSTER%%';
-          if (validate(request)) return `${assetType}: malformed inline macro must fail request validation`;
-          creative.assets.tag.url = url;
-        }
+        const request = { ...common, creatives: [creative] };
+        if (!validateSync(request)) return `${assetType}: ${testAjv.errorsText(validateSync.errors)}`;
+        creative.assets.tag.url = 'https://ads.acme.example/tag?cb=%%CACHE BUSTER%%';
+        if (validateSync(request)) return `${assetType}: malformed inline macro must fail request validation`;
+        creative.assets.tag.url = url;
       }
     }
     return true;
@@ -2882,7 +2687,7 @@ async function runTests() {
     }
 
     const validateFilters = await testAjv.compileAsync(
-      loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-filters.json'))
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-offer-filters.json'))
     );
     if (!validateFilters({ pricing_structures: ['contingent'] })) {
       return `contingent pricing filter failed: ${validateFilters.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;

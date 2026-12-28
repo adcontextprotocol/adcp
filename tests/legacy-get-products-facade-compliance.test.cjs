@@ -15,6 +15,7 @@ const addFormats = require('ajv-formats');
 const YAML = require('yaml');
 const { loadStoryboardFile, runStoryboard } = require('@adcp/sdk/testing');
 
+const { compileReleasedSchema } = require('./helpers/released-3x-schemas.cjs');
 const root = path.join(__dirname, '..');
 const scenarios = path.join(root, 'static/compliance/source/protocols/media-buy/scenarios');
 const TOOLS = ['get_products', 'comply_test_controller'];
@@ -307,9 +308,9 @@ function gradedRequests() {
   });
 }
 
-test('every graded request is a valid released 3.1 request and a valid current request', async () => {
+test('every graded request is a valid released 3.1 request and a valid latest 3.x request', async () => {
   const legacy = await compile('media-buy/get-products-request', released31);
-  const current = await compile('media-buy/get-products-request', sourceSchemas);
+  const current = await compileReleasedSchema('/schemas/media-buy/get-products-request.json');
   for (const { name, request } of gradedRequests()) {
     // operator_unit postdates 3.1; the rest of the request is what an
     // unchanged 3.1 buyer sends.

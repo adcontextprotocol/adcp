@@ -61,8 +61,8 @@ test('path_not_in_schema fires for typo on field_present check', () => {
         steps: [
           {
             id: 'create_buy',
-            task: 'create_media_buy',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            task: 'buy_products',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             validations: [
               { check: 'field_present', path: 'media_buy_oid', description: 'typo' },
             ],
@@ -87,8 +87,8 @@ test('path_not_in_schema does not fire for field_present on a defined property',
         steps: [
           {
             id: 'create_buy',
-            task: 'create_media_buy',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            task: 'buy_products',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             validations: [
               { check: 'field_present', path: 'media_buy_id', description: 'real field' },
             ],
@@ -230,9 +230,9 @@ function allFieldsPresentDoc(pathValue) {
         id: 'p',
         steps: [
           {
-            id: 'get_products',
-            task: 'get_products',
-            response_schema_ref: 'media-buy/get-products-response.json',
+            id: 'list_products',
+            task: 'list_products',
+            response_schema_ref: 'media-buy/list-products-response.json',
             validations: [
               { check: 'all_fields_present', path: pathValue, description: 'every product carries the field' },
             ],
@@ -269,8 +269,8 @@ test('non-path-bearing checks are silently skipped', () => {
         steps: [
           {
             id: 's',
-            task: 'create_media_buy',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            task: 'buy_products',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             validations: [
               { check: 'response_schema', description: 'no path' },
               { check: 'error_code', value: 'INVALID_REQUEST' },
@@ -297,8 +297,8 @@ test('pure extension points (context.correlation_id) accept any further segments
         steps: [
           {
             id: 's',
-            task: 'create_media_buy',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            task: 'buy_products',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             validations: [
               {
                 check: 'field_value',
@@ -354,7 +354,7 @@ test('schema-valued additionalProperties resolves typed dynamic map keys', () =>
 });
 
 test('pathResolves descends through error.json $ref for errors[0].code', () => {
-  const schema = loadSchema('media-buy/create-media-buy-response.json');
+  const schema = loadSchema('media-buy/media-buy-commitment-response.json');
   assert.equal(pathResolves(schema, parsePath('errors[0].code')), true);
   assert.equal(pathResolves(schema, parsePath('errors[0].field')), true);
 });
@@ -366,7 +366,7 @@ test('envelope-aware resolution: replayed and adcp_error resolve via protocol-en
   // protocol-level concerns," so they don't appear on per-task response
   // schemas. The lint falls back to the envelope when a top-level segment
   // isn't found in the payload schema.
-  const schema = loadSchema('media-buy/create-media-buy-response.json');
+  const schema = loadSchema('media-buy/media-buy-commitment-response.json');
   assert.equal(
     pathResolvesAgainstResponseOrEnvelope(schema, parsePath('replayed')),
     true,
@@ -589,7 +589,7 @@ test('isEnvelopeProperty identifies envelope fields', () => {
 test('envelope fallback only fires when first segment is an envelope property', () => {
   // A typo on a non-envelope-shaped path should still fail — the envelope
   // fallback is keyed on the first segment matching an envelope property.
-  const schema = loadSchema('media-buy/create-media-buy-response.json');
+  const schema = loadSchema('media-buy/media-buy-commitment-response.json');
   assert.equal(
     pathResolvesAgainstResponseOrEnvelope(schema, parsePath('definitely_not_real')),
     false,
@@ -623,7 +623,7 @@ test('allowlist suppresses violations for documented exceptions', () => {
           {
             id: 'allowed',
             task: 'noop',
-            response_schema_ref: 'media-buy/create-media-buy-response.json',
+            response_schema_ref: 'media-buy/media-buy-commitment-response.json',
             validations: [{ check: 'field_present', path: 'definitely_not_real' }],
           },
         ],

@@ -36,8 +36,7 @@ function applyDimensions(base, input) {
 describe('request-only targeting null-clear semantics', () => {
   let validateInput;
   let validateState;
-  let validatePackageRequest;
-  let validatePackageUpdate;
+  let validatePurchase;
   let validatePackageControl;
   let validateBuyProducts;
 
@@ -52,8 +51,7 @@ describe('request-only targeting null-clear semantics', () => {
     const compile = async uri => ajv.getSchema(uri) || ajv.compileAsync(readSchema(uri));
     validateInput = await compile('/schemas/core/targeting-input.json');
     validateState = await compile('/schemas/core/targeting.json');
-    validatePackageRequest = await compile('/schemas/media-buy/package-request.json');
-    validatePackageUpdate = await compile('/schemas/media-buy/package-update.json');
+    validatePurchase = await compile('/schemas/media-buy/product-purchase-input.json');
     validatePackageControl = await compile('/schemas/media-buy/package-control.json');
     validateBuyProducts = await compile('/schemas/media-buy/buy-products-request.json');
   });
@@ -137,15 +135,11 @@ describe('request-only targeting null-clear semantics', () => {
   });
 
   test('all established and compact mutation inputs use the request-only shape', () => {
-    assert.equal(validatePackageRequest({
+    assert.equal(validatePurchase({
       product_id: 'prod_1',
       pricing_option_id: 'price_1',
       targeting_overlay: { geo_regions: null },
-    }), true, JSON.stringify(validatePackageRequest.errors));
-    assert.equal(validatePackageUpdate({
-      package_id: 'pkg_1',
-      targeting_overlay: { audience_include: null },
-    }), true, JSON.stringify(validatePackageUpdate.errors));
+    }), true, JSON.stringify(validatePurchase.errors));
     assert.equal(validatePackageControl({
       package_id: 'pkg_1',
       targeting_overlay: { audience_exclude: null },
@@ -169,14 +163,11 @@ describe('request-only targeting null-clear semantics', () => {
   test('discovery, snapshot, and package readback refs remain strict', () => {
     const strictRef = '/schemas/core/targeting.json';
     const inputRef = '/schemas/core/targeting-input.json';
-    assert.equal(readSchema('/schemas/media-buy/package-request.json').properties.targeting_overlay.$ref, inputRef);
-    assert.equal(readSchema('/schemas/media-buy/package-update.json').properties.targeting_overlay.$ref, inputRef);
     assert.equal(readSchema('/schemas/media-buy/package-control.json').properties.targeting_overlay.$ref, inputRef);
     assert.equal(readSchema('/schemas/media-buy/product-purchase-input.json').properties.targeting_overlay.$ref, inputRef);
     assert.equal(readSchema('/schemas/media-buy/product-purchase.json').properties.targeting_overlay.$ref, strictRef);
     assert.equal(readSchema('/schemas/core/package.json').properties.targeting_overlay.$ref, strictRef);
     assert.equal(readSchema('/schemas/media-buy/product-discovery-criteria.json').properties.targeting_overlay.$ref, strictRef);
-    assert.equal(readSchema('/schemas/media-buy/get-products-request.json').properties.targeting_overlay.$ref, strictRef);
     assert.equal(
       readSchema('/schemas/media-buy/get-media-buys-response.json')
         .properties.media_buys.items.properties.packages.items.properties.targeting_overlay.$ref,

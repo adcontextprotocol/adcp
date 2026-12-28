@@ -12,15 +12,6 @@ function readSchema(name) {
   return JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, name), 'utf8'));
 }
 
-// create_media_buy and update_media_buy are deprecated compatibility tasks, so 3.3
-// withdrew the gate from their package schemas (adcp#8501). control_media_buy and the
-// get_media_buys readback keep it.
-const withdrawnSurfaces = [
-  'media-buy/package-request.json',
-  'media-buy/package-update.json',
-  'core/package.json',
-];
-
 // True when any object in the schema declares FIELD as a property (prose mentions don't count).
 const declaresField = node => node !== null && typeof node === 'object' &&
   (Object.hasOwn(node, FIELD) || Object.values(node).some(declaresField));
@@ -49,12 +40,10 @@ for (const [name, select, legacy] of surfaces) {
   });
 }
 
-test('the deprecated create/update package schemas no longer carry the creative start gate', () => {
-  for (const name of withdrawnSurfaces) {
-    assert.equal(declaresField(readSchema(name)), false, name);
-  }
-  // The get_products exact-package forecast input that mirrored the package row is withdrawn too.
-  assert.equal(fs.existsSync(path.join(SCHEMA_ROOT, 'media-buy/package-forecast-input.json')), false);
+test('the package readback row carries no creative start gate and the compact control uses the package control schema', () => {
+  assert.equal(declaresField(readSchema('core/package.json')), false);
+  const control = readSchema('media-buy/control-media-buy-request.json');
+  assert.equal(control.properties.packages.items.$ref, '/schemas/media-buy/package-control.json');
 });
 
 test('control and the get_media_buys readback carry the same initial-start contract', () => {
@@ -65,7 +54,7 @@ test('control and the get_media_buys readback carry the same initial-start contr
     assert.ok(!schema.required?.includes(FIELD), name);
     // Defaults apply to creation/readback. Applying one to a sparse update
     // would release a stored gate when a buyer changes an unrelated field.
-    const sparseControl = name.endsWith('package-update.json') || name.endsWith('package-control.json');
+    const sparseControl = name.endsWith('package-control.json');
     assert.equal(field.default, sparseControl ? undefined : false, name);
     const annotation = field['x-adcp-validation'];
     assert.equal(annotation.spec,
@@ -79,21 +68,6 @@ test('control and the get_media_buys readback carry the same initial-start contr
     assert.equal(policy.readback, 'echo_effective_policy', name);
     assert.equal(policy.unsupported_true, 'UNSUPPORTED_FEATURE', name);
   }
-});
-
-test('compound create and update use the package schemas that define the gate', () => {
-  const create = readSchema('media-buy/create-media-buy-request.json');
-  const update = readSchema('media-buy/update-media-buy-request.json');
-  assert.equal(create.properties.packages.items.$ref, '/schemas/media-buy/package-request.json');
-  assert.equal(declaresField(create), false);
-  assert.equal(update.properties.new_packages.items.$ref, '/schemas/media-buy/package-request.json');
-  assert.equal(update.properties.packages.items.$ref, '/schemas/media-buy/package-update.json');
-  const success = readSchema('media-buy/create-media-buy-response.json').oneOf[0];
-  assert.equal(success.properties.packages.items.$ref, '/schemas/core/package.json');
-  const updated = readSchema('media-buy/update-media-buy-response.json').oneOf[0];
-  assert.equal(updated.properties.affected_packages.items.$ref, '/schemas/core/package.json');
-  const control = readSchema('media-buy/control-media-buy-request.json');
-  assert.equal(control.properties.packages.items.$ref, '/schemas/media-buy/package-control.json');
 });
 
 test('the compact gate is a standalone control and is exclusive with cancellation', async () => {

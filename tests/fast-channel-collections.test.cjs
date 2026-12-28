@@ -455,27 +455,6 @@ test('brand-side collection links use their own experimental feature id', () => 
   assert.match(row('brand.collection_links'), /get_brand_identity/);
 });
 
-test('get_products no longer declares include_collections or collections (adcp#8501)', async () => {
-  const read = (file) => JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, file), 'utf8'));
-  const request = read('media-buy/get-products-request.json');
-  const response = read('media-buy/get-products-response.json');
-  assert.equal(request.properties.include_collections, undefined);
-  assert.equal(response.properties.collections, undefined);
-  assert.equal(response.dependencies?.collections, undefined);
-  const rejected = read('media-buy/get-products-rejected.json');
-  assert.equal(rejected.properties.collections, undefined);
-  const tuple = /include_collections/;
-  assert.doesNotMatch(request.properties.if_wholesale_feed_version.description, tuple);
-  assert.doesNotMatch(response.properties.wholesale_feed_version.description, tuple);
-  // The flag stays advertised on every other discovery surface.
-  for (const file of ['list-products-request', 'request-proposals-request', 'refine-proposals-request']) {
-    assert.ok(read(`media-buy/${file}.json`).properties.include_collections, `${file} keeps include_collections`);
-  }
-  // A caller that still sends the flag is not rejected by the schema: the request accepts unknown fields.
-  const validate = await compile('/schemas/media-buy/get-products-request.json');
-  assert.equal(validate({ buying_mode: 'brief', brief: 'Creator video', include_collections: true }), true, JSON.stringify(validate.errors, null, 2));
-});
-
 test('include_collections is part of the feed version scope on list_products', () => {
   const read = (file) => JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, file), 'utf8'));
   assert.match(read('media-buy/list-products-request.json').properties.if_feed_version.description, /include_collections is part of the selection/);

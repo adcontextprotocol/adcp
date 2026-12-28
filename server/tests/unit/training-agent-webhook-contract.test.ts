@@ -20,9 +20,17 @@ describe('training-agent completion webhook contract', () => {
       join(process.cwd(), 'static/schemas/source/enums/task-type.json'),
       'utf8',
     )) as { enum: string[] };
+    // 3.x callers still get webhooks for the tasks 4.0 removes (adcp#8757),
+    // so their task types come from the last 3.x release.
+    const released3x = JSON.parse(readFileSync(
+      join(process.cwd(), 'dist/schemas/3.3.7/enums/task-type.json'),
+      'utf8',
+    )) as { enum: string[] };
+    const removedIn40 = ['get_products', 'create_media_buy', 'update_media_buy'];
+    const taskTypes = [...schema.enum, ...released3x.enum.filter(taskType => removedIn40.includes(taskType))];
 
     expect(Object.keys(TOOL_TO_PROTOCOL).sort()).toEqual(Object.keys(TOOL_TO_TASK_TYPE).sort());
-    expect(Object.values(TOOL_TO_TASK_TYPE).every(taskType => schema.enum.includes(taskType))).toBe(true);
+    expect(Object.values(TOOL_TO_TASK_TYPE).every(taskType => taskTypes.includes(taskType))).toBe(true);
     expect(TOOL_TO_TASK_TYPE).toMatchObject({
       get_products: 'get_products',
       request_proposals: 'request_proposals',

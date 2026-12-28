@@ -23,8 +23,10 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visitParents } from 'unist-util-visit-parents';
 import buildSchemas from './build-schemas.cjs';
+import retiredTasks from './retired-4-0-tasks.cjs';
 
 const { discoverTools } = buildSchemas;
+const { RETIRED_TASKS } = retiredTasks;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCHEMA_SOURCE = 'static/schemas/source';
 const COMPLIANCE_SOURCE = 'static/compliance/source';
@@ -259,6 +261,10 @@ function discoverTaskAuthorities(repoRoot) {
         ? uniqueHeadingTargets[0].target
         : `https://adcontextprotocol.org/schemas/${released ? 'v3' : 'latest'}/${tool.request_schema}`;
     tasks.set(tool.name, { ...tool, target });
+  }
+  for (const name of RETIRED_TASKS) {
+    const [page] = (docsByBasename.get(name) ?? []).sort(compareText);
+    if (page && !tasks.has(name)) tasks.set(name, { name, target: `/${page.replace(/\.mdx?$/, '')}` });
   }
   return tasks;
 }

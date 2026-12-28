@@ -539,7 +539,7 @@ const MESSAGE_CARRIER_CONTROLS = {
     idempotency_key: 'whk_envelope_000000000001',
     operation_id: 'op_envelope_0001',
     task_id: ENVELOPE_VALUES.task_id,
-    task_type: 'get_products',
+    task_type: 'get_signals',
     status: 'working',
     timestamp: ENVELOPE_VALUES.timestamp,
   },
@@ -615,7 +615,7 @@ test('every status body composes its core/task-<status>.json', () => {
 });
 
 test('every submitted body and branch composes core/task-submitted.json', () => {
-  assert.ok(SUBMITTED_NODES.length >= 19, `expected the submitted bodies and branches, found ${SUBMITTED_NODES.length}`);
+  assert.ok(SUBMITTED_NODES.length >= 15, `expected the submitted bodies and branches, found ${SUBMITTED_NODES.length}`);
   assert.deepEqual(SUBMITTED_NODES.filter((entry) => !composesTaskSubmitted(entry.node)).map(({ rel, pointer }) => `${rel}#${pointer}`), [],
     'a submitted body or branch must compose core/task-submitted.json');
   // The rule lives in one place: no node restates it with a required task_id,
@@ -698,7 +698,7 @@ const REQUEST_CONTROL_SEEDS = {
   'compliance/comply-test-controller-request.json': {
     scenario: 'force_task_completion',
     account: { account_id: 'acc_envelope_0001', sandbox: true },
-    params: { result: { status: 'completed', products: [], cache_scope: 'account' } },
+    params: { result: { status: 'completed', signals: [], cache_scope: 'account' } },
   },
 };
 

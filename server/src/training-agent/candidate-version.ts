@@ -75,6 +75,17 @@ export const TRAINING_AGENT_PREVIEW_ADCP_VERSION = trainingAgentPreviewVersion()
 export const TRAINING_AGENT_SERVES_HOSTED_PREVIEW = TRAINING_AGENT_PREVIEW_ADCP_VERSION !== undefined
   && TRAINING_AGENT_PREVIEW_ADCP_VERSION !== TRAINING_AGENT_CANDIDATE_ADCP_VERSION;
 
+/** The release a `tools/list` request pins, in params or `params._meta` (as
+ * @adcp/sdk sends it). Undefined when the listing is unpinned. */
+export function listedAdcpVersion(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const { params } = body as { params?: Record<string, unknown> };
+  if (!params || typeof params !== 'object') return undefined;
+  const meta = params._meta as { adcp_version?: unknown } | undefined;
+  const pinned = params.adcp_version ?? meta?.adcp_version;
+  return typeof pinned === 'string' ? pinned : undefined;
+}
+
 /** Whether an MCP request selects this process's preview by an exact pin: a
  * `tools/call` whose arguments carry it, or a `tools/list` that carries it in
  * params or `params._meta` (as @adcp/sdk sends it). */

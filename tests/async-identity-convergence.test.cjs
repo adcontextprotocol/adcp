@@ -100,7 +100,7 @@ test('webhook retry horizon is bounded, additive, and normative for 3.2 emitters
 test('terminal task webhooks separate delivery and observation identity', () => {
   const schema = readJson('static/schemas/source/core/mcp-webhook-payload.json');
   assert.ok(!schema.required.includes('notification_id'));
-  assert.ok(!schema.allOf.some((rule) => rule.then?.required?.includes('notification_id')));
+  assert.ok(!(schema.allOf ?? []).some((rule) => rule.then?.required?.includes('notification_id')));
   assert.match(schema.properties.notification_id.description, /Optional event-layer identifier/);
   assert.match(schema.properties.notification_id.description, /authenticated seller plus the bound task_id/);
   assert.match(schema.properties.idempotency_key.description, /503/);

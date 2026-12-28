@@ -29,6 +29,12 @@ const path = require('node:path');
 const { ensureBuiltSchemas } = require('../scripts/built-schemas.cjs');
 const { createAjvInstance } = require('./json-schema-validation.test.cjs');
 const { auditValue, loadSchemas } = require('../scripts/docs-json-field-audit.cjs');
+const {
+  RELEASED_3X_DIR,
+  compileReleasedSchema,
+  isRetiredTaskSchema,
+  readReleasedSchema,
+} = require('./helpers/released-3x-schemas.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const SKILLS_DIR = path.join(ROOT, 'skills');
@@ -106,22 +112,41 @@ function schemaFileFor(schema) {
   return file;
 }
 
+/**
+ * The schemas the unknown-field audit reads: the source tree, plus the last
+ * 3.x release for what only 3.x has, so examples of the tasks 4.0 removed
+ * stay checked.
+ */
+function auditSchemas() {
+  const schemas = loadSchemas();
+  for (const entry of fs.readdirSync(RELEASED_3X_DIR, { recursive: true })) {
+    const relative = String(entry).split(path.sep).join('/');
+    const id = `/schemas/${relative}`;
+    if (!relative.endsWith('.json') || relative.startsWith('bundled/') || relative.startsWith('mcp/') || schemas.has(id)) continue;
+    const text = JSON.stringify(readReleasedSchema(id));
+    schemas.set(id, JSON.parse(text.replaceAll('https://adcontextprotocol.org/schemas/3.3.7/', '/schemas/')));
+  }
+  return schemas;
+}
+
 function createChecker() {
   ensureBuiltSchemas();
   const ajv = createAjvInstance();
-  const sourceSchemas = loadSchemas();
+  const sourceSchemas = auditSchemas();
   const validators = new Map();
 
   async function validatorFor(schema) {
     if (!validators.has(schema)) {
-      validators.set(schema, ajv.compileAsync({ $ref: `/schemas/${schema}` }));
+      validators.set(schema, isRetiredTaskSchema(schema)
+        ? compileReleasedSchema(`/schemas/${schema}`)
+        : ajv.compileAsync({ $ref: `/schemas/${schema}` }));
     }
     return validators.get(schema);
   }
 
   /** Problems with `value` as an instance of `schema`; empty when it is valid. */
   return async function check(value, schema) {
-    if (!schemaFileFor(schema)) return [`schema=${schema} does not name a file under static/schemas/source`];
+    if (!schemaFileFor(schema) && !(isRetiredTaskSchema(schema) && sourceSchemas.has(`/schemas/${schema}`))) return [`schema=${schema} does not name a file under static/schemas/source`];
     const validate = await validatorFor(schema);
     const problems = [];
     if (!validate(value)) {

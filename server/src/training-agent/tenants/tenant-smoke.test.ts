@@ -2405,11 +2405,10 @@ describe('tenant routing smoke', () => {
         .toEqual(body.result?.structuredContent?.adcp?.supported_versions);
       expect(unpinned.result?.structuredContent?.media_buy?.vendor_metric_optimization)
         .toHaveProperty('supported_metrics');
-      const validation = validateSourceSchema(
-        'protocol/get-adcp-capabilities-response.json',
-        body.result?.structuredContent,
-      );
-      expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
+      // A 3.x response, so grade it against its own release: the 4.0 source
+      // schema no longer allows the create_media_buy governance claim (adcp#8757).
+      const validate = getCanonicalToolValidator('get_adcp_capabilities', 'sync', { adcpVersion: '3.3' });
+      expect(validate!(body.result?.structuredContent), JSON.stringify(validate!.errors)).toBe(true);
       expect(body.result?.content?.[0]?.text).toBe('Capabilities retrieved successfully.');
       expect(body.result?.content?.[0]?.text)
         .not.toBe(JSON.stringify(body.result?.structuredContent));

@@ -64,25 +64,6 @@
       "reason": "One list of what a sync did to each item. A later change keeps one sync item action list."
     },
     {
-      "check": "named-twin",
-      "types": [
-        "media-buy/build-creative-async-response-working.json",
-        "media-buy/create-media-buy-async-response-working.json",
-        "media-buy/update-media-buy-async-response-working.json"
-      ],
-      "verdict": "replace",
-      "reason": "Each re-declares the working task payload without current_step.maxLength. A later change makes each one reference core/compact-task-working.json."
-    },
-    {
-      "check": "named-twin",
-      "types": [
-        "media-buy/get-products-async-response-working.json",
-        "signals/get-signals-async-response-working.json"
-      ],
-      "verdict": "replace",
-      "reason": "Each re-declares the working task payload without current_step.maxLength and the step minimums. A later change makes each one reference core/compact-task-working.json."
-    },
-    {
       "check": "kernel-twin",
       "site": "core/reporting-adjustment.json#/properties/accounting_period",
       "kernel_type": "core/datetime-range.json",
@@ -169,13 +150,6 @@
     {
       "check": "kernel-twin",
       "site": "media-buy/sync-catalogs-async-response-submitted.json#",
-      "kernel_type": "core/compact-task-submitted.json",
-      "verdict": "replace",
-      "reason": "A named copy of the compact submitted-task body. A later change makes it reference core/compact-task-submitted.json."
-    },
-    {
-      "check": "kernel-twin",
-      "site": "media-buy/update-media-buy-async-response-submitted.json#",
       "kernel_type": "core/compact-task-submitted.json",
       "verdict": "replace",
       "reason": "A named copy of the compact submitted-task body. A later change makes it reference core/compact-task-submitted.json."
