@@ -405,6 +405,17 @@
                   "$ref": "/schemas/core/package-targeting-resolution.json",
                   "description": "Execution details for accepted package targeting. Sellers MUST include targeting_resolution.demographics whenever demographic targeting was requested or applied; its applied predicate and execution fields report the effective booked state."
                 },
+                "signal_charges": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "x-status": "experimental",
+                  "x-added-in": "4.0.0",
+                  "description": "Per-signal billing outcome for this package's selected signals, after signal_pricing_group_rules (signals.pricing_groups) is applied. Sellers advertising signals.pricing_groups MUST echo one entry per selected signal that carries a pricing_option_id in targeting_overlay.signal_targeting_groups.",
+                  "items": {
+                    "$ref": "/schemas/core/signal-charge.json"
+                  },
+                  "minItems": 1
+                },
                 "start_time": {
                   "$ref": "/schemas/core/timestamp.json",
                   "description": "ISO 8601 flight start time for this package. Use to determine whether the package is within its scheduled flight before interpreting delivery status."
