@@ -12,6 +12,7 @@
   "oneOf": [
     {
       "type": "object",
+      "title": "GetContentStandardsSuccess",
       "description": "Success response - returns the content standards configuration",
       "allOf": [
         {
@@ -29,6 +30,7 @@
     },
     {
       "type": "object",
+      "title": "GetContentStandardsError",
       "description": "Error response. A body that is also a valid success response is the success shape, even when it lists `errors`.",
       "not": {
         "$ref": "#/oneOf/0"
