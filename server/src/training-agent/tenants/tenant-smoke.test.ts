@@ -24,6 +24,7 @@ import {
 } from '../state.js';
 import { handleControlMediaBuy } from '../task-handlers.js';
 import { clearSiSessions } from '../si-handlers.js';
+import { CATALOG_EVENT_TOOLS } from '../catalog-event-handlers.js';
 import { clearForcedTaskCompletions } from '../comply-test-controller.js';
 import { getAgentUrl } from '../config.js';
 import { getCanonicalBase } from '../canonical-base.js';
@@ -382,6 +383,24 @@ describe('tenant routing smoke', () => {
       // Tenant should NOT expose mediaBuy / governance tools
       expect(toolNames).not.toContain('create_media_buy');
       expect(toolNames).not.toContain('sync_plans');
+    } finally {
+      await close();
+    }
+  }, 15000);
+
+  it('marks tools that can replace or remove existing state as destructive', async () => {
+    const { baseUrl, close } = await bootServer();
+    try {
+      const url = `${baseUrl}/sales/mcp`;
+      await initializeTenant(url);
+      const listed = await listTenantTools(url, 2) as {
+        result?: { tools?: Array<{ name: string; annotations?: Record<string, unknown> }> };
+      };
+      for (const name of ['sync_catalogs', 'request_account']) {
+        const tool = listed.result?.tools?.find(t => t.name === name);
+        expect(tool?.annotations, name).toMatchObject({ destructiveHint: true });
+      }
+      expect(CATALOG_EVENT_TOOLS.find(t => t.name === 'sync_catalogs')?.annotations.destructiveHint).toBe(true);
     } finally {
       await close();
     }
