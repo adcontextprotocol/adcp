@@ -36,7 +36,15 @@ const HANDLE_TYPES = [
   ['snapchat_handle', 'snapchat.com', '@example'],
   ['x_handle', 'x.com', '@example'],
 ];
-const NEW_VALUES = [...ID_TYPES, ...HANDLE_TYPES];
+const LINKEDIN_ID_TYPES = [
+  ['linkedin_member_id', 'linkedin.com', '123456789'],
+  ['linkedin_organization_id', 'linkedin.com', '1234567'],
+];
+const LINKEDIN_HANDLE_TYPES = [
+  ['linkedin_member_handle', 'linkedin.com', '@example'],
+  ['linkedin_organization_handle', 'linkedin.com', '@example'],
+];
+const NEW_VALUES = [...ID_TYPES, ...HANDLE_TYPES, ...LINKEDIN_ID_TYPES, ...LINKEDIN_HANDLE_TYPES];
 const NEW_ORDER = [
   'instagram_account_id', 'instagram_handle', 'facebook_page_id', 'facebook_page_handle',
   'snapchat_profile_id', 'snapchat_handle', 'x_user_id', 'x_handle',
@@ -67,14 +75,14 @@ test('every enum value has an enumDescriptions entry', () => {
 });
 
 test('ID descriptions say they are the preferred canonical identifier', () => {
-  for (const [v] of ID_TYPES) {
+  for (const [v] of [...ID_TYPES, ...LINKEDIN_ID_TYPES]) {
     assert.match(typeSchema.enumDescriptions[v], /preferred/i, v);
     assert.match(typeSchema.enumDescriptions[v], /canonical/i, v);
   }
 });
 
 test('handle descriptions say the ID is preferred for canonical matching', () => {
-  for (const [v] of HANDLE_TYPES) {
+  for (const [v] of [...HANDLE_TYPES, ...LINKEDIN_HANDLE_TYPES]) {
     assert.match(typeSchema.enumDescriptions[v], /preferred/i, v);
     assert.match(typeSchema.enumDescriptions[v], /canonical/i, v);
   }
@@ -87,4 +95,8 @@ test('new values sit together after twitch_channel without reordering existing o
   assert.deepEqual(e.slice(EXISTING_ORDER.length, tail), NEW_ORDER);
   // Later additions may be appended; only the values that followed twitch_channel before 3.3 are pinned.
   assert.deepEqual(e.slice(tail, tail + 5), ['imdb_id', 'gracenote_id', 'eidr_id', 'domain', 'substack_id']);
+  // LinkedIn (#9098) is the latest addition, appended at the very end.
+  assert.deepEqual(e.slice(tail + 5), [
+    'linkedin_member_id', 'linkedin_member_handle', 'linkedin_organization_id', 'linkedin_organization_handle',
+  ]);
 });
