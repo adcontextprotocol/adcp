@@ -141,6 +141,14 @@ describe('codes at the served release', () => {
     expect(codesAsReceived({ context: { reason: 'PRICE' } })).toEqual({ context: { reason: 'PRICE' } });
   });
 
+  it('never assigns through a prototype key a payload carries', () => {
+    const request = JSON.parse('{"__proto__": {"reason": "PRICE"}, "declines": [{"reason": "PRICE"}]}');
+    const received = codesAsReceived(request) as Record<string, unknown>;
+    expect(Object.getPrototypeOf(received)).toBe(Object.prototype);
+    expect(received.declines).toEqual([{ reason: 'price' }]);
+    expect(({} as Record<string, unknown>).reason).toBeUndefined();
+  });
+
   it('reads a request in either spelling as the 3.x one, but never an error code', () => {
     const request = {
       declines: [{ proposal_id: 'p1', reason: 'PRICE' }, { proposal_id: 'p2', reason: 'timing' }],

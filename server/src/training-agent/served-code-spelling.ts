@@ -125,6 +125,9 @@ export function servesUpperSnakeCodes(servedAdcpVersion: string | undefined): bo
  */
 const OPAQUE = new Set(['context', 'ext']);
 
+/** Keys that would reach an object's prototype if assigned; never respelled. */
+const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 type Respell = (key: string, value: string) => string;
 
 /** `value` with every listed code respelled, copying only what changes. */
@@ -141,14 +144,16 @@ function respellCodes<T>(value: T, respell: Respell): T {
     if (node === null || typeof node !== 'object') return node;
     let out: Record<string, unknown> | undefined;
     for (const [key, item] of Object.entries(node as Record<string, unknown>)) {
-      if (OPAQUE.has(key)) continue;
+      if (OPAQUE.has(key) || PROTOTYPE_KEYS.has(key)) continue;
       let next: unknown;
       if (typeof item === 'string') next = respell(key, item);
       else if (Array.isArray(item) && item.some(entry => typeof entry === 'string')) {
         const spelled = item.map(entry => (typeof entry === 'string' ? respell(key, entry) : walk(entry)));
         next = spelled.every((entry, index) => entry === item[index]) ? item : spelled;
       } else next = walk(item);
-      if (next !== item) (out ??= { ...(node as Record<string, unknown>) })[key] = next;
+      if (next === item) continue;
+      out ??= { ...(node as Record<string, unknown>) };
+      Object.defineProperty(out, key, { value: next, enumerable: true, writable: true, configurable: true });
     }
     return out ?? node;
   };
