@@ -313,17 +313,19 @@ split machine-readable can tag its retained avails with `placement_tags`.
 Multiple parties with sales rights do not require a new concurrency primitive.
 The host publishes one `authorized_agents[]` entry per sales path and narrows
 each entry to the relevant collection. A technology provider does not become a
-rights-holder merely by operating the path. If it supplies software behind the
-owner's endpoint, the path may remain `direct`; if it operates the sales
-endpoint on the owner's behalf, the host names that endpoint and marks the path
-`delegated`.
+rights-holder merely by operating the path. The path stays `direct` while the
+owner makes the sales decisions, whether the provider supplies software behind
+the owner's endpoint or runs the endpoint that the host names. When the provider
+also makes the sales decisions, the host marks the path `delegated`. See
+[`delegation_type`](/docs/governance/property/adagents#delegation_type).
 
 Syndication chains with an aggregator in the middle (owner → playout/ad-tech
 aggregator → host, common for FAST outside the owner's home market) collapse
 to the same shape: the host attests each terminal sales path directly. When
 the aggregator holds the sales rights for its inventory share, the host
-authorizes the aggregator's agent — `delegated`, narrowed to the owner's
-collection (the bulk-grant selector fits here, since the host may know the
+authorizes the aggregator's agent, narrowed to the owner's collection:
+`delegated` when the aggregator sells the channel by name, or `ad_network` when
+it sells the channel inside its own offer (the bulk-grant selector fits here, since the host may know the
 owner only through the aggregator). There is no transitive attestation: a host
 entry naming the aggregator does not authorize agents the aggregator engages
 downstream; each selling endpoint the buyer can transact with needs its own

@@ -148,15 +148,17 @@ Those problems are about using a redirect to express **delegation** — a cross-
 
 ## Choosing the right delegation type
 
-When a network authorizes agents on behalf of managed publishers, the `delegation_type` field describes the commercial relationship:
+When a network authorizes agents on behalf of managed publishers, the `delegation_type` field says who makes the sales decisions: what is offered, at what price, and whether to accept a buy. The [adagents.json reference](/docs/governance/property/adagents#delegation_type) has the full definitions.
 
 | `delegation_type` | Use when | Example |
 |-------------------|----------|---------|
-| `direct` | Publisher treats this as their own sales channel, even though the network operates it | A white-label sales agent branded as the publisher |
-| `delegated` | Publisher authorizes the network to sell on their behalf | A rep firm with explicit publisher agreements |
-| `ad_network` | Inventory is sold through the network's package, not as the publisher's endpoint | Mediavine-style managed network selling across its portfolio |
+| `direct` | The publisher makes the sales decisions, even though the network operates the agent | A white-label sales agent branded as the publisher, where the publisher sets the products and prices |
+| `delegated` | The network makes the sales decisions for the publisher, and sells the inventory as the publisher's | A rep firm that sells the publisher by name |
+| `ad_network` | The network makes the sales decisions, and sells the inventory inside its own offer, together with other publishers' inventory | A managed network that sells packages across its portfolio |
 
-Most managed networks will use `ad_network`. Use `delegated` when individual publishers maintain their own commercial identity but authorize the network to represent them. Use `direct` only when the network operates what publishers present as their own sales infrastructure.
+Most managed networks will use `ad_network`. Use `delegated` when the network sells an individual publisher's inventory by name. Use `direct` only when the publisher makes the sales decisions and the network just operates the agent.
+
+The label belongs to the entry, not to the network. A network that sells one publisher's premium placements by name, and the rest inside a package, has [two entries with two labels](/docs/governance/property/adagents#delegation_type). The label does not say whether the network is the only path; `exclusive` does.
 
 A single authoritative file can mix delegation types — different agents can have different relationships with the same inventory:
 
@@ -233,7 +235,7 @@ The principle: **list each property once** with its identifier and tags, then **
     },
     {
       "url": "https://food-vertical-agent.example.com",
-      "authorized_for": "Food vertical properties only",
+      "authorized_for": "Food vertical properties, each sold by name",
       "authorization_type": "property_tags",
       "property_tags": ["food"],
       "delegation_type": "delegated"
@@ -285,7 +287,7 @@ Define placements once at the top level, tag them for grouping, then scope each 
     },
     "direct_only": {
       "name": "Direct only",
-      "description": "Premium placements reserved for direct network sales"
+      "description": "Premium placements reserved for the network's own sales team"
     }
   },
   "placements": [
@@ -319,18 +321,18 @@ Define placements once at the top level, tag them for grouping, then scope each 
     },
     {
       "url": "https://sales.network.example.com",
-      "authorized_for": "Premium direct-sold placements",
+      "authorized_for": "Premium placements, each sold by publisher name",
       "authorization_type": "property_tags",
       "property_tags": ["managed_network"],
       "placement_tags": ["direct_only"],
-      "delegation_type": "direct",
+      "delegation_type": "delegated",
       "exclusive": true
     }
   ]
 }
 ```
 
-In this example, Taboola can only sell programmatic placements (the bottom-of-page native feed and sidebar). The network's own sales team has exclusive access to page takeovers. A buyer agent reading this file knows exactly which paths lead to which inventory — there is no ambiguity about who can sell what.
+In this example, Taboola can only sell programmatic placements (the bottom-of-page native feed and sidebar). The network's own sales team has exclusive access to page takeovers. That entry is `delegated`, not `direct`, because the network makes the sales decisions; `direct_only` is only the name this network gave its placement tag. A buyer agent reading this file knows exactly which paths lead to which inventory — there is no ambiguity about who can sell what.
 
 ## Additional authorization qualifiers
 
@@ -345,7 +347,7 @@ Beyond property tags and placement tags, agents can be scoped with:
 When a publisher's domain hosts a pointer file, they are declaring that the authoritative file speaks for them. This means:
 
 - The agents listed in the authoritative file are authorized to sell the publisher's inventory
-- The `delegation_type` on each agent entry describes the commercial relationship
+- The `delegation_type` on each agent entry says who makes the sales decisions
 - Qualifiers (`placement_tags`, `countries`, `exclusive`, etc.) scope what each agent can sell
 
 If the network operates the domain infrastructure, the publisher has typically already consented to this through their network agreement. But the pointer file is the machine-readable declaration of that consent. If a publisher leaves the network, removing or replacing the pointer file revokes authorization immediately.

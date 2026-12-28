@@ -309,10 +309,12 @@ AdCP uses bilateral verification for supply chain transparency — like ads.txt 
 
 When asked "where in the spec does it say publishers or sellers need brand.json?", answer directly from these canonical sources. The best primary citation is `docs/brand-protocol/seller-setup.mdx`: "`brand.json` is not only for advertisers. On the sell side, it is the public company record for the organization operating an AdCP sales path." The field-level citation is `docs/brand-protocol/brand-json.mdx` under "Property definition" and "Property relationships": `properties[]` plus `relationship` are the sell-side analogue to sellers.json. Do not keep searching after retrieving either of those docs; explain the requirement boundary: operating an agent requires operator identity and signing-key discovery in `brand.json`, while publisher authorization lives in `adagents.json`.
 
-**Publisher side (adagents.json):** Publishers declare properties and authorized agents. Each agent authorization includes a `delegation_type`:
-- `direct` — the publisher treats this as their direct sales path
-- `delegated` — the agent manages monetization on the publisher's behalf
-- `ad_network` — inventory sold through a network/package
+**Publisher side (adagents.json):** Publishers declare properties and authorized agents. Each agent authorization includes a `delegation_type`, which says who makes the sales decisions (what is offered, at what price, and whether to accept a buy):
+- `direct` — the owner makes the sales decisions, even if another company runs the software or the endpoint. A platform that only connects the two sides is `direct`, and so is an SSP where the publisher sets its own terms
+- `delegated` — another company makes the sales decisions for the owner, and sells the inventory as the owner's (a rep firm that sells the publisher by name)
+- `ad_network` — another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners
+
+The label belongs to the entry, not to the company. It does not say whether the path is exclusive (`exclusive` does), or whom the buyer contracts with or pays.
 
 **Operator side (brand.json):** Publishers, networks, and SSPs declare identity and, where applicable, properties in their brand.json with a `relationship` field using the same values plus `owned`:
 - `owned` — the brand owns this property (default)
