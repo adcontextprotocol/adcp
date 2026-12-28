@@ -27,6 +27,7 @@ function readRetiredSchema(ref) {
 
 module.exports = {
   readRetiredSchema,
+  RELEASED_3X_ROOT,
   RETIRED_TASKS: ['create_media_buy', 'get_products', 'list_creative_formats', 'update_media_buy'],
   // Declared `x-mutates-state: true` in 3.x.
   RETIRED_STATE_MUTATING_TASKS: ['create_media_buy', 'get_products', 'update_media_buy'],

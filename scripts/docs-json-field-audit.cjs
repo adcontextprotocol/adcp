@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { RELEASED_3X_ROOT } = require('./retired-4-0-tasks.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOCS_DIR = path.join(ROOT, 'docs');
@@ -68,6 +69,17 @@ function loadSchemas() {
     const rel = path.relative(SCHEMAS_DIR, file).replace(/\\/g, '/');
     const id = schema.$id || `/schemas/${rel}`;
     for (const key of schemaKeys(id, rel)) {
+      schemas.set(key, schema);
+    }
+  }
+  // Docs still show 3.x calls whose schemas 4.0 removed (#8757): audit those
+  // against the last 3.x release.
+  for (const file of walkFiles(RELEASED_3X_ROOT, (f) => f.endsWith('.json'))) {
+    const rel = path.relative(RELEASED_3X_ROOT, file).replace(/\\/g, '/');
+    if (rel.startsWith('bundled/') || fs.existsSync(path.join(SCHEMAS_DIR, rel))) continue;
+    const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
+    tagSchemaNodes(schema, schema);
+    for (const key of schemaKeys(`/schemas/${rel}`, rel)) {
       schemas.set(key, schema);
     }
   }

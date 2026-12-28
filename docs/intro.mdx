@@ -159,7 +159,7 @@ With AdCP, `get_products` sends the same structured request and brief to every c
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-products-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655442003",
   "buying_mode": "brief",
   "brief": "Premium sports and outdoor-recreation contexts for Acme Outdoor's Q2 launch. Budget $50K.",
@@ -183,7 +183,7 @@ Every seller responds in the same format — products with pricing, forecasts, t
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-products-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-response.json",
   "status": "completed",
   "cache_scope": "public",
   "products": [
@@ -235,7 +235,7 @@ But Sam isn't done. He likes StreamHaus's sports package but wants to shift budg
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-products-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3.3/media-buy/get-products-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655442004",
   "buying_mode": "refine",
   "refine": [
@@ -329,7 +329,7 @@ Sam has products, creatives, and accounts. Time to buy. One call to `create_medi
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3.3/media-buy/create-media-buy-request.json",
   "idempotency_key": "e3f4a5b6-c7d8-4901-e234-901234567890",
   "account": { "brand": { "domain": "acmeoutdoor.com" }, "operator": "pinnacle-agency.com" },
   "brand": { "domain": "acmeoutdoor.com" },

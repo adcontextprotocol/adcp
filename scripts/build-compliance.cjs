@@ -311,7 +311,8 @@ function lintStoryboardIdempotency(sourceDir, schemasDir) {
   }
 
   function lintFile(p) {
-    const rel = path.relative(sourceDir, p);
+    // The allowlists above are keyed with forward slashes, on Windows too.
+    const rel = path.relative(sourceDir, p).split(path.sep).join('/');
     // Not storyboards: test-kit fixtures and the schema doc itself.
     if (rel.startsWith('test-kits/')) return;
     if (rel.endsWith('storyboard-schema.yaml')) return;
