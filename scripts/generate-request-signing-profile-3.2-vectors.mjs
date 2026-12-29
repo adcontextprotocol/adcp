@@ -39,7 +39,7 @@
  *   029–031) the Signature is real, so a signature the verifier can validate
  *   is not a second fault; 019 is a real Signature whose Signature-Input was
  *   stripped. 011 (unparseable Signature-Input, so no base exists) keeps the
- *   placeholder. Unsigned vectors (001, 027, 028) stay unsigned and carry only
+ *   placeholder. Unsigned vectors (001, 028) stay unsigned and carry only
  *   a correct Content-Digest. Duplicated members (021, 023, 029, 030) repeat the
  *   same correct value so that keeping either member finds no second fault.
  * - Per-definition overrides: `paramsFrom` reads sig-params from another
@@ -320,12 +320,6 @@ const DEFINITIONS = [
     from: 'negative/026-non-ascii-host.json',
     name: 'AdCP 3.2 URL authority contains raw IDN U-label (non-ASCII bytes in host, content-digest covered)',
     comment: 'The Signature is a valid Ed25519 signature over the base for the A-label form of the host (xn--bcher-kva.example.com), the base a signer that canonicalized correctly would produce. A verifier that silently re-normalizes the U-label would therefore verify the signature; docs/reference/url-canonicalization.mdx requires the comparer to reject a raw non-ASCII host instead, so the raw U-label on the wire is the only fault. The expected code follows root 026 (request_target_uri_malformed at step 10, per the maintainer decision on adcp#7905).',
-  },
-  {
-    from: 'negative/027-webhook-registration-authentication-unsigned.json',
-    name: 'AdCP 3.2 webhook registration with push_notification_config.authentication over bearer (unsigned); operation NOT in required_for (Content-Digest sent)',
-    kind: 'unsigned',
-    comment: 'Transitional vector for deprecated condition (b) of request_signature_required (adcp#7563), removed in 4.0. Graded only when applies_when holds (webhook_signing.legacy_hmac_fallback is true); a runner skips it, not a failure, otherwise, because the task handler of a legacy_hmac_fallback:false seller rejects a registration carrying authentication with UNSUPPORTED_FEATURE instead of request_signature_required.',
   },
   {
     from: 'negative/028-unsigned-protocol-method-required.json',
