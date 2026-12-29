@@ -50,7 +50,7 @@
       "x-added-in": "3.3.0",
       "items": { "$ref": "/schemas/enums/installment-status.json" },
       "uniqueItems": true,
-      "description": "Installment lifecycle statuses this product reports in by_installment. Meaningful only with supports_installment_breakdown: true. Absent, or an empty array, means by_installment carries delivery rows only, with no installment_status, as in AdCP 3.2. When present, a status that is not listed is not reported, so the absence of such rows proves nothing and a buyer MUST NOT read it as meaning no installment has that status. Delivery statuses (marked in the value descriptions) need not be listed. Sellers MUST NOT emit this field to callers pinned below AdCP 3.3, or to callers with no declared pin."
+      "description": "Installment lifecycle statuses this product reports in by_installment. Meaningful only with supports_installment_breakdown: true. Absent, or an empty array, means by_installment carries delivery rows only, with no installment_status, as in AdCP 3.2. When present, a status that is not listed is not reported, so the absence of such rows proves nothing; the installment-status value descriptions say which absences a buyer MUST NOT read as meaningful. Delivery statuses (marked in the value descriptions) need not be listed. Sellers MUST NOT emit this field to callers pinned below AdCP 3.3, or to callers with no declared pin."
     },
     "supports_collection_property_breakdown": { "type": "boolean" },
     "supports_installment_property_breakdown": { "type": "boolean" },

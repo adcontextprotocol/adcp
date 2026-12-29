@@ -11,7 +11,7 @@
   ],
   "enumDescriptions": {
     "even": "Allocate remaining budget evenly over remaining campaign duration (default)",
-    "asap": "Spend remaining budget as quickly as possible",
-    "front_loaded": "Allocate more remaining budget earlier in the remaining campaign period"
+    "asap": "Spend remaining budget as quickly as possible. Under seller_optimized_budget, a seller MAY reject this pacing value.",
+    "front_loaded": "Allocate more remaining budget earlier in the remaining campaign period. Under seller_optimized_budget, a seller MAY reject this pacing value."
   }
 }

@@ -300,9 +300,9 @@ Execution checks cover these phases of the media buy lifecycle:
 {/* schema-values: enums/governance-phase.json */}
 | Phase | Meaning | When to call |
 |-------|---------|-------------|
-| `purchase` | Initial commitment, checked before the seller confirms it. Validates budget, geo, channels, flight dates, and policies. | Before confirming `create_media_buy` |
-| `modification` | Update to an existing commitment, checked before the seller confirms it. Validates change magnitude, reallocation, and new parameters. | Before confirming [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) |
-| `delivery` | Periodic delivery reporting, initiated by the seller during delivery. Validates pacing, spend rate, geo drift, and channel distribution. | Periodically during delivery |
+| `purchase` | Initial commitment, checked before the seller confirms it. Validates budget, geo, channels, flight dates, and policies. In check_governance, planned_delivery.media_buy_id is optional for this phase. | Before confirming `create_media_buy` |
+| `modification` | Update to an existing commitment, checked before the seller confirms it. Validates change magnitude, reallocation, and new parameters. In check_governance, planned_delivery.media_buy_id is required for this phase. | Before confirming [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) |
+| `delivery` | Periodic delivery reporting, initiated by the seller during delivery. Validates pacing, spend rate, geo drift, and channel distribution. In check_governance, planned_delivery.media_buy_id is required for this phase. | Periodically during delivery |
 
 Agents declare exactly which modes they enforce per task in `adcp.governance_enforcement.tasks`. See [`check_governance`](/docs/governance/campaign/tasks/check_governance) for the full specification.
 

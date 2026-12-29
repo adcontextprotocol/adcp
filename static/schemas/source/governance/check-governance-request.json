@@ -309,7 +309,7 @@
     },
     "phase": {
       "$ref": "/schemas/enums/governance-phase.json",
-      "description": "The phase of an execution-shaped governed action. Ignored for intent-shaped tool+payload requests. Defaults to purchase if omitted. planned_delivery.media_buy_id is optional for purchase and required for every other phase.",
+      "description": "The phase of an execution-shaped governed action. Ignored for intent-shaped tool+payload requests. Defaults to purchase if omitted. Each phase value's description says whether planned_delivery.media_buy_id is required.",
       "default": "purchase"
     },
     "planned_delivery": {

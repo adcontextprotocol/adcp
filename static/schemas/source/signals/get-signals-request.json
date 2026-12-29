@@ -94,7 +94,7 @@
     },
     "fields": {
       "type": "array",
-      "description": "Specific signal fields to include in the response, aligned with get_products.fields. Required identity and activation fields are always included when required by the response schema. Use for progressive disclosure of rich signal-definition metadata: request definition fields when the buyer needs them inline. Omit for the agent's default discovery projection. Agents SHOULD honor requested fields for exact lookup, refinement, small custom-signal result sets, and private/source-native signals when available. fields is a projection request, not an entitlement grant; agents MAY redact requested definition fields unless the caller is authorized for the underlying lineage, methodology, and rights-routing metadata. For broad discovery and wholesale pages, agents MAY return compact pointers instead of inlining large resources, especially when provider-published definitions can be resolved from the references the response carries and validators such as resolved URL plus catalog_etag, HTTP ETag/Last-Modified, or taxonomy.etag.",
+      "description": "Specific signal fields to include in the response, aligned with get_products.fields. Required identity and activation fields are always included when required by the response schema. Use for progressive disclosure of rich signal-definition metadata: request definition fields when the buyer needs them inline. Omit for the agent's default discovery projection. Agents SHOULD honor requested fields for exact lookup, refinement, small custom-signal result sets, and private/source-native signals when available. fields is a projection request, not an entitlement grant; agents MAY redact requested definition fields unless the caller is authorized for the underlying lineage, methodology, and rights-routing metadata. For broad discovery and wholesale pages, agents MAY return compact pointers instead of inlining large resources, especially when provider-published definitions can be resolved from a reference this enum marks as a compact-pointer source, from disclosure_url, and from validators such as resolved URL plus catalog_etag, HTTP ETag/Last-Modified, or taxonomy.etag.",
       "items": {
         "type": "string",
         "enum": [
@@ -135,6 +135,9 @@
           "last_updated"
         ],
         "enumDescriptions": {
+          "signal_ref": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it.",
+          "taxonomy": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it. The reference is taxonomy.ref.",
+          "criteria_url": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it.",
           "demographic_predicate": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis.",
           "age_determination_bases": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis.",
           "signal_status": "Always included whenever its value is 'processing' or 'failed', so a projection can never hide an unready signal behind the absent-means-ready default.",
