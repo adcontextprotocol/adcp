@@ -180,7 +180,7 @@ export const AUDIENCE_TOOLS = [
   {
     name: 'sync_audiences',
     description: 'Manage CRM-based audiences on an account with upsert semantics. Membership is supplied either as inline add/remove deltas or through an externally sourced dataset or platform segment. Omit audiences for discovery-only.',
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
     execution: { taskSupport: 'forbidden' as const },
     inputSchema: {
       type: 'object' as const,

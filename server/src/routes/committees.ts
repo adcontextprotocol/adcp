@@ -1015,7 +1015,8 @@ export function createCommitteeRouters(): {
     try {
       const { orgId } = req.params;
       const groups = await workingGroupDb.getWorkingGroupsForOrganization(orgId);
-      res.json({ working_groups: groups });
+      // Shown on public organization profiles, so private groups stay out.
+      res.json({ working_groups: groups.filter(group => !group.is_private) });
     } catch (error) {
       logger.error({ err: error }, 'Get org working groups error');
       res.status(500).json({
@@ -1052,9 +1053,11 @@ export function createCommitteeRouters(): {
 
       // Full membership detail (emails, account and organization IDs, who
       // added each member, event interest) is for site admins and leaders of
-      // this group. Everyone else, including ordinary members and leaders of
-      // other groups, gets the member count plus name and organization for
-      // members who have opted into a public community profile.
+      // this group. Everyone else who is signed in, including ordinary members
+      // and leaders of other groups, gets the member count plus name and
+      // organization for members who have opted into a public community
+      // profile. That setting promises visibility to signed-in people only, so
+      // signed-out visitors get the count alone.
       const isAAOAdmin = user?.id ? await isAuthenticatedUserAAOAdmin(user) : false;
       const isGroupLeader = membershipUserId
         ? await workingGroupDb.isLeader(group.id, membershipUserId)
@@ -1070,7 +1073,7 @@ export function createCommitteeRouters(): {
       } else {
         const [count, publicMembers] = await Promise.all([
           workingGroupDb.countActiveMembers(group.id),
-          workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id),
+          user ? workingGroupDb.getPublicMemberProfilesByWorkingGroup(group.id) : [],
         ]);
         memberCount = count;
         memberships = publicMembers;

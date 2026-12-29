@@ -238,6 +238,7 @@ for (const name of ['invalid_transitions', 'measurement_terms_rejected', 'measur
         _profile: { tools, raw_capabilities: {
           creative: { has_creative_library: true }, media_buy: {
             propagation_surfaces: ['snapshot'], creative_approval_mode: 'auto_approve',
+            accepts_create_without_creatives: true,
             measurement_terms_acceptance: true, execution: { targeting: { property_list: true } },
           },
         } },

@@ -61,7 +61,7 @@ describe('receipt-bound support outcome claims', () => {
     "I can't confirm the team has been notified.",
     "I'm not sure whether the team has been notified.",
     'If the team has been notified, they can check your request.',
-    'You can email support@agenticadvertising.org for help registering.',
+    'You can email hello@agenticadvertising.org for help registering.',
     "I've created this example to explain the lesson.",
     "I've sent this media buy request to the seller.",
   ])('preserves truthful limitations and self-service guidance: %s', (text) => {
