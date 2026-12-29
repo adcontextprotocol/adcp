@@ -8,6 +8,10 @@ function makeCrawler(queueEnabled: boolean, calls: string[]) {
       calls.push('publisher-queue');
       return queueEnabled;
     }),
+    startPeriodicPublisherRevalidationSweep: vi.fn(() => {
+      calls.push('revalidation-sweep');
+      return true;
+    }),
     startPeriodicCrawl: vi.fn(() => calls.push('full-crawl')),
     startPeriodicCatalogCrawl: vi.fn(),
     startPeriodicManagerRevalidation: vi.fn(),
@@ -22,9 +26,17 @@ describe('HTTPServer crawler lifecycle', () => {
   });
 
   it.each([
-    { queueEnabled: true, expectedDelaySeconds: 30 },
-    { queueEnabled: false, expectedDelaySeconds: 0 },
-  ])('starts the publisher queue before the full crawl with delay $expectedDelaySeconds', ({ queueEnabled, expectedDelaySeconds }) => {
+    {
+      queueEnabled: true,
+      expectedDelaySeconds: 30,
+      expectedCalls: ['publisher-queue', 'revalidation-sweep', 'full-crawl'],
+    },
+    {
+      queueEnabled: false,
+      expectedDelaySeconds: 0,
+      expectedCalls: ['publisher-queue', 'full-crawl'],
+    },
+  ])('starts the publisher queue before the full crawl with delay $expectedDelaySeconds', ({ queueEnabled, expectedDelaySeconds, expectedCalls }) => {
     const calls: string[] = [];
     const crawler = makeCrawler(queueEnabled, calls);
     const server = Object.create((HTTPServer as any).prototype);
@@ -35,7 +47,9 @@ describe('HTTPServer crawler lifecycle', () => {
 
     server.startWorkerCrawlers();
 
-    expect(calls).toEqual(['publisher-queue', 'full-crawl']);
+    // The re-validation sweep feeds the durable queue, so it starts only
+    // when the queue worker does.
+    expect(calls).toEqual(expectedCalls);
     expect(crawler.startPeriodicPublisherCrawlRequests).toHaveBeenCalledWith(5);
     expect(crawler.startPeriodicCrawl).toHaveBeenCalledWith(expect.any(Function), 360, expectedDelaySeconds);
   });

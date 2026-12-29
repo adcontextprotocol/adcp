@@ -538,7 +538,7 @@ function capabilities({ subscriptions = true, section = true, feature = true, ta
   const doc = {
     status: 'completed',
     adcp: {
-      major_versions: [3],
+      supported_versions: ['4.0'],
       idempotency: { supported: true, replay_ttl_seconds: 86400 },
       principal: {
         supported: true,

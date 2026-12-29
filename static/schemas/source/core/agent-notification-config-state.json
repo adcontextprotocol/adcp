@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/agent-notification-config-state.json",
   "title": "Agent Notification Config State",
-  "description": "Credential-free readback of one caller-scoped agent-level webhook subscription. The optional legacy authentication selector identifies the scheme only; write-only credentials can never appear.",
+  "description": "Credential-free readback of one caller-scoped agent-level webhook subscription. AdCP 4.0 removes the legacy authentication selector this readback echoed in 3.x (#8662).",
   "type": "object",
   "properties": {
     "subscriber_id": {
@@ -46,26 +46,6 @@
     "include_future_event_types": {
       "type": "boolean",
       "description": "Echoed from the desired configuration when set."
-    },
-    "authentication": {
-      "description": "Rejects `credentials`: credentials are write-only and never read back.",
-      "type": "object",
-      "deprecated": true,
-      "properties": {
-        "schemes": {
-          "type": "array",
-          "items": {
-            "$ref": "/schemas/enums/auth-scheme.json"
-          },
-          "minItems": 1,
-          "maxItems": 1
-        }
-      },
-      "required": [
-        "schemes"
-      ],
-      "additionalProperties": true,
-      "not": { "required": ["credentials"] }
     },
     "active": {
       "type": "boolean",

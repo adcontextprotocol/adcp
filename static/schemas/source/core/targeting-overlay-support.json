@@ -326,30 +326,19 @@
     "audience_exclude": { "$ref": "#/definitions/supported" },
     "signal_targeting_groups": { "$ref": "#/definitions/supported" },
     "demographics": {
-      "anyOf": [
-        {
+      "type": "object",
+      "properties": {
+        "age": { "$ref": "#/definitions/supported" },
+        "gender": {
           "$ref": "#/definitions/supported",
-          "deprecated": true,
-          "x-deprecated-in": "3.3.0",
-          "x-removed-in": "4.0.0",
-          "description": "Deprecated in 3.3. The 3.2 shorthand for { age: true }. Senders MUST send the object; receivers MUST accept true."
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting)."
         },
-        {
-          "type": "object",
-          "properties": {
-            "age": { "$ref": "#/definitions/supported" },
-            "gender": {
-              "$ref": "#/definitions/supported",
-              "x-status": "experimental",
-              "x-added-in": "3.3.0",
-              "description": "Experimental in AdCP 3.3 (media_buy.gender_targeting)."
-            },
-            "ext": { "$ref": "/schemas/core/ext.json" }
-          },
-          "anyOf": [{ "required": ["age"] }, { "required": ["gender"] }],
-          "additionalProperties": true
-        }
-      ]
+        "ext": { "$ref": "/schemas/core/ext.json" }
+      },
+      "anyOf": [{ "required": ["age"] }, { "required": ["gender"] }],
+      "additionalProperties": true
     },
     "frequency_cap": { "$ref": "#/definitions/supported" },
     "frequency_cap_support": {

@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { Router, type Request, type Response, type RequestHandler } from 'express';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
-import type { AdcpCredential } from '@adcp/sdk/server';
+import { AdcpError, type AdcpCredential } from '@adcp/sdk/server';
 import { createLogger } from '../../logger.js';
 import { runWithAccountIdAliasScope, runWithSessionContext, flushDirtySessions } from '../state.js';
 import { createRegistryHolder, pickStateStore, resolveTenantHost, type RegistryHolder } from './registry.js';
@@ -67,6 +67,7 @@ import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_RE
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
 import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { legacyHmacFallbackForServedRelease } from '../webhook-signing-capability.js';
 import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
 import { redactConflictEnvelopeInBody } from '../conflict-envelope.js';
@@ -89,13 +90,15 @@ import { grantFor, grantPermits, loadSandbox } from '../account-sandbox.js';
 import { projectCollectionCapabilities } from '../collections/capabilities.js';
 import { supportsCollections33 } from '../collections/card-catalog.js';
 import { SEED_COLLECTION_SCENARIO } from '../collections/seed-collection.js';
-import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
+import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_IDS, INVENTORY_TENANT_PROFILES, handleInventorySandboxClock, handleInventorySandboxWorld, handleInventorySimulationTruth, handleInventoryWinShareCut, handleInventoryConversionCut, handleInventoryReportingGap, handleInventoryClearingPriceShift, isAdserverKindTenant, isInventoryTenant } from './inventory.js';
 import { SIMULATION_TRUTH_SCENARIO } from '../inventory-sim/truth-scenario.js';
+import { SANDBOX_WORLD_SCENARIO } from '../inventory-sim/sandbox-world.js';
 import { PLACE_CATALOG_VERSION, placeSystem, placeType, resolveGeoPlaces } from '../inventory-sim/geo-places.js';
 import { SANDBOX_CLOCK_SCENARIO } from '../inventory-sim/sandbox-clock.js';
 import { WIN_SHARE_CUT_SCENARIO } from '../inventory-sim/win-share-cut-scenario.js';
 import { CONVERSION_CUT_SCENARIO } from '../inventory-sim/conversion-cut-scenario.js';
 import { REPORTING_GAP_SCENARIO } from '../inventory-sim/reporting-gap-scenario.js';
+import { CLEARING_PRICE_SHIFT_SCENARIO } from '../inventory-sim/clearing-price-shift-scenario.js';
 
 const logger = createLogger('training-agent-tenant-router');
 const PRODUCT_WHOLESALE_EVENTS = ['product.created', 'product.updated', 'product.priced', 'product.removed'] as const;
@@ -510,7 +513,11 @@ function tenantMcpHandler(
         const description = 'A property list reference credential may only call get_property_list for its own list.';
         setCORSHeaders(res);
         res.setHeader('WWW-Authenticate', `Bearer error="insufficient_scope", error_description="${description}"`);
-        res.status(403).json({ error: 'insufficient_scope', error_description: description });
+        res.status(403).json({
+          jsonrpc: '2.0',
+          id: (req.body as { id?: unknown } | undefined)?.id ?? null,
+          error: { code: -32001, message: description },
+        });
         return;
       }
       propertyListReference = { session_key: grant.sessionKey, list_id: grant.listId };
@@ -839,7 +846,9 @@ const INVENTORY_SCENARIO_HANDLERS: ReadonlyMap<string, InventoryScenarioHandler>
   [WIN_SHARE_CUT_SCENARIO, handleInventoryWinShareCut],
   [CONVERSION_CUT_SCENARIO, handleInventoryConversionCut],
   [REPORTING_GAP_SCENARIO, handleInventoryReportingGap],
+  [CLEARING_PRICE_SHIFT_SCENARIO, handleInventoryClearingPriceShift],
   [SANDBOX_CLOCK_SCENARIO, handleInventorySandboxClock],
+  [SANDBOX_WORLD_SCENARIO, handleInventorySandboxWorld],
 ]);
 
 /** The handler for a scenario name the table holds, found by comparing the name against the table's own keys so no request-supplied string indexes the table. */
@@ -886,18 +895,39 @@ async function tryHandleInventoryComplyScenario(
     return true;
   }
   const account = rawArgs.account as { sandbox?: unknown } | undefined;
-  const result = !scenarioHandler
-    ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
-    : account && typeof account === 'object' && account.sandbox === false
-      ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
-      : await runWithSessionContext(async () => {
-        const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
-          ? rawArgs.params as Record<string, unknown>
-          : {};
-        const body = await scenarioHandler(tenantId, params, principal);
-        await flushDirtySessions();
-        return body;
-      });
+  let result: Record<string, unknown>;
+  try {
+    result = !scenarioHandler
+      ? { success: true, scenarios: [...INVENTORY_COMPLY_SCENARIOS] }
+      : account && typeof account === 'object' && account.sandbox === false
+        ? { success: false, error: 'FORBIDDEN', error_detail: `${String(scenarioName)} is sandbox only` }
+        : await runWithSessionContext(async () => {
+          const params = rawArgs.params && typeof rawArgs.params === 'object' && !Array.isArray(rawArgs.params)
+            ? rawArgs.params as Record<string, unknown>
+            : {};
+          const body = await scenarioHandler(tenantId, params, principal);
+          await flushDirtySessions();
+          return body;
+        });
+  } catch (error) {
+    // A handler throws AdcpError for what a controller reply has no shape for: a
+    // stored world that no longer loads, or a market another request holds. It
+    // answers as the AdCP error the caller can act on, as any other task of the
+    // tenant does, rather than as an internal error.
+    if (!(error instanceof AdcpError)) throw error;
+    logger.warn({ code: error.code, tenantId, scenario: String(scenarioName) }, 'inventory controller scenario refused with an AdCP error');
+    res.json({
+      jsonrpc: '2.0',
+      id: req.body.id ?? null,
+      result: adcpError(error.code, {
+        message: error.message,
+        recovery: error.recovery,
+        ...(error.field !== undefined && { field: error.field }),
+        ...(error.retry_after !== undefined && { retry_after: error.retry_after }),
+      }, context, versionResolution.servedVersion),
+    });
+    return true;
+  }
   res.json({
     jsonrpc: '2.0',
     id: req.body.id ?? null,
@@ -1757,7 +1787,7 @@ function projectTenantCapabilities(
         }
       }
     }
-    projectWholesaleCapabilities(structured, tenantId, storyboardCompat);
+    projectWholesaleCapabilities(structured, tenantId, storyboardCompat?.version === '3.0' ? '3.0' : servedVersion, storyboardCompat);
     // Experimental 3.3 collection cards, catalog and brand links (#8181).
     if (storyboardCompat?.version !== '3.0') projectCollectionCapabilities(structured, tenantId, servedVersion);
     // Every tenant, last: withhold fields added after the served release
@@ -1789,6 +1819,7 @@ function projectWholesaleCapabilities(
     identity?: Record<string, unknown>;
   },
   tenantId: string,
+  servedVersion: string,
   storyboardCompat?: TrainingContext['storyboardCompat'],
 ): void {
   const addBrandIdentity = (): void => {
@@ -1806,7 +1837,7 @@ function projectWholesaleCapabilities(
       supported: true,
       profile: 'adcp/webhook-signing/v1',
       algorithms: [...SELLER_WEBHOOK_SIGNING_ALGORITHMS],
-      legacy_hmac_fallback: true,
+      legacy_hmac_fallback: legacyHmacFallbackForServedRelease(servedVersion),
       delivery_retry_horizon_seconds: 86400,
     };
   };

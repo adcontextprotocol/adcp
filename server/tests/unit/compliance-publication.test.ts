@@ -22,6 +22,7 @@ const DETAILED_SKIP_TO_CANONICAL: Record<string, string> = {
   session_probe_ungradable: 'not_applicable',
   capability_unsupported: 'not_applicable',
   capability_prerequisite_unavailable: 'not_applicable',
+  sandbox_unsupported: 'not_applicable',
   rate_abuse_opt_out: 'unsatisfied_contract',
   missing_test_kit_contract: 'unsatisfied_contract',
   live_side_effect_opt_in_required: 'unsatisfied_contract',
@@ -94,6 +95,7 @@ describe('hosted compliance publication policy', () => {
     'capability_profile_mismatch', 'mcp_mode_flattens_url_edges', 'oauth_not_advertised',
     'rate_limit_not_triggered', 'force_scenario_unsupported', 'fixture_seed_unsupported',
     'fixture_unsatisfied', 'capability_unsupported', 'capability_prerequisite_unavailable',
+    'sandbox_unsupported',
   ])('never grades %s as an agent failure, independently of diagnostic text', skip_reason => {
     const input = complianceResultToDbInput(result([{ passed: false, skipped: true, skip_reason, error: 'failure' }]), agentUrl, 'production');
     expect(input.storyboard_statuses?.[0]).toMatchObject({ status: 'untested', steps_total: 0 });
@@ -201,6 +203,19 @@ describe('hosted compliance publication policy', () => {
     expect(classifyComplianceStep({ skipped: true, skip_reason: 'controller_seeding_failed' })).toBe('setup_gap');
     expect(classifyComplianceStep({ passed: false, task: 'comply_test_controller' }, 'first/check')).toBe('failed');
     expect(classifyComplianceStep({ skipped: true, skip_reason: 'requirement_unmet', requirement: 'request_signer' })).toBe('setup_gap');
+  });
+
+  it('neutralizes a controller seed skipped because the agent declares no sandbox accounts', () => {
+    const seed = { passed: false, skipped: true, task: 'comply_test_controller', skip_reason: 'sandbox_unsupported' };
+    expect(classifyComplianceStep(seed, 'first/__controller_seeding__')).toBe('not_applicable');
+    expect(classifyComplianceStep({ ...seed, skip_reason: undefined, skip: { reason: 'sandbox_unsupported' } } as never,
+      'first/__controller_seeding__')).toBe('not_applicable');
+    // Other seeding skips stay setup gaps.
+    expect(classifyComplianceStep({ ...seed, skip_reason: 'controller_seeding_failed' }, 'first/__controller_seeding__')).toBe('setup_gap');
+    const run = result([seed]);
+    run.tracks[0].scenarios[0].scenario = 'first/__controller_seeding__' as never;
+    const input = complianceResultToDbInput(run, agentUrl, 'production');
+    expect(input.tracks_json?.[0]).toMatchObject({ has_coverage_gap_skip: false });
   });
 
   it('does not promote a skipped dependency track beside a healthy track', () => {

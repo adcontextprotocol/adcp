@@ -34,7 +34,8 @@
           "voice_synthesis",
           "assets",
           "rights",
-          "collections"
+          "collections",
+          "prohibited_terms"
         ]
       }
     },

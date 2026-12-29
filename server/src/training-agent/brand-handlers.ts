@@ -7,7 +7,7 @@
  */
 
 import { servesNamesBefore4_0 } from './served-field-renames.js';
-import { servesReleaseBefore, type TrainingContext, type ToolArgs } from './types.js';
+import { servesReleaseBefore, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs } from './types.js';
 import { createHash } from 'node:crypto';
 import { canonicalize, enforceMapCap } from '@adcp/sdk';
 import { getSandboxBrands } from '@adcp/sdk/testing';
@@ -632,7 +632,7 @@ const CREATOR_BRAND_MAP = new Map<string, AnyBrand>(
 
 // Fields that are always returned (public, not selectable)
 const PUBLIC_FIELDS = ['description', 'industries', 'keller_type', 'logos', 'tagline'] as const;
-const AUTHORIZED_FIELDS = ['colors', 'fonts', 'visual_guidelines', 'tone', 'voice_synthesis', 'assets', 'rights'] as const;
+const AUTHORIZED_FIELDS = ['colors', 'fonts', 'visual_guidelines', 'tone', 'voice_synthesis', 'assets', 'rights', 'prohibited_terms'] as const;
 const ALL_FIELDS = [...PUBLIC_FIELDS, ...AUTHORIZED_FIELDS] as const;
 
 // ── Tool definitions ──────────────────────────────────────────────
@@ -674,7 +674,7 @@ export const BRAND_TOOLS = [
       type: 'object' as const,
       properties: {
         brand_id: { type: 'string', description: 'Brand identifier (e.g., daan_janssen, sofia_reyes)' },
-        fields: { type: 'array', items: { type: 'string' }, description: 'Sections to include: description, industries, keller_type, logos, colors, fonts, visual_guidelines, tone, tagline, voice_synthesis, assets, rights. Omit for all.' },
+        fields: { type: 'array', items: { type: 'string' }, description: 'Sections to include: description, industries, keller_type, logos, colors, fonts, visual_guidelines, tone, tagline, voice_synthesis, assets, rights, prohibited_terms. Omit for all.' },
         use_case: { type: 'string', description: 'Intended use case: endorsement, voice_synthesis, likeness, creative_production, media_planning' },
         authorized: { type: 'boolean', description: 'Simulate authorized caller (linked via sync_accounts). Default false.' },
       },
@@ -969,6 +969,7 @@ export function handleGetBrandIdentity(
     if (key === 'id' || key === 'names') continue;
     response[key] = value;
   }
+  if (response.colors !== undefined) response.colors = colorsForServedRelease(response.colors, ctx.servedAdcpVersion);
 
   if (withheld.length > 0) {
     response.available_fields = withheld;
@@ -979,6 +980,20 @@ export function handleGetBrandIdentity(
   return ctx.tenantId === 'brand'
     ? withCollectionLinks(response, brandId, fields, ctx.servedAdcpVersion)
     : response;
+}
+
+/**
+ * get_brand_identity `colors` at the served release. 4.0 removes the
+ * single-string form of each role (#8477), so a 4.x caller gets one-item
+ * arrays; a 3.x caller keeps the strings it always got. `brands[]` keeps the
+ * brand.json shape, which accepts the single string until 5.0.
+ */
+export function colorsForServedRelease(colors: unknown, servedAdcpVersion: string | undefined): unknown {
+  if (!colors || typeof colors !== 'object' || Array.isArray(colors)) return colors;
+  if (servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) return colors;
+  return Object.fromEntries(
+    Object.entries(colors as Record<string, unknown>).map(([role, value]) => [role, typeof value === 'string' ? [value] : value]),
+  );
 }
 
 function computeMatchScore(

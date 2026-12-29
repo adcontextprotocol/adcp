@@ -417,6 +417,97 @@ describe('AdAgentsManager', () => {
       expect(result.errors.some(e => e.field === 'http_status')).toBe(true);
     });
 
+    // The registry's re-validation sweep reads status_code and
+    // managerdomain_lookup to decide whether a failed check means the
+    // publisher's own adagents.json is missing. A 404 on the manager's file
+    // must never surface as the publisher's.
+    describe('managerdomain_lookup on a failed fallback', () => {
+      function publisherMissing(adsTxt: () => Promise<unknown>, managerStatus = 404) {
+        mockedSafeFetch.mockImplementation(async (url) => {
+          if (url === 'https://publisher.example/.well-known/adagents.json') {
+            return { status: 404, data: Buffer.from('Not Found'), headers: { 'content-type': 'text/plain' } };
+          }
+          if (url === 'https://publisher.example/ads.txt') return adsTxt() as never;
+          if (url === 'https://manager.example/.well-known/adagents.json') {
+            return { status: managerStatus, data: Buffer.from('Not Found'), headers: { 'content-type': 'text/plain' } };
+          }
+          if (url === 'https://manager.example/ads.txt') {
+            return { status: 404, data: Buffer.from(''), headers: {} };
+          }
+          throw new Error(`Unexpected URL: ${url}`);
+        });
+      }
+
+      it("reports the publisher's own status, not the manager's, when the manager's file is missing", async () => {
+        publisherMissing(async () => ({ status: 200, data: Buffer.from('MANAGERDOMAIN=manager.example\n'), headers: {} }), 410);
+        const result = await manager.validateDomain('publisher.example');
+        expect(result.valid).toBe(false);
+        expect(result.discovery_method).toBe('direct');
+        expect(result.status_code).toBe(404);
+        expect(result.manager_domain).toBeUndefined();
+        expect(result.managerdomain_lookup).toBe('declared');
+      });
+
+      it('is none when ads.txt names no manager', async () => {
+        publisherMissing(async () => ({ status: 200, data: Buffer.from('example.com, 123, DIRECT\n'), headers: {} }));
+        const result = await manager.validateDomain('publisher.example');
+        expect(result.status_code).toBe(404);
+        expect(result.managerdomain_lookup).toBe('none');
+      });
+
+      it('is none for an empty ads.txt served as text/plain', async () => {
+        publisherMissing(async () => ({
+          status: 200,
+          data: Buffer.from(''),
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('none');
+      });
+
+      it('is unavailable when ads.txt answers 200 with an HTML page (a soft 404)', async () => {
+        publisherMissing(async () => ({
+          status: 200,
+          data: Buffer.from('<!doctype html>\n<html><head><title>Not found</title></head>\n<body>a=1, b, direct</body></html>\n'),
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('unavailable');
+      });
+
+      it('is unavailable for a 200 body with no content type and no ads.txt lines', async () => {
+        publisherMissing(async () => ({ status: 200, data: Buffer.from('{"error":"not found"}'), headers: {} }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('unavailable');
+      });
+
+      it('is none when the only manager line opts out with #noagents', async () => {
+        publisherMissing(async () => ({ status: 200, data: Buffer.from('MANAGERDOMAIN=manager.example #noagents\n'), headers: {} }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('none');
+      });
+
+      it('is none when there is no ads.txt', async () => {
+        publisherMissing(async () => ({ status: 404, data: Buffer.from(''), headers: {} }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('none');
+      });
+
+      it('is unavailable when ads.txt cannot be read', async () => {
+        publisherMissing(async () => ({ status: 503, data: Buffer.from(''), headers: {} }));
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('unavailable');
+        publisherMissing(async () => { throw new Error('connect ETIMEDOUT'); });
+        expect((await manager.validateDomain('publisher.example')).managerdomain_lookup).toBe('unavailable');
+      });
+
+      it('is not set when the publisher answers with a status the fallback does not apply to', async () => {
+        mockedSafeFetch.mockImplementation(async (url) => {
+          if (url === 'https://publisher.example/.well-known/adagents.json') {
+            return { status: 410, data: Buffer.from('Gone'), headers: {} };
+          }
+          throw new Error(`Unexpected URL: ${url}`);
+        });
+        const result = await manager.validateDomain('publisher.example');
+        expect(result.status_code).toBe(410);
+        expect(result.managerdomain_lookup).toBeUndefined();
+      });
+    });
+
     it('uses the last managerdomain entry when multiple managerdomain entries are present', async () => {
       mockedSafeFetch.mockImplementation(async (url) => {
         if (url === 'https://publisher.example/.well-known/adagents.json') {

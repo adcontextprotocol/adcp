@@ -4,7 +4,8 @@
  */
 import type { StagedCreativeUpdate } from './live-creative-updates.js';
 import type {
-  LegacyProduct as Product,
+  Adcp3FormatIds,
+  LegacyProduct,
   Proposal,
   BrandReference,
   LegacyFormatID as FormatID,
@@ -16,6 +17,12 @@ import {
   TRAINING_AGENT_PREVIEW_ADCP_VERSION,
   TRAINING_AGENT_SERVES_HOSTED_PREVIEW,
 } from './candidate-version.js';
+
+/**
+ * A product as the training agent serves it to AdCP 3.x buyers. The SDK's
+ * types follow AdCP 4.0, which removed `format_ids`; every 3.x release has it.
+ */
+export type Product = LegacyProduct & Adcp3FormatIds;
 
 // SpecialCategory for episodes (e.g., premiere, finale) — not yet in @adcp/sdk types
 type SpecialCategory = 'premiere' | 'finale' | 'holiday' | 'awards' | 'reunion' | 'crossover' | 'championship';
@@ -636,7 +643,7 @@ export interface PricingTemplate {
 }
 
 export interface CatalogProduct {
-  product: import('@adcp/sdk').LegacyProduct;
+  product: Product;
   publisherId: string;
   trainingTier: 'basics' | 'practitioner' | 'specialist';
   scenarioTags: string[];
@@ -740,11 +747,19 @@ export interface ComplyDeliveryAccumulator {
   }>>;
   /** Per-call snapshots with a UTC delivery date for deterministic range tests. */
   datedSimulations?: ComplyDatedDeliverySimulation[];
+  /** Set once an undated simulate_delivery call adds to the totals, so the dated batches no longer account for all of them. */
+  hasUndatedSimulation?: boolean;
 }
 
 export interface ComplyDatedDeliverySimulation {
   deliveryDate: string;
   metrics: Omit<ComplyDeliveryAccumulator, 'datedSimulations'>;
+  /**
+   * The creatives assigned to each package when this batch was delivered, keyed
+   * by package_id. Per-creative delivery for a window is read from these, so a
+   * later assignment change doesn't rewrite a past window (adcp#8897).
+   */
+  creativeAssignmentsByPackage?: Record<string, string[]>;
 }
 
 export interface ComplyBudgetSimulation {

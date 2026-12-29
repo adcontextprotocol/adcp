@@ -41,7 +41,7 @@ The Brand Protocol provides 4 standardized tasks:
 Get brand identity data from a brand agent.
 
 **Request:**
-```json
+```json schema=brand/get-brand-identity-request.json
 {
   "brand_id": "athlete-jane-doe",
   "fields": ["description", "logos", "colors", "tone"],
@@ -68,7 +68,7 @@ Get brand identity data from a brand agent.
 Search for licensable rights (talent, IP, content) from a brand agent.
 
 **Request:**
-```json
+```json schema=brand/get-rights-request.json
 {
   "query": "Dutch athlete for restaurant brand in Amsterdam, budget 400 EUR/month",
   "uses": ["likeness", "endorsement"],
@@ -104,8 +104,9 @@ Search for licensable rights (talent, IP, content) from a brand agent.
 Acquire rights from a brand agent for a campaign.
 
 **Request:**
-```json
+```json schema=brand/acquire-rights-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440008",
   "rights_id": "rights_jane_doe_endorsement",
   "pricing_option_id": "monthly_standard",
   "buyer": {
@@ -118,11 +119,15 @@ Acquire rights from a brand agent for a campaign.
     "estimated_impressions": 500000,
     "start_date": "2025-03-01",
     "end_date": "2025-06-30"
+  },
+  "revocation_webhook": {
+    "url": "https://buyer.restaurant.nl/webhooks/rights-revocation"
   }
 }
 ```
 
 **Key fields:**
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
 - `rights_id` (string, required): From `get_rights` response
 - `pricing_option_id` (string, required): Selected pricing option
 - `buyer` (object, required): Buyer brand identity — `{ domain, brand_id }`
@@ -132,6 +137,7 @@ Acquire rights from a brand agent for a campaign.
   - `countries` (array, optional): Campaign countries
   - `estimated_impressions` (integer, optional): Estimated total impressions
   - `start_date`, `end_date` (string, optional): Campaign dates (YYYY-MM-DD)
+- `revocation_webhook` (object, required): Where the rights holder POSTs a revocation notice; stop delivering the creative when one arrives
 
 **Response contains:**
 - `status`: `acquired`, `pending_approval`, or `rejected`
@@ -146,8 +152,9 @@ Acquire rights from a brand agent for a campaign.
 Update an existing rights grant — extend dates, adjust impression caps, or pause/resume.
 
 **Request:**
-```json
+```json schema=brand/update-rights-request.json
 {
+  "idempotency_key": "550e8400-e29b-41d4-a716-446655440009",
   "rights_id": "grant_abc123",
   "end_date": "2025-09-30",
   "impression_cap": 1000000,
@@ -156,6 +163,7 @@ Update an existing rights grant — extend dates, adjust impression caps, or pau
 ```
 
 **Key fields:**
+- `idempotency_key` (string, required): Reuse the same key and payload on retry
 - `rights_id` (string, required): Rights grant identifier from `acquire_rights`
 - `end_date` (string, optional): New end date (must be >= current end date)
 - `impression_cap` (number, optional): New impression cap (must be >= current)

@@ -2,6 +2,7 @@ import { getDomain } from 'tldts';
 import { Cache } from './cache.js';
 import { safeFetchAxiosLike, classifySafeFetchError } from './utils/url-security.js';
 import { validateBrandJsonSchema } from './services/brand-json-schema-validator.js';
+import { PROPERTY_TYPES, isPropertyType } from './services/property-types.js';
 import type {
   LocalizedName,
   BrandProperty,
@@ -1104,21 +1105,10 @@ export class BrandManager {
     prefix: string,
     result: BrandValidationResult
   ): void {
-    const validTypes = [
-      'website',
-      'mobile_app',
-      'ctv_app',
-      'desktop_app',
-      'dooh',
-      'podcast',
-      'radio',
-      'streaming_audio',
-    ];
-
-    if (!property.type || !validTypes.includes(property.type)) {
+    if (!isPropertyType(property.type)) {
       result.errors.push({
         field: `${prefix}.type`,
-        message: `Invalid property type. Must be one of: ${validTypes.join(', ')}`,
+        message: `Invalid property type. Must be one of: ${PROPERTY_TYPES.join(', ')}`,
         severity: 'error',
       });
     }

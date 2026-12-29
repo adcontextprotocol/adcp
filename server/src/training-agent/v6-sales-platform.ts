@@ -11,7 +11,8 @@
  * bodies that throw `AdcpError` directly) is a follow-up.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { canonicalize } from '@adcp/sdk';
 import { dispatchTrainingGcsReporting } from './gcs-reporting-tools.js';
 import { createLogger } from '../logger.js';
 import {
@@ -2092,15 +2093,16 @@ export class TrainingSalesPlatform
       const isDiscovery = requestInput !== undefined
         && !Object.prototype.hasOwnProperty.call(requestInput, 'audiences');
       // sync_audiences requires idempotency_key per schema. The framework
-      // strips it from per-row params; synthesise one so the v5 handler's
-      // shape validation passes. The v5 handler doesn't enforce uniqueness
+      // strips it from per-row params; derive one from the payload so the v5
+      // handler's shape validation passes. The v5 handler doesn't enforce uniqueness
       // here — the framework already handled idempotency upstream. Preserve
       // the wire distinction between omitted audiences (discovery) and an
       // authored list: AudiencePlatform projects omission to [], so the raw
       // request context is the only place that distinction survives.
+      const payload = canonicalize({ audiences: audienceList, account: ctx.account?.id ?? null, discovery: isDiscovery });
       const args = withCurrentAccountScope({
         ...(!isDiscovery && { audiences: audienceList }),
-        idempotency_key: `framework-projected-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`,
+        idempotency_key: `framework-projected-${createHash('sha256').update(payload).digest('hex').slice(0, 32)}`,
         ...(brandDomain && { brand: { domain: brandDomain } }),
       }, ctx.account, ctx.input);
       const result = await handleSyncAudiences(args as unknown as ToolArgs, buildTrainingCtx(ctx, this.storyboardCompat));
@@ -2109,8 +2111,9 @@ export class TrainingSalesPlatform
     },
     pollAudienceStatuses: async (_audienceIds, _ctx) => {
       // The training agent doesn't model long-running matching — every
-      // audience resolves synchronously in syncAudiences. Return empty so
-      // callers treat ids as not-yet-resolved; never throw here.
+      // audience resolves synchronously in syncAudiences. The SDK contract
+      // lets an id be omitted from the map, so return it empty: callers treat
+      // ids as not-yet-resolved. Never throw here.
       return new Map<string, AudienceStatus>();
     },
   };

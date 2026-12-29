@@ -33,22 +33,112 @@ const NOT_APPLICABLE = new Set([
   'oauth_not_advertised', 'rate_limit_not_triggered', 'force_scenario_unsupported',
   'fixture_seed_unsupported', 'fixture_unsatisfied', 'capability_unsupported',
   'capability_prerequisite_unavailable', 'session_probe_ungradable',
+  // The agent declares account.sandbox: false, so a storyboard that needs a
+  // sandbox account is not applicable rather than failing (@adcp/sdk 18.x runner).
+  'sandbox_unsupported',
 ]);
 const SETUP_GAPS = new Set([
   'missing_test_controller', 'fixture_unavailable', 'unsatisfied_contract',
   'rate_abuse_opt_out', 'live_side_effect_opt_in_required',
   'operator_skip', 'controller_seeding_failed',
+  // The run carried no credential and the agent refused the call (HTTP
+  // 401/403 or AUTH_REQUIRED / AUTH_MISSING / AUTH_INVALID; adcp-client#4067).
+  // We could not grade it, so it is missing coverage, never an agent failure
+  // and never not_applicable. The track projection carries only this detailed
+  // reason; the canonical requirement_unmet / credentials skip on storyboard
+  // results is already a setup gap below.
+  'needs_credentials',
   // Deliberate deviation: the SDK canonicalizes this to not_applicable for a
   // wire-shape reason and weighs it through signingCoverage instead. No vector
   // reached the agent's verifier, so it is missing coverage, never a pass
   // (adcp-client#2954); compliance-testing grades the storyboard accordingly.
   'signing_transport_unavailable',
 ]);
-export function classifyComplianceStep(step: GradedStep, scenario = ''): StepDisposition {
+/** What the agent declared about its own surface on the run; a field that is not an array is unknown. */
+export interface DeclaredAgentSurface {
+  supported_protocols?: unknown;
+  tools?: unknown;
+}
+
+/** The parts of a run the seeding-phase classification reads. */
+export interface ControllerSeedingRun {
+  agent_profile?: DeclaredAgentSurface;
+  tracks?: ReadonlyArray<{ scenarios?: ReadonlyArray<{ scenario?: unknown; steps?: readonly unknown[] }> }>;
+}
+
+const CONTROLLER_SEEDING_SUFFIX = '/__controller_seeding__';
+
+/**
+ * Seed scenarios whose fixture only one protocol's tasks read. An agent that
+ * declares the protocol, or advertises any of the tasks, owes the seed. Seeds
+ * missing from this table are owed by every agent with a controller.
+ */
+const PROTOCOL_SCOPED_SEEDS: Readonly<Record<string, { protocol: string; tasks: readonly string[] }>> = {
+  seed_product: { protocol: 'media_buy', tasks: ['get_products', 'create_media_buy', 'update_media_buy'] },
+  seed_pricing_option: { protocol: 'media_buy', tasks: ['get_products', 'create_media_buy', 'update_media_buy'] },
+};
+
+/**
+ * Whether a controller-seeding phase the runner skipped as
+ * `fixture_seed_unsupported` asks for state the agent has no surface to read
+ * (adcp#9431). True when one of its skipped seeds is protocol-scoped, the
+ * agent does not declare that protocol in `supported_protocols`, and it
+ * advertises none of the tasks that read the fixture: a signals-only agent
+ * asked for products and pricing options. The storyboard cannot run against
+ * that agent whatever else its controller supports, so the skip is
+ * not_applicable rather than a coverage gap.
+ *
+ * Fails closed: unknown declarations, or a seed step without its `seed_*`
+ * step id, keep the skip a setup gap. A media-buy seller whose controller
+ * lacks `seed_product` declares the protocol, so its skip stays a gap.
+ */
+export function seedsUndeclaredSurface(phaseSteps: readonly GradedStep[], agent: DeclaredAgentSurface | undefined): boolean {
+  const protocols = agent?.supported_protocols;
+  const tools = agent?.tools;
+  if (!Array.isArray(protocols) || !Array.isArray(tools)) return false;
+  return phaseSteps.some(step => {
+    if (!step.skipped || step.skip_reason !== 'fixture_seed_unsupported') return false;
+    if (step.task !== 'comply_test_controller' || typeof step.step_id !== 'string') return false;
+    const scope = PROTOCOL_SCOPED_SEEDS[step.step_id.split('.')[0]];
+    return scope !== undefined && !protocols.includes(scope.protocol) &&
+      !scope.tasks.some(task => tools.includes(task));
+  });
+}
+
+/** Whether the agent's declared tools include comply_test_controller; false when unknown. */
+function advertisesController(agent: DeclaredAgentSurface | undefined): boolean {
+  return Array.isArray(agent?.tools) && agent.tools.includes('comply_test_controller');
+}
+
+/** The runner phase holding `step`, or just `step` when the run does not contain it. */
+function phaseStepsOf(run: ControllerSeedingRun, scenario: string, step: GradedStep): readonly GradedStep[] {
+  for (const track of run.tracks ?? []) {
+    for (const phase of track.scenarios ?? []) {
+      if (phase.scenario === scenario && phase.steps?.includes(step)) return phase.steps as readonly GradedStep[];
+    }
+  }
+  return [step];
+}
+
+/**
+ * `run` supplies the agent's declarations and the step's phase. Without it a
+ * skipped seed step is always a setup gap.
+ */
+export function classifyComplianceStep(step: GradedStep, scenario = '', run?: ControllerSeedingRun): StepDisposition {
   // The synthetic seeding phase evaluates harness setup, not production behavior.
   // Retain its failed wire evidence separately for the owner/operator.
-  if (scenario.endsWith('/__controller_seeding__') && step.task === 'comply_test_controller') {
-    return step.passed && !step.skipped ? 'not_applicable' : 'setup_gap';
+  if (scenario.endsWith(CONTROLLER_SEEDING_SUFFIX) && step.task === 'comply_test_controller') {
+    if (step.passed && !step.skipped) return 'not_applicable';
+    // The agent declares account.sandbox: false, so this seed was never owed.
+    if (step.skipped && (step.skip?.reason ?? step.skip_reason) === 'sandbox_unsupported') return 'not_applicable';
+    // A seed the controller does not support, for a protocol the agent does
+    // not offer, is not missing coverage. Every other seeding skip or failure
+    // (no controller, controller_seeding_failed, a failed seed call) is.
+    if (run && step.skipped && step.skip_reason === 'fixture_seed_unsupported' &&
+      seedsUndeclaredSurface(phaseStepsOf(run, scenario, step), run.agent_profile)) {
+      return 'not_applicable';
+    }
+    return 'setup_gap';
   }
   if (!step.skipped) {
     if (step.passed) return 'passed';
@@ -59,6 +149,13 @@ export function classifyComplianceStep(step: GradedStep, scenario = ''): StepDis
   }
   const reason = step.skip?.reason ?? step.skip_reason;
   if (reason === 'missing_tool') {
+    // A controller step skipped because the missing tool is the controller,
+    // which production deployments MUST NOT expose (adcp#9499). Without
+    // requires_tool the runner reports that as missing_tool, not
+    // missing_test_controller. When the agent advertises the controller, the
+    // missing tool is another one (a requires_tool such as sync_creatives), so
+    // the skip keeps its usual grading.
+    if (step.task === 'comply_test_controller' && !advertisesController(run?.agent_profile)) return 'setup_gap';
     // rc.33 omits step_id in the synthetic projection. If a producer supplies
     // an identity, require it to agree with the reserved gate phase.
     const syntheticGate = scenario.endsWith('/missing_tool') &&

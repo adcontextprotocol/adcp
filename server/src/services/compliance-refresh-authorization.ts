@@ -14,12 +14,15 @@ import {
 } from '../db/compliance-refresh-requests-db.js';
 import { canManageAgentForOrg, resolveOwnerOrgForUser } from './agent-ownership.js';
 import { agentIdentityContainment } from '../db/agent-identity-match.js';
+import { createLogger } from '../logger.js';
+
+const logger = createLogger('compliance-refresh-authorization');
 
 export class ComplianceRefreshAuthorizationError extends Error {
-  constructor(readonly code: 'authorization_revoked' | 'authorization_unavailable') {
+  constructor(readonly code: 'authorization_revoked' | 'authorization_unavailable', options?: { cause?: unknown }) {
     super(code === 'authorization_revoked'
       ? 'Access changed during the refresh'
-      : 'Refresh authorization is temporarily unavailable');
+      : 'Refresh authorization is temporarily unavailable', options);
     this.name = 'ComplianceRefreshAuthorizationError';
   }
 }
@@ -36,7 +39,9 @@ async function lookupAuthority<T>(lookup: () => Promise<T>): Promise<T> {
     return await withDatabaseDeadline(Date.now() + 5_000, lookup);
   } catch (error) {
     if (isComplianceRefreshAccessFailure(error)) throw error;
-    throw new ComplianceRefreshAuthorizationError('authorization_unavailable');
+    // The requester sees only "temporarily unavailable"; keep the real fault.
+    logger.warn({ err: error }, 'Refresh authority lookup failed; reporting authorization_unavailable');
+    throw new ComplianceRefreshAuthorizationError('authorization_unavailable', { cause: error });
   }
 }
 
@@ -91,7 +96,13 @@ async function currentCredential(credentialId: string): Promise<AAOAdminPrincipa
     ]);
   } catch (error) {
     const deleted = error && typeof error === 'object' && 'status' in error && error.status === 404;
-    throw new ComplianceRefreshAuthorizationError(deleted ? 'authorization_revoked' : 'authorization_unavailable');
+    if (!deleted) {
+      logger.warn({ err: error }, 'Refresh credential lookup failed; reporting authorization_unavailable');
+    }
+    throw new ComplianceRefreshAuthorizationError(
+      deleted ? 'authorization_revoked' : 'authorization_unavailable',
+      { cause: error },
+    );
   } finally {
     if (timeout) clearTimeout(timeout);
   }

@@ -34,7 +34,10 @@ narrative: |
   The matching product declares the requested agent and dimensions. One
   negative control declares the same slug and dimensions under another agent.
   The other declares the requested agent and slug with different dimensions.
-  Each part of the identity must exclude its own negative control.
+  Each part of the identity must exclude its own negative control. Each product
+  also carries the canonical format_options declaration that names the same
+  format through v1_format_ref, because 4.0 requires format_options on every
+  product and removes format_ids from it.
 
   The request asks for two rows, one per negative control. Both negative IDs
   sort before the matching ID, so a seller that drops the filter, or filters
@@ -72,16 +75,31 @@ fixtures:
       channels: [display]
       format_ids:
         - {agent_url: "https://creative.acmeoutdoor.example", id: display_image, width: 300, height: 250}
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
+          v1_format_ref:
+            - {agent_url: "https://creative.acmeoutdoor.example", id: display_image, width: 300, height: 250}
     - product_id: format_ids_a_agent
       delivery_type: non_guaranteed
       channels: [display]
       format_ids:
         - {agent_url: "https://creative.pinnacle-agency.example", id: display_image, width: 300, height: 250}
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
+          v1_format_ref:
+            - {agent_url: "https://creative.pinnacle-agency.example", id: display_image, width: 300, height: 250}
     - product_id: format_ids_b_parameters
       delivery_type: non_guaranteed
       channels: [display]
       format_ids:
         - {agent_url: "https://creative.acmeoutdoor.example", id: display_image, width: 728, height: 90}
+      format_options:
+        - format_kind: image
+          params: {width: 728, height: 90}
+          v1_format_ref:
+            - {agent_url: "https://creative.acmeoutdoor.example", id: display_image, width: 728, height: 90}
   pricing_options:
     - product_id: format_ids_z_matching
       pricing_option_id: format_ids_z_matching_cpm

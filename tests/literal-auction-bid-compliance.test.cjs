@@ -25,7 +25,7 @@ test('literal auction buys reach pricing admission over official MCP without dis
   const receipts = [];
   let prices = [];
   server.registerTool('get_adcp_capabilities', { inputSchema: z.object({}).passthrough() }, async () => {
-    const data = { status: 'completed', adcp: { major_versions: [3], supported_versions: [wireVersion.normalize(ADCP_VERSION)] }, supported_protocols: ['media_buy'] };
+    const data = { status: 'completed', adcp: { supported_versions: [wireVersion.normalize(ADCP_VERSION)] }, supported_protocols: ['media_buy'] };
     return { structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] };
   });
   server.registerTool('create_media_buy', { inputSchema: z.object({}).passthrough() }, async request => {
@@ -47,7 +47,10 @@ test('literal auction buys reach pricing admission over official MCP without dis
   const mcp = new Client({ name: 'storyboard-bid-buyer', version: '1' });
   await mcp.connect(clientTransport);
   t.after(async () => { await mcp.close(); await server.close(); });
+  // A client that names no release speaks DEFAULT_ADCP_VERSION, which this seller
+  // does not serve while the SDK generates its types from a 4.0 prerelease.
   const buyer = AgentClient.fromMCPClient(mcp, {
+    adcpVersion: ADCP_VERSION,
     validateFeatures: false,
     validation: { requests: 'off', responses: 'off' },
   });

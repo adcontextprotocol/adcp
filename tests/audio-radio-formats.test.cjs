@@ -113,8 +113,8 @@ test('streaming audio example declares and reports its loudness profile', () => 
   assert.equal(declaration.params.loudness_lufs, -16);
   assert.equal(declaration.params.loudness_tolerance_db, 2);
   assert.equal(declaration.params.true_peak_dbfs, -2);
-  assert.equal(manifest.assets.audio_main.loudness_lufs, -16);
-  assert.equal(manifest.assets.audio_main.true_peak_dbfs, -2);
+  assert.equal(manifest.assets.audio_main[0].loudness_lufs, -16);
+  assert.equal(manifest.assets.audio_main[0].true_peak_dbfs, -2);
 });
 
 test('audio VAST recommends 4.1+ while preserving declared legacy compatibility', () => {
@@ -137,8 +137,8 @@ test('audio VAST recommends 4.1+ while preserving declared legacy compatibility'
     'audio/mpeg',
     'audio/aac',
   ]);
-  assert.equal(manifest.assets.vast_tag.asset_type, 'vast');
-  assert.equal(manifest.assets.vast_tag.vast_version, '4.3');
+  assert.equal(manifest.assets.vast_tag[0].asset_type, 'vast');
+  assert.equal(manifest.assets.vast_tag[0].vast_version, '4.3');
   assert.match(schema['x-adcp-validation'].verifier_constraints.audio_profile, /Linear/);
   assert.match(schema['x-adcp-validation'].verifier_constraints.audio_profile, /adType/);
   assert.match(schema.properties.vast_versions.description, /legacy audio interoperability/);
@@ -161,7 +161,7 @@ test('radio manifest uses industry identifiers without tracker or tag assets', (
     assert.equal(supportedIdentifiers.has(identifier.type), true);
   }
   assert.deepEqual(Object.keys(manifest.assets), ['audio_main']);
-  assert.equal(manifest.assets.audio_main.asset_type, 'audio');
+  assert.equal(manifest.assets.audio_main[0].asset_type, 'audio');
 });
 
 test('audio and radio guidance preserves loudness and normalization semantics', () => {

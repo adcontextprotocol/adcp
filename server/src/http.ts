@@ -1213,6 +1213,14 @@ export class HTTPServer {
     const publisherCrawlQueueStarted =
       this.crawler.startPeriodicPublisherCrawlRequests(5); // 5-second tick
 
+    // Re-validate publishers the full crawl never re-checks (nothing claims
+    // them any more) by feeding the stalest into the queue above. Rate,
+    // threshold and interval come from PUBLISHER_REVALIDATION_SWEEP_* env
+    // vars; see publisherRevalidationSweepConfig in crawler.ts.
+    if (publisherCrawlQueueStarted) {
+      this.crawler.startPeriodicPublisherRevalidationSweep();
+    }
+
     // Start periodic registry crawler for all registered agents. Re-fetches
     // the agent list on every tick so newly registered agents are picked up
     // without a restart. Sales agents drive publisher adagents.json

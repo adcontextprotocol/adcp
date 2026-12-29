@@ -67,6 +67,9 @@ describe('verification profile projection job', () => {
       declaredSpecialisms: ['sales-non-guaranteed'],
       supportedVersions: ['3.1'],
       throwOnFailure: true,
+      // The source run decides whether this projection may award or upgrade
+      // a badge (adcp#9701: a credential-skipped run never does).
+      sourceRun: expect.objectContaining({ agent_profile_json: expect.any(Object) }),
     }));
     expect(completeJob).toHaveBeenCalledWith({
       agentUrl: job.agent_url,

@@ -371,6 +371,28 @@ describe('durable publisher crawl request queue', () => {
     expect(failed?.completed_at).toBeInstanceOf(Date);
   });
 
+  it('ends a request on its first attempt when the failure is marked terminal', async () => {
+    const created = await enqueue();
+    await pool.query('UPDATE publisher_crawl_requests SET max_attempts = 2 WHERE id = $1', [created.id]);
+
+    const [claim] = (await db.claimDue('worker-a', 1, 60_000)).requests;
+    const failed = await db.markFailedAttempt(
+      created.id,
+      claim.lease_token,
+      'crawl_origin_unusable',
+      'Publisher origin returned no usable adagents.json',
+      { terminal: true },
+    );
+
+    expect(failed).toMatchObject({
+      status: 'failed',
+      attempts: 1,
+      last_error_code: 'crawl_origin_unusable',
+      lease_token: null,
+    });
+    expect(failed?.completed_at).toBeInstanceOf(Date);
+  });
+
   it('terminally fails a final attempt whose worker lease expires', async () => {
     const created = await enqueue();
     await pool.query('UPDATE publisher_crawl_requests SET max_attempts = 1 WHERE id = $1', [created.id]);
