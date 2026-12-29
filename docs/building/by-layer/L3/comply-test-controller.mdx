@@ -1784,6 +1784,12 @@ for full coverage. Missing every available strategy produces a visible
 `fixture_unsatisfied` coverage gap; it is not a passing result and cannot be
 used as a blanket opt-out from conformance.
 
+A storyboard normally declares `requires: [controller]`, so a seller without this
+tool gets one `requirement_unmet` skip. A storyboard that can resolve every
+fixture another way, including its sandbox account, may drop that gate and skip
+only the steps that call the controller. See
+[Fixture handles and catalog resolution](/docs/building/verification/conformance#fixture-handles-and-catalog-resolution).
+
 This relaxation applies only to fixture setup. Sellers must still implement the
 `force_*` and `simulate_*` scenarios required by the lifecycle assertions in
 their claimed specialisms. If a seller advertises a setup scenario or begins a

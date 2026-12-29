@@ -89,7 +89,7 @@
               },
               "name": {
                 "type": "string",
-                "description": "Human-readable account name assigned by the seller"
+                "description": "Human-readable account name assigned by the seller. The same value as the Account's name. A seller that omits it here must still assign one before the account appears anywhere else. It should be a real label, not an empty string."
               },
               "action": {
                 "type": "string",

@@ -241,7 +241,7 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 | `identity_change_preview` | Account Identity Change Preview | No | Deprecated in 3.3 with operator_identity. Dry-run-only preview of whether the requested identity would apply, require approval, or be blocked, plus evaluated resource impacts. This value is not persisted; canonical fields and revision remain current. |
 | `currency` | string; pattern `^[A-Z]{3}$` | No | Account currency, echoed when the advertiser object is currency-bound. |
 | `timezone` | string; at least 1 character | No | Operational timezone for this account. AdCP 3.2 sellers echo it on created, updated, and unchanged results. |
-| `name` | string | No | Human-readable account name assigned by the seller |
+| `name` | string | No | Human-readable account name assigned by the seller. The same value as the Account's name. A seller that omits it here must still assign one before the account appears anywhere else. It should be a real label, not an empty string. |
 | `action` | `created` \| `updated` \| `unchanged` \| `failed` | Yes | Action taken for this account. |
 | `status` | `active` \| `pending_approval` \| `rejected` \| `payment_required` \| `suspended` \| `closed` | No | Account status. Required for every non-failed action; omitted on failed results where the seller could not reach or resolve the account far enough to know a lifecycle state (see errors). |
 | `billing` | Billing Party | No | Who is invoiced on this account. Matches the requested billing model. |
