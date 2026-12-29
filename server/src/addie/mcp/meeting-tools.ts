@@ -876,7 +876,7 @@ export function createMeetingToolHandlers(
     if (accepted.length > 0 && accepted.length <= 15) {
       response += `\n**Who's coming:**\n`;
       for (const a of accepted) {
-        response += `• ${a.name || a.email || 'Unknown'}\n`;
+        response += `• ${a.name || 'Name not given'}\n`;
       }
     }
 

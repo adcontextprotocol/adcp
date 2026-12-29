@@ -1681,9 +1681,10 @@
         descSection.style.display = 'block';
       }
 
-      // Members. Admins and leaders of this group receive every membership;
-      // everyone else receives only members with a public profile, so the
-      // count comes from member_count and the remainder is summarized.
+      // Members. Admins and leaders of this group receive every membership,
+      // other signed-in people receive members with a public profile, and
+      // signed-out visitors receive none, so the count comes from member_count
+      // and the remainder is summarized.
       const totalMembers = currentGroup.member_count || 0;
       const listedMembers = currentGroup.memberships || [];
       if (totalMembers > 0 || listedMembers.length > 0) {
@@ -1704,7 +1705,9 @@
               ${member.user_org_name ? `<div class="member-org">${escapeHtml(member.user_org_name)}</div>` : ''}
             </div>
           </${tag}>`;
-        }).join('') + (unlistedCount > 0
+        }).join('') + (!currentUser
+          ? `<div class="member-item"><div class="member-info"><div class="member-org"><a href="/auth/login?return_to=${encodeURIComponent(window.location.pathname)}">Log in</a> to see members with a public profile</div></div></div>`
+          : unlistedCount > 0
           ? `<div class="member-item"><div class="member-info"><div class="member-org">${listedMembers.length > 0 ? '+' : ''}${unlistedCount} ${unlistedCount === 1 ? 'member' : 'members'} without a public profile</div></div></div>`
           : '');
 
