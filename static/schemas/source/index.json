@@ -2679,7 +2679,7 @@
         },
         "property-name": {
           "$ref": "/schemas/core/property-name.json",
-          "description": "Name of a property that a schema declares, such as a field a caller selects in a fields list."
+          "description": "Name of a property that a schema declares. The position that uses it names that schema and states what a receiver does with a name it doesn't recognize."
         },
         "accepted-proposal": {
           "$ref": "/schemas/core/accepted-proposal.json",
@@ -2968,6 +2968,10 @@
         "creative-sort": {
           "$ref": "/schemas/core/creative-sort.json",
           "description": "How a creative library listing is sorted: a sort field and a direction."
+        },
+        "creative-sort-field": {
+          "$ref": "/schemas/core/creative-sort-field.json",
+          "description": "Field that a creative library listing is sorted by: a property of a creative, or assignment_count."
         },
         "daily-delivery-row": {
           "$ref": "/schemas/core/daily-delivery-row.json",
@@ -3464,6 +3468,10 @@
         "task-sort": {
           "$ref": "/schemas/core/task-sort.json",
           "description": "How to sort a list of tasks: a sort field and a direction."
+        },
+        "task-sort-field": {
+          "$ref": "/schemas/core/task-sort-field.json",
+          "description": "Field that a task list is sorted by: a property of a task."
         },
         "task-status-breakdown": {
           "$ref": "/schemas/core/task-status-breakdown.json",
@@ -4147,10 +4155,6 @@
           "$ref": "/schemas/enums/webhook-signing-profile.json",
           "description": "Webhook-signing profiles a seller can sign deliveries with"
         },
-        "creative-sort-field": {
-          "$ref": "/schemas/enums/creative-sort-field.json",
-          "description": "Fields available for sorting creative listings"
-        },
         "geo-level": {
           "$ref": "/schemas/enums/geo-level.json",
           "description": "Geographic targeting granularity levels (country, region, metro, postal_area)"
@@ -4468,10 +4472,6 @@
           "$ref": "/schemas/enums/data-subject-right.json",
           "description": "Data subject right that a rights channel serves."
         },
-        "task-sort-field": {
-          "$ref": "/schemas/enums/task-sort-field.json",
-          "description": "Field that a task list is sorted by."
-        },
         "task-domain": {
           "$ref": "/schemas/enums/task-domain.json",
           "description": "AdCP domain that a task belongs to."
@@ -4775,10 +4775,6 @@
         "signal-incomplete-scope": {
           "$ref": "/schemas/enums/signal-incomplete-scope.json",
           "description": "Part of a get_signals response that a signal agent could not complete."
-        },
-        "reporting-subscription-page-list": {
-          "$ref": "/schemas/enums/reporting-subscription-page-list.json",
-          "description": "List that a reporting subscription page reads."
         },
         "task-failure-status": {
           "$ref": "/schemas/enums/task-failure-status.json",

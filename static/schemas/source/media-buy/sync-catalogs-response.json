@@ -223,6 +223,7 @@
           },
           "then": {
             "propertyNames": {
+              "$comment": "A deliberate subset of the envelope properties (core/protocol-envelope.json, core/version-envelope.json and core/task-error.json), and the only statement of it. A catalog item reference that is unknown, inaccessible, unauthorized or stale gets one invariant response, so a caller can't enumerate resources (#6594): ext, task_id, payload, governance_context and push_notification_config are left out on purpose. The response branch can't use additionalProperties: false, because draft-07 doesn't see the envelope properties that allOf declares. tests/lint-property-name-lists.test.cjs checks that every name here is a property the envelope or this branch declares.",
               "enum": ["status", "errors", "adcp_error", "message", "context", "context_id", "timestamp", "replayed", "adcp_version", "adcp_major_version"]
             },
             "properties": {

@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/catalog-item-availability-state-failure.json",
+  "title": "Catalog Item Availability State Failure",
+  "description": "A catalog item availability state that could not be read: the request's reference, the failed status, and the errors. The shape is closed, so a failure carries no state and reveals nothing beyond the reference it echoes.",
+  "type": "object",
+  "properties": {
+    "request_index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Zero-based index of the corresponding item_availability_queries entry."
+    },
+    "catalog_id": { "$ref": "/schemas/core/catalog-id.json" },
+    "catalog_generation": { "$ref": "/schemas/core/catalog-generation.json" },
+    "item_id": { "$ref": "/schemas/core/catalog-item-id.json" },
+    "status": {
+      "type": "string",
+      "const": "failed",
+      "description": "The reference could not be read."
+    },
+    "errors": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "/schemas/core/catalog-item-availability-error.json" }
+    }
+  },
+  "required": ["request_index", "catalog_id", "catalog_generation", "item_id", "status", "errors"],
+  "additionalProperties": false
+}

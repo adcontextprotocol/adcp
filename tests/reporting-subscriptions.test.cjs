@@ -168,8 +168,9 @@ test('sync_principal accepts the section and get_principal reads it back', () =>
   assert.equal(state({ reporting_subscriptions: [{ ...current, state: 'inactive' }] }), false, 'inactive needs deactivated_at');
   assert.equal(state({ reporting_subscriptions: [{ ...current, deactivated_at: '2026-11-02T00:00:00Z' }] }), false, 'active with deactivated_at');
 
-  const enumValues = read('protocol/get-adcp-capabilities-response.json').properties.adcp.properties.principal.properties.supported_sections.items.enum;
-  assert.ok(enumValues.includes('reporting_subscriptions'));
+  const sections = read('protocol/get-adcp-capabilities-response.json').properties.adcp.properties.principal.properties.supported_sections;
+  assert.equal(sections.items.$ref, '/schemas/core/property-name.json');
+  assert.ok(read('protocol/sync-principal-request.json').properties.configuration.properties.reporting_subscriptions, 'reporting_subscriptions is a configuration section a seller can advertise');
 });
 
 test('lost authority is reported in the caller\'s own subscription state', () => {
@@ -892,7 +893,9 @@ test('several pacing or analytics subscriptions per purpose; one billing', () =>
 test('per-account state is bounded inline and paged through get_principal', () => {
   const req = validate('/schemas/protocol/get-principal-request.json');
   assert.ok(req({ reporting_subscription_page: { subscription_id: 'analytics-daily', list: 'accounts_with_exceptions', pagination: { max_results: 100 } } }), JSON.stringify(req.errors));
-  assert.equal(req({ reporting_subscription_page: { subscription_id: 'analytics-daily', list: 'accounts' } }), false, 'closed list names');
+  assert.ok(req({ reporting_subscription_page: { subscription_id: 'analytics-daily', list: 'accounts' } }), 'list is a property name; the seller rejects one it does not page');
+  assert.match(read('protocol/get-principal-request.json').properties.reporting_subscription_page.properties.list.description, /rejects a name it doesn't page with INVALID_REQUEST/);
+  assert.equal(req({ reporting_subscription_page: { subscription_id: 'analytics-daily', list: 'Accounts' } }), false, 'a name is lowercase snake_case');
   const schema = read('protocol/get-principal-request.json');
   for (const keyword of ['oneOf', 'anyOf', 'if', 'not']) assert.equal(schema.properties[keyword], undefined);
 

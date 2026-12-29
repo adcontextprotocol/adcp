@@ -142,12 +142,7 @@ Sort results by various fields with ascending or descending order:
 }
 ```
 
-**Available sort fields:**
-- `created_at` - When the creative was created (default)
-- `updated_at` - When creative was last modified
-- `name` - Creative name (alphabetical)
-- `status` - Approval status
-- `assignment_count` - Number of package assignments
+`field` names a property of a creative in the response, such as `created_at` (the default), `updated_at`, `name` or `status`, or `assignment_count`, the number of package assignments, which the seller computes. A seller rejects a field it can't sort by with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request).
 
 ## Pagination
 

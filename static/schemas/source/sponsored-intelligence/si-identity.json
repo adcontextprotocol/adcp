@@ -17,11 +17,8 @@
     "consent_scope": {
       "type": "array",
       "maxItems": 32,
-      "items": {
-        "type": "string",
-        "enum": ["name", "email", "shipping_address", "phone", "locale"]
-      },
-      "description": "What data was consented to share"
+      "items": { "$ref": "/schemas/core/property-name.json" },
+      "description": "What data was consented to share. Each name is a property of user in this schema (/schemas/sponsored-intelligence/si-identity.json), such as email. user carries only the named properties. A brand agent ignores a name it doesn't recognize."
     },
     "privacy_policy_acknowledged": {
       "type": "object",

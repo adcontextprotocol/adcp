@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "field": {
-      "$ref": "/schemas/enums/task-sort-field.json"
+      "$ref": "/schemas/core/task-sort-field.json"
     },
     "direction": {
       "$ref": "/schemas/enums/sort-direction.json"

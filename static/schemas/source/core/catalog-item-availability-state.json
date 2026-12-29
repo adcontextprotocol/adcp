@@ -50,18 +50,7 @@
         "required": ["availability", "overlay_revision", "updated_at"],
         "not": { "required": ["errors"] }
       },
-      "else": {
-        "required": ["errors"],
-        "propertyNames": {
-          "enum": ["request_index", "catalog_id", "catalog_generation", "item_id", "status", "errors"]
-        },
-        "not": { "anyOf": [
-          { "required": ["availability"] },
-          { "required": ["overlay_revision"] },
-          { "required": ["expires_at"] },
-          { "required": ["updated_at"] }
-        ] }
-      }
+      "else": { "$ref": "/schemas/core/catalog-item-availability-state-failure.json" }
     },
     {
       "if": { "required": ["expires_at"] },

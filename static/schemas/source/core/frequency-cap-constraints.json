@@ -8,8 +8,8 @@
   "properties": {
     "mutable_fields": {
       "type": "array",
-      "description": "Logical cap fields that can change after creation. An empty array means create-only. For example, [max_impressions] permits changing the count while keeping per and window fixed. Omission means update support is undeclared and the legacy broad meaning applies.",
-      "items": { "$ref": "/schemas/enums/frequency-cap-mutable-field.json" },
+      "description": "Cap fields that can change after creation. Each name is a property of /schemas/core/frequency-cap.json; suppress also covers the deprecated suppress_minutes alias. An empty array means create-only. For example, [max_impressions] permits changing the count while keeping per and window fixed. Omission means update support is undeclared and the legacy broad meaning applies. A buyer ignores a name it doesn't recognize.",
+      "items": { "$ref": "/schemas/core/property-name.json" },
       "uniqueItems": true
     },
     "supported_control_modes": {

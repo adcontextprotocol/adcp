@@ -456,6 +456,30 @@ In 4.0, `fields` on `list_products`, `get_products`, `list_creatives`, `get_sign
 
 A 3.x buyer may still send `concept`. A 4.0 receiver ignores it as an unknown name, so the buyer gets neither concept property unless it also names them.
 
+### Property-name lists
+
+In 4.0, the other lists of property names are open in the same way: each item is a property name (`core/property-name.json`), and the list's description names the schema that declares the names. What happens to a name the receiver doesn't recognize depends on the list:
+
+| List | Names properties of | Unknown name |
+|---|---|---|
+| `tasks/list` and `list_tasks` `sort.field` | a task (`core/tasks-get-response.json`) | The seller rejects it with `INVALID_REQUEST`. |
+| `list_creatives` `sort.field` | a listed creative, or `assignment_count`, which the seller computes | The seller rejects it with `INVALID_REQUEST`. |
+| `get_principal` `reporting_subscription_page.list` | `core/reporting-subscription-state.json` (its arrays) | The seller rejects it with `INVALID_REQUEST`. |
+| `frequency_cap_constraints.mutable_fields` and `frequency_cap_support.mutable_fields` | `core/frequency-cap.json` | The buyer ignores it. A requirement still matches only a product that lists it, omits `mutable_fields`, or declares `frequency_cap: true`. |
+| `account.requests.changeable_attributes` | `request_account`, or its `brand` (`countries`) | The buyer ignores it. |
+| `adcp.principal.supported_sections` | the `sync_principal` `configuration` | The buyer ignores it. |
+| The declarations readback's `exclusions[].axis` | `core/principal-declarations.json` | The buyer ignores the exclusion. |
+| SI identity `consent_scope` | the identity's `user` | The brand agent ignores it. |
+
+3.x closes each list, so a 3.x receiver rejects a name its release doesn't list. A 4.0 buyer that reads a capability or readback ignores a name it doesn't recognize, instead of failing validation.
+
+| Removed | Use instead |
+|---|---|
+| `enums/task-sort-field.json` | `core/task-sort-field.json` |
+| `enums/creative-sort-field.json` | `core/creative-sort-field.json` |
+| `enums/frequency-cap-mutable-field.json` | `core/property-name.json`, as the items of `mutable_fields` |
+| `enums/reporting-subscription-page-list.json` | `core/property-name.json`, as `reporting_subscription_page.list` |
+
 ## Adding a check
 
 Every 4.0 issue that removes or tightens something an agent relies on declares a stable check id and a one-line detection rule. When the change is accepted, the same PR:

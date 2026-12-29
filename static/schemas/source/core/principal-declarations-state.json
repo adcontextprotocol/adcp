@@ -24,8 +24,8 @@
         "type": "object",
         "properties": {
           "axis": {
-            "type": "string",
-            "enum": ["async_adcp_versions", "webhook_signing_algorithms", "experimental_features"]
+            "$ref": "/schemas/core/property-name.json",
+            "description": "The declaration the value belongs to: a property of /schemas/core/principal-declarations.json, such as async_adcp_versions. A buyer ignores an exclusion whose axis it doesn't recognize."
           },
           "value": {
             "type": "string",

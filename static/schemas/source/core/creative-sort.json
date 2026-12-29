@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "field": {
-      "$ref": "/schemas/enums/creative-sort-field.json",
+      "$ref": "/schemas/core/creative-sort-field.json",
       "default": "created_at",
       "description": "Field to sort by"
     },

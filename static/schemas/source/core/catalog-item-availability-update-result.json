@@ -71,18 +71,7 @@
         },
         "required": ["status"]
       },
-      "then": {
-        "required": ["errors"],
-        "propertyNames": {
-          "enum": ["request_index", "catalog_id", "catalog_generation", "item_id", "action", "status", "errors"]
-        },
-        "not": { "anyOf": [
-          { "required": ["applied_at"] },
-          { "required": ["availability"] },
-          { "required": ["overlay_revision"] },
-          { "required": ["expires_at"] }
-        ] }
-      },
+      "then": { "$ref": "/schemas/core/catalog-item-availability-update-failure.json" },
       "else": {
         "required": ["availability", "overlay_revision"],
         "not": { "required": ["errors"] }
