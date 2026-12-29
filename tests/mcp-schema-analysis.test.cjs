@@ -99,11 +99,18 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // postal systems (#9592) add enums/nl-postal-system.json (+6 instances, +1
   // unique, +1 repeated): 1,278, 318 and 216.
   // Merged with main at 8dbbcecadc: the cancellation policy on compact
-  // products and accepted purchases (#9796) is reached from two inputs (+2
-  // instances, +1 unique, +1 repeated): 1,280, 319 and 217.
-  assert.equal(report.definition_instances, 1280);
-  assert.equal(report.unique_definitions, 319);
-  assert.equal(report.repeated_definitions, 217);
+  // products and accepted purchases (#9796) gives buy_products a dated
+  // window, so core/datetime-range.json, until then reached only from
+  // provide_performance_feedback, becomes a shared definition (+2 instances,
+  // +1 unique, +1 repeated): 1,280, 319 and 217.
+  // Merged with main at ccaa8aa6ef: 4.0 removes the legacy webhook
+  // authentication block (#8662). Every webhook registration reached
+  // core/webhook-authentication.json and, through it, enums/auth-scheme.json
+  // and core/auth-credential.json (-24 instances, -3 unique, -3 repeated):
+  // 1,256, 316 and 214.
+  assert.equal(report.definition_instances, 1256);
+  assert.equal(report.unique_definitions, 316);
+  assert.equal(report.repeated_definitions, 214);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -230,7 +237,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 319);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 316);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

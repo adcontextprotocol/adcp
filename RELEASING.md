@@ -305,6 +305,11 @@ Routine app deployment is authorized to rebuild and upload only
 `schemas/latest/**`, `compliance/latest/**`, `protocol/latest.tgz*`, and the
 root discovery pointers `schemas/index.json` and `schemas/latest.json`. It
 uses `backfill-cdn-artifacts.sh --latest-only`; all semver paths are excluded.
+After uploading, the same command deletes files under `schemas/latest/` that
+the build no longer contains, so a schema removed from `main` stops being
+served. Released versions, `compliance/latest/` and `protocol/` are never
+deleted from. If more than 10% of the served files would go, it deletes nothing
+and logs a warning. `--aws-dry-run` lists the files without deleting them.
 The app itself serves committed `dist`, so a committed package version without
 a published GitHub Release and its four assets also blocks app deployment.
 This can delay app-only fixes while a release needs recovery.

@@ -334,7 +334,7 @@
                   "properties": {
                     "delegation_type": {
                       "$ref": "/schemas/enums/delegation-type.json",
-                      "description": "Optional operator-side assertion of the commercial relationship, for sellers.json-style cross-checking. When present it MUST equal the publisher's delegation_type; a mismatch fails the acknowledgement (state 'mismatch'). Omit to defer entirely to the publisher."
+                      "description": "Optional operator-side assertion of who makes the sales decisions, for sellers.json-style cross-checking. The values have the definitions given for delegation_type in adagents.json. When present it MUST equal the publisher's delegation_type; a mismatch fails the acknowledgement (state 'mismatch'). Omit to defer entirely to the publisher."
                     }
                   },
                   "additionalProperties": false
