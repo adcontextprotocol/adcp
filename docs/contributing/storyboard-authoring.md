@@ -211,8 +211,8 @@ The runner binds only an account the seller reports as `sandbox: true` and
 
 Do not match on `/brand`. The runner accepts an account with no brand or one
 shared across brands, and rejects one dedicated to another brand. Name the brand
-in each `create_media_buy`, `buy_products` and `request_proposals` step instead,
-using the account fixture's brand. The runner sends it as written.
+in each step that buys media or requests proposals instead, using the account
+fixture's brand. The runner sends it as written.
 
 Write account references as usual. When the account is discovered or
 constructed, the runner replaces each whole reference with the seller's
