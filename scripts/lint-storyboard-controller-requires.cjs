@@ -45,6 +45,8 @@
  *       A request names no account and its schema accepts none, so nothing
  *       confines it to the sandbox. An `account` in a field the schema does not
  *       define does not count.
+ *   account_multi_agent
+ *       Steps are routed to more than one agent. An `account_id` belongs to one.
  *   sandbox_bypass_hint
  *       A request asks the seller to leave its sandbox.
  *   controller_account_not_sandbox
@@ -90,12 +92,17 @@ const PURCHASE_TASKS = new Set(['create_media_buy', 'buy_products', 'request_pro
 // sync_accounts entry without an account provisions one.
 const NO_ACCOUNT_TASKS = new Set(['get_adcp_capabilities', 'list_accounts', 'sync_accounts']);
 
-/** A preview of manifests the request carries, not of a stored creative. */
+function hasKey(value, key) {
+  if (value === null || typeof value !== 'object') return false;
+  return (!Array.isArray(value) && Object.hasOwn(value, key)) || Object.values(value).some((child) => hasKey(child, key));
+}
+
+/** A preview of manifests the request carries, not of stored data. */
 function isInlinePreview(task, request) {
   if (task !== 'preview_creative') return false;
   const items = Array.isArray(request.requests) ? request.requests : [request];
   return [request, ...items].every((item) => item?.creative_id === undefined && item?.variant_id === undefined) &&
-    items.every((item) => isObject(item?.creative_manifest));
+    items.every((item) => isObject(item?.creative_manifest) && !hasKey(item.creative_manifest, 'catalog_id'));
 }
 
 /** Reads of a seller's catalog, which a buyer may make without an account. */
@@ -128,6 +135,9 @@ const RULE_MESSAGES = {
     'this request omits the account its schema accepts, so a seller could apply ' +
     'it to a production account or return data from one. Send the sandbox ' +
     'account.',
+  account_multi_agent: () =>
+    'an account binding belongs to one agent. Remove `default_agent`, step ' +
+    '`agent` and `multi_agent`, or seed the accounts and require `controller`.',
   sandbox_bypass_hint: () =>
     '`ext.adcp.disable_sandbox` asks the seller to leave its sandbox. Remove it.',
   controller_account_not_sandbox: () =>
@@ -427,10 +437,16 @@ function accountViolations(doc, steps) {
     if (accounts.length > 0 && !(fixture ? [fixture] : accounts).some(same)) violations.push({ rule: 'brand_differs_from_account', at });
   }
 
+  // An account_id means nothing to another agent.
+  if (requirements(doc).includes('multi_agent') || doc.default_agent !== undefined ||
+      steps.some(({ step }) => step.agent !== undefined)) {
+    violations.push({ rule: 'account_multi_agent', at: 'requires' });
+  }
   if (rootContext.account !== undefined) checkReference(rootContext.account, 'context.account');
   for (const sent of steps.flatMap((entry) => sentRequests(entry, rootContext))) {
     const { task, request, at, path: requestAt } = sent;
-    if (request.ext?.adcp?.disable_sandbox !== undefined) violations.push({ rule: 'sandbox_bypass_hint', at });
+    const adcp = fromRootContext(fromRootContext(request.ext)?.adcp);
+    if (adcp?.disable_sandbox !== undefined) violations.push({ rule: 'sandbox_bypass_hint', at });
     if (task === CONTROLLER_TOOL) {
       // The controller checks its own account. A bare sandbox flag names none.
       const account = fromRootContext(request.account);
@@ -445,7 +461,7 @@ function accountViolations(doc, steps) {
 
     const schema = requestSchema(task);
     const positions = schema ? schemaAccounts(schema, request, requestAt) : new Map();
-    const defined = schema && new Set(positions.keys());
+    const defined = new Set(positions.keys());
     // Payloads the schema does not describe. Strings there may be seat names.
     for (const { value, at: namedAt } of namedAccounts(request, requestAt)) {
       if (!positions.has(namedAt) && isObject(value)) positions.set(namedAt, value);
@@ -466,7 +482,7 @@ function accountViolations(doc, steps) {
       const fixture = checkReference(value, position);
       if (isRoot) rootFixture = fixture;
       // A seller may ignore an account in a field its schema does not define.
-      if (!defined || defined.has(position)) namesAccount = true;
+      if (defined.has(position)) namesAccount = true;
     }
 
     if (!namesAccount && !mayOmitAccount) violations.push({ rule: 'request_without_account', at });

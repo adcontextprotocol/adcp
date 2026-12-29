@@ -438,11 +438,16 @@ fixture_resolution_result:
       A seller may return accounts that belong to production advertisers, from
       list_accounts or from any tool that ignores the requested account. In a
       storyboard that requires fixture_account_resolution_runner, this rule
-      covers everything the runner emits or stores: resolution records, recorded
+      covers everything the runner reports or records: resolution records,
       responses of every tool, validation results, captured context, error
-      details, raw transport text, logs and the run summary.
-      - An account the storyboard names, or that the runner bound or tried to
-        open, is reduced to account_id, action, sandbox, status and error codes.
+      details, raw transport text, logs and the run summary. Values held in
+      memory for later steps are not affected.
+      - A confirmed account that is a bound fixture, or that the storyboard
+        provisioned, is reported as usual. In resolution records it is reduced
+        as sandbox_account_binding requires.
+      - An account that the storyboard names or the runner tried to open, but
+        that is not confirmed, is reduced to account_id, action, sandbox, status
+        and error codes.
       - Any other account, account request or candidate is omitted and counted,
         by exclusion reason where there is one. A captured value taken from one
         is omitted too.
@@ -487,8 +492,8 @@ sandbox_account_guard:
     changes real state.
   invariants:
     account_required: |
-      A request is blocked when it names no account, or omits one its schema
-      accepts, in any row when accounts are given per row. Only a position whose schema is
+      A request is blocked when it names no account, or omits an `account` its
+      schema accepts at the root or in any row. Only a position whose schema is
       an account reference counts: an `account` in context, ext or an undefined
       field does not. This applies to reads, which could otherwise return
       production data, and to tasks the runner has no schema for. The only
@@ -497,12 +502,16 @@ sandbox_account_guard:
       fixture_account_resolution_runner". list_accounts, sync_accounts and
       comply_test_controller are governed by their own rules below instead.
     confirmed_reference: |
-      Every account reference in any request MUST be { account_id } for a
-      confirmed account or, for a sandbox fixture resolved by seed, the authored
-      reference with sandbox: true or the authored handle. Any other value at an
-      account position, including null and a string, is blocked.
+      Every account reference in any request, except the list_accounts filter
+      described below, MUST be { account_id } for a confirmed account or, for a
+      sandbox fixture resolved by seed, the authored reference with sandbox: true
+      or the authored handle. Any other value at an account position, including
+      null and a string, is blocked.
     list_accounts: |
-      sandbox MUST be true.
+      sandbox MUST be true. To confirm a new account, the account filter may also
+      name an account_id from a sync_accounts row that carries sandbox: true.
+      The runner sends that request itself after every sync_accounts call that
+      provisions an account, whether it resolves a fixture or is a step.
     sync_accounts: |
       The runner MUST NOT send sync_accounts to an agent that does not declare
       account.sandbox: true, because it could ignore the flag and open a
@@ -510,14 +519,15 @@ sandbox_account_guard:
       sandbox: true and MUST NOT carry another sandbox value, and delete_missing
       MUST be absent or false. A construct request meets these rules.
     controller: |
-      Each comply_test_controller call MUST carry account.sandbox: true. The
+      Each comply_test_controller call MUST carry account.sandbox: true, even to
+      an agent on an older release whose schema does not define the field. The
       seller checks the account.
     response_account: |
       When a successful response, other than from list_accounts or sync_accounts,
-      names an account that is not confirmed, and the record does not carry
-      sandbox: true, the seller applied the request to another account. The
-      runner MUST fail the step, capture nothing from it and send nothing more
-      for that storyboard. Otherwise an ID captured from a production account
+      carries an AdCP account object, account reference or account_id that is not
+      confirmed, and that object does not carry sandbox: true, the seller applied
+      the request to another account. The runner MUST fail the step, capture
+      nothing from it and send nothing more for that storyboard. Otherwise an ID captured from a production account
       could reach a later request that names the sandbox account.
     no_sandbox_bypass: |
       A request that carries a hint asking the seller to leave its sandbox, such

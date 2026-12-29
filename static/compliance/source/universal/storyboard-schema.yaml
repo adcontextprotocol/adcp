@@ -830,7 +830,7 @@
 #             `list_products`, `list_collections`, `list_creative_formats` and
 #             `list_transformers`;
 #           `preview_creative` that carries each `creative_manifest` and no
-#             `creative_id` or `variant_id`;
+#             `creative_id`, `variant_id` or `catalog_id`, which name stored data;
 #           `list_accounts`, `sync_accounts` and `comply_test_controller`, which
 #             have their own rules below.
 #       - A task whose schema accepts no account, such as `request_account`,

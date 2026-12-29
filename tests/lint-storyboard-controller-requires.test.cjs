@@ -314,6 +314,7 @@ test('a request that cannot name an account is not allowed, reads included', () 
   assert.deepEqual(send('log_event', { events: [] }), ['request_without_account']);
   assert.deepEqual(send('sync_plans', { plans: [] }), ['request_without_account']);
   assert.deepEqual(send('not_an_adcp_tool', {}), ['request_without_account']);
+  assert.deepEqual(send('not_an_adcp_tool', { account: ACCOUNT_REF }), ['request_without_account']);
   assert.deepEqual(send('get_adcp_capabilities', {}), []);
 });
 
@@ -325,6 +326,7 @@ test('a preview may omit the account only when it carries its manifests', () => 
     { request_type: 'single', creative_id: 'live' },
     { request_type: 'single', ...inline, creative_id: 'live' },
     { request_type: 'variant', variant_id: 'live' },
+    { request_type: 'single', creative_manifest: { assets: { feed: [{ asset_type: 'catalog', catalog_id: 'live' }] } } },
     { request_type: 'batch', requests: [inline, { creative_id: 'live' }] },
   ]) assert.deepEqual(send('preview_creative', request), ['request_without_account']);
 });
@@ -343,6 +345,17 @@ test('only a whole token counts as a captured value', () => {
 
 test('no request may ask the seller to leave its sandbox', () => {
   assert.deepEqual(send('get_media_buys', { account: ACCOUNT_REF, ext: { adcp: { disable_sandbox: true } } }), ['sandbox_bypass_hint']);
+  assert.deepEqual(ungatedRules((d) => {
+    d.context.hint = { adcp: { disable_sandbox: true } };
+    d.phases[2].steps[0].sample_request.ext = '$context.hint';
+  }).map((v) => v.rule), ['sandbox_bypass_hint']);
+});
+
+test('steps stay with one agent', () => {
+  const routed = (edit) => ungatedRules(edit).map((v) => v.rule);
+  assert.deepEqual(routed((d) => { d.requires.push('multi_agent'); }), ['account_multi_agent']);
+  assert.deepEqual(routed((d) => { d.default_agent = 'sales'; }), ['account_multi_agent']);
+  assert.deepEqual(routed((d) => { d.phases[2].steps[0].agent = 'sales'; }), ['account_multi_agent']);
 });
 
 test('controller calls assert a sandbox account', () => {
