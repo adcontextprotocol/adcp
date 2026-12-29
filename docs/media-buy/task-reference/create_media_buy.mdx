@@ -296,7 +296,7 @@ Unsupported dimensions, systems, countries, place types, or combinations return
 `UNSUPPORTED_FEATURE`. A supported tuple with an invalid, unknown, or deprecated
 ID—or an unsupported explicit catalog version—returns [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) with
 `error.field` on the offending field. A supported selection with no current
-inventory returns `PRODUCT_UNAVAILABLE`, without silent substitution or
+inventory returns [`PRODUCT_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-product-unavailable), without silent substitution or
 repricing. An accepted create confirms the selected terms for the complete
 effective targeting.
 
@@ -361,7 +361,7 @@ A provider portfolio bidding strategy illustrates the current abstraction bounda
 
 ### Send rotation weights as percentages
 
-`creative_assignments[].weight` is relative, so `[1, 1]` and `[50, 50]` mean the same. When a weighted package ends up with two or more assignments and every one of them carries an explicit `weight`, buyers SHOULD send integers that sum to 100, because broadcast traffic systems take rotation as percentages. The total is judged on the package's resulting set of assignments, including weights set through `sync_creatives` across several calls. An omitted `weight` means an equal share, so no total applies when only some assignments are weighted. Sellers SHOULD normalize relative weights to their system's percentages rather than reject them.
+`creative_assignments[].weight` is relative, so `[1, 1]` and `[50, 50]` mean the same. When a weighted package ends up with two or more assignments and every one of them carries an explicit `weight`, buyers SHOULD send integers that sum to 100, because broadcast traffic systems take rotation as percentages. The total is judged on the package's resulting set of assignments, including weights set through [`sync_creatives`](/docs/creative/task-reference/sync_creatives) across several calls. An omitted `weight` means an equal share, so no total applies when only some assignments are weighted. Sellers SHOULD normalize relative weights to their system's percentages rather than reject them.
 
 ## Response
 

@@ -570,7 +570,7 @@ Advertising a resource type is a completeness commitment: every material
 change to fields recoverable through that resource's authoritative read is
 recorded regardless of origin. Snapshot completeness is normative and is not
 weakened into a self-asserted `complete: true` flag. Account-specific connected
-source status and freshness are returned by `list_account_changes`.
+source status and freshness are returned by [`list_account_changes`](/docs/accounts/tasks/list_account_changes).
 
 See [Provision a seller-mediated account](/docs/accounts/provisioning-walkthrough) for the complete discovery, registration, human setup, webhook, and repair sequence.
 
@@ -698,7 +698,7 @@ pending action's `message` and `url`.
 
 Account timezone is an account attribute and an operational default, not an assumption that every upstream clock is identical. A `seller_fixed` seller advertises one `fixed_timezone` and buyers omit `timezone` during provisioning. An `account_fixed` seller returns a timezone on every account; when `account_selection` is `buyer_selected`, buyers MUST provide one advertised value to `sync_accounts` when the account opens. When it is `seller_assigned`, buyers omit the field and discover the value from `sync_accounts` or `list_accounts`.
 
-Calendar-day features inherit `Account.timezone` only when their capability says so. Product reporting continues to use `reporting_capabilities.timezone`, account financials use the timezone returned by `get_account_financials`, and daily caps use `budget_capping.timezone_basis`. This prevents a seller from claiming that distinct reporting, billing, and delivery clocks are aligned when the upstream platform does not align them.
+Calendar-day features inherit `Account.timezone` only when their capability says so. Product reporting continues to use `reporting_capabilities.timezone`, account financials use the timezone returned by [`get_account_financials`](/docs/accounts/tasks/get_account_financials), and daily caps use `budget_capping.timezone_basis`. This prevents a seller from claiming that distinct reporting, billing, and delivery clocks are aligned when the upstream platform does not align them.
 
 #### account.identity_updates
 
@@ -1277,7 +1277,7 @@ Content standards implementation details. Presence of this object indicates the 
 }
 ```
 
-If `supports_local_evaluation` is `false`, the `failures_only` filter on `get_media_buy_artifacts` will return an empty result set — all verdicts will be `unevaluated`.
+If `supports_local_evaluation` is `false`, the `failures_only` filter on [`get_media_buy_artifacts`](/docs/governance/content-standards/tasks/get_media_buy_artifacts) will return an empty result set — all verdicts will be `unevaluated`.
 
 #### execution
 
@@ -1661,7 +1661,7 @@ For the segment statuses `signal_lifecycle` allows, see
   for compatibility, but new agents SHOULD omit it and callers MUST NOT require
   it before using `signal_ref`. Treat `supported_protocols: ["signals"]`,
   `signals.data_provider_domains`, `signals.discovery_modes`, and the actual
-  `get_signals` response as the capability surface.
+  [`get_signals`](/docs/signals/tasks/get_signals) response as the capability surface.
 </Note>
 
 ### creative
@@ -1697,7 +1697,7 @@ Creative protocol capabilities. Only present if `creative` is in `supported_prot
 | `bills_through_adcp` | boolean; default `false` | No | When true, this creative agent bills through the AdCP rate-card surface: list_creatives returns pricing_options when include_pricing=true with an authenticated account, build_creative populates pricing_option_id and vendor_cost on the response, and report_usage accepts records against the rate card. When false or absent, the agent bills out of band (flat license, SaaS contract, bundled enterprise agreement) and buyers should skip pricing fields and tolerate report_usage returning accepted: 0 with errors carrying BILLING_OUT_OF_BAND. A pre-call discriminator so buyer agents can route across many creative agents without first establishing an account to probe pricing. |
 | `canonical_catalog_version` | string; pattern `^\d+\.\d+(\.\d+)?$` | No | Optional. The AdCP canonical-formats catalog version this agent's runtime is built against (e.g., `3.1`, `3.2.0`). Lets buyer SDKs detect canonical-catalog skew between their generated types and the seller's actual support. SDKs MAY declare the version they were generated against (typically the AdCP version they ship for); when seller and SDK versions disagree, SDKs SHOULD soft-warn rather than fail (the open-enum semantics on `canonical-format-kind.json` make unknown canonicals safe to retain, so skew is not a hard error — it just means the older side might not understand newer canonical values). Omitted by sellers who haven't yet generated against a versioned catalog; absence is interpreted as the AdCP version advertised by the broader capabilities response. |
 
-See [policy-backed creative rejections](/docs/governance/creative/policy-backed-rejections), and in `sync_creatives`: [seller-assigned creative IDs](/docs/creative/task-reference/sync_creatives#seller-assigned-creative-ids), [assignment trackers](/docs/creative/task-reference/sync_creatives#assignment-trackers), [assignment landing pages](/docs/creative/task-reference/sync_creatives#assignment-landing-pages), [live creative updates](/docs/creative/task-reference/sync_creatives#live-creative-updates), [which operations a seller accepts](/docs/creative/task-reference/sync_creatives#which-operations-a-seller-accepts), and [merging a seller-created copy](/docs/creative/task-reference/sync_creatives#merging-a-seller-created-copy). See also [creative representation sets](/docs/creative/representation-sets) and [rendering authority](/docs/creative/canonical-formats#rendering-authority-and-fallback-order).
+See [policy-backed creative rejections](/docs/governance/creative/policy-backed-rejections), and in [`sync_creatives`](/docs/creative/task-reference/sync_creatives): [seller-assigned creative IDs](/docs/creative/task-reference/sync_creatives#seller-assigned-creative-ids), [assignment trackers](/docs/creative/task-reference/sync_creatives#assignment-trackers), [assignment landing pages](/docs/creative/task-reference/sync_creatives#assignment-landing-pages), [live creative updates](/docs/creative/task-reference/sync_creatives#live-creative-updates), [which operations a seller accepts](/docs/creative/task-reference/sync_creatives#which-operations-a-seller-accepts), and [merging a seller-created copy](/docs/creative/task-reference/sync_creatives#merging-a-seller-created-copy). See also [creative representation sets](/docs/creative/representation-sets) and [rendering authority](/docs/creative/canonical-formats#rendering-authority-and-fallback-order).
 
 ### governance
 
