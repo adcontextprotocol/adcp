@@ -302,11 +302,7 @@ changes:
                 - url
               type:
                 - object
-              not:
-                $at: core/push-notification-config.json#/not
               properties:
-                authentication:
-                  $at: core/push-notification-config.json#/properties/authentication
                 operation_id:
                   $at: core/push-notification-config.json#/properties/operation_id
                 signing_profile:
@@ -560,22 +556,7 @@ changes:
               - url
             type:
               - object
-            not:
-              required:
-                - authentication
-                - signing_profile
             properties:
-              authentication:
-                required:
-                  - credentials
-                  - schemes
-                type:
-                  - object
-                properties:
-                  credentials:
-                    $at: core/push-notification-config.json#/properties/authentication/properties/credentials
-                  schemes:
-                    $at: core/push-notification-config.json#/properties/authentication/properties/schemes
               operation_id:
                 maxLength: 255
                 minLength: 1
@@ -629,7 +610,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/create-media-buy-failed.json#
     keyword: properties
@@ -718,7 +699,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/update-media-buy-failed.json#
     keyword: properties
@@ -823,7 +804,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/build-creative-failed.json#
     keyword: properties
@@ -990,7 +971,7 @@ changes:
     old:
       required:
         - task_id
-    direction: tighten
+    direction: loosen
     side: response
   - location: creative/sync-creatives-completed.json#/oneOf/0/not
     keyword: anyOf
@@ -1000,7 +981,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: creative/sync-creatives-completed.json#/oneOf/0
     keyword: properties
@@ -1014,7 +995,7 @@ changes:
     old:
       required:
         - task_id
-    direction: tighten
+    direction: loosen
     side: response
   - location: creative/sync-creatives-failed.json#/not
     keyword: anyOf
@@ -1024,7 +1005,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: creative/sync-creatives-failed.json#
     keyword: properties
@@ -1054,7 +1035,7 @@ changes:
       properties:
         status:
           const: submitted
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/sync-catalogs-failed.json#
     keyword: properties
@@ -1252,14 +1233,14 @@ changes:
     old:
       required:
         - adcp_error
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/request-proposals-completed.json#/anyOf/0/not
     keyword: anyOf
     old:
       required:
         - task_id
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/request-proposals-completed.json#/anyOf/0
     keyword: properties
@@ -1272,7 +1253,7 @@ changes:
     old:
       required:
         - task_id
-    direction: tighten
+    direction: loosen
     side: response
   - location: media-buy/request-proposals-completed.json#/anyOf/1
     keyword: properties
@@ -1433,22 +1414,7 @@ changes:
             - url
           type:
             - object
-          not:
-            required:
-              - authentication
-              - signing_profile
           properties:
-            authentication:
-              required:
-                - credentials
-                - schemes
-              type:
-                - object
-              properties:
-                credentials:
-                  $at: core/push-notification-config.json#/properties/authentication/properties/credentials
-                schemes:
-                  $at: core/push-notification-config.json#/properties/authentication/properties/schemes
             operation_id:
               maxLength: 255
               minLength: 1
@@ -1668,22 +1634,7 @@ changes:
               - url
             type:
               - object
-            not:
-              required:
-                - authentication
-                - signing_profile
             properties:
-              authentication:
-                required:
-                  - credentials
-                  - schemes
-                type:
-                  - object
-                properties:
-                  credentials:
-                    $at: core/push-notification-config.json#/properties/authentication/properties/credentials
-                  schemes:
-                    $at: core/push-notification-config.json#/properties/authentication/properties/schemes
               operation_id:
                 maxLength: 255
                 minLength: 1
@@ -2177,21 +2128,21 @@ changes:
     new:
       required:
         - wholesale_feed_version
-    direction: loosen
+    direction: tighten
     side: response
   - location: media-buy/request-proposals-async-response-submitted.json#/not
     keyword: anyOf
     new:
       required:
         - feed_version
-    direction: loosen
+    direction: tighten
     side: response
   - location: media-buy/request-proposals-async-response-submitted.json#/not
     keyword: anyOf
     new:
       required:
         - pricing_version
-    direction: loosen
+    direction: tighten
     side: response
   - location: core/protocol-envelope.json#
     keyword: required
@@ -4558,11 +4509,7 @@ changes:
                 - url
               type:
                 - object
-              not:
-                $at: core/push-notification-config.json#/not
               properties:
-                authentication:
-                  $at: core/push-notification-config.json#/properties/authentication
                 operation_id:
                   $at: core/push-notification-config.json#/properties/operation_id
                 signing_profile:
@@ -4686,11 +4633,7 @@ changes:
                 - url
               type:
                 - object
-              not:
-                $at: core/push-notification-config.json#/not
               properties:
-                authentication:
-                  $at: core/push-notification-config.json#/properties/authentication
                 operation_id:
                   $at: core/push-notification-config.json#/properties/operation_id
                 signing_profile:
@@ -5046,29 +4989,7 @@ changes:
         - url
       type:
         - object
-      not:
-        required:
-          - authentication
-          - signing_profile
       properties:
-        authentication:
-          required:
-            - credentials
-            - schemes
-          type:
-            - object
-          properties:
-            credentials:
-              minLength: 32
-              type:
-                - string
-            schemes:
-              maxItems: 1
-              minItems: 1
-              type:
-                - array
-              items:
-                $at: enums/auth-scheme.json#
         operation_id:
           maxLength: 255
           minLength: 1
