@@ -114,23 +114,31 @@ asyncio.run(main())
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/sync-audiences-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | Yes | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. |
-| `audiences` | [Audience](#audience-object)[] | No | Audiences to sync. When omitted, the call is discovery-only and returns all existing audiences without modification. Every seller that declares `media_buy.audience_targeting` answers discovery-only calls; member deltas need [inline member push](#sellers-without-inline-member-push). |
-| `delete_missing` | boolean | No | When true, buyer-managed audiences on the account not in this request are removed (default: false). Does not affect seller-managed audiences. Do not combine with an omitted `audiences` array or all buyer-managed audiences will be deleted. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. `audience_id` gives resource-level dedup per audience, but the sync envelope emits audit events and may trigger downstream refreshes — this key prevents those side effects from firing twice on retry. Also serves as a request ID on discovery-only calls (when `audiences` is omitted). MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
+| `account` | Account Reference | Yes | Account to manage audiences for. |
+| `audiences` | object[]; at least 1 item | No | Audiences to sync (create or update). When omitted, the call is discovery-only and returns all existing audiences on the account without modification; every seller that declares media_buy.audience_targeting answers it. A seller whose media_buy.audience_targeting.supported_activation_methods omits the sync_audiences pattern does not accept inline member push: it rejects, with UNSUPPORTED_FEATURE, an entry that carries add or remove or that would create a new audience without a source reference. |
+| `delete_missing` | boolean; default `false` | No | When true, buyer-managed audiences on the account not included in this sync will be removed. Does not affect seller-managed audiences. Do not combine with an omitted audiences array or all buyer-managed audiences will be deleted. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Audience Object
 
+{/* schema-fields: media-buy/sync-audiences-request.json#/properties/audiences/items */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `audience_id` | string | Yes | Buyer's identifier for this audience. Used to reference the audience in targeting overlays. |
-| `name` | string | No | Human-readable name |
-| `delete` | boolean | No | When true, delete this audience from the account entirely. All other fields are ignored. |
-| `add` | [AudienceMember](#audience-member)[] | No | Members to add to this audience. Mutually exclusive with `source`. |
-| `remove` | [AudienceMember](#audience-member)[] | No | Members to remove from this audience. If the same identifier appears in both `add` and `remove`, remove takes precedence. Mutually exclusive with `source`. |
-| `source` | [AudienceSource](#external-audience-sources-experimental) | No | **Experimental.** External source reference — the seller ingests membership from a shared dataset or vendor-distributed segment instead of inline member deltas. See [External audience sources](#external-audience-sources-experimental). |
-| `consent_basis` | string | No | GDPR lawful basis: `consent`, `legitimate_interest`, `contract`, or `legal_obligation`. Required by some sellers in regulated markets. |
+| `name` | string | No | Human-readable name for this audience |
+| `description` | string | No | Human-readable description of this audience's composition or purpose (e.g., 'High-value customers who purchased in the last 90 days'). |
+| `audience_type` | `crm` \| `suppression` \| `lookalike_seed` | No | Intended use for this audience. 'crm': target these users. 'suppression': exclude these users from delivery. 'lookalike_seed': use as a seed for the seller's lookalike modeling. Sellers may handle audiences differently based on type (e.g., suppression lists bypass minimum size requirements on some platforms). |
+| `tags` | string[] | No | Buyer-defined tags for organizing and filtering audiences (e.g., 'holiday_2026', 'high_ltv'). Tags are stored by the seller and returned in discovery-only calls. |
+| `add` | Audience Member[]; at least 1 item | No | Members to add to this audience. Hashed before sending — normalize emails to lowercase+trim, phones to E.164. |
+| `remove` | Audience Member[]; at least 1 item | No | Members to remove from this audience. If the same identifier appears in both add and remove in a single request, remove takes precedence. |
+| `source` | Audience Source | No | External source reference: the seller ingests membership from a shared dataset or vendor-distributed segment instead of inline member deltas. Mutually exclusive with add/remove — an audience is either buyer-pushed or externally sourced, and transport is fixed at creation: a cross-transport upsert (member deltas against a sourced audience, or source against a pushed one) is rejected with CONFLICT (error.field: audience_id); convert by delete-and-recreate. Only send source kinds whose activation pattern the seller declared via audience_activation (undeclared kinds are rejected with UNSUPPORTED_FEATURE). Experimental — see the media_buy.audience_activation feature. |
+| `delete` | boolean | No | When true, delete this audience from the account entirely. All other fields on this audience object are ignored. Use this to delete a specific audience without affecting others. |
+| `consent_basis` | Consent Basis | No | GDPR lawful basis for processing this audience list. Informational — not validated by the protocol, but required by some sellers operating in regulated markets (e.g. EU). When omitted, the buyer asserts they have a lawful basis appropriate to their jurisdiction. |
 
 ### Audience Member
 

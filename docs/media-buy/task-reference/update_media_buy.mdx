@@ -385,17 +385,29 @@ For budget/pacing interaction and bidding inheritance, see [Budget & Pacing Cont
 
 ### Success Response
 
+{/* schema-fields: media-buy/update-media-buy-response.json#/oneOf/0 */}
 | Field | Description |
 |-------|-------------|
-| `media_buy_id` | Media buy identifier |
-| `name` | Persisted human-readable label after the update. When the request supplied `name`, the seller MUST return the stored value (updated or prior unchanged value). |
-| `media_buy_status` | Media buy lifecycle status after the update (present when status changes, e.g., cancellation). See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status). |
-| `revision` | Revision number after this update. Use in subsequent requests intended to change state for optimistic concurrency. Exact idempotency replays return the prior revision. |
+| `media_buy_id` | Seller's identifier for the media buy |
+| `name` | Persisted human-readable name after the update. When update_media_buy supplied name, the seller MUST return the stored value here; a seller that could not apply the replacement SHOULD return the prior unchanged value rather than silently dropping the field. This display label is not an identifier or financial reference. |
+| `media_buy_status` | Media buy status after the update. Present when the update changes the media buy's status (e.g., cancellation transitions to 'canceled', pause transitions to 'paused'). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus. |
+| `revision` | Revision number after this update. Use this value in subsequent update_media_buy requests intended to change state for optimistic concurrency. Exact idempotency replays return the prior revision and do not increment revision. |
+| `currency` | ISO 4217 currency code for monetary values at this media buy level. Echoed when the update affects budget or currency. Matches the currency field in subsequent get_media_buys responses. |
+| `total_budget` | Updated hard aggregate lifetime budget, denominated in currency. Echoed when the update affects the shared total or package budgets so buyers can verify the new aggregate without a round-trip to get_media_buys. |
+| `daily_budget_cap` | Post-update hard aggregate daily spend ceiling. Echoed when the update sets or changes the aggregate daily cap; omitted after the cap is removed. |
+| `frequency_cap` | Post-update shared MediaBuy frequency cap. Echoed when the update sets or changes it; omitted after removal. |
+| `budget_cap_timezone` | Post-update IANA timezone shared by every aggregate and package daily cap. Echoed whenever the update affects daily caps or their timezone. |
+| `budget_allocation` | Post-update cross-package allocation configuration when affected by the update. |
+| `pacing` | Post-update aggregate pacing when affected by the update. |
+| `bidding` | Post-update media-buy-authored bidding policy when affected by the update, preserving explicit automatic mode, scope-specific goal binding, and media-buy-currency denomination. Omitted when the authored media-buy block was cleared. |
 | `effective_at` | ISO 8601 timestamp when changes take effect (null if pending approval) |
-| `invoice_recipient` | Updated invoice recipient, echoed from request when provided. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
-| `available_actions` | Structured per-buy resolution of actions available after this update, each entry with action, resolved `mode`, optional `sla`, and 3.2 `change_term_id`. Authoritative. 4.0 removes the flat `valid_actions` array that 3.x returned beside it ([#8378](https://github.com/adcontextprotocol/adcp/issues/8378)). 4.0 also removes the deprecated `terms_ref`, which a 3.x peer may still return as an opaque pointer. |
-| `affected_packages` | Full Package objects for every modified package, including every active package rescaled by a fixed-mode `total_budget` update. This is a state snapshot, not a sparse delta: sellers MUST NOT return `{ package_id }`-only stubs. Campaign-level updates that do not modify packages may return an empty array. |
-| `warnings` | Structured non-blocking observations. The update was still applied. Continuing conditions appear on the next [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) snapshot. |
+| `invoice_recipient` | Updated invoice recipient, echoed from the request when provided. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
+| `affected_packages` | Array of full Package objects showing complete post-update state for each modified package. This includes every active package whose budget was proportionally changed by a fixed-mode total_budget update. This is a state snapshot, not a sparse delta: sellers MUST NOT return package_id-only stubs. Campaign-level updates that do not modify packages may return an empty array. |
+| `available_actions` | Structured per-buy resolution of actions available after this update, each entry with action, resolved mode, optional sla, and 3.2 change_term_id. Authoritative — see `get-media-buys-response.json` for full semantics. 4.0 removes the flat valid_actions array that 3.x returned beside it (#8378) and the deprecated terms_ref, which a 3.x peer may still return as an opaque pointer. |
+| `warnings` | Optional non-blocking observations accompanying this successful update. The requested update was still applied. Continuing conditions also appear on get_media_buys as current resource state. |
+| `sandbox` | When true, this response contains simulated data from sandbox mode. |
+| `context` | Opaque operation-level correlation data echoed unchanged from the update_media_buy request. Sellers MUST echo this object verbatim when the originating request carried context, including synchronous success, error, submitted, and webhook task-status payloads. Sellers MUST NOT parse this object for business logic. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Error Response
 

@@ -160,11 +160,13 @@ In practice these are two different reads: mirror maintenance (conditional, no `
 
 With `include_execution_readiness: true` and an `account`, a seller that lists `media_buy.execution_readiness` in `experimental_features` returns whether the account can satisfy each listed product's [`execution_requirements`](/docs/media-buy/specification#product-execution-requirements-experimental). It moved here from the deprecated [`get_products`](/docs/media-buy/task-reference/get_products) in 3.3 ([adcp#8501](https://github.com/adcontextprotocol/adcp/issues/8501)).
 
+{/* schema-fields: media-buy/list-products-response.json#/properties/execution_readiness */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `version` | string | Opaque token for the account's readiness, independent of `feed_version` and `pricing_version`. Compare for equality only. |
-| `evaluated_at` | string (date-time) | When the seller read the account's resources. |
-| `products` | object | Readiness keyed by `product_id`, for products on the page that declare `execution_requirements`. Each value has a rollup `readiness_status` (`ready`, `setup_required`, `selection_required`, `input-required`, `unknown`) and one `requirements[]` entry per declared requirement. A missing entry means not evaluated, not ready. |
+| `version` | string; 1–64 characters | Opaque token for the account's readiness state, independent of `feed_version` and `pricing_version`. Compare for equality only. Equal versions MUST imply identical entries for any product present in both responses. |
+| `evaluated_at` | Timestamp | When the seller read the account's resources. Readiness may be stale by then; the purchase task is authoritative. |
+| `products` | object | Readiness keyed by `product_id`, for returned products that declare `execution_requirements`. A missing entry means not evaluated, not ready. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Each `requirements[]` entry echoes the declared `requirement` and carries `readiness_status`, plus `binding_field`, `resolved` (when `ready`), `candidates[]` (when `selection_required`), `connection_state` (for `downstream_connection`), `unknown_reason` (when `unknown`), and `issues[]`. `binding_field` names the [`buy_products`](/docs/media-buy/task-reference/buy_products) path: `purchases[].optimization_goals[].event_sources[].event_source_id` for an event source and `purchases[].catalog_ids[]` for a catalog. A `candidates[].resource_id` or `resolved.resource_id` is directly usable there. `ready` does not waive binding, and `unknown` means the seller could not check, not that the account lacks the resource. See [per-account execution readiness](/docs/media-buy/specification#per-account-execution-readiness-experimental) for the full rules.
 

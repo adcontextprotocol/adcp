@@ -39,14 +39,16 @@ To repair after a `proposal.offered` notification, read the proposal named in it
 }
 ```
 
+{/* schema-fields: media-buy/list-proposals-request.json# fields=account,opportunity_ids,media_buy_ids,proposal_ids,dispositions,cursor,max_results */}
 | Field | Notes |
 | --- | --- |
-| `account` | Required. Results never cross accounts. |
-| `opportunity_ids` | Optional. Proposals created without an opportunity appear only when this filter is absent. |
-| `media_buy_ids` | Optional. Returns proposals whose snapshot `media_buy_id` is one of these buys: seller offers and other amendments against them, plus the accepted snapshots that created them. Proposals with no `media_buy_id` appear only when this filter is absent. Unknown or inaccessible IDs are omitted. Filters combine as an AND, so `media_buy_ids` with `dispositions: ["available"]` is the repair scan for live offers on a buy. |
-| `proposal_ids` | Optional. Unknown or inaccessible IDs are omitted, not errors. |
-| `dispositions` | Optional. Defaults to every disposition the seller still retains. |
-| `cursor`, `max_results` | Paging, as on [`list_products`](/docs/media-buy/task-reference/list_products). |
+| `account` | Account whose proposals to read. Results never cross accounts. |
+| `opportunity_ids` | Return only proposals associated with these opportunities. Proposals created without an opportunity are returned only when no opportunity_ids filter is supplied. |
+| `media_buy_ids` | Return only proposals whose snapshot media_buy_id is one of these buys: seller offers and other amendments against those buys, plus the accepted snapshots that created them. Proposals with no media_buy_id are returned only when no media_buy_ids filter is supplied. Unknown or inaccessible IDs are omitted, not errors. Combines with the other filters as an AND. |
+| `proposal_ids` | Return only these proposals. Unknown or inaccessible IDs are omitted, not errors. |
+| `dispositions` | Return only proposals in these dispositions. Defaults to every disposition. Terminal snapshots are retained for at least 30 days after their disposition changed. |
+| `cursor` | Opaque cursor from a prior list_proposals response, to fetch the next page. |
+| `max_results` | Maximum proposals to return per page. |
 
 **Response schema:** [`/schemas/v3/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-response.json)
 

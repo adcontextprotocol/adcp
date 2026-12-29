@@ -107,11 +107,15 @@ asyncio.run(main())
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/log-event-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `event_source_id` | string | Yes | Event source configured on the account via [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources) |
-| `events` | [Event](/docs/media-buy/conversion-tracking/#event)[] | Yes | Events to log (min 1, max 10,000) |
-| `test_event_code` | string | No | Test event code for validation without affecting production data |
+| `event_source_id` | string | Yes | Event source configured on the account via sync_event_sources |
+| `test_event_code` | string | No | Test event code for validation without affecting production data. Events with this code appear in the platform's test events UI. |
+| `events` | Event[]; 1–10000 items | Yes | Events to log |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate event logging on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Event Object
 
@@ -157,17 +161,22 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 
 ### Custom Data Object
 
+{/* schema-fields: core/event-custom-data.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `value` | number | Monetary value of the event. Requires `currency` when the source declares `value_currencies`; legacy sources remain compatible but cannot feed canonical ROAS. |
-| `currency` | string | ISO 4217 code declared in the event source's `value_currencies` when that contract is present (e.g. `USD`, `EUR`, `GBP`) |
+| `value` | number; at least 0 | Monetary value of the event. For an event source that declares value_currencies, currency is required and MUST appear in that list. Legacy sources without the new contract remain schema-compatible but are ineligible for canonical ROAS. |
+| `currency` | string; pattern `^[A-Z]{3}$` | ISO 4217 currency code. For a source declaring value_currencies, monetary records MUST carry a currency from that list. |
 | `order_id` | string | Unique order or transaction identifier |
-| `content_ids` | string[] | Product or content identifiers. For catalog-driven campaigns, these match the catalog's `content_id_type` (e.g., SKUs, GTINs, job IDs). See [catalog-item attribution](/docs/media-buy/conversion-tracking#catalog-item-attribution). |
-| `content_type` | string | Category of content (product, service, etc.) |
-| `num_items` | integer | Number of items in the event |
-| `progress_percent` | number | Content progress percentage reached, primarily for `watch_milestone` events |
-| `progress_seconds` | number | Content progress duration reached in seconds, primarily for time-based `watch_milestone` events |
-| `contents` | Content[] | Per-item details (id, quantity, price, brand) |
+| `content_ids` | string[] | Item identifiers for catalog attribution. Values are matched against catalog items using the identifier type declared by the catalog's content_id_type field (e.g., SKUs, GTINs, or vertical-specific IDs like job_id). |
+| `content_type` | string | Category of content associated with the event (e.g., 'product', 'job', 'hotel'). Corresponds to the catalog type when used for catalog attribution. |
+| `content_name` | string | Name of the product or content |
+| `content_category` | string | Category of the product or content |
+| `num_items` | integer; at least 0 | Number of items in the event |
+| `search_string` | string | Search query for search events |
+| `progress_percent` | number; 0–100 | Content progress percentage reached, primarily for `watch_milestone` events. Use 25, 50, 75, or 100 for quartiles, or another publisher-defined threshold. Do not use `value` for non-monetary progress. |
+| `progress_seconds` | number; at least 0 | Content progress duration reached in seconds, primarily for `watch_milestone` events. Use when the milestone is time-based rather than percentage-based. |
+| `contents` | object[] | Per-item details for e-commerce events |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 

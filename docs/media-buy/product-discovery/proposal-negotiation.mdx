@@ -511,6 +511,7 @@ Both successors must be finalized and accepted. Direct [`control_media_buy`](/do
 
 From 4.0, a purchase in `commercial_terms` can carry a `cancellation_policy`. It tells the buyer, before it commits, what cancelling would cost. Three members deal with cancellation, and each answers a different question:
 
+{/* schema-none: three cancellation mechanisms at different depths */}
 | Member | Question it answers |
 |---|---|
 | `change_terms[]` with `action: "cancel"` | May the buyer cancel without a new agreement, and how early must it ask? |
@@ -606,14 +607,16 @@ A signed buy changes only by agreement: a seller that wants a different outcome 
 
 An offer is a [canonical proposal](https://adcontextprotocol.org/schemas/v3/core/canonical-proposal.json) with `proposal_initiator: "seller"` (absent means `buyer`). It always carries:
 
+{/* schema-fields: core/canonical-proposal.json# fields=proposal_kind,proposal_status,parent_proposal_id,media_buy_id,base_media_buy_revision,opportunity_id,proposal_id,expires_at */}
 | Field | Value |
 |---|---|
-| `proposal_kind` | `media_buy_update` or `media_buy_cancellation` |
-| `proposal_status` | `committed` (`accepted` once accepted, so the accepted snapshot keeps its lineage) |
-| `parent_proposal_id` | The buy's current `accepted_proposal_id` |
-| `media_buy_id`, `base_media_buy_revision` | The accepted, non-terminal buy and its current `revision` |
-| `opportunity_id` | Absent |
 | `proposal_id` | Matches `^[A-Za-z0-9_.:-]{1,255}$`, because the `proposal.offered` `notification_id` equals it |
+| `proposal_kind` | `media_buy_update` or `media_buy_cancellation` |
+| `parent_proposal_id` | The buy's current `accepted_proposal_id` |
+| `media_buy_id` | The accepted, non-terminal buy |
+| `opportunity_id` | Absent |
+| `base_media_buy_revision` | The buy's current `revision` |
+| `proposal_status` | `committed` (`accepted` once accepted, so the accepted snapshot keeps its lineage) |
 | `expires_at` | The response deadline |
 
 The reason for the offer is not part of the canonical terms. It is the `offer_reason` on the [`list_proposals`](/docs/media-buy/task-reference/list_proposals) row (always present when `origin` is `seller_offer`) and on the `proposal.offered` notification: `installment_postponed`, `installment_cancelled`, `preemption`, `under_delivery`, or `seller_request`.

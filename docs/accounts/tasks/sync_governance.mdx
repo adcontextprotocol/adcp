@@ -115,10 +115,13 @@ asyncio.run(main())
 
 ## Request Parameters
 
+{/* schema-fields: account/sync-governance-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|--------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
-| `accounts` | array | Yes | Per-account governance agent entries. Each pairs an account reference with governance agents for that account. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. `account` gives resource-level dedup, but governance changes emit audit events and can trigger reapproval flows — this key prevents those side effects from firing twice on retry. MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
+| `accounts` | object[]; 1–100 items | Yes | Per-account governance agent configuration. Each entry pairs an account reference with the governance agents for that account. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Each account entry:**
 

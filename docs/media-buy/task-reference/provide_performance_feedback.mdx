@@ -61,21 +61,23 @@ Measurement agents do not receive seller credentials. In the first experimental 
 
 ### Required fields
 
+{/* schema-fields: media-buy/provide-performance-feedback-request.json# fields=idempotency_key,media_buy_id,measurement_period,performance_index */}
 | Field                | Meaning                                                                                                         |
 | -------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `idempotency_key`    | Unique key for this logical assertion. MUST be unique per receiving agent to prevent cross-agent correlation; use a fresh UUID v4 for each new assertion. Retries use the same key and payload. |
-| `media_buy_id`       | Receiver-scoped buy identifier: orchestrator-issued on the provider hop, seller-issued on the seller hop.       |
-| `measurement_period` | Period summarized by the assertion.                                                                             |
-| `performance_index`  | Normalized decision signal: `1.0` equals the named baseline, lower underperforms it, and higher outperforms it. |
+| `idempotency_key` | Client-generated unique key for this logical assertion. MUST be unique per receiving agent to prevent cross-agent correlation; use a fresh UUID v4 for each new assertion. Retries use the same key and payload. |
+| `media_buy_id` | Receiver-scoped media buy identifier. On the provider-to-orchestrator hop this is the orchestrator's measurement-facing identifier; on the orchestrator-to-seller hop it is the seller-assigned media buy identifier. |
+| `measurement_period` | Period whose performance is summarized by this assertion. |
+| `performance_index` | Normalized decision signal where 1.0 equals the named baseline, values below 1.0 underperform it, and values above 1.0 outperform it. Compact-contract producers (baseline present) MUST use observed divided by baseline for higher-is-better ratio metrics and baseline divided by observed for lower-is-better ratio metrics such as cost per acquisition. |
 
 `baseline` is optional in the JSON Schema so legacy 3.x requests remain valid. Producers using the compact contract MUST populate it.
 
 ### Scope
 
+{/* schema-fields: media-buy/provide-performance-feedback-request.json# fields=package_id,creative_id */}
 | Field         | Meaning                                |
 | ------------- | -------------------------------------- |
-| `package_id`  | Narrows the assertion to one package.  |
-| `creative_id` | Narrows the assertion to one creative. |
+| `package_id` | Receiver-scoped package identifier when the assertion is package-specific. The orchestrator maps its measurement-facing identifier to seller-local identifiers during fan-out. |
+| `creative_id` | Receiver-scoped creative identifier when the assertion is creative-specific. The orchestrator maps its measurement-facing identifier to seller-local identifiers during fan-out. |
 
 Omit both for media-buy-level feedback. `media_buy_id`, `package_id`, and `creative_id` are scoped to the receiver: the gateway exposes measurement-facing identifiers to the provider and maps them to each seller's local identifiers during fan-out. The initial compact contract deliberately does not enumerate every delivery dimension. A later revision can add an opaque receiver-issued delivery key without copying the entire reporting-dimension taxonomy into this task.
 

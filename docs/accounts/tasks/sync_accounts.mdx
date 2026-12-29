@@ -92,13 +92,16 @@ asyncio.run(main())
 
 ## Request parameters
 
+{/* schema-fields: account/sync-accounts-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
-| `accounts` | array | Yes | Array of account entries to sync (see below). |
-| `delete_missing` | boolean | No | When true, the seller deactivates accounts this agent previously synced that this request does not include. An account counts as included only when an entry names it by `account` or the seller returns its `account_id` for an entry. A provisioning entry can open an account, so list each account you keep as an `{ "account": { "account_id": "..." } }` entry. Scoped to the authenticated agent. Default: `false`. |
-| `dry_run` | boolean | No | When true, preview what would change without applying. Default: `false`. |
-| `push_notification_config` | object | No | Webhook for async notifications when account status changes (e.g., `pending_approval` transitions to `active`). |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. A provisioning entry can open an account, so this key is what prevents a retry from opening a second account and from firing onboarding webhooks, billing setup, and audit events twice. MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
+| `accounts` | object[]; at most 1000 items | Yes | Per-account sync entries. Each entry uses one of two key shapes: the `account` field (AccountRef) for settings-update mode, or the flat `brand` + `operator` + `billing` trio for provisioning mode. A deprecated operator_identity settings update MUST carry the latest account revision. |
+| `delete_missing` | boolean; default `false` | No | When true, the seller deactivates accounts this agent previously synced that this request does not include. An account counts as included only when an entry names it by `account` or the seller returns its account_id for an entry. A provisioning entry can open an account, so a buyer that keeps an account sends it as an `{ "account": { "account_id": ... } }` entry. Scoped to the authenticated agent — does not affect accounts managed by other agents. Use with caution. |
+| `dry_run` | boolean; default `false` | No | When true, preview what would change without applying. Returns what would be created/updated/deactivated. |
+| `push_notification_config` | Push Notification Config | No | Webhook for async notifications when account status changes (e.g., pending_approval transitions to active). |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Account entry fields:**
 

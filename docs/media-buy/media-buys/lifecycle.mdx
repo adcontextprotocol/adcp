@@ -354,10 +354,11 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 
 `status` describes operational state — is the buy serving, paused, or terminal? **`health`** is a separate orthogonal field describing whether upstream dependencies are intact:
 
-| Field | Tracks | Values |
-|-------|--------|--------|
-| `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
-| `health` | Dependency state | `ok`, `impaired` |
+{/* schema-fields: core/media-buy.json# fields=status,health */}
+| Field | Tracks | Description |
+|-------|--------|-------------|
+| `status` | Operational state | Status of a media buy. Status is the buyer-actionable readiness axis; seller commitment is the independent `confirmed_at` field. A buy with `confirmed_at: null` is never `active`. |
+| `health` | Dependency state | Aggregate health based on open impairments[]. Orthogonal to status — a paused, pending, or active buy can each be impaired. Defaults to 'ok' when impairments[] is empty. |
 
 The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
 

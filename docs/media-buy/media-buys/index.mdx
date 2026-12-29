@@ -56,16 +56,19 @@ A MediaBuy contains:
 Packages preserve the seller-confirmed execution contract. Important fields
 include:
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items fields=product_id,targeting_overlay,start_time,end_time,budget,daily_budget_cap,formats_to_provide,formats_pending,creative_approvals,indicators */}
 | Field | Meaning |
 |---|---|
-| `product_id` | Published or proposal-bound product that produced the package |
-| `targeting_overlay` | Complete effective targeting, including seller resolution |
-| `start_time` / `end_time` | Executable package flight |
-| `budget` / `daily_budget_cap` | Package-level spend constraints when applicable |
-| `formats_to_provide` | Immutable package-time format snapshots; contract-bearing entries remain after coverage and pin product, placement, execution version, and digests |
-| `formats_pending` | Canonically equal subset of `formats_to_provide` that still lacks coverage |
-| `creative_approvals[]` | Current assignment review state |
-| `indicators[]` | Current seller observations such as pacing or inventory risk |
+| `product_id` | Product identifier this package is purchased from. For packages created from an explicit create_media_buy package request, sellers MUST echo the request package's product_id on every response package object that represents that requested package. |
+| `budget` | Hard lifetime package spend cap denominated in media_buy.currency. In seller-optimized mode this is not a current allocation and may be absent. |
+| `daily_budget_cap` | Current hard package spend ceiling per shared media-buy cap day, denominated in media_buy.currency. It is a subordinate ceiling, not a reserved allocation; media_buy.budget_cap_timezone defines the day boundary. |
+| `targeting_overlay` | Complete effective targeting applied to this package, including configured-product targeting and the most recent package-specific overlay. Sellers SHOULD echo persisted targeting so buyers can verify stored state without replaying requests. Sellers MUST echo geo_places and geo_places_exclude whenever either was persisted, including the exact applied system_version and normalized values, so buyers can audit catalog-backed targeting. Sellers using placement, property-list, or collection-list targeting MUST include the committed inventory selection here. placement_selection mode default SHOULD resolve to mode selected with committed refs when enumerable; collection_selection follows the same rule, materializing the committed selectors even when the selection was produced through collection_list references. |
+| `start_time` | ISO 8601 flight start time for this package. Use to determine whether the package is within its scheduled flight before interpreting delivery status. |
+| `end_time` | ISO 8601 flight end time for this package |
+| `creative_approvals` | Approval status for each creative assigned to this package. Absent when no creatives have been assigned. |
+| `formats_to_provide` | The immutable PackageFormatSnapshot checklist established for this package at booking time. Contract-bearing snapshots remain present after creative coverage is complete so readback, assignment, and serving never fall back to a mutable live Product declaration. |
+| `formats_pending` | PackageFormatSnapshot entries from formats_to_provide that do not yet have creative coverage. Each entry MUST be canonically equal to the corresponding checklist snapshot and, when product_snapshot_digest is present, carry the identical digest. An empty emitted array means all requirements are covered; absence means readiness was not reported. |
+| `indicators` | Current seller assertions for the indicator types and publisher/placement coverage named by the sibling evaluation fields. Omitted means unknown or not evaluated. A present empty array means evaluated with no current assertion for indicator_types_evaluated in the evaluated scope. |
 
 The buyer does not reconstruct package state from its original request. Read
 the current seller snapshot through [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys).

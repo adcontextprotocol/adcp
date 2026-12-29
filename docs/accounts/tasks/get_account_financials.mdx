@@ -74,10 +74,13 @@ asyncio.run(main())
 
 ## Request parameters
 
+{/* schema-fields: account/get-account-financials-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | object | Yes | [Account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references) — by the `account_id` from [`sync_accounts`](/docs/accounts/tasks/sync_accounts) or [`list_accounts`](/docs/accounts/tasks/list_accounts). During 3.x, a natural key (`brand` + `operator` + optional `sandbox`) that matches exactly one account also works. Must be an operator-billed account. |
-| `period` | object | No | Date range for spend summary: `start` and `end` as ISO 8601 dates. Defaults to the current billing cycle if omitted. |
+| `account` | Account Reference | Yes | Account to query financials for. Must be an operator-billed account. |
+| `period` | Date Range | No | Date range for the spend summary. Defaults to the current billing cycle if omitted. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 
@@ -233,11 +236,12 @@ Experimental in AdCP 3.3 under the `account.invoice_lines` feature id. A seller 
 
 An official reporting revision is the invoice-addressable close for its reporting slice, but an invoice that carries only `invoice_id` and `amount` cannot say which of that reporting it billed. Sellers that itemise add optional fields to each `invoices[]` item:
 
+{/* schema-fields: account/get-account-financials-response.json#/oneOf/0/properties/invoices/items fields=lines,invoice_kind,adjusts_invoice_id */}
 | Field | Description |
 |-------|-------------|
-| `lines[]` | Itemised lines. Each has a required `media_buy_id` and optional `package_id`, `reporting_revision_ids[]` (official revisions the line bills from), `reporting_adjustment_ids[]` (adjustments the line applies, for corrections billed in a later period), `billed_quantity` (the `core/reporting-control-total.json` value and unit shape), and `amount`. |
-| `invoice_kind` | `invoice` (default) or `credit_note`. |
-| `adjusts_invoice_id` | For a credit note or rebill, the `invoice_id` it changes. |
+| `invoice_kind` | Whether this record is an invoice or a credit note. Absent means invoice. Amounts are never negative, so a credit_note carries a non-negative amount that reduces what the buyer owes. Sellers MUST NOT send credit_note records to callers pinned below AdCP 3.3. Experimental in AdCP 3.3 (account.invoice_lines). Added in 3.3. |
+| `adjusts_invoice_id` | For a credit note or a rebill, the invoice_id of the invoice this record changes. Reference only: the field does not itself alter, void, or settle the referenced invoice; that invoice's status is reported on its own record. Experimental in AdCP 3.3 (account.invoice_lines). Added in 3.3. |
+| `lines` | Itemised lines tying this invoice's amount to the media buys, packages, official reporting revisions, and reporting adjustments it bills. Reference only, never settles: lines let a buyer reconcile an invoice against delivery and do not create, approve, or settle invoices. Optional; sellers that do not itemise return invoices without lines. Buyers MUST NOT assume lines are exhaustive: the sum of line amounts SHOULD NOT exceed amount, and the remainder is unitemised. Experimental in AdCP 3.3 (account.invoice_lines): a seller that returns lines MUST list account.invoice_lines in experimental_features on get_adcp_capabilities. Added in 3.3. |
 
 Amounts are never negative. A credit note is `invoice_kind: "credit_note"` with a non-negative `amount`; the kind carries the sign, and a buyer subtracts it from what is owed. A credit note has no `due_date`; its `paid_date`, when present, is the date the credit was applied or refunded. A document is one direction: a net-negative correction goes on a `credit_note`, never on an `invoice`, and line `billed_quantity` values are non-negative. Sellers MUST NOT send `credit_note` records to callers pinned below AdCP 3.3, because a legacy buyer summing `invoices[].amount` would count the credit as a charge. A rebill is a new `invoice` that carries `adjusts_invoice_id`; the replaced invoice is reported `void` or offset by a credit note, so buyers do not count both. `reporting_revision_ids` and `reporting_adjustment_ids` are the opaque ids from the `media_buy.reporting_delivery` surface.
 

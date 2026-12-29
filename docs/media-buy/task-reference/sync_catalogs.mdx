@@ -87,17 +87,21 @@ to require the existing buyer-supplied `feed_field_mappings`.
 
 ## Request parameters
 
+{/* schema-fields: media-buy/sync-catalogs-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | Yes | Account containing the catalogs. Pass `{ "account_id": "..." }` or an implicit-resolution reference supported by the seller. |
-| `catalogs` | Catalog[] | No | Catalog feeds to sync (max 50). Omit for an availability-only call; omit with both availability arrays for discovery mode. |
-| `item_availability_updates` | CatalogItemAvailabilityUpdate[] | No | Immediate revision-guarded suppress/restore operations for items in buyer-managed catalogs. |
-| `item_availability_queries` | CatalogItemAvailabilityRef[] | No | Read current availability and `overlay_revision`. Queries run after updates in a mixed request. |
-| `catalog_ids` | string[] | No | Limit catalog sync or discovery results to specific catalog IDs. Others on the account are unaffected. |
-| `delete_missing` | boolean | No | When true, buyer-managed catalogs not in this sync are removed. Does not affect seller-managed catalogs. Requires `catalogs` to be present. Default: false. |
-| `dry_run` | boolean | No | Preview changes without applying. Default: false. |
-| `validation_mode` | string | No | `"strict"` (default) rejects the whole operation before mutation on any entry error. `"lenient"` processes valid entries and returns positionally matched failed results for invalid item references. |
-| `push_notification_config` | object | No | Webhook configuration for async completion notification. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. Catalog upserts and item availability transitions can emit audit events or trigger platform work — this key prevents those side effects from firing twice on retry. Also serves as a request ID on discovery-only calls. MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
+| `account` | Account Reference | Yes | Seller account containing these buyer-managed catalogs. |
+| `catalogs` | Catalog[]; 1–50 items | No | Array of catalog feeds to sync (create or update). When media_buy.features.catalog_ingestion is declared, the seller MUST reject unlisted catalog types, source modes (url means feed_url; items means inline_items), feed formats, and explicitly supplied content_id_type values outside a declared supported_content_id_types list with UNSUPPORTED_FEATURE before mutation, including dry runs. The max_inline_items_per_request limit counts items across all catalogs in this request; excess items fail with INVALID_REQUEST before mutation. Missing catalog_ingestion means details are unknown; buyers may probe with dry_run: true. Catalog references without url or items do not select an ingestion mode. Native AdCP offering feeds omit feed_format. Omit for an availability-only call. When omitted together with item_availability_updates and item_availability_queries, the call is discovery-only and returns existing accessible catalogs on the account without modification. A seller declaring per_item reporting MUST return complete current item statuses for accessible buyer-managed catalogs on discovery, without re-ingestion or restarting review. Buyers use a fresh idempotency_key for each current read because replayed results are historical snapshots. |
+| `item_availability_updates` | Catalog Item Availability Update[]; 1–1000 items | No | Immediate suppress or restore operations for items in buyer-managed catalogs. Sellers declaring media_buy.features.catalog_item_availability_updates MUST process these updates synchronously and MUST NOT silently ignore them or return a submitted task. A seller that does not declare the capability MUST reject the request with UNSUPPORTED_FEATURE before lookup or mutation and MUST NOT interpret it as discovery. The combined number of item_availability_updates and item_availability_queries MUST NOT exceed 1,000; excess entries are an operation-level INVALID_REQUEST before lookup or mutation. Each (catalog_id, catalog_generation, item_id) tuple MUST appear at most once in updates; a duplicate is an operation-level INVALID_REQUEST before mutation in every validation mode. For mixed catalog/update requests, the seller MUST validate and stage the entire request against the post-upsert candidate state, then commit catalog and availability changes atomically. It MUST reject before any mutation if synchronous atomic commit is unavailable. A successful suppress acknowledgement means the seller MUST stop selecting or rendering the item and every cached or pre-generated creative it materialized from the item. Seller-internal generation lineage MUST retain resolved_account_id, catalog_id, catalog_generation, and item_id. If the seller cannot enforce that guarantee, it MUST return a failed per-item result. Suppression persists across scheduled feed fetches and catalog upserts until explicit restore, expires_at, or deletion of the containing catalog. Restore removes only an existing buyer-authored overlay or tombstone in the same catalog generation and cannot override seller rejection, withdrawal, policy, rights, or inventory controls. A restore for an absent item without such prior state fails with REFERENCE_NOT_FOUND. |
+| `item_availability_queries` | Catalog Item Availability Reference[]; 1–1000 items | No | Read current buyer-authored availability state. Queries require media_buy.features.catalog_item_availability_updates; a seller that does not declare it rejects with UNSUPPORTED_FEATURE before lookup. Any request containing queries is synchronous. In a mixed request the seller validates and stages catalog upserts and availability updates first, evaluates queries against that post-upsert/post-update candidate state, and atomically commits the staged mutations before returning those query results. If the mixed work cannot commit synchronously, it rejects before mutation. The seller returns exactly one item_availability_states entry per query in the same order and echoes request_index and the complete identity. Unknown, inaccessible, stale-generation, and unauthorized references use the normalized REFERENCE_NOT_FOUND shape described by validation_mode. Use a fresh idempotency_key for a current read; a replayed response is a historical snapshot. |
+| `catalog_ids` | string[]; 1–50 items | No | Optional filter limiting catalog sync and discovery results to these catalog IDs. Only these catalogs are created/updated or returned by a discovery-only call. Other catalogs on the account are unaffected. |
+| `delete_missing` | boolean; default `false` | No | When true, buyer-managed catalogs on the account not included in this sync will be removed. Does not affect seller-managed catalogs. Requires catalogs; item_availability_updates alone cannot define deletion scope. |
+| `dry_run` | boolean; default `false` | No | When true, preview catalog create, update, and delete changes without applying them. MUST NOT be combined with item_availability_updates. |
+| `validation_mode` | Validation Mode; default `"strict"` | No | Validation strictness for semantically valid-looking catalog and item entries. In strict mode (default), an unknown, inaccessible, unauthorized, or stale-generation catalog/item reference, a known seller-managed catalog, a stale expected_overlay_revision, or another per-entry error fails the entire operation before any catalog or availability mutation. In lenient mode, the seller returns a positionally matched failed result for each such item entry and processes the remaining valid entries. Unknown, inaccessible, unauthorized, and stale-generation references MUST be observationally equivalent: code REFERENCE_NOT_FOUND, message exactly 'Catalog item not found', recovery 'correctable', and no field, suggestion, retry_after, issues, details, or resource metadata. Authorization and lookup MUST use the same externally observable failure path and SHOULD avoid materially distinguishable timing. A known seller-managed catalog may use INVALID_REQUEST only after catalog access is authorized. Request-schema failures, duplicate identity tuples, unsupported capability, batch-limit excess, dry_run conflicts, and mixed requests that cannot commit synchronously and atomically are operation-level failures before lookup or mutation in both modes. A stale revision uses CONFLICT without mutation. |
+| `push_notification_config` | Push Notification Config | No | Optional webhook configuration for async sync notifications. Publisher will send webhook when sync completes if operation takes longer than immediate response time (common for large feeds requiring platform review). |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Immediate item availability
 
@@ -214,56 +218,87 @@ Price, copy, and asset changes are catalog content updates, not availability tra
 
 Each catalog in the `catalogs` array is a [Catalog](/docs/creative/catalogs#the-catalog-object) object. Key fields:
 
+{/* schema-fields: core/catalog.json# fields=catalog_id,type,url,feed_format,update_frequency,items,conversion_events */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `catalog_id` | string | Yes | Buyer's identifier. Used to match existing catalogs for upsert. |
-| `type` | CatalogType | Yes | Catalog type: `product`, `offering`, `inventory`, `store`, `promotion`, `hotel`, `flight`, `job`, `vehicle`, `real_estate`, `education`, `destination` |
-| `url` | uri | No | External feed URL. Mutually exclusive with `items`. |
-| `feed_format` | string | No | Feed format: `google_merchant_center`, `facebook_catalog`, `shopify`, `linkedin_jobs`, `custom` |
-| `update_frequency` | string | No | Re-fetch schedule: `realtime`, `hourly`, `daily`, `weekly` |
-| `items` | object[] | No | Inline catalog data. Mutually exclusive with `url`. |
-| `conversion_events` | EventType[] | No | Event types representing conversions for items in this catalog |
+| `catalog_id` | string | No | Buyer's identifier for this catalog. Required when syncing via sync_catalogs, where it matches existing catalogs for upsert. When used in creatives, references a previously synced catalog on the account. |
+| `type` | Catalog Type | Yes | Catalog type. Structural types: 'offering' (AdCP Offering objects), 'product' (ecommerce entries), 'inventory' (stock per location), 'store' (physical locations), 'promotion' (deals and pricing). Vertical types: 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination', 'app' — each with an industry-specific item schema. |
+| `url` | string (uri) | No | URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. Mutually exclusive with items. |
+| `feed_format` | Feed Format | No | Format of the external feed at url. Required when url points to a non-AdCP feed (e.g., Google Merchant Center XML, Meta Product Catalog). Omit for offering-type catalogs where the feed is native AdCP JSON. |
+| `update_frequency` | Update Frequency | No | How often the platform should re-fetch the feed from url. Only applicable when url is provided. Platforms may use this as a hint for polling schedules. |
+| `items` | object[]; at least 1 item | No | Inline catalog data. The item schema depends on the catalog type: Offering objects for 'offering', StoreItem for 'store', HotelItem for 'hotel', FlightItem for 'flight', JobItem for 'job', VehicleItem for 'vehicle', RealEstateItem for 'real_estate', EducationItem for 'education', DestinationItem for 'destination', AppItem for 'app', or freeform objects for 'product', 'inventory', and 'promotion'. Mutually exclusive with url — provide one or the other, not both. Implementations should validate items against the type-specific schema. |
+| `conversion_events` | Event Type[]; at least 1 item | No | Event types that represent conversions for items in this catalog. Declares what events the platform should attribute to catalog items — e.g., a job catalog converts via submit_application, a product catalog via purchase. The event's content_ids field carries the item IDs that connect back to catalog items. Use content_id_type to declare what identifier type content_ids values represent. |
 
 ## Response
 
 **Success response** — per-catalog results:
 
+{/* schema-fields: media-buy/sync-catalogs-response.json#/oneOf/0 */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `catalogs` | object[] | Results for each catalog processed |
-| `catalogs[].catalog_id` | string | Catalog ID from request |
-| `catalogs[].catalog_generation` | string | Immutable catalog-incarnation token; returned for accessible buyer-managed catalogs when availability updates are supported |
-| `catalogs[].action` | string | `created`, `updated`, `unchanged`, `failed`, `deleted` |
-| `catalogs[].platform_id` | string | Platform-assigned ID |
-| `catalogs[].item_count` | integer | Total items after sync |
-| `catalogs[].items_approved` | integer | Items approved by platform |
-| `catalogs[].items_pending` | integer | Items awaiting review |
-| `catalogs[].items_rejected` | integer | Items rejected |
-| `catalogs[].item_issues` | object[] | Per-item statuses and reasons. Complete coverage, including approved and pending items, when `catalog_ingestion.item_status_reporting` is `per_item`; otherwise may contain only issues |
-| `catalogs[].next_fetch_at` | datetime | Next scheduled feed fetch (URL-based catalogs) |
-| `item_availability_updates` | object[] | Positionally matched acknowledgements for every requested availability update |
-| `item_availability_updates[].request_index` | integer | Zero-based request position |
-| `item_availability_updates[].catalog_id` | string | Catalog ID echoed from the request |
-| `item_availability_updates[].catalog_generation` | string | Catalog generation echoed from the request |
-| `item_availability_updates[].item_id` | string | Item ID echoed from the request |
-| `item_availability_updates[].action` | string | `suppress` or `restore`, echoed from the request |
-| `item_availability_updates[].status` | string | `applied`, `unchanged`, or `failed` |
-| `item_availability_updates[].availability` | string | Persisted `active` or `suppressed` state after an applied or unchanged result |
-| `item_availability_updates[].overlay_revision` | integer | Persisted revision after an applied or unchanged result |
-| `item_availability_updates[].expires_at` | datetime | Present only while the persisted state is suppressed with an expiry |
-| `item_availability_updates[].applied_at` | datetime | Required when applied; optional when unchanged if the seller knows when the existing state took effect |
-| `item_availability_updates[].errors` | Error[] | Required when that item update failed |
-| `item_availability_states` | object[] | Current-state results for every requested query |
-| `item_availability_states[].request_index` | integer | Zero-based request position |
-| `item_availability_states[].catalog_id` | string | Catalog ID echoed from the request |
-| `item_availability_states[].catalog_generation` | string | Catalog generation echoed from the request |
-| `item_availability_states[].item_id` | string | Item ID echoed from the request |
-| `item_availability_states[].status` | string | `found` or `failed` |
-| `item_availability_states[].availability` | string | Current buyer-authored `active` or `suppressed` overlay state when found |
-| `item_availability_states[].overlay_revision` | integer | Current optimistic-concurrency token when found |
-| `item_availability_states[].expires_at` | datetime | Present only while the current state is suppressed with an expiry |
-| `item_availability_states[].updated_at` | datetime | Timestamp of the state represented by `overlay_revision` when found |
-| `item_availability_states[].errors` | Error[] | Required when the item reference could not be read |
+| `status` | `"completed"` | Availability and synchronous catalog results are terminal and complete. |
+| `dry_run` | boolean | Whether this was a dry run (no actual changes made) |
+| `catalogs` | object[] | Results for each catalog processed. Items with action='failed' indicate per-catalog validation/processing failures, not operation-level failures. |
+| `item_availability_updates` | Catalog Item Availability Update Result[]; 1–1000 items | Acknowledgements for item_availability_updates. The array length MUST equal the request array length; entry N MUST have request_index N, occupy position N, and exactly echo catalog_id, catalog_generation, item_id, and action from request entry N. Buyers MUST reject the response as non-conformant if count, ordering, request_index, or echoed identity differs. Lenient-mode failures stay in their request positions. In strict mode, any per-entry failure instead produces the operation-level error branch before mutation and this array is absent. |
+| `item_availability_states` | Catalog Item Availability State[]; 1–1000 items | Current-state results for item_availability_queries, evaluated after updates in a mixed request. The array length MUST equal the request query length; entry N MUST have request_index N, occupy position N, and exactly echo catalog_id, catalog_generation, and item_id. Buyers MUST reject any mismatch. A replayed response is historical; use a fresh query idempotency_key before treating it as current after time-dependent expiry or catalog deletion/recreation. |
+| `sandbox` | boolean | When true, this response contains simulated data from sandbox mode. |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `catalogs[]` result:
+
+{/* schema-fields: media-buy/sync-catalogs-response.json#/oneOf/0/properties/catalogs/items */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `catalog_id` | string | Catalog ID from the request |
+| `catalog_generation` | string; 1–255 characters | Opaque token for this catalog incarnation. Sellers declaring catalog_item_availability_updates MUST return it for every accessible buyer-managed catalog result, including discovery. It remains stable across ordinary upserts and feed refreshes, changes after deletion and recreation, and is never reused for the same resolved account and catalog_id. |
+| `action` | Catalog Action | Action taken for this catalog |
+| `platform_id` | string | Platform-specific ID assigned to the catalog |
+| `item_count` | integer; at least 0 | Total number of items in the catalog after sync. Required when action is 'created', 'updated', or 'unchanged'. Omitted on 'failed' and 'deleted'. |
+| `items_approved` | integer; at least 0 | Number of items approved by the platform. Populated when the platform performs item-level review. |
+| `items_pending` | integer; at least 0 | Number of items pending platform review. Common for product catalogs where items must pass content policy checks. |
+| `items_rejected` | integer; at least 0 | Number of items rejected by the platform. Check item_issues for rejection reasons. |
+| `item_issues` | object[] | Per-item review outcomes. Ordinarily contains issues such as rejections and warnings. When media_buy.features.catalog_ingestion.item_status_reporting is per_item, terminal results for created, updated, or unchanged catalogs MUST include exactly one entry for every item in the resulting catalog, including approved and pending items, keyed by canonical item_id. This includes discovery-only reads of accessible buyer-managed catalogs: current statuses are returned without re-ingestion or restarting review. The number of unique item_id entries MUST equal item_count. Buyers MUST reject incomplete reports or duplicate item IDs. Replayed results are historical snapshots; a fresh idempotency_key obtains a current read. Dry-run outcomes are previews and do not prove live eligibility. Aggregate counts or a sparse issues list do not satisfy per_item reporting. |
+| `last_synced_at` | Timestamp | ISO 8601 timestamp of when the most recent sync was accepted by the platform |
+| `next_fetch_at` | Timestamp | ISO 8601 timestamp of when the platform will next fetch the feed URL. Only present for URL-based catalogs with update_frequency. |
+| `changes` | string[] | Field names that were modified (only present when action='updated') |
+| `errors` | Error[] | Validation or processing errors (only present when action='failed') |
+| `warnings` | string[] | Non-fatal warnings about this catalog |
+
+Each `item_availability_updates[]` acknowledgement:
+
+{/* schema-fields: core/catalog-item-availability-update-result.json# */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `request_index` | integer; at least 0 | Zero-based index of the corresponding item_availability_updates entry. |
+| `catalog_id` | string | Catalog ID from the request. |
+| `catalog_generation` | string; 1–255 characters | Catalog generation from the request. |
+| `item_id` | string | Item ID from the request. |
+| `action` | `suppress` \| `restore` | Action from the request. |
+| `status` | `applied` \| `unchanged` \| `failed` | applied means the requested overlay transition completed, including replacement or removal of an existing expires_at; unchanged means the item was already in the requested buyer-availability state with the same expiry; failed means no transition was applied. |
+| `availability` | `active` \| `suppressed` | Persisted buyer-authored state after an applied or unchanged result. |
+| `overlay_revision` | integer; at least 0 | Persisted state revision after an applied or unchanged result. Applied increments the request's expected_overlay_revision exactly once; unchanged preserves it. |
+| `expires_at` | Timestamp | Persisted expiry after this update, present only for a suppressed state with an expiry. |
+| `applied_at` | Timestamp | Seller timestamp when the buyer-availability state took effect. Required for applied. Optional for unchanged when the seller knows the timestamp of the already-persisted state. |
+| `errors` | Catalog Item Availability Error[]; at least 1 item | Why this item update failed. Required when status is failed. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `item_availability_states[]` result:
+
+{/* schema-fields: core/catalog-item-availability-state.json# */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `request_index` | integer; at least 0 | Zero-based index of the corresponding item_availability_queries entry. |
+| `catalog_id` | string; 1–255 characters | Catalog ID echoed from the request. |
+| `catalog_generation` | string; 1–255 characters | Catalog generation echoed from the request. |
+| `item_id` | string; 1–255 characters | Item ID echoed from the request. |
+| `status` | `found` \| `failed` | found returns current state; failed means the reference could not be read. |
+| `availability` | `active` \| `suppressed` | Current buyer-authored overlay state. active does not imply seller approval or delivery eligibility. |
+| `overlay_revision` | integer; at least 0 | Current optimistic-concurrency token. Revision 0 is the initial active state. Every applied suppress, applied restore, and automatic expiry increments it exactly once; unchanged updates, reads, and idempotent replays do not increment it. |
+| `expires_at` | Timestamp | Current automatic expiry, present only while availability is suppressed with an expiry. |
+| `updated_at` | Timestamp | Seller timestamp of the state represented by overlay_revision. |
+| `errors` | Catalog Item Availability Error[]; at least 1 item | Why the item reference could not be read. Required when status is failed. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Each suppress request may include `expires_at`. At that instant, the seller
 automatically removes the buyer-authored overlay as if it received a restore.
