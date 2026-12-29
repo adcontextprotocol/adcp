@@ -206,11 +206,12 @@ Sellers differ in how finely their scheduling systems place spots, so support is
 }
 ```
 
-| `time_granularity` | Accepts `start_time` / `end_time` on |
+{/* schema-values: enums/daypart-time-granularity.json */}
+| `time_granularity` | Meaning |
 |---|---|
-| `hour` (default) | `HH:00` only |
-| `quarter_hour` | `HH:00`, `HH:15`, `HH:30`, `HH:45` |
-| `minute` | any `HH:MM` |
+| `hour` | Whole hours: start_time and end_time on HH:00 only, or start_hour and end_hour. The default when time_granularity is omitted. |
+| `quarter_hour` | Quarter hours: start_time and end_time on HH:00, HH:15, HH:30, or HH:45. |
+| `minute` | Any minute: start_time and end_time on any HH:MM. |
 
 The values are ordered, and declaring one includes every coarser one. Omitting `time_granularity`, and the legacy `daypart_targets: true` form, mean `hour`; whole-hour `start_hour`/`end_hour` entries are always accepted wherever `daypart_targets` is supported. A product declares one granularity that applies to every window it accepts.
 

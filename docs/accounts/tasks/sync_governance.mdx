@@ -122,17 +122,27 @@ asyncio.run(main())
 
 **Each account entry:**
 
+{/* schema-fields: account/sync-governance-request.json#/properties/accounts/items */}
 | Field | Type | Required | Description |
 |-------|------|----------|--------------|
-| `account` | object | Yes | [Account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references): `{account_id}` for account-id namespaces or `{brand, operator}` for buyer-declared accounts. |
-| `governance_agents` | array | Yes | Governance agent endpoint for this account. Array with exactly one entry (`minItems: 1`, `maxItems: 1`). |
+| `account` | Account Reference | Yes | Account to sync governance agents for. Use account_id for account-id namespaces or brand + operator for buyer-declared accounts. |
+| `governance_agents` | object[]; exactly 1 item | Yes | Governance agent endpoint for this account. Exactly one entry — the single agent that owns the account's full governance lifecycle. The seller calls this agent via check_governance during media buy lifecycle events. The array shape is preserved for wire compatibility with 3.0 senders; `maxItems: 1` is load-bearing and mirrors the singular `governance_context` on the protocol envelope. |
 
 **The governance agent:**
 
+{/* schema-fields: account/sync-governance-request.json#/properties/accounts/items/properties/governance_agents/items */}
 | Field | Type | Required | Description |
 |-------|------|----------|--------------|
-| `url` | string | Yes | HTTPS endpoint URL for the governance agent. |
-| `authentication` | object | Yes | Credentials the seller presents when calling this agent. Contains `schemes` (array with one auth scheme) and `credentials` (token, min 32 characters). |
+| `url` | string (uri); pattern `^https://` | Yes | Governance agent endpoint URL. Must use HTTPS. |
+| `authentication` | object | Yes | Authentication the seller presents when calling this governance agent. |
+
+**Its authentication:**
+
+{/* schema-fields: account/sync-governance-request.json#/properties/accounts/items/properties/governance_agents/items/properties/authentication */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `schemes` | `"Bearer"`[]; exactly 1 item | Yes | The seller authenticates outbound check_governance calls with the registered Bearer credential. Other shared webhook authentication schemes are not valid for this agent-to-agent call. |
+| `credentials` | string; at least 32 characters | Yes | Authentication credential (e.g., Bearer token), at least 32 characters. |
 
 ## Response
 
@@ -140,12 +150,13 @@ asyncio.run(main())
 
 Returns an `accounts` array with per-account results. Individual entries may fail even when the operation succeeds.
 
+{/* schema-fields: account/sync-governance-response.json#/oneOf/0/properties/accounts/items */}
 | Field | Description |
 |-------|-------------|
-| `account` | Account reference, echoed from request. |
-| `status` | `"synced"` or `"failed"`. |
-| `governance_agents` | Governance agents now active on this account. Reflects persisted state. Only present when `status: "synced"`. |
-| `errors` | Per-account errors. Only present when `status: "failed"`. |
+| `account` | Account reference, echoed from request |
+| `status` | Sync result. synced: governance agents persisted. failed: could not complete (see errors). |
+| `governance_agents` | Governance agent now synced on this account. Reflects the persisted state after sync. Only present when status is 'synced'. Exactly one entry; the array shape mirrors the request schema and the one-agent-per-account invariant. See sync_governance request schema. |
+| `errors` | Per-account errors (only present when status is 'failed') |
 
 For [`GOVERNANCE_AGENT_NOT_ACCEPTED`](/docs/building/verification/compliance-catalog#error-code-governance-agent-not-accepted), `errors[].details` conforms to `error-details/governance-agent-not-accepted.json`. It never contains authentication credentials.
 

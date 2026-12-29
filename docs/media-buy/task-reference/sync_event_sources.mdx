@@ -96,16 +96,17 @@ asyncio.run(main())
 
 ### Event Source Object
 
+{/* schema-fields: media-buy/sync-event-sources-request.json#/properties/event_sources/items */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `event_source_id` | string | Yes | Unique identifier for this event source |
-| `name` | string | No | Human-readable name |
-| `event_types` | [EventType](/docs/media-buy/conversion-tracking/#event-types)[] | No | Event types this source handles. If omitted, accepts all event types. |
-| `value_currencies` | string[] | No | ISO 4217 currencies accepted for monetary event values. Required before using this source for canonical ROAS. One source may support multiple currencies; each buy uses only records matching its media-buy currency. |
-| `action_source` | [ActionSource](/docs/media-buy/conversion-tracking/#action-sources) | No | Flat source category for compatibility (`website`, `app`, `system_generated`, etc.). Pair with `surface` when the flat value is too coarse. |
-| `allowed_domains` | string[] | No | Domains authorized to send events for this source |
-| `surface` | [EventSurface](/docs/media-buy/conversion-tracking/#event-surfaces) | No | Structured surface this source represents, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `archived` | boolean | No | `true` archives the source, `false` undoes the archive. When present it is the item's only change: every field except `event_source_id` is ignored. Requires `media_buy.event_source_archive`. See [Archiving an event source](#archiving-an-event-source). |
+| `name` | string | No | Human-readable name for this event source |
+| `event_types` | Event Type[]; at least 1 item | No | Event types this source handles (e.g. purchase, lead). If omitted, accepts all event types. |
+| `value_currencies` | string[]; at least 1 item | No | ISO 4217 currencies this source accepts for monetary custom_data values. Required for a source used by canonical ROAS. Once declared, log_event monetary records for this source MUST include a currency from this list. Sources omitting the field retain legacy event compatibility but are ineligible for canonical ROAS. One source may list multiple currencies; each media buy consumes only records matching its own currency and no conversion occurs. |
+| `action_source` | Action Source | No | Flat action-source category for this event source, such as website, app, in_store, system_generated, or other. Producers SHOULD also populate `surface` when the flat value is too coarse, and SHOULD keep this field aligned with `surface.category` when the category is also an ActionSource value. |
+| `allowed_domains` | string[]; at least 1 item | No | Domains authorized to send events for this event source |
+| `surface` | Event Surface | No | Optional structured surface this source represents, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements the flat `action_source` returned by sellers and avoids putting optimization-relevant surface meaning only in `ext`. |
+| `archived` | boolean | No | `true` archives the source and `false` undoes the archive. When present it is the item's only change: every field except `event_source_id` is ignored. An archived source keeps its configuration, stops accepting events, and stops resolving for new optimization goals. Buyers SHOULD omit `archived` unless changing archive state. Sellers that do not declare `media_buy.event_source_archive` in `get_adcp_capabilities` MUST reject the whole request with an operation-level `UNSUPPORTED_FEATURE` error and apply none of its items. Added in 3.3. |
 
 ## Response
 
@@ -148,15 +149,16 @@ The alias remains functional throughout 3.x. Removal is no earlier than AdCP 4.0
 
 Sellers that evaluate event source quality include a `health` object on each source in the response. This is analogous to Snap's Event Quality Score or Meta's Event Match Quality — it tells the buyer whether their event integration is working well enough for optimization.
 
+{/* schema-fields: core/event-source-health.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | AdCP-standardized health level: `insufficient`, `minimum`, `good`, `excellent`. Use this for cross-seller decisions. |
-| `detail` | object | Seller-specific scoring (optional). Contains `score`, `max_score`, and optional `label`. Only present when the seller has a native quality score. |
-| `match_rate` | number | Fraction of events matched to ad interactions (0.0-1.0). |
-| `last_event_at` | date-time | Timestamp of the most recent event received. |
-| `evaluated_at` | date-time | When this health assessment was computed. Stale for sellers computing from reporting data. |
-| `events_received_24h` | integer | Events received in the last 24 hours (0 = not firing). |
-| `issues` | array | Actionable problems with severity (`error`, `warning`, `info`) and message. Sort by severity — don't rely on array position. |
+| `status` | Assessment Status | Overall health status. Use this for cross-seller decisions — do not rely on detail.score for comparability. 'insufficient' covers the source-offline case (zero events received over the seller's evaluation window) — disambiguate via `events_received_24h: 0` and a stale `last_event_at`. Sellers MUST surface a corresponding impairment (reason_code: source_offline) on any active media buy whose conversion goals depend on an event source that has gone offline. |
+| `detail` | object | Seller-specific scoring detail. Only present when the seller has a native quality score to relay. Buyer agents should use status (not detail) for cross-seller decisions. Detail is supplementary context for human review or advanced diagnostics. |
+| `match_rate` | number; 0–1 | Fraction of events from this source that the seller successfully matched to ad interactions (0.0-1.0). Low match rates indicate weak user_match identifiers. Absent when the seller does not compute match rates. |
+| `last_event_at` | Timestamp | ISO 8601 timestamp of the most recent event received from this source. Absent when no events have been received. |
+| `evaluated_at` | Timestamp | ISO 8601 timestamp of when this health assessment was computed. When health is derived from reporting data, this may lag real-time. Buyer agents can use this to decide whether to trust stale assessments or re-request. |
+| `events_received_24h` | integer; at least 0 | Number of events received from this source in the last 24 hours. Zero indicates the source is configured but not firing. |
+| `issues` | Diagnostic Issue[] | Actionable issues detected with this event source. Sellers should limit to the top 3-5 most actionable items. Buyer agents should sort by severity rather than relying on array position. |
 
 ```json test=false
 {

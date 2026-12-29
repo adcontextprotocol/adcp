@@ -136,12 +136,14 @@ asyncio.run(main())
 
 Every member requires an `external_id` (buyer-assigned stable identifier) plus at least one matchable identifier. Hash all values with SHA-256 before sending — normalize emails to lowercase+trim, phone numbers to E.164 format (e.g. `+12065551234`).
 
+{/* schema-fields: core/audience-member.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `external_id` | string | **Required.** Buyer-assigned stable identifier for this member (e.g. CRM record ID, loyalty ID). Used for deduplication, removal, and cross-referencing with buyer systems. |
-| `hashed_email` | string | SHA-256 hash of lowercase, trimmed email (64-char hex) |
-| `hashed_phone` | string | SHA-256 hash of E.164-formatted phone number (64-char hex) |
-| `uids` | UID[] | Universal IDs: `type` (rampid, uid2, maid, etc.) + `value` |
+| `external_id` | string | Buyer-assigned stable identifier for this audience member (e.g. CRM record ID, loyalty ID). Used for deduplication, removal, and cross-referencing with buyer systems. Adapters for CDPs that don't natively assign IDs can derive one (e.g. hash of the member's identifiers). |
+| `hashed_email` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of lowercase, trimmed email address. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `hashed_phone` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of E.164-formatted phone number (e.g. +12065551234). Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `uids` | object[]; at least 1 item | Universal ID values (MAIDs, RampID, UID2, etc.) for user matching. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Providing multiple identifiers for the same person improves match rates. Composite identifiers (e.g. hashed first name + last name + zip) are not yet standardized — use `ext` for platform-specific extensions.
 
@@ -186,24 +188,27 @@ The final per-audience `audiences` array lands on the task completion artifact, 
 
 **Each audience in success response includes:**
 
+{/* schema-fields: media-buy/sync-audiences-response.json#/oneOf/0/properties/audiences/items */}
 | Field | Description |
 |-------|-------------|
-| `audience_id` | Echoed from request (buyer's identifier) |
-| `platform_id` | ID assigned to this audience by the seller's ad platform (optional; new in AdCP 3.3) |
-| `seller_id` | Deprecated compatibility alias for `platform_id` |
-| `action` | `created`, `updated`, `unchanged`, `deleted`, or `failed` |
-| `status` | `processing`, `ready`, or `too_small`. Present when action is `created`, `updated`, or `unchanged`; absent when action is `deleted` or `failed`. |
-| `uploaded_count` | Members submitted in this sync operation (delta, not cumulative). 0 for discovery-only calls. |
-| `total_uploaded_count` | Cumulative members uploaded across all syncs. Compare with `matched_count` to calculate match rate. |
-| `matched_count` | Total members matched to platform users across all syncs (cumulative). Populated when `status: "ready"` and the seller can report it. May be absent: buyers MUST NOT read absence as zero. See [Audience size](#audience-size). |
-| `effective_match_rate` | Deduplicated match rate across all identifier types (0–1). A single number for reach estimation. Populated when `status: "ready"` and the seller can report it. May be absent: buyers MUST NOT read absence as zero. |
-| `match_rate_basis` | `platform_reported` or `derived`. Says where `effective_match_rate` came from. See [Audience size](#audience-size). |
-| `audience_size` | People matched on the platform, as a range: `lower_bound`, `upper_bound`, `precision` (`exact`, `approximate`, or `bucketed`), and optional `as_of`. See [Audience size](#audience-size). |
-| `targetable_size` | People the platform can serve to now, in the same range shape as `audience_size`. See [Audience size](#audience-size). |
-| `match_breakdown` | Per-identifier-type match results. Shows which ID types resolve and at what rate. See [match breakdown](#match-breakdown). |
-| `last_synced_at` | ISO 8601 timestamp of the most recent sync. Omitted if the seller does not track this. |
-| `minimum_size` | Minimum matched audience size for targeting on this platform. Populated when `status: "too_small"`. |
-| `errors` | Per-audience errors (only when `action: "failed"`) |
+| `audience_id` | Audience ID from the request (buyer's identifier) |
+| `name` | Name of the audience |
+| `platform_id` | Platform-specific ID assigned to the audience by the seller's ad platform. Introduced in AdCP 3.3. When reporting a platform identifier in 3.3 and later 3.x responses, sellers MUST emit both platform_id and the deprecated seller_id alias with identical values. Buyers MUST prefer platform_id and fall back to seller_id only when platform_id is absent. This identifies the object on the platform, not the seller. Added in 3.3. |
+| `seller_id` | Deprecated in AdCP 3.3. Alias for platform_id, retained throughout 3.x; removal is no earlier than AdCP 4.0 and subject to the deprecation policy. When both fields are present, their values MUST be identical. Buyers MUST prefer platform_id and fall back to this field only when platform_id is absent. This remains the object's platform identifier, never the seller's identity. |
+| `action` | Action taken for this audience. 'status' is present when action is created, updated, or unchanged. 'status' is absent when action is deleted or failed. |
+| `status` | Matching status. Present when action is created, updated, or unchanged; absent when action is deleted or failed. |
+| `uploaded_count` | Number of members submitted in this sync operation (delta, not cumulative). In discovery-only calls (no audiences array), this is 0. |
+| `total_uploaded_count` | Cumulative number of members uploaded across all syncs for this audience. Compare with matched_count to calculate match rate (matched_count / total_uploaded_count). Populated when the seller tracks cumulative upload counts. |
+| `matched_count` | Total members matched to platform users across all syncs (cumulative, not just this call). Populated when status is 'ready' and the seller can report it. MAY be absent when the seller's platform reports an audience size but no matched count. Buyers MUST NOT read an absent matched_count as zero; use audience_size when present. |
+| `effective_match_rate` | Deduplicated match rate across all identifier types (matched_count / total_uploaded_count after deduplication). A single number for reach estimation. Populated when status is 'ready' and the seller can report it. MAY be absent when the seller cannot report a match rate. Buyers MUST NOT read an absent effective_match_rate as zero. match_rate_basis says whether the platform reported the value or the seller derived it. |
+| `match_rate_basis` | Where effective_match_rate came from: 'platform_reported' when the destination platform supplied it, 'derived' when the seller computed it, for example from approximate counts. Describes effective_match_rate, so it is only meaningful when that field is present. When absent, the basis is unspecified. Added in 3.3. |
+| `audience_size` | People matched on the platform, as a range with a stated precision. Use this when the platform reports an interval, approximation, or bucket rather than an exact count. May accompany or replace matched_count: a seller that reports a size but no matched count omits matched_count. Populated when status is 'ready' and the seller can report it. A seller MUST NOT disclose a size below its minimum audience size, so this field MUST be omitted when status is 'too_small'; the existing too_small status and minimum_size govern that case. Added in 3.3. |
+| `targetable_size` | People the platform can serve to now, as a range with a stated precision. Differs from audience_size when only part of the matched audience is eligible to be served, for example because of surface, consent, or recency limits. Reported as one value: how a platform with several serving surfaces combines them is left to the seller. Populated when status is 'ready' and the seller can report it. A seller MUST NOT disclose a size below its minimum audience size, so this field MUST be omitted when status is 'too_small'. Added in 3.3. |
+| `match_breakdown` | Per-identifier-type match results. Shows which ID types are resolving and at what rate. Helps buyers decide which identifiers to prioritize. Populated when the seller can report per-type matching. Omitted when the seller only supports aggregate match counts. |
+| `last_synced_at` | ISO 8601 timestamp of when the most recent sync operation was accepted by the platform. Useful for agents reasoning about audience freshness. Omitted if the seller does not track this. For externally sourced audiences, REQUIRED once counts populate (status ready or too_small): every count field is as-of this timestamp — it is the buyer's only anchor for what a count means, since two reads can differ because membership changed, match rate changed, or the seller re-read the source. |
+| `source` | Echo of the external source feeding this audience (never credentials), present on externally sourced audiences in every response including discovery-only calls — the single pane invariant: externally sourced audiences appear in discovery identically to pushed ones, with the same status enum, match reporting, and targetability. Loss of source access (revocation, access_expires_at passing, or read failure of any cause) MUST NOT change the audience status: last matched state persists and remains targetable, last_synced_at freezes, and failed re-reads MUST NOT emit suspended — that value stays reserved for consent/policy causes, which remain orthogonal. Source health is reported here via access_status instead. Experimental. |
+| `minimum_size` | Minimum matched audience size required for targeting on this platform. Populated when status is 'too_small'. Helps agents know how many more members are needed. |
+| `errors` | Errors for this audience (only present when action='failed') |
 
 ## Platform identifier migration (AdCP 3.3)
 
@@ -219,12 +224,13 @@ Platforms report audience size in different ways. Some give an exact count, some
 
 `audience_size` is the number of people the audience matched to on the platform. `targetable_size` is the number of people the platform can serve to now, which can be smaller when only part of the matched audience is eligible to be served. Both use the same object, defined once as [`audience-size.json`](https://adcontextprotocol.org/schemas/v3/core/audience-size.json):
 
-| Field | Required | Description |
-|-------|----------|-------------|
-| `lower_bound` | Yes | Lowest number of people the size can be. Integer, at least 0. |
-| `upper_bound` | Yes | Highest number of people the size can be. Integer, at least 0, and MUST be greater than or equal to `lower_bound`. |
-| `precision` | Yes | `exact`, `approximate`, or `bucketed`. |
-| `as_of` | No | ISO 8601 timestamp of when the platform computed this size. |
+{/* schema-fields: core/audience-size.json# */}
+| Field | Type | Required | Description |
+|-------|---|----------|-------------|
+| `lower_bound` | integer; at least 0 | Yes | Lowest number of people the size can be. Equals upper_bound when precision is 'exact'. |
+| `upper_bound` | integer; at least 0 | Yes | Highest number of people the size can be. MUST be greater than or equal to lower_bound. |
+| `precision` | Audience Size Precision | Yes | How precisely lower_bound and upper_bound are reported. |
+| `as_of` | Timestamp | No | ISO 8601 timestamp of when the seller or its platform computed this size. Omitted when the seller does not know. Sizes drift as membership and matching change, so buyers comparing two reads should compare as_of first. |
 
 ```json
 {

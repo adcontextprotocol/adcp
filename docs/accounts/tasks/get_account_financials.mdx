@@ -83,20 +83,23 @@ asyncio.run(main())
 
 **Success response:**
 
-Returns financial data for the account. Only `account`, `currency`, `period`, and `timezone` are guaranteed — everything else depends on what the seller exposes.
+Returns financial data for the account. Only the required fields are guaranteed; everything else depends on what the seller exposes.
 
-| Field | Description |
-|-------|-------------|
-| `account` | Account reference, echoed from the request. |
-| `currency` | ISO 4217 currency code for all monetary amounts. |
-| `period` | Actual period covered (`start`, `end`). May differ from requested period if adjusted to billing cycle boundaries. |
-| `timezone` | IANA timezone of the seller's billing day boundaries (e.g., `America/New_York`). All dates in the response are calendar dates in this timezone. It may differ from `Account.timezone`, reporting timezone, or a feature-specific cap timezone; use this explicit value for financial periods. |
-| `spend` | Spend summary: `total_spend` (amount in `currency`) and optional `media_buy_count`. |
-| `credit` | Present for credit-based accounts. Contains `credit_limit`, `available_credit`, and optional `utilization_percent` (0-100). |
-| `balance` | Present for prepay accounts. Contains `available` balance and optional `last_top_up` (`amount`, `date`). |
-| `payment_status` | `current`, `past_due`, or `suspended`. |
-| `payment_terms` | Payment terms in effect: `net_15`, `net_30`, `net_45`, `net_60`, `net_90`, or `prepay`. |
-| `invoices` | Array of recent invoices: `invoice_id`, `amount`, `status` (`draft`, `issued`, `paid`, `past_due`, `void`), optional `period`, `due_date`, `paid_date`. Sellers may limit the list, except that a seller listing `invoice` in `account.change_feed.resource_types` MUST return every invoice with a retained change record, as defined in [Invoices](/docs/accounts/tasks/list_account_changes#invoices). Experimental in 3.3 (`account.invoice_lines`): optional `lines[]`, `invoice_kind` (`invoice` or `credit_note`), and `adjusts_invoice_id`; see [Invoice lines](#invoice-lines-experimental). |
+{/* schema-fields: account/get-account-financials-response.json#/oneOf/0 */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `account` | Yes | Account reference, echoed from the request |
+| `currency` | Yes | ISO 4217 currency code for all monetary amounts in this response |
+| `period` | Yes | The actual period covered by spend data. May differ from the requested period if the seller adjusts to billing cycle boundaries. |
+| `timezone` | Yes | IANA timezone of the seller's billing day boundaries (e.g., 'America/New_York'). All dates in this response — period, invoice periods, due dates — are calendar dates in this timezone. This may differ from Account.timezone or a feature-specific cap/reporting timezone when the upstream platform uses distinct clocks; buyers MUST use this value for financial periods rather than infer equality. |
+| `spend` | No | Spend summary for the period |
+| `credit` | No | Credit status. Present for credit-based accounts (payment_terms like net_30). |
+| `balance` | No | Prepay balance. Present for prepay accounts. |
+| `payment_status` | No | Overall payment status. current: all obligations met. past_due: one or more invoices overdue. suspended: account suspended due to payment issues. |
+| `payment_terms` | No | Payment terms in effect for this account |
+| `invoices` | No | Recent invoices. Sellers may limit the number returned, except that a seller listing invoice in account.change_feed.resource_types MUST return every invoice with a retained change record. |
+| `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Error response:**
 

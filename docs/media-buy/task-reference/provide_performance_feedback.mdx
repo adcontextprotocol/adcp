@@ -149,11 +149,12 @@ The inline `evidence` object is intentionally small:
 }
 ```
 
+{/* schema-values: media-buy/provide-performance-feedback-response.json#/oneOf/0/properties/application_status/enum */}
 | Status        | Meaning                                                                                      |
 | ------------- | -------------------------------------------------------------------------------------------- |
-| `accepted`    | Stored and eligible for evaluation. This is not a claim that an optimizer used it.           |
-| `applied`     | Incorporated into the seller's optimization inputs. It does not guarantee a delivery change. |
-| `not_applied` | Evaluated but not incorporated; `status_reason` explains why.                                |
+| `accepted` | Stored and eligible for evaluation. This is not a claim that an optimizer used it, and optimizer use is not guaranteed. |
+| `applied` | Incorporated into the seller's optimization inputs. It does not guarantee a delivery change. |
+| `not_applied` | Evaluated but not incorporated; status_reason explains why. |
 
 Legacy task bodies may contain only `success`. Orchestrator gateways and sellers declaring `media_buy.performance_feedback` return a hop-local `feedback_id`. A gateway normally reports receipt only. Sellers declaring `reports_application_status: true` return an honest `application_status`. Top-level `status` remains the protocol task lifecycle and is not optimizer disposition.
 

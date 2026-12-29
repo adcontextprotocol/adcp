@@ -115,31 +115,37 @@ asyncio.run(main())
 
 ### Event Object
 
+{/* schema-fields: core/event.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `event_id` | string | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id). Max 256 chars. |
-| `event_type` | [EventType](/docs/media-buy/conversion-tracking/#event-types) | Yes | Standard event type (e.g. `purchase`, `lead`, `add_to_cart`) |
-| `event_time` | date-time | Yes | ISO 8601 timestamp when the event occurred |
-| `user_match` | [UserMatch](/docs/media-buy/conversion-tracking/#user-match) | No | User identifiers for attribution matching |
-| `custom_data` | [CustomData](/docs/media-buy/conversion-tracking/#custom-data) | No | Event-specific data (value, currency, items) |
-| `action_source` | [ActionSource](/docs/media-buy/conversion-tracking/#action-sources) | No | Where the event occurred (`website`, `app`, `in_store`, etc.) |
-| `surface` | [EventSurface](/docs/media-buy/conversion-tracking/#event-surfaces) | No | Structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `event_source_url` | uri | No | URL where the event occurred (required when action_source is `website`) |
-| `custom_event_name` | string | No | Name for custom events (used when event_type is `custom`) |
+| `event_id` | string; 1–256 characters | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id) |
+| `event_type` | Event Type | Yes | Standard event type |
+| `event_time` | Timestamp | Yes | ISO 8601 timestamp when the event occurred |
+| `user_match` | User Match | No | User identifiers for attribution matching |
+| `custom_data` | Event Custom Data | No | Event-specific data (value, currency, items, etc.) |
+| `action_source` | Action Source | No | Where the event originated |
+| `surface` | Event Surface | No | Optional structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements `action_source`; use it when optimization-relevant meaning would otherwise live only in platform-specific `ext` metadata. |
+| `event_source_url` | string (uri) | No | URL where the event occurred (required when action_source is 'website') |
+| `custom_event_name` | string | No | Name for custom events (used when event_type is 'custom') |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+The conversion tracking guide describes [event types](/docs/media-buy/conversion-tracking/#event-types), [action sources](/docs/media-buy/conversion-tracking/#action-sources), [custom data](/docs/media-buy/conversion-tracking/#custom-data), [event surfaces](/docs/media-buy/conversion-tracking/#event-surfaces), and [user match](/docs/media-buy/conversion-tracking/#user-match).
 
 ### User Match Object
 
 At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_ip` + `client_user_agent` is required:
 
+{/* schema-fields: core/user-match.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `uids` | UID[] | Universal ID values (`rampid`, `id5`, `uid2`, `euid`, `pairid`, `maid`) |
-| `hashed_email` | string | SHA-256 hash of lowercase, trimmed email address (64-char hex) |
-| `hashed_phone` | string | SHA-256 hash of E.164-formatted phone number (64-char hex) |
-| `click_id` | string | Platform click identifier (fbclid, gclid, ttclid, etc.) |
-| `click_id_type` | string | Type of click identifier |
-| `client_ip` | string | Client IP address for probabilistic matching |
-| `client_user_agent` | string | Client user agent string for probabilistic matching |
+| `uids` | object[]; at least 1 item | Universal ID values for deterministic user matching |
+| `hashed_email` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of lowercase, trimmed email address, for deterministic matching. Buyer must normalize before hashing: lowercase, trim whitespace. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `hashed_phone` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of E.164-formatted phone number (e.g. +12065551234), for deterministic matching. Buyer must normalize to E.164 before hashing. Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `click_id` | string | Platform click identifier (fbclid, gclid, ttclid, ScCid, etc.) for deterministic matching |
+| `click_id_type` | string | Type of click identifier (e.g. fbclid, gclid, ttclid, msclkid, ScCid). si_offering_token (experimental, Sponsored Intelligence): click_id carries the offering_token a brand agent returned from si_get_offering. |
+| `client_ip` | string | Client IP address for probabilistic matching; send it with client_user_agent |
+| `client_user_agent` | string | Client user agent string for probabilistic matching; send it with client_ip |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Sponsored Intelligence outcomes.** An order that follows a [Sponsored Intelligence](/docs/sponsored-intelligence/specification) offering may have no other identifier. Report the `offering_token` as the click id, so the AI platform that received it can match the event. This convention is experimental, like the Sponsored Intelligence surface it comes from. The token is a per-session pseudonymous join key, subject to the same retention and consent rules as click IDs.
 

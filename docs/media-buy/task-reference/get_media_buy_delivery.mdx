@@ -841,13 +841,13 @@ By default `by_creative` is returned automatically at the seller's discretion, w
 
 For catalog-driven packages (packages with a `catalog` field), the seller can return per-catalog-item delivery in the `by_catalog_item` array within each package.
 
-Each entry identifies the catalog item and includes standard delivery metrics:
+Each entry carries every delivery metric (`impressions`, `spend`, `clicks`, `ctr`, `conversions`, `roas`, and the rest of [Metrics Definitions](#metrics-definitions)) and identifies the catalog item with these fields:
 
+{/* schema-fields: core/catalog-item-delivery-metrics.json#/allOf/1 */}
 | Field | Description |
 |-------|-------------|
-| `content_id` | The item identifier (SKU, GTIN, job ID, etc.) |
-| `content_id_type` | Identifier type (`sku`, `gtin`, `job_id`, etc.) matching the catalog's `content_id_type` |
-| Standard metrics | `impressions`, `spend`, `clicks`, `ctr`, `conversions`, `roas`, and other delivery metrics |
+| `content_id` | Catalog item identifier (e.g., SKU, GTIN, job_id, offering_id) |
+| `content_id_type` | Identifier type for this content_id, matching the catalog's content_id_type |
 
 This is optional. Sellers that support item-level reporting populate `by_catalog_item`; sellers that do not simply omit it.
 

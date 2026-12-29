@@ -522,7 +522,7 @@ slot-count share produce the same result. Delivery reports use the corresponding
 **Billing**: Cost = `fixed_price` x number of `time_unit`s in the campaign flight. For example, a 3-day campaign at \$50,000/day = \$150,000 total.
 
 **Parameters**:
-- `time_unit` (required): `"hour"`, `"day"`, `"week"`, or `"month"`
+- `time_unit` (required): one of the units in the Time Unit Calculation table
 - `min_duration` (optional): Minimum booking duration in time units
 - `max_duration` (optional): Maximum booking duration in time units
 
@@ -632,7 +632,7 @@ Adjustments fall into kinds by their economic effect on the buyer's price and th
 
 **Settlement adjustments:** retroactive rebates and performance incentives are out of scope for `price_breakdown` and would be handled through reconciliation workflows.
 
-**Operator fees** are kept by the account's `operator` out of the advertiser's budget — for example, an agency's 2% insurance fee on every media buy. The advertiser pays it, the operator keeps it, and the seller never sees it. See [Operator fees](#operator-fees).
+**Operator fees:** for example, an agency's 2% insurance fee on every media buy. See [Operator fees](#operator-fees).
 
 ### Beneficiary
 

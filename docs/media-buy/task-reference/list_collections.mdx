@@ -257,6 +257,7 @@ Subscriptions are account-level and durable, through `sync_accounts.accounts[].n
 
 ### Events
 
+{/* schema-keys: protocol/get-adcp-capabilities-response.json#/allOf/18/if/properties/wholesale_feed_webhooks/properties/event_types/contains/enum */}
 | Event | Fires when | `event.payload` |
 |---|---|---|
 | `collection_card.updated` | A card enters the seller's catalog for a scope, or any field of its copy changes. This is an upsert; there is no `created` event. | `collection`: the full post-change card, which replaces the mirror entry. Also optional advisory `changed_fields[]`, and required `applies_to`. |

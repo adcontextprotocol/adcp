@@ -179,11 +179,12 @@ Retries reuse the same `idempotency_key`. Poll-based upstream integrations fire 
 
 Completed `buy_products` and `accept_proposal` commitments and completed `control_media_buy` controls may return structured `warnings[]`. The 3.x `create_media_buy` and `update_media_buy` compatibility facades mirror the warning returned by the canonical operation they map to. Proposal planning (`request_proposals` and `refine_proposals`) carries forecasts in proposal state rather than using commitment warnings. Initial codes are:
 
-| Code | Typical durable readback |
-|---|---|
-| `inventory_shortfall_forecast` | Package indicator of the same name |
-| `flight_change_creates_pacing_risk` | Package `pacing_risk` |
-| `fields_ignored_due_to_precedence` | Operation-relative receipt; no continuing condition. `details` identifies ignored fields |
+{/* schema-values: enums/warning-code.json */}
+| Code | Meaning | Typical durable readback |
+|---|---|---|
+| `inventory_shortfall_forecast` | The operation succeeded, but the seller's current forecast is materially below the requested delivery goal. If the condition remains current, the seller also exposes inventory_shortfall_forecast on the affected package read. | Package indicator of the same name |
+| `flight_change_creates_pacing_risk` | The requested flight change was accepted, but the seller projects material over- or under-delivery risk. If the condition remains current, the seller also exposes pacing_risk on the affected package read. | Package `pacing_risk` |
+| `fields_ignored_due_to_precedence` | The operation succeeded, but one or more submitted fields were intentionally ignored because another field has defined precedence, such as canceled: true overriding other media-buy updates. details SHOULD list the ignored field paths. | Operation-relative receipt; no continuing condition. `details` identifies ignored fields |
 
 Canonical commitments use the first two codes: direct or newly accepted purchases may report `inventory_shortfall_forecast`, and an accepted flight amendment may report `flight_change_creates_pacing_risk`. `control_media_buy` does not change flight dates and therefore only uses `inventory_shortfall_forecast` from this initial catalog. `fields_ignored_due_to_precedence` remains a compatibility-facade receipt; canonical inputs reject conflicting intent instead of silently applying legacy precedence.
 

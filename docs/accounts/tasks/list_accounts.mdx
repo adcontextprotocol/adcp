@@ -80,17 +80,20 @@ All parameters are optional. An empty request returns all accounts visible to
 the authenticated caller. Use `account` to re-read one known account by
 seller-assigned `account_id`, or to find buyer-declared accounts by natural key.
 
+{/* schema-fields: account/list-accounts-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | object | No | Account filter. Pass `{ "account_id": "..." }` for one known account. For buyer-declared accounts, pass the natural key, `brand` and `operator`, narrowed by any account attribute such as `brand.countries` or `timezone`. The seller returns every matching account visible to the authenticated caller. |
-| `status` | string | No | Filter by account status: `active`, `pending_approval`, `rejected`, `payment_required`, `suspended`, or `closed`. |
-| `sandbox` | boolean | No | When true, return only sandbox accounts. When false, return only production accounts. Omit to return both. Primarily used with account-id namespaces where sandbox accounts are pre-existing test accounts on the platform. |
-| `include_webhook_activity` | boolean | No | When true, request recent webhook delivery attempts for each returned account in `webhook_activity[]`. |
-| `webhook_activity_limit` | integer | No | Maximum number of `webhook_activity[]` records to return per account when `include_webhook_activity` is true. Default 50, max 200. |
-| `pagination` | object | No | Pagination cursor for large account sets. Pages `accounts` only. |
-| `include_requests` | boolean | No | Experimental (`account.requests`). Also return the caller's [account requests](/docs/accounts/tasks/request_account) in `account_requests[]`: every open request plus requests that changed state in the last 30 days. |
-| `request_ids` | array | No | Experimental. Return only these requests; implies `include_requests`. Unknown IDs and other callers' IDs are omitted silently. |
-| `requests_pagination` | object | No | Experimental. Pages `account_requests[]` independently of accounts; implies `include_requests`. |
+| `account` | Account Reference | No | Optional account filter. Use `account_id` to retrieve one known seller/storefront account, or the natural key (`brand` + `operator`, narrowed by any of `brand.countries`, `operator_unit`, `currency`, `timezone`, and `sandbox`, matched as in account-ref.json) to find buyer-declared accounts and their account_id values. When present, the seller returns every matching account visible to the authenticated caller; unlike an account reference on other tasks, several matches are not an error. |
+| `status` | `active` \| `pending_approval` \| `rejected` \| `payment_required` \| `suspended` \| `closed` | No | Filter accounts by status. Omit to return accounts in all statuses. |
+| `pagination` | Pagination Request | No | Cursor-based pagination for large account sets. Pages accounts only; account_requests[] pages through requests_pagination. |
+| `sandbox` | boolean | No | Filter by sandbox status. true returns only sandbox accounts, false returns only production accounts. Omit to return all accounts. Primarily used with account-id namespaces where sandbox accounts are pre-existing test accounts on the platform. |
+| `include_requests` | boolean; default `false` | No | Experimental (account.requests). When true, also return the caller's account requests in account_requests[]: every open request (in_review or ambiguous) plus requests that changed state in the last 30 days. Sellers retain resolved and rejected requests for at least 30 days after their last state change. Only the caller's own requests are returned. Added in 3.3. |
+| `request_ids` | string[]; 1–100 items | No | Experimental (account.requests). Return only these requests in account_requests[]; implies include_requests. Unknown IDs, and IDs belonging to other callers, are omitted silently. Added in 3.3. |
+| `requests_pagination` | Pagination Request | No | Experimental (account.requests). Pages account_requests[] independently of accounts; implies include_requests. Pass the cursor from account_requests_pagination to read the next page. The top-level pagination field pages accounts only. Added in 3.3. |
+| `include_webhook_activity` | boolean; default `false` | No | When true, request recent webhook delivery attempts for each returned account in account.webhook_activity[]. Sellers MAY omit webhook_activity if they do not expose this debug log; when present, three-state semantics match the shared webhook_activity[] contract. |
+| `webhook_activity_limit` | integer; 1–200; default `50` | No | Maximum number of webhook_activity[] records to return per account when include_webhook_activity is true. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 

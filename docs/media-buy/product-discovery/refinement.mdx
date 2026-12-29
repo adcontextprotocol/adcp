@@ -34,11 +34,12 @@ Refinement is not required. Simple campaigns can go straight from discovery to p
 
 The `refine` array is a list of change requests. Each entry declares a `scope` and what the buyer is asking for:
 
-| Scope | Purpose | Required fields |
+{/* schema-values: media-buy/get-products-request.json#/properties/refine/items/oneOf fields=media-buy/get-products-request.json#/properties/refine/items/oneOf */}
+| Scope | Purpose | Fields |
 |-------|---------|-----------------|
-| `request` | Direction for the selection as a whole | `ask` |
-| `product` | Action on a specific product | `product_id` |
-| `proposal` | Action on a specific proposal | `proposal_id` |
+| `request` | Direction for the selection as a whole. | `ask` |
+| `product` | Action on a specific product. | `product_id`; optional `action`, `ask` |
+| `proposal` | Action on a specific proposal. | `proposal_id`; optional `action`, `ask` |
 
 The `refine` array requires at least one entry. The seller considers all entries together when composing the response, and replies to each one via `refinement_applied`.
 
@@ -48,10 +49,11 @@ Each scope uses its own id field — `product_id` for product entries, `proposal
 
 Product-scoped entries may declare an action. When omitted, the seller treats the entry as `"include"`:
 
+{/* schema-values: media-buy/get-products-request.json#/properties/refine/items/oneOf/1/properties/action/enum */}
 | Action | Behavior | `ask` |
 |--------|----------|-------|
-| `include` (default) | Return this product with updated pricing and data | Optional — specific changes to request (e.g., "add 16:9 format") |
-| `omit` | Exclude this product from the response | Ignored |
+| `include` | Return this product with updated pricing and data. The default. | Optional — specific changes to request (e.g., "add 16:9 format") |
+| `omit` | Exclude this product from the response. | Ignored |
 | `more_like_this` | Find additional products similar to this one. The original product is also returned. | Optional — what "similar" means (e.g., "same audience but video format") |
 
 ```json
@@ -140,15 +142,36 @@ All scopes work together. A single refinement call can set direction for the sel
 
 ## Seller response
 
-When a buyer sends a `refine` array, the seller responds with `refinement_applied` — an array matched by position to the buyer's change requests. Each entry reports whether the ask was fulfilled:
+When a buyer sends a `refine` array, the seller responds with `refinement_applied` — an array matched by position to the buyer's change requests. Each entry reports whether the ask was fulfilled; its fields depend on the scope.
 
+A request-scoped entry:
+
+{/* schema-fields: media-buy/get-products-response.json#/properties/refinement_applied/items/oneOf/0 */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `scope` | string | Yes | Echoes the scope (`"request"` / `"product"` / `"proposal"`) from the corresponding `refine` entry. |
-| `product_id` | string | Yes when `scope` is `"product"` | Echoes `product_id` from the corresponding refine entry. |
-| `proposal_id` | string | Yes when `scope` is `"proposal"` | Echoes `proposal_id` from the corresponding refine entry. |
-| `status` | string | Yes | `"applied"`: ask fulfilled. `"partial"`: partially fulfilled. `"unable"`: could not fulfill. |
-| `notes` | string | No | Seller explanation. Recommended when status is `"partial"` or `"unable"`. |
+|---|---|---|---|
+| `scope` | `"request"` | Yes | Echoes scope 'request' from the corresponding refine entry. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
+
+A product-scoped entry:
+
+{/* schema-fields: media-buy/get-products-response.json#/properties/refinement_applied/items/oneOf/1 */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `scope` | `"product"` | Yes | Echoes scope 'product' from the corresponding refine entry. |
+| `product_id` | string | Yes | Echoes product_id from the corresponding refine entry. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
+
+A proposal-scoped entry:
+
+{/* schema-fields: media-buy/get-products-response.json#/properties/refinement_applied/items/oneOf/2 */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `scope` | `"proposal"` | Yes | Echoes scope 'proposal' from the corresponding refine entry. |
+| `proposal_id` | string | Yes | Echoes proposal_id from the corresponding refine entry. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
 
 ```json
 {

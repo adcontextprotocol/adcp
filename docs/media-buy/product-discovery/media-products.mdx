@@ -117,12 +117,14 @@ Products that support `optimization_goals` with `kind: "metric"` declare their c
 }
 ```
 
+{/* schema-fields: core/product.json#/properties/metric_optimization */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `supported_metrics` | string[] | Yes | Metric kinds this product can optimize for. Buyers should only request metric goals for kinds listed here. |
-| `supported_view_durations` | number[] | No | Video view duration thresholds (in seconds) supported for `completed_views` goals. When absent, the seller uses their platform default. |
-| `supported_viewability_standards` | string[] | No | Viewability standards (`mrc`, `groupm`) supported for `viewable_rate` goals. When present, the goal's `standard` must be listed here. |
-| `supported_targets` | string[] | No | Target kinds available: `cost_per`, `threshold_rate`. Values match `target.kind` on the optimization goal. Only listed kinds are accepted. When omitted, buyers can set target-less metric goals (maximize volume) but cannot set specific targets. |
+| `supported_metrics` | (`clicks` \| `views` \| `completed_views` \| `viewed_seconds` \| `viewable_rate` \| `attention_seconds` \| `attention_score` \| `engagements` \| `follows` \| `saves` \| `profile_visits` \| `reach`)[]; at least 1 item | Yes | Metric kinds this product can optimize for. Buyers should only request metric goals for kinds listed here. **DEPRECATED values** (slated for removal at next major): `attention_seconds` and `attention_score` — declare vendor-attested attention/quality metrics via `vendor_metric_optimization.supported_metrics[]` with an explicit vendor binding instead. Sellers MAY reject the deprecated values with `TERMS_REJECTED` and a suggestion to use the `vendor_metric` kind. |
+| `supported_reach_units` | Reach Unit[]; at least 1 item | No | Reach units this product can optimize for. Required when supported_metrics includes 'reach'. Buyers must set reach_unit to a value in this list on reach optimization goals — sellers reject unsupported values. |
+| `supported_view_durations` | number[] | No | Video view duration thresholds (in seconds) this product supports for completed_views goals. Only relevant when supported_metrics includes 'completed_views'. When absent, the seller uses their platform default. Buyers must set view_duration_seconds to a value in this list — sellers reject unsupported values. |
+| `supported_viewability_standards` | Viewability Standard[]; at least 1 item | No | Viewability standards this product can optimize viewable_rate goals against. Only relevant when supported_metrics includes 'viewable_rate'. When absent, buyers cannot assume a specific standard is supported and sellers reject unsupported values. Buyers must set the goal's standard to a value in this list when it is present. |
+| `supported_targets` | (`cost_per` \| `threshold_rate`)[] | No | Target kinds available for metric goals on this product. Values match target.kind on the optimization goal. Only these target kinds are accepted — goals with unlisted target kinds will be rejected. When omitted, buyers can set target-less metric goals (maximize volume within budget) but cannot set specific targets. |
 
 ### Conversion tracking
 
@@ -138,11 +140,12 @@ Products that support `optimization_goals` with `kind: "event"` declare their ca
 }
 ```
 
+{/* schema-fields: core/product.json#/properties/conversion_tracking */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `action_sources` | string[] | No | Action sources relevant to this product (e.g., a retail media product might have `in_store` and `website`). |
-| `supported_targets` | string[] | No | Target kinds available for event goals: `cost_per`, `per_ad_spend`, `maximize_value`. Values match `target.kind` on the optimization goal. Only listed kinds are accepted. When omitted, buyers can still set target-less event goals. |
-| `platform_managed` | boolean | No | Whether the seller provides always-on measurement (e.g., retailer purchase attribution). When true, `sync_event_sources` returns seller-managed event sources. |
+| `action_sources` | Action Source[]; at least 1 item | No | Action sources relevant to this product (e.g. a retail media product might have 'in_store' and 'website', while a display product might only have 'website') |
+| `supported_targets` | (`cost_per` \| `per_ad_spend` \| `maximize_value`)[]; at least 1 item | No | Target kinds available for event goals on this product. Values match target.kind on the optimization goal. cost_per: target cost per conversion event. per_ad_spend: target return on ad spend (requires value_field on event sources). maximize_value: maximize total conversion value without a specific ratio target (requires value_field). Only these target kinds are accepted — goals with unlisted target kinds will be rejected. A goal without a target implicitly maximizes conversion count within budget — no declaration needed for that mode. When omitted, buyers can still set target-less event goals. |
+| `platform_managed` | boolean | No | Whether the seller provides its own always-on measurement (e.g. Amazon sales attribution for Amazon advertisers). When true, sync_event_sources response will include seller-managed event sources with managed_by='seller'. |
 
 See [Conversion Tracking & Optimization Goals](/docs/media-buy/conversion-tracking) for the full optimization goals reference.
 
@@ -426,11 +429,12 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Catalog-driven retail-media products can declare `sponsored_placement_types` at the product level, placement level, or both, distinguishing where the sponsored placement renders on the retailer surface:
 
+{/* schema-values: enums/sponsored-placement-type.json */}
 | Value | Meaning |
 |---|---|
-| `sponsored_search` | Sponsored placements rendered against retailer on-site search results, keyed to the shopper's query |
-| `sponsored_display` | Sponsored placements rendered in display slots across browse, category, and product-detail pages outside the search results stream |
-| `sponsored_native` | Sponsored placements rendered using the retailer's native in-grid product template, blending into the organic listing |
+| `sponsored_search` | Sponsored placements rendered against retailer on-site search results, keyed to the shopper's query (e.g., Amazon Sponsored Products on search, Walmart Connect Sponsored Search). |
+| `sponsored_display` | Sponsored placements rendered in display slots across retailer browse, category, and product-detail pages outside the search results stream (e.g., Criteo Sponsored Display, Amazon Sponsored Display on-site). |
+| `sponsored_native` | Sponsored placements rendered using the retailer's native in-grid product template, blending into the organic product listing (e.g., CitrusAd native product cards, Pinterest catalog-driven collections). |
 
 These values describe placement surfaces for products under the catalog-driven `sponsored_placement` canonical, whose `source_catalog` slot is required; an off-site value is intentionally excluded because off-site placements are not catalog-keyed. The field is an array because a sellable product can aggregate multiple surfaces; when both product and placement declarations are present, the product-level array should be the union the seller may deliver under that product.
 
@@ -457,16 +461,18 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Digital out-of-home placements can declare structured selling-unit metadata via `dooh_placement_attributes` at the placement level (both in product placements and in `adagents.json` placement definitions). These fields describe an installed surface and its ad-loop characteristics. Visual placements use the screen fields for creative production and share-of-voice calculations; audio-only placements omit them:
 
+{/* schema-fields: core/canonical-placement.json#/definitions/CanonicalDoohPlacementAttributes */}
 | Field | Type | Meaning |
 |---|---|---|
-| `slot_duration_seconds` | integer | Duration of one ad slot in seconds (e.g., 10, 15, 30) |
-| `loop_duration_seconds` | integer | Duration of the full ad loop rotation in seconds. Buyers derive nominal slot share as `slot_duration_seconds / loop_duration_seconds`. This is the canonical source; the pricing-layer field in `flat-rate-option` is superseded |
-| `screen_resolution` | object | Physical screen resolution (`{ width, height }` in pixels). Buyers derive aspect ratio from `width / height`. Omit for audio-only placements |
-| `motion` | string | Motion capability of a visual screen: `full_motion` (video), `partial_motion` (animated stills), or `static` (images only). Omit for audio-only placements |
-| `impression_basis` | string | Experimental (`media_buy.dooh_impression_basis`), product and canonical placements only: the tier the seller plans to estimate the audience on (`currency_measured`, `seller_modeled`, `sensor_measured`, `hybrid`). See [DOOH impression basis](/docs/creative/channels/dooh#impression-basis-experimental) |
-| `audience_multiplier` | number | Experimental (`media_buy.dooh_impression_basis`), product and canonical placements only: planning audience per play, the `impressions / plays` the seller's forecasts apply |
+| `slot_duration_seconds` | integer; at least 1 | Scheduled duration of one ad slot in seconds (e.g., 10, 15, 30); not the creative-duration contract. |
+| `loop_duration_seconds` | integer; at least 1 | Duration of the full ad loop rotation in seconds and the canonical source for loop duration; it supersedes the pricing-layer field in flat-rate-option. Buyers derive nominal slot share as slot_duration_seconds / loop_duration_seconds. |
+| `screen_resolution` | Canonical DOOH Screen Resolution | Physical screen resolution in pixels. Buyers derive aspect ratio from width / height. Omit for audio-only placements. |
+| `motion` | DOOH Motion Type | Physical motion capability of a visual DOOH screen, not an accepted-format declaration. Omit for audio-only placements. |
+| `location` | Canonical DOOH Location | Disclosed geographic location of an installed DOOH/OOH placement, for buyer planning, mapping, and verification. Location metadata only: missing, imprecise, or later-corrected coordinates MUST NOT change placement_id or identifiers[]. All fields optional; disclose what the seller actually knows. Added in 3.3. |
+| `impression_basis` | Impression Estimation Basis | Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Methodology tier the seller plans to estimate this placement's audience on, so a buyer can compare and filter products before buying. A product mixing screens on different tiers declares it per placement. Delivery reports the realised tiers, which can include the seller's model on a sensor-equipped screen while its sensor is not reporting. Sellers that emit it MUST list `media_buy.dooh_impression_basis` in `experimental_features`. Added in 3.3. |
+| `audience_multiplier` | number; at least 0 | Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Planning audience per play for this placement: the `impressions / plays` the seller's forecasts use. Optional on `currency_measured` placements. Added in 3.3. |
 
-All fields are optional. A single visual screen/frame placement can include all fields; an audio-only placement can declare only its slot and loop timing. A package or network placement should include only fields that are uniform across the included inventory. After publisher and product declarations are resolved, `slot_duration_seconds` MUST NOT exceed `loop_duration_seconds`.
+All fields are optional. A single visual screen/frame placement can include all fields; an audio-only placement can declare only its slot and loop timing. A package or network placement should include only fields that are uniform across the included inventory. After publisher and product declarations are resolved, `slot_duration_seconds` MUST NOT exceed `loop_duration_seconds`. For `impression_basis` and `audience_multiplier`, see [DOOH impression basis](/docs/creative/channels/dooh#impression-basis-experimental).
 
 These are inventory facts, not an alternative creative contract. Effective canonical `format_options` remains authoritative for accepted dimensions, durations, asset types, and codecs. A physical screen can therefore report a larger `screen_resolution` than the content region declared by its formats, a full-motion screen can still offer a static-only product, and an audio-only DOOH placement declares `audio_hosted` or `audio_daast` without manufacturing visual attributes.
 
@@ -651,10 +657,11 @@ See [Collections and installments](/docs/media-buy/product-discovery/collections
 
 The `exclusivity` field indicates whether a product offers exclusive access to its inventory. Defaults to `"none"` when absent.
 
+{/* schema-values: enums/exclusivity.json */}
 | Value | Meaning |
 |---|---|
-| `none` | Multiple advertisers can buy this product simultaneously |
-| `category` | One advertiser per industry category (e.g., one auto brand per collection sponsorship) |
+| `none` | No exclusivity — multiple advertisers can buy this product simultaneously |
+| `category` | Category-exclusive — only one advertiser per industry category (e.g., one auto brand per collection sponsorship) |
 | `exclusive` | Sole sponsorship — only one advertiser can buy this product |
 
 Exclusivity is most relevant for guaranteed products tied to specific shows or placements, where advertisers want brand separation or sole ownership of a content association.
