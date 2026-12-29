@@ -247,8 +247,8 @@ function providerRefusalMessage(role: ManagerRole): string {
   const missing = `Your organization role (${role}) doesn't grant API key management `
     + "(widgets:api-keys:manage) in our identity provider.";
   return role === "admin"
-    ? `${missing} Ask an organization owner to create the key, or contact support@agenticadvertising.org.`
-    : `${missing} This is a configuration problem on our side; contact support@agenticadvertising.org.`;
+    ? `${missing} Ask an organization owner to create the key, or contact hello@agenticadvertising.org.`
+    : `${missing} This is a configuration problem on our side; contact hello@agenticadvertising.org.`;
 }
 
 /**

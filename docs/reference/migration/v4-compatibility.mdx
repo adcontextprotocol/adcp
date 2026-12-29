@@ -109,9 +109,9 @@ Request signing is optional in 3.x. 4.0 requires it on spend-committing operatio
 
 **Detects:** `get_adcp_capabilities` advertises `webhook_signing.legacy_hmac_fallback: true`.
 
-4.0 removes the HMAC-SHA256 webhook fallback.
+4.0 removes the HMAC-SHA256 webhook fallback, the `legacy_hmac_fallback` flag and the webhook `authentication` block.
 
-**Fix:** sign webhooks with RFC 9421 only and stop advertising `legacy_hmac_fallback`. See [Webhooks](/docs/building/by-layer/L3/webhooks).
+**Fix:** sign webhooks with RFC 9421 only and stop advertising `legacy_hmac_fallback: true`. See [Webhooks](/docs/building/by-layer/L3/webhooks).
 
 <a id="schema_bounds_required_in_4_0"></a>
 ### Lists and strings carry bounds
@@ -350,6 +350,25 @@ A deprecated union branch carries the marker too. 4.0 removes the single-value f
 
 The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/5).
 
+## Sales-path labels in published files
+
+`direct`, `delegated` and `ad_network` now have [one definition](/docs/governance/property/adagents#delegation_type), used for `delegation_type` in `adagents.json`, `relationship` in `brand.json` and the experimental `trust.json`. The label says who makes the sales decisions. Before, `brand.json` asked who was in charge of monetization, so a publisher and a seller could each follow their own page and still not match ([#9788](https://github.com/adcontextprotocol/adcp/issues/9788)).
+
+No value is added, removed or renamed, and validation does not change, so a file with the old label stays valid. These files are read without version negotiation, so the definitions are the same for 3.x and 4.0. These kinds of path can need a new label:
+
+| Path | Label under the old text | Label now |
+|---|---|---|
+| The owner makes its own sales decisions, and a provider runs the endpoint | `delegated` | `direct` |
+| A network sells packages across its portfolio, and used `delegated` because it is in charge | `delegated` | `ad_network` |
+| A network's own sales team sells premium placements | `direct` | `delegated`, or `ad_network` when it sells them as a package |
+| A network makes the sales decisions behind an agent branded as the publisher | `direct` | `delegated`, or `ad_network` when it sells the inventory inside its own offer |
+| A rep firm sells the publisher by name, and is one of several paths | `ad_network` | `delegated` |
+| The owner makes its own sales decisions in its account on an SSP or exchange | `ad_network` | `direct` |
+
+The publisher and the seller should change the label together, because a difference between the files reads as a mismatch. A seller that uses `trust.json` can leave its copy out, which defers to the publisher.
+
+A file does not say which definition its author used. While files change over, a buyer should treat the label as the publisher's statement, and ask when the exact meaning decides a purchase.
+
 ## Removed in 4.0
 
 These schema nodes were marked `x-removed-in: "4.0.0"` in 3.x and are gone from the 4.0 schemas. A 4.0 schema rejects each one where the containing object is closed, and a 4.0 receiver ignores it where the object is open. A 3.x peer still sends and reads them, so an agent that serves both lines keeps emitting them only to callers on a 3.x release. The registry keeps each removed node in `removed_schema_sites` or `removed_sites`, checked against the [`4.0.0-beta.0`](https://github.com/adcontextprotocol/adcp/tree/main/dist/schemas/4.0.0-beta.0) schemas that still carry it.
@@ -433,7 +452,19 @@ A 3.x peer may still send each of these. A 4.0 receiver ignores a property-list 
 
 ### Webhook authentication and signing
 
-None yet.
+Removing the RFC 9421 request and webhook profiles, so that Web Bot Auth is the only 4.0 signing mechanism, is tracked separately in [#9455](https://github.com/adcontextprotocol/adcp/issues/9455).
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The `authentication` block (Bearer or HMAC-SHA256) on every webhook registration: `push_notification_config` (`core/push-notification-config.json`), `accounts[].notification_configs[]` (`core/notification-config.json`), the agent-level `notification_configs[]` of `sync_principal` and `sync_agent_notification_configs` (`core/agent-notification-config.json`), `reporting_webhook` (`core/reporting-webhook.json`) and `create_media_buy.artifact_webhook`. The rules tied to it go too: its exclusion with `signing_profile`, and the request-side rule that required `credentials` with it. | RFC 9421 webhook signing under the profile `signing_profile` selects (`adcp/webhook-signing/v1` when omitted) | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| `enums/auth-scheme.json` (`Bearer`, `HMAC-SHA256`) | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| The scheme-only `authentication` selector on agent-level notification read-backs (`core/agent-notification-config-state.json`), which carried no `x-removed-in` marker | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| `webhook_signing.legacy_hmac_fallback` (`protocol/get-adcp-capabilities-response.json`), and its place in the `webhook_signing` fields required when an agent advertises reporting or relationship webhooks | None: every webhook is RFC 9421-signed | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662), [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) |
+| Condition (b) of `request_signature_required`: a signing-capable seller with the HMAC fallback required a signature on any request carrying a webhook `authentication` block | Condition (a): the operation is in `required_for` | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| Request-signing conformance vector `negative/027-webhook-registration-authentication-unsigned` and its `profile-3.2` mirror, which graded condition (b) | None | [#8662](https://github.com/adcontextprotocol/adcp/issues/8662) |
+| The `signed-requests` specialism value (`enums/specialism.json`) | `request_signing.supported: true`, graded by the universal `signed_requests` storyboard | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) |
+
+A 3.x buyer may still send `authentication`, and a 3.x agent may still advertise `legacy_hmac_fallback`. Every object that carried them is open, so a 4.0 receiver ignores them. A seller that serves both lines keeps honoring the block, and condition (b), for callers on a 3.x release. While runners validate 4.x capabilities against the published `4.0.0-beta.0` and `4.0.0-beta.1` schemas, which still require the flag where webhooks are advertised, such a seller tells 4.x callers `legacy_hmac_fallback: false`. `specialisms` is a closed enum, so a 4.0 capabilities response that lists `signed-requests` fails validation. The 3.x compliance bundles keep vector 027.
 
 ### Errors, version negotiation and the envelope
 

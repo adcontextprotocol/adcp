@@ -2,11 +2,11 @@
   "meta": {
     "schema_version": "4.0.0-beta.1",
     "last_stable_release": "3.2.14",
-    "source_files": 1882,
-    "already_bounded_arrays": 470,
+    "source_files": 1876,
+    "already_bounded_arrays": 469,
     "skipped_strings": {
       "const": 557,
-      "enum": 797,
+      "enum": 796,
       "format:uri": 211,
       "bounded": 541,
       "bounded-pattern": 65,
@@ -95,16 +95,16 @@
         "stable": 1257
       },
       "by_side": {
-        "both": 397,
+        "both": 396,
         "other": 247,
-        "request": 166,
+        "request": 167,
         "response": 448
       },
       "by_stability_and_side": {
         "experimental/both": 1,
-        "stable/both": 396,
+        "stable/both": 395,
         "stable/other": 247,
-        "stable/request": 166,
+        "stable/request": 167,
         "stable/response": 448
       },
       "by_tier": {
@@ -888,7 +888,7 @@
     {"file":"core/audience-member.json","pointer":"/properties/uids","kind":"array","property":"uids","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/universal-id.json","proposed_limit":32,"tier":"array-small","rationale":"Attributes of one object (keys, identifiers, applied filters); more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"core/audience-selector.json","pointer":"/oneOf/3/properties/category","kind":"string","property":"category","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/audience-taxonomy-version.json","pointer":"","kind":"string","property":"","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"core/auth-credential.json","pointer":"","kind":"string","property":"","side":"both","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
+    {"file":"core/auth-credential.json","pointer":"","kind":"string","property":"","side":"request","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/authorization-violation-code.json","pointer":"","kind":"string","property":"","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/authorized-agent-base.json","pointer":"/properties/signing_keys","kind":"array","property":"signing_keys","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/agent-signing-key.json","proposed_limit":32,"tier":"array-small","rationale":"Attributes of one object (keys, identifiers, applied filters); more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"core/authorized-agent-base.json","pointer":"/properties/encryption_keys","kind":"array","property":"encryption_keys","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/agent-encryption-key.json","proposed_limit":32,"tier":"array-small","rationale":"Attributes of one object (keys, identifiers, applied filters); more than 32 is a modelling error.","action":"tighten in 4.0"},
@@ -2918,7 +2918,7 @@
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/webhook_signing/properties/profiles","kind":"array","property":"profiles","side":"response","stability":"experimental","added_in_3_3":true,"in_last_stable":"no","items":"$ref /schemas/enums/webhook-signing-profile.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (2 values), so the enum bounds it; 32 floor.","action":"deferred (#8198)"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/compliance_testing/properties/scenarios","kind":"array","property":"scenarios","side":"response","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/compliance_testing/properties/scenarios/items","kind":"string","property":"scenarios","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/specialisms","kind":"array","property":"specialisms","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/specialism.json","proposed_limit":33,"tier":"array-enum","rationale":"Enum-valued items (33 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/specialisms","kind":"array","property":"specialisms","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/specialism.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (32 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/extensions_supported","kind":"array","property":"extensions_supported","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/extension-namespace.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/experimental_features","kind":"array","property":"experimental_features","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/experimental-feature-id.json","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-response.json","pointer":"/properties/errors","kind":"array","property":"errors","side":"response","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/error.json","proposed_limit":100,"tier":"array-typical","rationale":"Diagnostics: more than 100 entries in one payload is a flood, not information.","action":"tighten in 4.0"},

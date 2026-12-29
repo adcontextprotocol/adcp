@@ -1069,17 +1069,9 @@
           "$ref": "/schemas/core/agent-notification-config.json",
           "description": "Agent-level webhook subscriber configuration for notifications such as capabilities.changed"
         },
-        "agent-notification-config-registration": {
-          "$ref": "/schemas/core/agent-notification-config-registration.json",
-          "description": "An agent-level notification config as a caller registers it, with write-only credentials when authentication is present."
-        },
         "agent-notification-config-state": {
           "$ref": "/schemas/core/agent-notification-config-state.json",
           "description": "Credential-free response readback for an agent-level webhook subscriber"
-        },
-        "notification-authentication-state": {
-          "$ref": "/schemas/core/notification-authentication-state.json",
-          "description": "Credential-free readback of a legacy notification authentication selector, which rejects credentials"
         },
         "agent-notification-event-types": {
           "$ref": "/schemas/core/agent-notification-event-types.json",
@@ -1812,18 +1804,6 @@
         "auth-credential": {
           "$ref": "/schemas/core/auth-credential.json",
           "description": "Credential for Bearer or HMAC-SHA256 authentication: a token or shared secret of at least 32 characters."
-        },
-        "webhook-authentication": {
-          "$ref": "/schemas/core/webhook-authentication.json",
-          "description": "Legacy Bearer or HMAC-SHA256 webhook authentication with required credentials, removed in 4.0."
-        },
-        "notification-authentication": {
-          "$ref": "/schemas/core/notification-authentication.json",
-          "description": "Legacy authentication selector on a notification subscription, with write-only, optional credentials."
-        },
-        "webhook-auth-schemes": {
-          "$ref": "/schemas/core/webhook-auth-schemes.json",
-          "description": "The one legacy authentication scheme (Bearer or HMAC-SHA256) a webhook authentication block selects"
         },
         "bearer-auth-schemes": {
           "$ref": "/schemas/core/bearer-auth-schemes.json",
@@ -4134,10 +4114,6 @@
         "content-id-type": {
           "$ref": "/schemas/enums/content-id-type.json",
           "description": "Identifier type for matching conversion event content_ids to catalog items (sku, gtin, or vertical-specific IDs)"
-        },
-        "auth-scheme": {
-          "$ref": "/schemas/enums/auth-scheme.json",
-          "description": "Authentication schemes for push notifications"
         },
         "webhook-signing-profile": {
           "$ref": "/schemas/enums/webhook-signing-profile.json",

@@ -129,7 +129,7 @@ function readSourceSchema(id: string) {
 function supportedProtocols(): string[] {
   const schema = readSourceSchema('/schemas/protocol/get-adcp-capabilities-response.json');
   const items = schema.properties.supported_protocols.items;
-  // The item enum is a named schema (enums/supported-protocol.json).
+  // The item enum is a named schema (enums/adcp-protocol.json).
   return (items.$ref ? readSourceSchema(items.$ref) : items).enum;
 }
 

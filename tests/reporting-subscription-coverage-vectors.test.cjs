@@ -154,6 +154,29 @@ for (const vector of vectors.cases) {
   });
 }
 
+test('cutover validation is stable when a future schedule enters the horizon by 1 ms', () => {
+  for (const [id, zones] of [
+    ['future-schedule-missing-previous-timezone', null],
+    ['future-schedule-with-previous-timezone', ['Asia/Kathmandu', 'Etc/UTC']],
+    ['future-schedule-with-period-timezone', ['Asia/Tokyo']],
+  ]) {
+    const { input, expected_error } = vectors.cases.find(vector => vector.id === id);
+    assert.equal(input.now, '2025-03-15T05:15:00.000Z');
+    const atBoundary = { ...input, now: '2025-03-15T05:15:00.001Z' };
+    if (!zones) {
+      assert.throws(() => expectedSubscriptionPeriods(atBoundary), {
+        code: expected_error.code,
+        detail: expected_error.detail,
+      });
+      continue;
+    }
+    const result = expectedSubscriptionPeriods(atBoundary);
+    assert.deepEqual(result.expected, []);
+    assert.deepEqual(result.expected_obligations, []);
+    assert.deepEqual(result.timezones, zones);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Frozen vocabularies
 // ---------------------------------------------------------------------------

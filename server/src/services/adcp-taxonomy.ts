@@ -72,7 +72,7 @@ export function isValidAdcpVersionShape(value: unknown): value is string {
   return typeof value === 'string' && ADCP_VERSION_RE.test(value);
 }
 
-/** AdCP specialism enum — must match enums/specialism.json. */
+/** AdCP specialism enum — enums/specialism.json plus the 3.x values 4.0 removed. */
 export type AdcpSpecialism =
   | 'audience-sync'
   | 'brand-rights'
@@ -140,6 +140,8 @@ export const ADCP_SPECIALISMS: readonly AdcpSpecialism[] = [
   'signal-marketplace',
   'orchestrator-multi-agent',
   'signal-owned',
+  // Removed from enums/specialism.json in 4.0 (#3078). Kept because AAO
+  // still grades 3.x agents that may claim it.
   'signed-requests',
   'sponsored-intelligence',
 ];
