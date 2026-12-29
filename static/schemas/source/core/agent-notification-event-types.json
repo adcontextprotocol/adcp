@@ -18,7 +18,13 @@
             "adjusted",
             "window_update",
             "impairment"
-          ]
+          ],
+          "x-derived-from": {
+            "enum": "/schemas/enums/notification-type.json",
+            "where": {
+              "anchor": "media_buy"
+            }
+          }
         }
       }
     ]

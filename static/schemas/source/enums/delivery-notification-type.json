@@ -2,8 +2,14 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/delivery-notification-type.json",
   "title": "Delivery Notification Type",
-  "description": "Type of a delivery report notification.",
+  "description": "Type of a delivery report notification: a notification type whose payload is media-buy/media-buy-delivery-webhook-result.json.",
   "type": "string",
+  "x-derived-from": {
+    "enum": "/schemas/enums/notification-type.json",
+    "where": {
+      "payload": "/schemas/media-buy/media-buy-delivery-webhook-result.json"
+    }
+  },
   "enum": [
     "scheduled",
     "final",

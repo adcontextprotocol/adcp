@@ -1262,10 +1262,21 @@ function buildTaskResultResolution(sourceDir, toolsObj) {
   const taskTypeSchema = JSON.parse(
     fs.readFileSync(path.join(sourceDir, 'enums', 'task-type.json'), 'utf8')
   );
-  const terminalSchemaOverrides = taskTypeSchema['x-task-result-schema-overrides'] || {};
+  // Events that are not tasks (the delivery report) are push-notification
+  // task_type values beside the task-type enum; their result schemas are
+  // declared on that property.
+  const webhookPayloadFile = path.join(sourceDir, 'core', 'mcp-webhook-payload.json');
+  const webhookTaskType = fs.existsSync(webhookPayloadFile)
+    ? JSON.parse(fs.readFileSync(webhookPayloadFile, 'utf8')).properties?.task_type || {}
+    : {};
+  const terminalSchemaOverrides = webhookTaskType['x-task-result-schema-overrides'] || {};
+  const eventNames = (webhookTaskType.anyOf || []).map(branch => branch.const).filter(Boolean);
   for (const [taskType, schemaPath] of Object.entries(terminalSchemaOverrides)) {
-    if (!taskTypeSchema.enum.includes(taskType)) {
+    if (!eventNames.includes(taskType)) {
       throw new Error(`Manifest generation: task result override names unknown task_type ${taskType}`);
+    }
+    if (taskTypeSchema.enum.includes(taskType)) {
+      throw new Error(`Manifest generation: task result override ${taskType} also names a task type`);
     }
     if (toolsObj[taskType]) {
       throw new Error(`Manifest generation: task result override ${taskType} also names a manifest tool`);

@@ -4608,6 +4608,10 @@
           "$ref": "/schemas/enums/wholesale-feed-event-type.json",
           "description": "Type of a wholesale feed event, such as product.priced or collection_card.updated."
         },
+        "product-feed-event-type": {
+          "$ref": "/schemas/enums/product-feed-event-type.json",
+          "description": "Wholesale feed event type about a product, whose payload carries the negotiated product view."
+        },
         "creative-review-decision": {
           "$ref": "/schemas/enums/creative-review-decision.json",
           "description": "Decided review status of a creative: approved or rejected."

@@ -56,29 +56,7 @@
     "properties": {
       "event_types": {
         "contains": {
-          "enum": [
-            "creative.status_changed",
-            "creative.assignment_changed",
-            "indicators.changed",
-            "creative.purged",
-            "creative.staged_update_changed",
-            "account.status_changed",
-            "account.change_recorded",
-            "product.created",
-            "product.updated",
-            "product.priced",
-            "product.removed",
-            "signal.created",
-            "signal.updated",
-            "signal.priced",
-            "signal.removed",
-            "wholesale_feed.bulk_change",
-            "proposal.offered",
-            "collection_card.updated",
-            "collection_card.removed",
-            "collection_catalog.bulk_change",
-            "proposal.created"
-          ]
+          "$ref": "/schemas/enums/account-anchored-notification-type.json"
         }
       }
     },

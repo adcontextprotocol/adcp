@@ -45,8 +45,19 @@
       "description": "Unique identifier for this task. Use this to correlate webhook notifications with the original task submission."
     },
     "task_type": {
-      "$ref": "/schemas/enums/task-type.json",
-      "description": "Type of AdCP operation that triggered this webhook. Enables webhook handlers to route to appropriate processing logic."
+      "description": "Task or event that triggered this webhook, so webhook handlers can route it: a task type, or `media_buy_delivery` for a delivery report sent to a reporting_webhook. `media_buy_delivery` is an event name, not a task, so task records and task filters never carry it; its result is media-buy-delivery-webhook-result.json, which the release manifest names in task_result_resolution.terminal_schema_overrides.",
+      "anyOf": [
+        {
+          "$ref": "/schemas/enums/task-type.json"
+        },
+        {
+          "const": "media_buy_delivery",
+          "description": "Persistent delivery-report webhook event emitted for a configured reporting_webhook. The inner result uses media-buy-delivery-webhook-result.json."
+        }
+      ],
+      "x-task-result-schema-overrides": {
+        "media_buy_delivery": "media-buy/media-buy-delivery-webhook-result.json"
+      }
     },
     "protocol": {
       "$ref": "/schemas/enums/adcp-protocol.json",

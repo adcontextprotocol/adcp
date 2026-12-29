@@ -503,7 +503,12 @@
             "properties": {
               "event_types": {
                 "contains": {
-                  "enum": ["collection_card.updated", "collection_card.removed", "collection_catalog.bulk_change"]
+                  "enum": [
+                    "collection_card.updated",
+                    "collection_card.removed",
+                    "collection_catalog.bulk_change"
+                  ],
+                  "x-subset-of": "/schemas/enums/wholesale-feed-event-type.json"
                 }
               }
             },
@@ -1167,7 +1172,13 @@
                         "adjusted",
                         "window_update",
                         "impairment"
-                      ]
+                      ],
+                      "x-derived-from": {
+                        "enum": "/schemas/enums/notification-type.json",
+                        "where": {
+                          "anchor": "media_buy"
+                        }
+                      }
                     }
                   }
                 ]
@@ -1239,7 +1250,8 @@
                     "registration_task": {
                       "type": "string",
                       "enum": ["sync_agent_notification_configs", "sync_principal"],
-                      "description": "Task consumers call to manage their caller-scoped agent-level subscriber set."
+                      "description": "Task consumers call to manage their caller-scoped agent-level subscriber set.",
+                      "x-subset-of": "/schemas/enums/task-type.json"
                     },
                     "event_types": {
                       "type": "array",
@@ -1875,7 +1887,17 @@
           "description": "Compact product and MediaBuy lifecycle operation names this seller supports. Added in AdCP 3.2 as task-specific contracts that form the 4.0 lifecycle foundation. Sellers may advertise any supported subset while retaining the deprecated get_products/create_media_buy/update_media_buy facades throughout 3.x. Each stateful split task has its own idempotency identity; callers MUST retry with the same tool name.",
           "items": {
             "type": "string",
-            "enum": ["list_products", "request_proposals", "refine_proposals", "decline_proposals", "buy_products", "accept_proposal", "control_media_buy", "list_proposals"]
+            "enum": [
+              "list_products",
+              "request_proposals",
+              "refine_proposals",
+              "decline_proposals",
+              "buy_products",
+              "accept_proposal",
+              "control_media_buy",
+              "list_proposals"
+            ],
+            "x-subset-of": "/schemas/enums/task-type.json"
           },
           "minItems": 1,
           "uniqueItems": true
@@ -2080,7 +2102,11 @@
               "description": "Relationship invalidation events supported by this seller. indicators.changed requires supported_indicator_types but is not required merely because polling readback is available. creative.assignment_changed is independently available when the seller can detect assignment or assignment-approval changes; it does not require indicator support or list_creatives.",
               "items": {
                 "type": "string",
-                "enum": ["indicators.changed", "creative.assignment_changed"]
+                "enum": [
+                  "indicators.changed",
+                  "creative.assignment_changed"
+                ],
+                "x-subset-of": "/schemas/enums/account-anchored-notification-type.json"
               },
               "minItems": 1,
               "maxItems": 2,

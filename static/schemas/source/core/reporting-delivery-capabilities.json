@@ -34,7 +34,14 @@
     "configuration_tasks": {
       "type": "array",
       "x-added-in": "3.3.0",
-      "items": { "type": "string", "enum": ["sync_principal", "sync_accounts"] },
+      "items": {
+        "type": "string",
+        "enum": [
+          "sync_principal",
+          "sync_accounts"
+        ],
+        "x-subset-of": "/schemas/enums/task-type.json"
+      },
       "minItems": 1,
       "uniqueItems": true,
       "description": "Every task this seller accepts reporting registrations through. sync_principal means principal-level reporting_subscriptions; sync_accounts means account-level reporting_delivery_configs, listed by sellers that also serve that registration. A seller may list sync_principal alone. Buyers choose from the list."

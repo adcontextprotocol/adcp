@@ -4,6 +4,12 @@
   "title": "Account-Anchored Notification Type",
   "description": "Notification types whose lifecycle outlives any single media buy and that an account-level notification config may subscribe to. A subset of the values in enums/notification-type.json: media-buy-anchored and caller-anchored types are not in it.",
   "type": "string",
+  "x-derived-from": {
+    "enum": "/schemas/enums/notification-type.json",
+    "where": {
+      "anchor": "account"
+    }
+  },
   "enum": [
     "creative.status_changed",
     "creative.assignment_changed",

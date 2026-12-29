@@ -87,7 +87,19 @@
     {
       "if": {
         "properties": {
-          "tool": { "enum": ["update_media_buy", "buy_products", "accept_proposal", "control_media_buy", "acquire_rights", "update_rights", "activate_signal", "build_creative"] }
+          "tool": {
+            "enum": [
+              "update_media_buy",
+              "buy_products",
+              "accept_proposal",
+              "control_media_buy",
+              "acquire_rights",
+              "update_rights",
+              "activate_signal",
+              "build_creative"
+            ],
+            "x-subset-of": "/schemas/enums/task-type.json"
+          }
         },
         "required": ["tool", "payload"]
       },

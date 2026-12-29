@@ -4,6 +4,7 @@
   "title": "Media Buy Action Task",
   "description": "Task that performs a resolved media buy action.",
   "type": "string",
+  "x-subset-of": "/schemas/enums/task-type.json",
   "enum": [
     "control_media_buy",
     "refine_proposals",

@@ -71,7 +71,8 @@
             "list_products",
             "get_signals",
             "list_proposals"
-          ]
+          ],
+          "x-subset-of": "/schemas/enums/task-type.json"
         },
         "available": {
           "type": "boolean",

@@ -2,8 +2,14 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/wholesale-feed-event-type.json",
   "title": "Wholesale Feed Event Type",
-  "description": "Type of a wholesale feed event, such as product.priced or collection_card.updated.",
+  "description": "Type of a wholesale feed event: a notification type whose payload is core/wholesale-feed-webhook.json, such as product.priced or collection_card.updated.",
   "type": "string",
+  "x-derived-from": {
+    "enum": "/schemas/enums/notification-type.json",
+    "where": {
+      "payload": "/schemas/core/wholesale-feed-webhook.json"
+    }
+  },
   "enum": [
     "product.created",
     "product.updated",

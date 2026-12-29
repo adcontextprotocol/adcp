@@ -39,7 +39,8 @@
             "verify_brand_claim",
             "verify_brand_claims"
           ],
-          "description": "Designated task whose response payload is signed."
+          "description": "Designated task whose response payload is signed.",
+          "x-subset-of": "/schemas/enums/task-type.json"
         },
         "brand_domain": {
           "$ref": "/schemas/core/domain-name.json",
