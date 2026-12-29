@@ -561,11 +561,12 @@ Adding, removing, and changing an asset all count. `name` and `tags` are not a k
 
 **Serving modes.** For each kind it applies in place, the seller declares one mode. `in_place` has at most one entry per kind.
 
-| Mode | While the seller decides | Sync result |
+{/* schema-values: enums/live-update-serving-mode.json */}
+| Mode | Meaning | Sync result |
 |---|---|---|
-| `uninterrupted` | The seller decides inside the `sync_creatives` call, for every assignment. | Accepted: `action: "updated"`, `status: "approved"`, and the changed creative serves. Refused on review grounds: the item fails with [`CREATIVE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-rejected), and the creative and its serving are unchanged. |
-| `staged` | The approved prior version keeps serving under the same `creative_id`. The change is reviewed as a staged update. | `action: "updated"`, `status` of the version that keeps serving, and `staged_update`. |
-| `paused_for_review` | The creative enters `pending_review` and does not serve until approved: the ordinary revision lifecycle above. | `action: "updated"`, `status: "pending_review"` or `"processing"`. |
+| `uninterrupted` | The seller decides the change inside the sync_creatives call, for every assignment. Accepted: the item returns action updated with status approved and the changed creative serves. Refused: the item fails and the creative and its serving are unchanged. The in-call decision is the review of the change. | Accepted: `action: "updated"`, `status: "approved"`, and the changed creative serves. Refused on review grounds: the item fails with [`CREATIVE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-rejected), and the creative and its serving are unchanged. |
+| `staged` | The approved prior version keeps serving under the same creative_id while the change is reviewed as a staged update. On approval the seller promotes it on every assignment. on_rejection says what serves if review rejects it. | `action: "updated"`, `status` of the version that keeps serving, and `staged_update`. |
+| `paused_for_review` | The creative enters pending_review and does not serve until the change is approved (the ordinary revision lifecycle). | `action: "updated"`, `status: "pending_review"` or `"processing"`. |
 
 Modes rank from least to most disruptive: `uninterrupted`, `staged` with `on_rejection: "keeps_prior"`, `staged` with `on_rejection: "stops"`, `paused_for_review`. When one item makes several kinds of change, the most disruptive applies, and the item is refused if any kind is refused. For `uninterrupted`, the seller's decision inside the call is its review of the change: prior approval still does not transfer to changed content, the seller re-approves it synchronously. A seller whose review is asynchronous, or split across publishers, cannot declare `uninterrupted` for kinds it reviews.
 

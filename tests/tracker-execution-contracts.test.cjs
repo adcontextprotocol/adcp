@@ -624,6 +624,8 @@ test('package snapshot digests bind the contract, product, format, placement, an
 // The guide's "Snapshot digest preimage" section is normative. This test builds the
 // preimage from the documented steps and checks it against both the guide's worked
 // example and the published vector, so the docs, vector, and schema cannot drift.
+// The digest algorithm names its six package-level members explicitly; the test
+// below checks that the snapshot schema declares exactly these six itself.
 const SNAPSHOT_PACKAGE_LEVEL_MEMBERS = [
   'product_id',
   'placement_refs',
@@ -667,10 +669,17 @@ test('guide defines the product_snapshot_digest preimage that reproduces the vec
     'snapshot, preimage, canonical JSON, and digest blocks appear in that order');
 
   const documentedMembers = section
-    .match(/The six package-level members are ([^.]+)\./)[1]
+    .match(/The six package-level members are ([^;.]+)[;.]/)[1]
     .match(/`[a-z_]+`/g)
     .map(name => name.slice(1, -1));
   assert.deepEqual(documentedMembers, SNAPSHOT_PACKAGE_LEVEL_MEMBERS);
+  const ownMembers = Object.keys(
+    JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'core/package-format-snapshot.json'), 'utf8')).properties
+  );
+  assert.deepEqual([...ownMembers].sort(), [...SNAPSHOT_PACKAGE_LEVEL_MEMBERS].sort(),
+    'the snapshot schema declares exactly the six package-level members itself');
+  assert.match(section, /\{\/\* schema-fields: core\/package-format-snapshot\.json# scope=own \*\/\}/,
+    'the package-level member table renders from the snapshot schema');
 
   assert.deepEqual(JSON.parse(snapshotBlock.body), snapshot, 'worked example is the vector snapshot');
   const preimage = snapshotDigestPreimage(snapshot);
@@ -793,5 +802,5 @@ test('package task references retain contract snapshots after creative coverage'
     assert.match(docs, /formats_pending/);
   }
   assert.match(createDocs, /remains present after upload or assignment/);
-  assert.match(readDocs, /remains present after creative coverage is complete/);
+  assert.match(readDocs, /remains? present after creative coverage is complete/);
 });

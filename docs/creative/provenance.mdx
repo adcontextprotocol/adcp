@@ -23,21 +23,22 @@ Provenance is an optional object that can attach to creative assets, creative ma
 
 **Schema**: [provenance.json](https://adcontextprotocol.org/schemas/v3/core/provenance.json)
 
+{/* schema-fields: core/provenance.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `digital_source_type` | enum | IPTC-aligned classification of AI involvement |
-| `synthetic_depiction` | boolean | Assessed declaration that a real or fictional person is synthetically depicted; omission means unassessed |
-| `ai_tool` | object | AI system used (`name` required, plus optional `version` and `provider`) |
-| `human_oversight` | enum | Level of human involvement in the creation process |
-| `declared_by` | object | Party attaching this provenance claim (`role` required, plus optional `agent_url`) |
-| `declared_at` | string (date-time) | When this provenance claim was made (ISO 8601), distinct from `created_time` |
-| `created_time` | string (date-time) | When the content was created (ISO 8601) |
-| `c2pa` | object | C2PA sidecar manifest reference (`manifest_url` required). Breaks under ad-server transcoding — use `embedded_provenance` for pipelines with intermediaries |
-| `embedded_provenance` | array | Provenance metadata embedded *within* the content stream (manifest wrapper or invisible markers); survives transcoding and re-encoding |
-| `watermarks` | array | Content watermarks encoding an identifier or fingerprint; survives perceptual transformations |
-| `disclosure` | object | Regulatory disclosure requirements and jurisdiction details |
-| `verification` | array | Third-party verification or detection results |
-| `ext` | object | Standard extension point |
+| `digital_source_type` | Digital Source Type | IPTC-aligned classification of AI involvement in producing this content |
+| `synthetic_depiction` | boolean | Assessed declaration of whether the content synthetically depicts a real or fictional person performing or appearing in a way that was generated or materially manipulated rather than captured as depicted. `true` covers both a fully synthetic performer and material manipulation of a real performer; `false` is an assessed declaration that the content does not contain such a depiction. Absence means the content has not been assessed for synthetic depiction. This field does not claim consent, legality, or independent verification, and receivers MUST NOT derive it solely from `digital_source_type`. |
+| `ai_tool` | object | AI system used to generate or modify this content. Aligns with IPTC 2025.1 AI metadata fields and C2PA claim_generator. |
+| `human_oversight` | `none` \| `prompt_only` \| `selected` \| `edited` \| `directed` | Level of human involvement in the AI-assisted creation process. Independent of `disclosure.required` — the protocol does not derive disclosure obligations from oversight level. Some regulations include carve-outs for human-edited or human-directed AI output, but those carve-outs have factual prerequisites the schema cannot evaluate. Asserting `edited` or `directed` does not by itself justify `disclosure.required: false`. |
+| `declared_by` | object | Party declaring this provenance. Identifies who attached the provenance claim, enabling receiving parties to assess trust. |
+| `declared_at` | Timestamp | When this provenance claim was made (ISO 8601). Distinct from created_time, which records when the content itself was produced. A provenance claim may be attached well after content creation, for example when retroactively declaring AI involvement for regulatory compliance. |
+| `created_time` | Timestamp | When this content was created or generated (ISO 8601) |
+| `c2pa` | object | C2PA sidecar manifest reference. Links to a detached cryptographic provenance manifest for this content. Note: file-level C2PA bindings break when ad servers transcode, resize, or re-encode assets. For pipelines with intermediaries, consider embedded_provenance as the primary provenance mechanism. |
+| `embedded_provenance` | object[]; at least 1 item | Provenance metadata embedded within the content stream. Each entry declares one embedding layer: structured provenance data carried inside the content itself, as distinct from sidecar references (c2pa.manifest_url). Embedded provenance survives operations that break sidecar and file-level bindings: ad-server transcoding, CMS ingestion, copy-paste, reformatting, and CDN re-encoding. For ad-tech pipelines where content passes through multiple intermediaries, embedded provenance is the reliable path for provenance that persists from declaration through delivery. This is a declaration by the embedding party. The receiving party (the seller) is the verifier-of-record: it confirms the claim by calling a governance agent it trusts (typically one published in `creative_policy.accepted_verifiers`). |
+| `watermarks` | object[]; at least 1 item | Content watermarks applied to this asset. Each entry declares one watermarking layer: a content modification that encodes an identifier or fingerprint within the asset. Watermarks differ from embedded provenance: a watermark encodes an identifier (who generated it, who owns it), while embedded provenance carries or references a structured provenance record (the full chain of custody). A single asset may carry both. Aligns with C2PA action taxonomy: c2pa.watermarked.bound (watermark linked to a C2PA manifest) and c2pa.watermarked.unbound (watermark independent of any manifest). This is a declaration by the watermarking party. The receiving party (the seller) is the verifier-of-record: it confirms the claim by calling a governance agent it trusts (typically one published in `creative_policy.accepted_verifiers`). |
+| `disclosure` | object | Regulatory disclosure requirements for this content. Indicates whether AI disclosure is required and under which jurisdictions. |
+| `verification` | object[]; at least 1 item | Third-party verification or detection results for this content. Multiple services may independently evaluate the same content. Provenance is a claim — verification results attached by the declaring party are supplementary. The enforcing party (e.g., seller/publisher) should run its own verification via get_creative_features or calibrate_content. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Minimal example
 
@@ -474,18 +475,32 @@ The `disclosure` object declares regulatory obligations for AI-generated content
 }
 ```
 
+{/* schema-fields: core/provenance.json#/properties/disclosure */}
 | Field | Required | Description |
 |-------|----------|-------------|
-| `required` | Yes | Whether AI disclosure is required based on applicable regulations |
-| `jurisdictions` | No | Array of jurisdictions where disclosure obligations apply |
-| `jurisdictions[].country` | Yes | ISO 3166-1 alpha-2 country code |
-| `jurisdictions[].region` | No | Sub-national region code (e.g., `CA` for California) |
-| `jurisdictions[].regulation` | Yes | Regulation identifier |
-| `jurisdictions[].label_text` | No | Required disclosure label text in the local language |
-| `jurisdictions[].render_guidance` | No | How the disclosure should be rendered for this jurisdiction |
-| `jurisdictions[].render_guidance.persistence` | No | How long the disclosure must persist: `continuous`, `initial`, or `flexible` |
-| `jurisdictions[].render_guidance.min_duration_ms` | No | Minimum display duration in milliseconds (required context for `initial` persistence) |
-| `jurisdictions[].render_guidance.positions` | No | Preferred disclosure positions in priority order (first supported wins) |
+| `required` | Yes | The declaring party's claim that AI disclosure is required for this content under applicable regulations. This is a declared signal carried through the supply chain — useful as a routing and audit input — not a regulatory determination made by the protocol. Receiving parties remain responsible for their own jurisdictional analysis and should not treat `required: false` as compliance cover. |
+| `jurisdictions` | No | Jurisdictions where disclosure obligations apply |
+
+Each `jurisdictions` entry takes these fields:
+
+{/* schema-fields: core/provenance.json#/properties/disclosure/properties/jurisdictions/items */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `country` | Yes | ISO 3166-1 alpha-2 country code (e.g., 'US', 'DE', 'CN') |
+| `region` | No | Sub-national region code (e.g., 'CA' for California, 'BY' for Bavaria) |
+| `regulation` | Yes | Regulation identifier (e.g., 'eu_ai_act_article_50', 'ca_sb_942', 'cn_deep_synthesis') |
+| `label_text` | No | Required disclosure label text for this jurisdiction, in the local language |
+| `render_guidance` | No | How the disclosure should be rendered for this jurisdiction. Expresses the declaring party's intent for persistence and position based on regulatory requirements. Publishers control actual rendering but governance agents can audit whether guidance was followed. |
+
+The `render_guidance` object takes these fields:
+
+{/* schema-fields: core/provenance.json#/properties/disclosure/properties/jurisdictions/items/properties/render_guidance */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `persistence` | No | How long the disclosure must persist during content playback or display |
+| `min_duration_ms` | No | Minimum display duration in milliseconds for initial persistence. Recommended when persistence is initial — without it, the duration is at the publisher's discretion. At serve time the publisher reads this from provenance since the brief is not available. |
+| `positions` | No | Preferred disclosure positions in priority order. The first position a format supports should be used. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Render guidance
 
@@ -549,13 +564,14 @@ Provenance metadata carried *within* the content stream — either as a manifest
 }
 ```
 
-| Field | Required | Description |
-|---|---|---|
-| `method` | Yes | `manifest_wrapper` or `provenance_markers` (see [`embedded-provenance-method`](https://adcontextprotocol.org/schemas/v3/enums/embedded-provenance-method.json)) |
-| `provider` | Yes | Organization that performed the embedding (display label, not a wire identifier) |
-| `standard` | No | Standard the embedding conforms to (e.g., `c2pa`) |
-| `verify_agent` | No | AdCP governance agent that can verify this embedding via `get_creative_features` |
-| `embedded_at` | No | When the embedding was applied (ISO 8601) |
+{/* schema-fields: core/provenance.json#/properties/embedded_provenance/items */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `method` | Embedded Provenance Method | Yes | How provenance data is carried within the content |
+| `standard` | string | No | Standard the embedding conforms to, if any (e.g., 'c2pa' for C2PA Section A.7 text manifest embedding) |
+| `provider` | string | Yes | Organization that performed the embedding (e.g., 'Encypher', 'Digimarc'). Display label and audit context — not a wire identifier. |
+| `verify_agent` | object | No | Buyer's representation that this embedding can be verified by a governance agent on the seller's `creative_policy.accepted_verifiers` list. The `agent_url` MUST match (canonicalized) one of the seller's published `accepted_verifiers[].agent_url` entries; sellers reject `sync_creatives` submissions whose `verify_agent.agent_url` is off-list with `PROVENANCE_VERIFIER_NOT_ACCEPTED`. This is buyer-supplied evidence, not buyer-driven routing — the seller is the verifier-of-record and the seller controls which agent it actually calls (the seller MAY use a different on-list agent if it determines this is more appropriate; the seller does not call buyer-asserted endpoints outside its allowlist). MAY be omitted for self-verifiable embeddings (e.g., a C2PA text manifest with a public key the seller already trusts). |
+| `embedded_at` | Timestamp | No | When the provenance data was embedded (ISO 8601) |
 
 `verify_agent` SHOULD be present for methods where the receiver cannot self-verify (e.g., `provenance_markers`); it MAY be omitted for self-verifiable embeddings such as a C2PA text manifest with a public key the receiver already trusts.
 
@@ -579,13 +595,14 @@ Content watermarks that encode an identifier or fingerprint within the asset. Di
 }
 ```
 
-| Field | Required | Description |
-|---|---|---|
-| `media_type` | Yes | `audio`, `image`, `video`, or `text` (see [`watermark-media-type`](https://adcontextprotocol.org/schemas/v3/enums/watermark-media-type.json)) |
-| `provider` | Yes | Organization that applied the watermark (display label, not a wire identifier) |
-| `verify_agent` | No | AdCP governance agent that can detect this watermark via `get_creative_features` |
-| `c2pa_action` | No | C2PA action classification: `c2pa.watermarked.bound` or `c2pa.watermarked.unbound` (see [`c2pa-watermark-action`](https://adcontextprotocol.org/schemas/v3/enums/c2pa-watermark-action.json)) |
-| `embedded_at` | No | When the watermark was applied (ISO 8601) |
+{/* schema-fields: core/provenance.json#/properties/watermarks/items */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `media_type` | Watermark Media Type | Yes | Media category of the watermarked content |
+| `provider` | string | Yes | Organization that applied the watermark (e.g., 'Imatag', 'Steg.AI', 'Encypher'). Display label and audit context — not a wire identifier. |
+| `verify_agent` | object | No | Buyer's representation that this watermark can be detected by a governance agent on the seller's `creative_policy.accepted_verifiers` list. The `agent_url` MUST match (canonicalized) one of the seller's published `accepted_verifiers[].agent_url` entries; sellers reject `sync_creatives` submissions whose `verify_agent.agent_url` is off-list with `PROVENANCE_VERIFIER_NOT_ACCEPTED`. This is buyer-supplied evidence, not buyer-driven routing — the seller is the verifier-of-record and the seller controls which agent it actually calls (the seller MAY use a different on-list agent if it determines this is more appropriate; the seller does not call buyer-asserted endpoints outside its allowlist). |
+| `c2pa_action` | C2PA Watermark Action | No | C2PA action classification for this watermark |
+| `embedded_at` | Timestamp | No | When the watermark was applied (ISO 8601) |
 
 ### The `verify_agent` shape
 
@@ -593,10 +610,11 @@ Content watermarks that encode an identifier or fingerprint within the asset. Di
 
 This is buyer-supplied evidence, not buyer-driven routing. The seller chooses which agent it actually invokes, and may substitute a different on-list agent than the buyer nominated; it does not call buyer-asserted endpoints outside its allowlist.
 
+{/* schema-fields: core/provenance.json#/properties/embedded_provenance/items/properties/verify_agent */}
 | Field | Required | Description |
 |---|---|---|
-| `agent_url` | Yes | URL of the governance agent the buyer represents was used. MUST use `https://`. MUST match (canonicalized) one of the seller's `creative_policy.accepted_verifiers[].agent_url` values |
-| `feature_id` | No | Feature ID the buyer represents was used. SHOULD match the `feature_id` declared on the corresponding `accepted_verifiers[]` entry, or be omitted to defer to the seller |
+| `agent_url` | Yes | URL of the governance agent the buyer represents was used to embed/verify this layer. MUST use the `https://` scheme and MUST appear in the seller's `creative_policy.accepted_verifiers[].agent_url` list (canonicalized per /docs/reference/url-canonicalization: lowercase scheme and host, strip default port, normalize path dot-segments). Sellers MUST NOT call this URL until the canonicalized match is confirmed. |
+| `feature_id` | No | Optional `feature_id` the buyer represents the seller should request via `get_creative_features` (e.g., `encypher.markers_present_v2`). SHOULD match the `feature_id` declared on the matching `accepted_verifiers[]` entry, or be omitted to defer the selector to the seller. When the seller's entry pins a `feature_id`, that value wins; when neither side pins, the seller selects from the agent's `governance.creative_features` catalog. |
 
 Buyers MAY omit `verify_agent` for self-verifiable embeddings (e.g., a C2PA text manifest with a public key the seller already trusts) — in that case, the seller selects an agent from `accepted_verifiers` at evaluation time.
 

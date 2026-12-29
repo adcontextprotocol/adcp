@@ -64,11 +64,12 @@ Use min/max width and height for a genuinely responsive envelope. Exact-size, mu
 
 Display tags have three delivery types:
 
+{/* schema-values: core/assets/display-tag-asset.json#/oneOf */}
 | Delivery type | Asset contract |
 |---|---|
-| `tag_url` | One `url` asset with `url_type: "ad_request"`, or a `display_tag` asset with `delivery_type: "tag_url"` |
-| `inline_markup` | One `display_tag` asset with byte-preserved markup and its markup type |
-| `paired_redirect` | One `display_tag` asset containing both `ad_request_url` and `clickthrough_url` |
+| `tag_url` | One ad-request URL in `url`, equivalent to a `url` asset with `url_type: "ad_request"`. |
+| `inline_markup` | Byte-preserved third-party markup in `markup`, with its `markup_type`. |
+| `paired_redirect` | An `ad_request_url` and a `clickthrough_url` that travel together. |
 
 The existing `tag_url` slot remains the backward-compatible default. A seller accepting inline or paired delivery publishes an explicit option with a `display_tag` slot.
 

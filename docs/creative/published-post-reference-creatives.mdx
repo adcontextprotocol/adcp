@@ -71,10 +71,11 @@ AdCP does not model those as multiple AdCP authentications. The caller authentic
 
 Use `connection_type` to distinguish the platform grants:
 
+{/* schema-values: core/downstream-connection-requirement.json#/properties/connection_type/enum */}
 | Connection type | Meaning |
 |---|---|
 | `advertiser_account` | Platform account used to buy, manage, or report on ads. |
-| `advertiser_identity` | Identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the published posts. Named `publisher_identity` before 4.0. |
+| `advertiser_identity` | Identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the source posts. Named publisher_identity before 4.0. |
 | `post_authorization` | Post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity. |
 
 If a call cannot proceed because one of those downstream grants is missing, expired, or revoked, return `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`. Each blocked entry must include either `provider` or `authorization_url` so a buyer can route the human to the correct provider-specific connection flow. Entries can also carry `authorization_instructions` and a safe `resource_ref` hint such as the post URL or profile URL.

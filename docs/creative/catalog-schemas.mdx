@@ -30,27 +30,27 @@ In addition to the domain-specific fields listed in each vertical's table, all v
 Job postings for recruitment campaigns. Maps to LinkedIn Jobs XML, Google DynamicJobsAsset, and schema.org JobPosting.
 
 **Schema**: [`/schemas/core/job-item.json`](https://adcontextprotocol.org/schemas/v3/core/job-item.json)
-**Required**: `job_id`, `title`, `company_name`, `description`
 **Conversion events**: `submit_application`, `complete_registration`
 
-| Field | Type | Description |
-|---|---|---|
-| `job_id` | string | Unique identifier for this posting |
-| `title` | string | Job title |
-| `company_name` | string | Hiring company name |
-| `description` | string | Full job description |
-| `location` | string | Display string — "Amsterdam, NL" or "Remote" |
-| `employment_type` | enum | `full_time`, `part_time`, `contract`, `temporary`, `internship`, `freelance` |
-| `experience_level` | enum | `entry_level`, `mid_level`, `senior`, `director`, `executive` |
-| `salary` | object | `{ min, max, currency, period }` — period is `hour`, `month`, or `year` |
-| `date_posted` | date | ISO 8601 date |
-| `valid_through` | date | Application deadline |
-| `apply_url` | uri | Direct application URL |
-| `job_functions` | string[] | e.g., `["engineering", "marketing"]` |
-| `industries` | string[] | e.g., `["technology", "healthcare"]` |
-| `tags` | string[] | For filtering — e.g., `["remote", "visa-sponsorship"]` |
-
-Plus [common fields](#common-fields) (`assets`, `tags`, `ext`) shared by all verticals. Job items use `apply_url` instead of `url` and have no `image_url`.
+{/* schema-fields: core/job-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `job_id` | string | Yes | Unique identifier for this job posting. |
+| `title` | string | Yes | Job title (e.g., 'Senior Software Engineer', 'Marketing Manager'). |
+| `company_name` | string | Yes | Hiring company or organization name. |
+| `description` | string | Yes | Full job description including responsibilities and qualifications. |
+| `location` | string | No | Job location as a display string (e.g., 'Amsterdam, NL', 'Remote', 'New York, NY'). Use 'Remote' for fully remote positions. |
+| `employment_type` | `full_time` \| `part_time` \| `contract` \| `temporary` \| `internship` \| `freelance` | No | Type of employment. |
+| `experience_level` | `entry_level` \| `mid_level` \| `senior` \| `director` \| `executive` | No | Required experience level. |
+| `salary` | object | No | Salary range. Specify min and/or max with currency and period. |
+| `date_posted` | Calendar Date | No | Date the job was posted (ISO 8601 date). |
+| `valid_through` | Calendar Date | No | Application deadline (ISO 8601 date). |
+| `apply_url` | string (uri) | No | Direct application URL. |
+| `job_functions` | string[]; at least 1 item | No | Job function categories (e.g., 'engineering', 'marketing', 'sales', 'finance'). |
+| `industries` | string[]; at least 1 item | No | Industry classifications (e.g., 'technology', 'healthcare', 'retail'). |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'remote', 'visa-sponsorship', 'equity'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this job. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (company/role hero), 'images_vertical' (9:16 for Stories), 'logo' (company logo). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -98,29 +98,29 @@ Full example with optional fields:
 Hotel and lodging properties for travel ads and dynamic remarketing. Maps to Google Hotel Center feeds and Meta hotel catalogs.
 
 **Schema**: [`/schemas/core/hotel-item.json`](https://adcontextprotocol.org/schemas/v3/core/hotel-item.json)
-**Required**: `hotel_id`, `name`, `location`
 **Conversion events**: `purchase` (booking)
 
-| Field | Type | Description |
-|---|---|---|
-| `hotel_id` | string | Unique identifier |
-| `name` | string | Property name |
-| `description` | string | Property description |
-| `location` | object | `{ lat, lng }` — WGS 84 coordinates |
-| `address` | object | `{ street, city, region, postal_code, country }` |
-| `star_rating` | integer | 1–5 |
-| `price` | object | `{ amount, currency, period }` — use period `"night"` |
-| `image_url` | uri | Primary property image |
-| `url` | uri | Property landing page |
-| `amenities` | string[] | e.g., `["spa", "pool", "wifi"]` |
-| `check_in_time` | string | HH:MM format (e.g., `"15:00"`) |
-| `check_out_time` | string | HH:MM format (e.g., `"11:00"`) |
-| `phone` | string | Property phone number in E.164 format |
-| `valid_from` | date | Start of seasonal availability window |
-| `valid_to` | date | End of seasonal availability window |
-| `tags` | string[] | e.g., `["luxury", "city-center"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/hotel-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `hotel_id` | string | Yes | Unique identifier for this property. Used to match remarketing events and inventory feeds to the correct hotel. |
+| `name` | string | Yes | Property name (e.g., 'Grand Hotel Amsterdam', 'Seaside Resort & Spa'). |
+| `description` | string | No | Property description highlighting features and location. |
+| `location` | object | Yes | Geographic coordinates of the property. |
+| `address` | object | No | Structured address for display and geocoding. |
+| `star_rating` | integer; 1–5 | No | Official star rating (1–5). |
+| `price` | Price | No | Nightly rate or starting price. Use period 'night' for nightly rates. |
+| `image_url` | string (uri) | No | Primary property image URL. |
+| `url` | string (uri) | No | Property landing page or booking URL. |
+| `phone` | string | No | Property phone number in E.164 format. |
+| `amenities` | string[]; at least 1 item | No | Property amenities (e.g., 'pool', 'wifi', 'spa', 'parking', 'restaurant'). |
+| `check_in_time` | string; pattern `^[0-2][0-9]:[0-5][0-9]$` | No | Standard check-in time in HH:MM format (e.g., '15:00'). |
+| `check_out_time` | string; pattern `^[0-2][0-9]:[0-5][0-9]$` | No | Standard check-out time in HH:MM format (e.g., '11:00'). |
+| `tags` | string[]; at least 1 item | No | Tags for filtering and targeting (e.g., 'boutique', 'family', 'business', 'luxury'). |
+| `valid_from` | Calendar Date | No | Date from which this item is available or this rate applies (ISO 8601, e.g., '2025-03-01'). Used for seasonal availability windows in feed imports. |
+| `valid_to` | Calendar Date | No | Date until which this item is available or this rate applies (ISO 8601, e.g., '2025-09-30'). Used for seasonal availability windows in feed imports. |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this hotel. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (16:9 hero images), 'images_vertical' (9:16 for Snap, Stories), 'images_square' (1:1), 'logo'. Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -177,30 +177,32 @@ Full example with optional fields:
 Vehicle listings for automotive inventory ads. Maps to Meta Automotive Inventory Ads, Microsoft Auto Inventory feeds, and Google vehicle ads.
 
 **Schema**: [`/schemas/core/vehicle-item.json`](https://adcontextprotocol.org/schemas/v3/core/vehicle-item.json)
-**Required**: `vehicle_id`, `title`, `make`, `model`, `year`
 **Conversion events**: `lead`, `schedule` (test drive)
 
-| Field | Type | Description |
-|---|---|---|
-| `vehicle_id` | string | Unique identifier |
-| `title` | string | Listing title (e.g., "2024 Apex Horizon EX Sedan") |
-| `make` | string | Manufacturer |
-| `model` | string | Model name |
-| `year` | integer | Model year |
-| `price` | object | `{ amount, currency }` |
-| `condition` | enum | `new`, `used`, `certified_pre_owned` |
-| `vin` | string | 17-character VIN |
-| `trim` | string | Trim level (e.g., "EX", "Limited") |
-| `mileage` | object | `{ value, unit }` — unit is `km` or `mi` |
-| `body_style` | enum | `sedan`, `suv`, `truck`, `coupe`, `convertible`, `wagon`, `van`, `hatchback` |
-| `transmission` | enum | `automatic`, `manual`, `cvt` |
-| `fuel_type` | enum | `gasoline`, `diesel`, `electric`, `hybrid`, `plug_in_hybrid` |
-| `exterior_color` | string | Exterior color |
-| `interior_color` | string | Interior color |
-| `location` | object | `{ lat, lng }` — dealer or vehicle location |
-| `tags` | string[] | e.g., `["low-mileage", "one-owner"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/vehicle-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `vehicle_id` | string | Yes | Unique identifier for this vehicle listing. |
+| `title` | string | Yes | Listing title (e.g., '2024 Honda Civic EX Sedan'). |
+| `make` | string | Yes | Vehicle manufacturer (e.g., 'Honda', 'Ford', 'BMW'). |
+| `model` | string | Yes | Vehicle model (e.g., 'Civic', 'F-150', 'X5'). |
+| `year` | integer; at least 1900 | Yes | Model year. |
+| `price` | Price | No | Vehicle price. |
+| `condition` | `new` \| `used` \| `certified_pre_owned` | No | Vehicle condition. |
+| `vin` | string | No | Vehicle Identification Number (17-character VIN). |
+| `trim` | string | No | Trim level (e.g., 'EX', 'Limited', 'Sport'). |
+| `mileage` | object | No | Odometer reading. |
+| `body_style` | `sedan` \| `suv` \| `truck` \| `coupe` \| `convertible` \| `wagon` \| `van` \| `hatchback` | No | Vehicle body style. |
+| `transmission` | `automatic` \| `manual` \| `cvt` | No | Transmission type. |
+| `fuel_type` | `gasoline` \| `diesel` \| `electric` \| `hybrid` \| `plug_in_hybrid` | No | Fuel or powertrain type. |
+| `exterior_color` | string | No | Exterior color. |
+| `interior_color` | string | No | Interior color. |
+| `location` | object | No | Dealer or vehicle location. |
+| `image_url` | string (uri) | No | Primary vehicle image URL. |
+| `url` | string (uri) | No | Vehicle listing page URL. |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'low-mileage', 'one-owner', 'dealer-certified'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this vehicle. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (exterior hero), 'images_vertical' (9:16 for Stories), 'images_square' (1:1). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -248,24 +250,24 @@ Full example with optional fields:
 Flight routes for travel ads and dynamic remarketing. Maps to Google DynamicFlightsAsset and Meta flight catalogs.
 
 **Schema**: [`/schemas/core/flight-item.json`](https://adcontextprotocol.org/schemas/v3/core/flight-item.json)
-**Required**: `flight_id`, `origin`, `destination`
 **Conversion events**: `purchase` (booking)
 
-| Field | Type | Description |
-|---|---|---|
-| `flight_id` | string | Unique identifier for this route |
-| `origin` | object | `{ airport_code, city }` — IATA 3-letter code required |
-| `destination` | object | `{ airport_code, city }` — IATA 3-letter code required |
-| `airline` | string | Airline name or IATA code |
-| `price` | object | `{ amount, currency }` |
-| `description` | string | Route description or promotional text |
-| `departure_time` | datetime | ISO 8601 |
-| `arrival_time` | datetime | ISO 8601 |
-| `image_url` | uri | Destination photo |
-| `url` | uri | Booking page |
-| `tags` | string[] | e.g., `["direct", "red-eye"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/flight-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `flight_id` | string | Yes | Unique identifier for this flight route or offer. |
+| `origin` | object | Yes | Departure airport or city. |
+| `destination` | object | Yes | Arrival airport or city. |
+| `airline` | string | No | Airline name or IATA airline code. |
+| `price` | Price | No | Ticket price or starting fare. |
+| `description` | string | No | Route description or promotional text. |
+| `departure_time` | Timestamp | No | Departure date and time (ISO 8601). |
+| `arrival_time` | Timestamp | No | Arrival date and time (ISO 8601). |
+| `image_url` | string (uri) | No | Promotional image URL (typically a destination photo). |
+| `url` | string (uri) | No | Booking page URL for this route. |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'direct', 'red-eye', 'business-class'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this flight. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (destination hero), 'images_vertical' (9:16 for Stories), 'images_square' (1:1). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -315,27 +317,29 @@ Full example with optional fields:
 Property listings for real estate ads. Maps to Google DynamicRealEstateAsset and Meta home listing catalogs.
 
 **Schema**: [`/schemas/core/real-estate-item.json`](https://adcontextprotocol.org/schemas/v3/core/real-estate-item.json)
-**Required**: `listing_id`, `title`, `address`
 **Conversion events**: `lead`, `schedule` (viewing)
 
-| Field | Type | Description |
-|---|---|---|
-| `listing_id` | string | Unique identifier |
-| `title` | string | Listing title |
-| `description` | string | Property description |
-| `address` | object | `{ street, city, region, postal_code, country }` |
-| `price` | object | `{ amount, currency, period }` — use `"month"` for rentals |
-| `property_type` | enum | `house`, `apartment`, `condo`, `townhouse`, `land`, `commercial` |
-| `listing_type` | enum | `for_sale`, `for_rent` |
-| `bedrooms` | integer | Number of bedrooms |
-| `bathrooms` | number | Number of bathrooms (e.g., 2.5) |
-| `area` | object | `{ value, unit }` — unit is `sqft` or `sqm` |
-| `location` | object | `{ lat, lng }` |
-| `neighborhood` | string | Area name |
-| `year_built` | integer | Year built |
-| `tags` | string[] | e.g., `["garden", "renovated"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/real-estate-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `listing_id` | string | Yes | Unique identifier for this property listing. |
+| `title` | string | Yes | Listing title (e.g., 'Spacious 3BR Apartment in Jordaan'). |
+| `address` | object | Yes | Property address. |
+| `price` | Price | No | Property price or rental rate. Use period 'month' for rentals. |
+| `property_type` | `house` \| `apartment` \| `condo` \| `townhouse` \| `land` \| `commercial` | No | Type of property. |
+| `listing_type` | `for_sale` \| `for_rent` | No | Whether the property is for sale or rent. |
+| `bedrooms` | integer; at least 0 | No | Number of bedrooms. |
+| `bathrooms` | number; at least 0 | No | Number of bathrooms (e.g., 2.5 for two full and one half bath). |
+| `area` | object | No | Property size, as a value and a unit (sqft or sqm). |
+| `description` | string | No | Property description. |
+| `location` | object | No | Geographic coordinates of the property. |
+| `image_url` | string (uri) | No | Primary property image URL. |
+| `url` | string (uri) | No | Listing page URL. |
+| `neighborhood` | string | No | Neighborhood or area name. |
+| `year_built` | integer | No | Year the property was built. |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'garden', 'parking', 'renovated', 'waterfront'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this property listing. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (exterior/interior hero), 'images_vertical' (9:16 for Stories), 'images_square' (1:1). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -395,27 +399,29 @@ Full example with optional fields:
 Educational programs and courses for student recruitment. Maps to Google DynamicEducationAsset and schema.org Course.
 
 **Schema**: [`/schemas/core/education-item.json`](https://adcontextprotocol.org/schemas/v3/core/education-item.json)
-**Required**: `program_id`, `name`, `school`
 **Conversion events**: `submit_application`, `complete_registration`
 
-| Field | Type | Description |
-|---|---|---|
-| `program_id` | string | Unique identifier |
-| `name` | string | Program name |
-| `school` | string | Institution name |
-| `description` | string | Program description |
-| `subject` | string | Field of study |
-| `degree_type` | enum | `certificate`, `associate`, `bachelor`, `master`, `doctorate`, `professional`, `bootcamp` |
-| `level` | enum | `beginner`, `intermediate`, `advanced` |
-| `price` | object | `{ amount, currency, period }` |
-| `duration` | string | e.g., "4 weeks", "2 years" |
-| `start_date` | date | Next available start date |
-| `language` | string | Language code (e.g., "en") |
-| `modality` | enum | `online`, `in_person`, `hybrid` |
-| `location` | string | Campus location (e.g., "Amsterdam, NL"). Omit for fully online. |
-| `tags` | string[] | e.g., `["stem", "research"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/education-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `program_id` | string | Yes | Unique identifier for this program or course. |
+| `name` | string | Yes | Program or course name (e.g., 'MSc Computer Science', 'Digital Marketing Certificate'). |
+| `school` | string | Yes | Institution or provider name. |
+| `description` | string | No | Program description including curriculum highlights and outcomes. |
+| `subject` | string | No | Subject area or field of study (e.g., 'computer-science', 'business', 'healthcare'). |
+| `degree_type` | `certificate` \| `associate` \| `bachelor` \| `master` \| `doctorate` \| `professional` \| `bootcamp` | No | Type of credential awarded. |
+| `level` | `beginner` \| `intermediate` \| `advanced` | No | Difficulty or prerequisite level. |
+| `price` | Price | No | Tuition or course fee. |
+| `duration` | string | No | Program duration as a human-readable string (e.g., '4 weeks', '2 years', '6 months'). |
+| `start_date` | Calendar Date | No | Next available start date (ISO 8601 date). |
+| `language` | string | No | Language of instruction (e.g., 'en', 'nl', 'es'). |
+| `modality` | `online` \| `in_person` \| `hybrid` | No | Delivery format. |
+| `location` | string | No | Campus or instruction location (e.g., 'Amsterdam, NL'). Omit for fully online programs. |
+| `image_url` | string (uri) | No | Program or institution image URL. |
+| `url` | string (uri) | No | Program landing page or enrollment URL. |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'stem', 'scholarship-available', 'evening-classes'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this program. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (campus/program hero), 'images_vertical' (9:16 for Stories), 'logo' (institution logo). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -462,24 +468,26 @@ Full example with optional fields:
 Travel destinations for destination ads and travel remarketing. Maps to Meta destination catalogs and Google travel ads.
 
 **Schema**: [`/schemas/core/destination-item.json`](https://adcontextprotocol.org/schemas/v3/core/destination-item.json)
-**Required**: `destination_id`, `name`
 **Conversion events**: `purchase` (booking)
 
-| Field | Type | Description |
-|---|---|---|
-| `destination_id` | string | Unique identifier |
-| `name` | string | Destination name |
-| `description` | string | Highlights and appeal |
-| `city` | string | City name |
-| `region` | string | State/province |
-| `country` | string | ISO 3166-1 alpha-2 |
-| `location` | object | `{ lat, lng }` |
-| `destination_type` | enum | `beach`, `mountain`, `urban`, `cultural`, `adventure`, `wellness`, `cruise` |
-| `price` | object | Starting trip price |
-| `rating` | number | 1–5 |
-| `tags` | string[] | e.g., `["family", "romantic"]` |
-
-Plus [common fields](#common-fields) (`image_url`, `url`, `assets`, `tags`, `ext`) shared by all verticals.
+{/* schema-fields: core/destination-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `destination_id` | string | Yes | Unique identifier for this destination. |
+| `name` | string | Yes | Destination name (e.g., 'Barcelona', 'Bali', 'Swiss Alps'). |
+| `description` | string | No | Destination description highlighting attractions and appeal. |
+| `city` | string | No | City name, if applicable. |
+| `region` | string | No | State, province, or region name. |
+| `country` | string; pattern `^[A-Z]{2}$` | No | ISO 3166-1 alpha-2 country code. |
+| `location` | object | No | Geographic coordinates of the destination. |
+| `destination_type` | `beach` \| `mountain` \| `urban` \| `cultural` \| `adventure` \| `wellness` \| `cruise` | No | Destination category. |
+| `price` | Price | No | Starting price for a trip to this destination. |
+| `image_url` | string (uri) | No | Destination hero image URL. |
+| `url` | string (uri) | No | Destination landing page or booking URL. |
+| `rating` | number; 1–5 | No | Destination rating (1–5). |
+| `tags` | string[]; at least 1 item | No | Tags for filtering (e.g., 'family', 'romantic', 'solo', 'winter-sun'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this destination. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (destination hero), 'images_vertical' (9:16 for Snap, Stories), 'images_square' (1:1). Enables formats to declare typed image requirements that map unambiguously to the right asset regardless of platform. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 
@@ -525,31 +533,31 @@ Full example with optional fields:
 Mobile applications for app install and re-engagement campaigns. Maps to Google App Campaigns, Apple Search Ads, Meta App Ads, TikTok App Campaigns, and Snapchat App Install Ads. iOS and Android variants are separate items.
 
 **Schema**: [`/schemas/core/app-item.json`](https://adcontextprotocol.org/schemas/v3/core/app-item.json)
-**Required**: `app_id`, `name`, `platform`
 **Conversion events**: `app_install`, `app_launch`
 
-| Field | Type | Description |
-|---|---|---|
-| `app_id` | string | Buyer-assigned unique identifier |
-| `name` | string | App display name |
-| `platform` | enum | `ios`, `android` |
-| `bundle_id` | string | Reverse-domain identifier (e.g., `com.acme.app`) |
-| `apple_id` | string | Numeric Apple App Store ID (iOS only) |
-| `description` | string | App description (overrides store listing) |
-| `category` | string | Store category (e.g., "games", "finance") |
-| `genre` | string | Sub-genre (e.g., "puzzle", "strategy") |
-| `icon_url` | uri | App icon (1024x1024 px) |
-| `screenshots` | uri[] | App store screenshots |
-| `preview_video_url` | uri | Gameplay or demo video for video ad creatives |
-| `store_url` | uri | App store listing URL |
-| `deep_link_url` | uri | For re-engagement campaigns |
-| `price` | object | `{ amount, currency }` — set amount to 0 for free |
-| `rating` | number | 0–5 store rating |
-| `rating_count` | integer | Total number of store ratings |
-| `content_rating` | string | Age rating (e.g., "4+", "Everyone") |
-| `tags` | string[] | e.g., `["casual", "offline"]` |
-
-Plus [common fields](#common-fields) (`assets`, `tags`, `ext`) shared by all verticals. App items use `icon_url` and `store_url` instead of `image_url` and `url`.
+{/* schema-fields: core/app-item.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `app_id` | string | Yes | Buyer-assigned unique identifier for this app item. Used for catalog deduplication and content_ids matching on install and launch events. |
+| `name` | string | Yes | App display name as shown in the store (e.g., 'Puzzle Quest: Match 3', 'Acme Banking'). |
+| `platform` | `ios` \| `android` | Yes | Target platform. iOS and Android are separate items because they have distinct store identifiers and attribution mechanisms. |
+| `bundle_id` | string | No | Reverse-domain bundle identifier (e.g., 'com.acmegames.puzzlequest'). The universal store identifier: required for Android (Google Play), also used for iOS MMP attribution, SKAN matching, and app-ads.txt verification. Distinct from app_id, which is a buyer-assigned catalog key. |
+| `apple_id` | string; pattern `^[0-9]+$` | No | Numeric Apple App Store ID (e.g., '389801252'). Required for Apple Search Ads and iOS platforms that use the numeric ID rather than bundle_id. |
+| `description` | string | No | App description. Platforms typically pull this from the store listing automatically; supply here to override or for platforms that require it in the request. |
+| `category` | string | No | Primary store category (e.g., 'games', 'productivity', 'finance', 'health_fitness', 'social_networking'). |
+| `genre` | string | No | Sub-genre within the category. Particularly relevant for games (e.g., 'puzzle', 'strategy', 'rpg', 'casual', 'simulation', 'action'). |
+| `icon_url` | string (uri) | No | App icon image URL. Typically 1024×1024 px. |
+| `screenshots` | string (uri)[]; at least 1 item | No | App store screenshot URLs. Used by platforms for creative generation when native store assets are not available. |
+| `preview_video_url` | string (uri) | No | App preview or gameplay video URL for use in video ad creatives. |
+| `store_url` | string (uri) | No | Direct link to the app's store listing (Apple App Store or Google Play). |
+| `deep_link_url` | string (uri) | No | Deep link URI for re-engagement campaigns targeting existing users. Use Universal Links (iOS) or App Links (Android) where available (e.g., 'https://acmegames.com/app/level/5'). Falls back to URI scheme (e.g., 'acmegames://level/5') when universal links are not configured. |
+| `price` | Price | No | App download price. Set amount to 0 for free apps. |
+| `rating` | number; 0–5 | No | Average store rating (0–5). Use 0 to indicate no ratings yet. |
+| `rating_count` | integer; at least 0 | No | Total number of store ratings. |
+| `content_rating` | string | No | Age or content rating (e.g., '4+', '12+', 'Everyone', 'Teen', 'PEGI 12'). Format depends on store and region. |
+| `tags` | string[]; at least 1 item | No | Tags for filtering and targeting (e.g., 'multiplayer', 'offline', 'no-ads', 'subscription'). |
+| `assets` | Offering Asset Group[]; at least 1 item | No | Typed creative asset pools for this app. Uses the same OfferingAssetGroup structure as offering-type catalogs. Standard group IDs: 'images_landscape' (promotional hero), 'images_vertical' (9:16 for Snap, Stories), 'images_square' (1:1 for display), 'video' (gameplay or demo video). Supplements icon_url and screenshots for platform-specific format requirements. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Minimal — just required fields:
 

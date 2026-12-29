@@ -68,11 +68,12 @@ An incomplete or omitted parent is not a closed ceiling. A downstream declaratio
 
 Each `honored[]` entry selects one exact tracker/event combination. It is not a cross-product of all declared events, versions, targets, actors, and paths.
 
-| Branch | Required identity | Important restrictions |
-|---|---|---|
-| `pixel_tracker` | `event`, `method: img` | `event: custom` requires a nonempty `custom_event_name`. JavaScript tracker execution is not supported by the 3.2 contract. From 3.3 the shared event enum also includes the playback events `start`, `first_quartile`, `midpoint`, `third_quartile` and `complete`, valid on `video_hosted` and `audio_hosted`: list the ones the seller fires, and under `complete: true` a buyer reads any unlisted one as not fired (for example, a FreeWheel-backed seller has no `start`). |
-| `vast_tracker` | `vast_versions[]`, `vast_event`, `target` | `progress` requires `offset`; other events forbid it. The event/target pair must be valid in every listed version. |
-| `daast_tracker` | `daast_versions[]`, `daast_event`, `target` | `progress` requires `offset`; other events forbid it. The event/target pair must be valid in every listed version. |
+{/* schema-values: core/tracker-execution-selector.json#/oneOf */}
+| Branch | Description |
+|---|---|
+| `pixel_tracker` | Image-pixel tracker selected by event and method img. JavaScript tracker execution is not supported. event custom requires a nonempty custom_event_name. The playback events start, first_quartile, midpoint, third_quartile, and complete are valid on video_hosted and audio_hosted: list the ones the seller fires; under complete: true a buyer reads any unlisted one as not fired, for example start on a seller whose ad server does not fire it. |
+| `vast_tracker` | VAST tracker selected by vast_versions, vast_event, and target. progress requires offset; other events forbid it. The event/target pair must be valid in every listed version. |
+| `daast_tracker` | DAAST tracker selected by daast_versions, daast_event, and target. progress requires offset; other events forbid it. The event/target pair must be valid in every listed version. |
 
 Every branch also requires a stable `selector_id`, one `execution_actor` (`seller` or `request_executor`), and a nonempty `firing_paths[]` set (`client`, `server`, or both). Multiple paths mean that one path may perform the single initiation for a logical event; they do not authorize duplicate client-and-server firing.
 
@@ -208,18 +209,19 @@ The snapshot and both digests are immutable for the package lifetime. Changing t
 
 `product_snapshot_digest` is not a hash of the snapshot as returned. The snapshot keeps the format declaration's members flattened at its root for 3.x compatibility. The digest preimage nests those members under `format` and keeps the package-level members beside it. Hashing the flat snapshot, with or without either digest member, gives a different value.
 
-The preimage is a closed object with these members and no others:
+The preimage is a closed object. Its `format` member holds every snapshot member that is not package-level, unchanged. The six package-level members are `product_id`, `placement_refs`, `execution_vast_version`, `execution_daast_version`, `tracker_execution_contract_digest` and `product_snapshot_digest`; the snapshot schema declares exactly these six itself, and the table renders them from it. The last column says whether each one sits beside `format` in the preimage:
 
-| Member | Value | Presence |
+{/* schema-fields: core/package-format-snapshot.json# scope=own */}
+| Member | Description | In the preimage |
 |---|---|---|
-| `product_id` | The snapshot's `product_id`. | Always. |
-| `format` | An object holding every snapshot member that is not package-level (see below), unchanged. | Always. |
-| `placement_refs` | The snapshot's `placement_refs` array, in its transmitted order. | Only when the snapshot carries it. |
-| `execution_vast_version` | The snapshot's `execution_vast_version`. | Only when the snapshot carries it. |
-| `execution_daast_version` | The snapshot's `execution_daast_version`. | Only when the snapshot carries it. |
-| `tracker_execution_contract_digest` | The snapshot's `tracker_execution_contract_digest`. | Only when the snapshot carries it, which it does whenever it carries `tracker_execution_contract`. |
+| `product_id` | Product whose effective selected format was snapshotted. Required whenever tracker_execution_contract is present. | Always. |
+| `placement_refs` | Nonempty, duplicate-free effective placement set, sorted by publisher_domain then placement_id using ascending UTF-8 bytes without Unicode normalization. Omission binds the product-wide common effective contract; it never means an inferred list of all current placements. | Only when the snapshot carries it, in its transmitted order. |
+| `execution_vast_version` | Exact VAST execution version selected for first-class VAST tracker matching when no sibling delivery document supplies one. The value is immutable for the package. | Only when the snapshot carries it. |
+| `execution_daast_version` | Exact DAAST execution version selected for first-class DAAST tracker matching when no sibling delivery document supplies one. The value is immutable for the package. | Only when the snapshot carries it. |
+| `tracker_execution_contract_digest` | SHA-256 of RFC 8785 canonical JSON for tracker_execution_contract alone. Required if and only if the snapshot contains that contract. | Only when the snapshot carries it, which it does whenever it carries `tracker_execution_contract`. |
+| `product_snapshot_digest` | Immutable SHA-256 digest of the package format snapshot's closed product-binding preimage. Required for every contract-bearing snapshot and paired with product_id whenever present. | Never. |
 
-The six package-level members are `product_id`, `placement_refs`, `execution_vast_version`, `execution_daast_version`, `tracker_execution_contract_digest` and `product_snapshot_digest`. They never appear inside `format`, and `product_snapshot_digest` does not appear anywhere in the preimage.
+The preimage has no other members. The six package-level members never appear inside `format`, and `product_snapshot_digest` does not appear anywhere in the preimage.
 
 Every other member of the snapshot goes into `format`, so `format` is the selected format declaration as the snapshot transmits it. That includes `format_kind`, `params`, `format_option_id` and the full `tracker_execution_contract` object. It also includes any other declaration member the snapshot carries, such as `publisher_domain`, `display_name`, `macro_resolution_capabilities` or `v1_format_ref`, and members this schema version does not name. No member is filtered out. The contract therefore appears twice in the preimage: whole inside `format`, and as its digest at the top level.
 
