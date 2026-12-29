@@ -1,0 +1,10 @@
+{
+  "why": "An if that matches more leaves fewer instances to else: a loosening, as the enum change alone reads.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": true
+}

@@ -1,0 +1,10 @@
+{
+  "why": "An if with then and else moves instances from one branch to the other: both directions.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": true
+}

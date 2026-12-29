@@ -1,0 +1,20 @@
+changes:
+  - location: a-request.json#/if/properties/kind
+    keyword: enum
+    old:
+      - a
+      - b
+    new:
+      - a
+      - b
+      - c
+    direction: both
+    side: request
+    witness:
+      - root: a-request.json
+        instance:
+          kind: c
+      - root: a-request.json
+        instance:
+          kind: c
+          ack: true

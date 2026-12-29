@@ -121,11 +121,21 @@ const FLIPPED = { tighten: 'loosen', loosen: 'tighten' };
  * The direction a difference provably has, or null when this function cannot
  * tell. Only keyword changes whose effect is monotone are classified. Under
  * an odd number of `not`s the change reverses: a branch removed from a negated
- * anyOf admits what it matched, so it loosens.
+ * anyOf admits what it matched, so it loosens. Under an `if` the change moves
+ * instances between its branches (the entry's `conditions`, from diff.cjs):
+ * with only `then`, an `if` that matches more makes more instances meet
+ * `then`, so the change reverses; with only `else`, it keeps its direction;
+ * with both, it tightens one branch and loosens the other.
  */
 function inferDirection(e) {
-  const direction = inferUnnegatedDirection(e);
-  return underNegation(e.pointer) ? (FLIPPED[direction] || direction) : direction;
+  let direction = inferUnnegatedDirection(e);
+  if (!direction) return direction;
+  if (underNegation(e.pointer)) direction = FLIPPED[direction] || direction;
+  for (const condition of e.conditions || []) {
+    if (condition === 'both') return 'both';
+    if (condition === 'then') direction = FLIPPED[direction] || direction;
+  }
+  return direction;
 }
 
 function inferUnnegatedDirection(e) {

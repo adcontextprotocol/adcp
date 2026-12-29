@@ -1,0 +1,11 @@
+{
+  "why": "The same widened if before a then, declared as a loosening, fails.",
+  "exit": 1,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": false,
+  "problem": "but the change is a \"tighten\""
+}

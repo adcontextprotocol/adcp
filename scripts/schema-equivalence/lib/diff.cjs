@@ -64,7 +64,19 @@ class Differ {
       return entries;
     }
     const visited = new Set();
+    this.conditionals = new Map();
     this._walk(root, a.n, b.n, '', entries, visited);
+    // An entry under an `if` records which branches that `if` selects, one
+    // marker per `if` on its pointer: 'then', 'else', or 'both'. A change to
+    // the condition moves instances between the branches, so its direction
+    // depends on them (manifest.cjs inferDirection).
+    for (const e of entries) {
+      const conditions = [];
+      for (const [prefix, branches] of this.conditionals) {
+        if (e.pointer === prefix || e.pointer.startsWith(`${prefix}/`)) conditions.push(branches);
+      }
+      if (conditions.length) e.conditions = conditions;
+    }
     return entries;
   }
 
@@ -200,6 +212,11 @@ class Differ {
       if (SINGLE.has(key) || (key === 'items' && !ka.tuple && !kb.tuple)) {
         const ra = g.kid(ka);
         const rb = g.kid(kb);
+        if (key === 'if' && this.conditionals) {
+          const N = B.kids.then || B.kids.else ? B : A;
+          const marker = N.kids.then && N.kids.else ? 'both' : N.kids.then ? 'then' : N.kids.else ? 'else' : 'none';
+          this.conditionals.set(`${path}/if`, marker);
+        }
         this._walk(root, ra.n, rb.n, `${path}/${key}${rb.via}`, out, visited);
       } else if (key === 'items') {
         if (!ka.tuple || !kb.tuple) {

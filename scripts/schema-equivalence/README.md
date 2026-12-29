@@ -365,7 +365,10 @@ fails. For a site where only one keyword changed and its effect is monotone
 (a bound, an enum subset, `required`, a branch added to or removed from an
 `anyOf`), the tool also checks the declared direction; under an odd number of
 `not` keywords the direction reverses, so a branch removed from a negated
-`anyOf` loosens. It skips the check for `none`: context can mask a change that is monotone on
+`anyOf` loosens. Under an `if`, a change moves instances between its
+branches: with only `then` the direction reverses (an `if` that matches more
+puts more instances under `then`), with only `else` it stays, and with both
+it is `both`. It skips the check for `none`: context can mask a change that is monotone on
 its own (an enum added beside a `const`), and the witness search checks that
 claim.
 
