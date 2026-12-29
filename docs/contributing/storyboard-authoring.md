@@ -140,7 +140,7 @@ phases:
 
 The runner injects a fixtures phase that calls `comply_test_controller` with `scenario: seed_product`, `scenario: seed_pricing_option`, and `scenario: seed_creative` (in foreign-key order) before running `place_buy`. An agent that implements the seed scenarios passes out of the box; an agent that returns `UNKNOWN_SCENARIO` on the seeds causes the storyboard to grade as `not_applicable`, not failed — implementers don't get penalized for missing sandbox-only surface.
 
-**A storyboard with `prerequisites.controller_seeding: true` MUST also declare `requires: [controller]`.** Without it, a seller that has no test controller is graded `missing_test_controller` on every seeded step instead of one storyboard-level `requirement_unmet` skip (capability gates still evaluate first, so a seller that never claimed the capability gets `not_applicable`). `tests/lint-storyboard-controller-requires.test.cjs` enforces this.
+**A storyboard with `prerequisites.controller_seeding: true` MUST also declare `requires: [controller]`**, unless every fixture can resolve another way (see [Running without a controller](#running-without-a-controller)). Without it, a seller that has no test controller is graded `missing_test_controller` on every seeded step instead of one storyboard-level `requirement_unmet` skip (capability gates still evaluate first, so a seller that never claimed the capability gets `not_applicable`). `tests/lint-storyboard-controller-requires.test.cjs` enforces this.
 
 When a vendor-metric storyboard needs a deterministic external `measurement.metrics[]` snapshot, add an explicit `comply_test_controller` step with `scenario: seed_measurement_catalog`. Use `measurement_catalogs[]` inside a product fixture only as a compatibility fallback when the same storyboard also needs to carry the seller's product-level capability fields.
 
@@ -183,6 +183,84 @@ predicates. The source lint rejects malformed strategies, dangling handles,
 unknown operators, and ambiguous product-scoped pricing handles. See the
 normative `fixture_resolution` section in `storyboard-schema.yaml` for all
 operators and grading behavior.
+
+#### Account fixtures
+
+A sandbox account can be discovered through `list_accounts` or constructed
+through `sync_accounts`:
+
+```yaml
+requires: [fixture_account_resolution_runner]
+
+account_resolution:
+  - handle: "acct_acme_sandbox"
+    strategies: [seed, discover, construct]
+    match:
+      - path: /sandbox
+        operator: equals
+        value: true
+```
+
+Accounts use this root key, not `fixture_resolution.accounts`. Older runners
+drop a storyboard with an unknown `fixture_resolution` type. With the root key,
+they load it and report `requirement_unmet`.
+
+The runner binds only an account the seller reports as `sandbox: true` and
+`active`. Production account fixtures stay seed-only. List `discover` before
+`construct`, so that a run reuses an account before it opens one.
+
+Do not match on `/brand`. The runner accepts an account with no brand or one
+shared across brands, and rejects one dedicated to another brand. Name the brand
+in each step that buys media or requests proposals instead, using the account
+fixture's brand. The runner sends it as written.
+
+Write account references as usual. When the account is discovered or
+constructed, the runner replaces each whole reference with the seller's
+`account_id`. The account may hold state from earlier runs, so do not assert on
+an account's total contents.
+
+#### Running without a controller
+
+A storyboard can drop `requires: [controller]`, so that a seller without a test
+controller is still graded, when:
+
+1. `requires` lists `fixture_account_resolution_runner`.
+2. Every fixture has a `fixture_resolution` entry (`account_resolution` for an
+   account) with `discover` or `construct`.
+3. Every `comply_test_controller` step declares
+   `requires_tool: comply_test_controller`. So does each later step in the same
+   phase, each step of a phase whose `depends_on` names that phase, and each step
+   that depends on the state or values those steps produce.
+
+The lint checks these rules, except for dependencies on state that no
+`$context` value or `{{prior_step...}}` reference shows. For example, it cannot
+tell that a step in a later phase expects the account status an earlier `force_*` step set.
+Mark those steps yourself.
+
+#### Keeping requests in the sandbox
+
+These rules apply to every storyboard that lists
+`fixture_account_resolution_runner`, even if it also lists `controller`. The lint
+checks them, and the runner blocks a request that breaks them:
+
+- Every request names an account, in every row if it has rows. Put it where the
+  request schema defines it; an `account` under `context` or `ext` does not count.
+  Only these may omit it: `get_adcp_capabilities`, catalog reads (wholesale
+  `get_products` and `get_signals`, `list_products`, `list_collections`,
+  `list_creative_formats`, `list_transformers`), and `preview_creative` with an
+  inline manifest. A request that uses a stored catalog cannot omit it: give each
+  catalog its own `items` or `url`, and no `catalog_id`.
+- A task that accepts no account, such as `request_account`, `sync_plans`,
+  `log_event` or `get_principal`, cannot appear. If you need one, keep
+  `requires: [controller]` and seed the accounts.
+- Every account reference identifies a sandbox account fixture or uses a captured
+  value.
+- `sync_accounts` provisioning entries set `sandbox: true`, and `sync_accounts`
+  never sets `delete_missing: true`.
+- `list_accounts` sets `sandbox: true`, and `comply_test_controller` sets
+  `account.sandbox: true`.
+- No request sets `ext.adcp.disable_sandbox`.
+- No step uses `agent`, and the storyboard has no `default_agent`.
 
 ### Pattern C — flow-derived captures via `context_outputs:` + `$context.<name>`
 

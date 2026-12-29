@@ -680,6 +680,13 @@ test('fixture-resolution hash is stable by handle and discriminates match rules'
   };
   assert.equal(fingerprintEnv(step, {}, docA), fingerprintEnv(step, {}, docB));
   assert.notEqual(fingerprintEnv(step, {}, docA), fingerprintEnv(step, {}, docC));
+
+  const account = (strategies) => ({ account_resolution: [{ handle: 'acct', strategies }] });
+  assert.notEqual(fingerprintEnv(step, {}, account(['seed'])), fingerprintEnv(step, {}, {}));
+  assert.notEqual(
+    fingerprintEnv(step, {}, account(['seed', 'discover'])),
+    fingerprintEnv(step, {}, account(['seed', 'construct'])),
+  );
 });
 
 test('normalizeFixturesForHashing throws on unknown fixture category', () => {
