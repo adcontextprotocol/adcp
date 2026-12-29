@@ -1257,7 +1257,7 @@ Technical execution capabilities:
 | `creative_specs`   | object   | Creative specification support (VAST versions, MRAID, etc.)                                                                                                                       |
 | `targeting`        | object   | Targeting capabilities (geo granularity)                                                                                                                                          |
 | `package_flight_dates` | boolean | Whether packages may carry their own `start_time` and `end_time`. Default `true`. See [package_flight_dates](#package_flight_dates). |
-| `max_packages_per_buy` | integer | Most packages this seller accepts in one `create_media_buy`. Absent means no limit. See [max_packages_per_buy](#max_packages_per_buy). |
+| `max_packages_per_buy` | integer | Most packages this seller accepts bound into one media buy. Absent means no limit. See [max_packages_per_buy](#max_packages_per_buy). |
 
 ##### package_flight_dates
 
@@ -1267,9 +1267,9 @@ When `false`, the seller refuses a request that sets either field on a package w
 
 ##### max_packages_per_buy
 
-**Added in 4.0.** Most packages this seller accepts in one [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy). Absent means the seller declares no limit — nothing changes for existing sellers.
+**Added in 4.0.** Most packages this seller accepts bound into one media buy — whether created with [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), [`buy_products`](/docs/media-buy/task-reference/buy_products), or added by accepting a proposal. Absent means the seller declares no limit — nothing changes for existing sellers.
 
-A `create_media_buy` that carries more packages than this is refused with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and `field: "packages"`. A buyer that reads this capability first can plan one media buy per product for such a seller, rather than discover the limit from a refusal after choosing products and splitting the budget.
+A `create_media_buy` that carries more packages than this is refused with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and `field: "packages"`. A `buy_products` that carries more purchases than this is refused the same way with `field: "purchases"`. Accepting a proposal whose packages or purchases, combined with what the media buy already holds, would exceed the limit is refused the same way, with `field` naming whichever the accepting request carries. A buyer that reads this capability first can plan one media buy per product for such a seller, rather than discover the limit from a refusal after choosing products and splitting the budget.
 
 ##### axe_integrations
 
