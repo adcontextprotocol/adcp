@@ -248,7 +248,8 @@ checks them, and the runner blocks a request that breaks them:
   Only these may omit it: `get_adcp_capabilities`, catalog reads (wholesale
   `get_products` and `get_signals`, `list_products`, `list_collections`,
   `list_creative_formats`, `list_transformers`), and `preview_creative` with an
-  inline manifest and no `catalog_id`.
+  inline manifest. A request that uses a stored catalog cannot omit it: give each
+  catalog its own `items` or `url`, and no `catalog_id`.
 - A task that accepts no account, such as `request_account`, `sync_plans`,
   `log_event` or `get_principal`, cannot appear. If you need one, keep
   `requires: [controller]` and seed the accounts.

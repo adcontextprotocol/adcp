@@ -746,9 +746,10 @@
 #         not wait for a human review.
 #       - Failed for any other error, for a row in any status that is not
 #         `failed` and lacks `sandbox: true`, and for an active row that lacks
-#         `account_id` or is not confirmed. The seller may have opened a production account: the runner
-#         MUST NOT send any further request naming it, and MUST report it as
-#         runner-output-contract.yaml > account_construct_failure requires.
+#         `account_id` or is not confirmed. The seller may have opened a
+#         production account: the runner MUST NOT send any further request naming
+#         it, and MUST report it as runner-output-contract.yaml >
+#         account_construct_failure requires.
 #       - The runner leaves the account open. A seller SHOULD return the existing
 #         account for the same entry on a later run.
 #
@@ -830,9 +831,12 @@
 #             `list_products`, `list_collections`, `list_creative_formats` and
 #             `list_transformers`;
 #           `preview_creative` that carries each `creative_manifest` and no
-#             `creative_id`, `variant_id` or `catalog_id`, which name stored data;
+#             `creative_id` or `variant_id`, which name stored data;
 #           `list_accounts`, `sync_accounts` and `comply_test_controller`, which
 #             have their own rules below.
+#         A catalog read or preview that uses a stored catalog cannot omit it:
+#         every catalog in the request must carry `items` or `url`, and no
+#         `catalog_id`.
 #       - A task whose schema accepts no account, such as `request_account`,
 #         `sync_plans`, `log_event` or `get_principal`, therefore cannot appear.
 #         A storyboard that needs one keeps requires: [controller] without

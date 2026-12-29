@@ -92,9 +92,18 @@ const PURCHASE_TASKS = new Set(['create_media_buy', 'buy_products', 'request_pro
 // sync_accounts entry without an account provisions one.
 const NO_ACCOUNT_TASKS = new Set(['get_adcp_capabilities', 'list_accounts', 'sync_accounts']);
 
-function hasKey(value, key) {
+/**
+ * Whether a request relies on a catalog synced to an account: it names a
+ * `catalog_id`, or carries a catalog without its own `items` or `url`.
+ */
+function usesStoredCatalog(value) {
   if (value === null || typeof value !== 'object') return false;
-  return (!Array.isArray(value) && Object.hasOwn(value, key)) || Object.values(value).some((child) => hasKey(child, key));
+  if (Array.isArray(value)) return value.some(usesStoredCatalog);
+  if (value.catalog_id !== undefined) return true;
+  const selfContained = (catalog) => Array.isArray(catalog?.items) || typeof catalog?.url === 'string';
+  if (value.asset_type === 'catalog' && !selfContained(value)) return true;
+  if (value.catalog !== undefined && !selfContained(value.catalog)) return true;
+  return Object.values(value).some(usesStoredCatalog);
 }
 
 /** A preview of manifests the request carries, not of stored data. */
@@ -102,7 +111,7 @@ function isInlinePreview(task, request) {
   if (task !== 'preview_creative') return false;
   const items = Array.isArray(request.requests) ? request.requests : [request];
   return [request, ...items].every((item) => item?.creative_id === undefined && item?.variant_id === undefined) &&
-    items.every((item) => isObject(item?.creative_manifest) && !hasKey(item.creative_manifest, 'catalog_id'));
+    items.every((item) => isObject(item?.creative_manifest));
 }
 
 /** Reads of a seller's catalog, which a buyer may make without an account. */
@@ -467,8 +476,9 @@ function accountViolations(doc, steps) {
       if (!positions.has(namedAt) && isObject(value)) positions.set(namedAt, value);
     }
 
-    const mayOmitAccount = isCatalogRead(task, request) || isInlinePreview(task, request) ||
-      NO_ACCOUNT_TASKS.has(task);
+    const { context, ext, ...body } = request;
+    const mayOmitAccount = NO_ACCOUNT_TASKS.has(task) ||
+      ((isCatalogRead(task, request) || isInlinePreview(task, request)) && !usesStoredCatalog(body));
     let namesAccount = false;
     let rootFixture;
     for (const [position, value] of positions) {

@@ -326,9 +326,25 @@ test('a preview may omit the account only when it carries its manifests', () => 
     { request_type: 'single', creative_id: 'live' },
     { request_type: 'single', ...inline, creative_id: 'live' },
     { request_type: 'variant', variant_id: 'live' },
-    { request_type: 'single', creative_manifest: { assets: { feed: [{ asset_type: 'catalog', catalog_id: 'live' }] } } },
     { request_type: 'batch', requests: [inline, { creative_id: 'live' }] },
   ]) assert.deepEqual(send('preview_creative', request), ['request_without_account']);
+});
+
+test('an account may be omitted only when each catalog carries its own data', () => {
+  const requests = (catalog) => [
+    ['get_products', { buying_mode: 'wholesale', catalog }],
+    ['list_products', { criteria: { catalog } }],
+    ['preview_creative', { request_type: 'single', creative_manifest: { assets: { feed: [{ asset_type: 'catalog', ...catalog }] } } }],
+  ];
+  const rules = { get_products: 'account_reference_missing', list_products: 'account_reference_missing', preview_creative: 'request_without_account' };
+  for (const stored of [{ type: 'product' }, { type: 'product', catalog_id: 'live' }, { type: 'product', catalog_id: 'live', items: [] }]) {
+    for (const [task, request] of requests(stored)) assert.deepEqual(send(task, request), [rules[task]], task);
+  }
+  for (const own of [{ type: 'product', items: [{ id: 'sku' }] }, { type: 'product', url: 'https://feeds.example/a.json' }]) {
+    for (const [task, request] of requests(own)) assert.deepEqual(send(task, request), [], task);
+  }
+  // With the account, a stored catalog is fine.
+  assert.deepEqual(send('get_products', { buying_mode: 'wholesale', account: ACCOUNT_REF, catalog: { type: 'product', catalog_id: 'c' } }), []);
 });
 
 test('an account in a field the schema does not define does not count', () => {

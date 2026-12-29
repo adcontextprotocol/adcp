@@ -449,8 +449,9 @@ fixture_resolution_result:
         that is not confirmed, is reduced to account_id, action, sandbox, status
         and error codes.
       - Any other account, account request or candidate is omitted and counted,
-        by exclusion reason where there is one. A captured value taken from one
-        is omitted too.
+        by exclusion reason where there is one, together with the record that
+        carries it, such as a media buy or creative. A captured value taken from
+        one is omitted too.
       - A schema error inside one is reported by its schema path, without the
         value.
       This overrides the required fields of validation_result and the request and
@@ -510,8 +511,9 @@ sandbox_account_guard:
     list_accounts: |
       sandbox MUST be true. To confirm a new account, the account filter may also
       name an account_id from a sync_accounts row that carries sandbox: true.
-      The runner sends that request itself after every sync_accounts call that
-      provisions an account, whether it resolves a fixture or is a step.
+      When the agent advertises list_accounts, the runner sends that request
+      itself after every sync_accounts call that provisions an account, whether
+      it resolves a fixture or is a step.
     sync_accounts: |
       The runner MUST NOT send sync_accounts to an agent that does not declare
       account.sandbox: true, because it could ignore the flag and open a
@@ -527,8 +529,9 @@ sandbox_account_guard:
       carries an AdCP account object, account reference or account_id that is not
       confirmed, and that object does not carry sandbox: true, the seller applied
       the request to another account. The runner MUST fail the step, capture
-      nothing from it and send nothing more for that storyboard. Otherwise an ID captured from a production account
-      could reach a later request that names the sandbox account.
+      nothing from it and send nothing more for that storyboard. Otherwise an ID
+      captured from a production account could reach a later request that names
+      the sandbox account.
     no_sandbox_bypass: |
       A request that carries a hint asking the seller to leave its sandbox, such
       as ext.adcp.disable_sandbox, is blocked. When the run is configured to send
@@ -1469,8 +1472,9 @@ skip_result:
       The storyboard declared one or more `fixture_resolution` or
       `account_resolution` entries and the runner exhausted every enabled
       strategy for at least one handle without finding or creating a qualifying
-      entity. This is an explicit coverage gap, not a pass and not an agent failure. detail MUST name every
-      unsatisfied fixture as `<fixture_type>:<handle>` (pricing options use
+      entity. This is an explicit coverage gap, not a pass and not an agent
+      failure. detail MUST name every unsatisfied fixture as
+      `<fixture_type>:<handle>` (pricing options use
       `pricing_option:<product_handle>/<handle>`) and the run summary MUST carry
       the corresponding fixture_resolution_result records.
 
