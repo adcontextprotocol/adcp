@@ -1011,10 +1011,10 @@ describe('exact credential API key authorization', () => {
 
   const OWNER_REFUSAL = "Your organization role (owner) doesn't grant API key management "
     + '(widgets:api-keys:manage) in our identity provider. '
-    + 'This is a configuration problem on our side; contact support@agenticadvertising.org.';
+    + 'This is a configuration problem on our side; contact hello@agenticadvertising.org.';
   const ADMIN_REFUSAL = "Your organization role (admin) doesn't grant API key management "
     + '(widgets:api-keys:manage) in our identity provider. '
-    + 'Ask an organization owner to create the key, or contact support@agenticadvertising.org.';
+    + 'Ask an organization owner to create the key, or contact hello@agenticadvertising.org.';
 
   // Shaped like the WorkOS SDK's BadRequestException / UnprocessableEntityException.
   function workosRefusal(status: number) {

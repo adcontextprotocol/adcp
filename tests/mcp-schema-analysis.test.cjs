@@ -128,9 +128,14 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // get_brand_identity colors take in 4.0 (+7 instances, +1 unique, +1
   // repeated); main's cancellation policy (#9796) adds no definition here:
   // 1,632, 423 and 286.
-  assert.equal(report.definition_instances, 1632);
-  assert.equal(report.unique_definitions, 423);
-  assert.equal(report.repeated_definitions, 286);
+  // Merged with #9220 after main's ccaa8aa6ef: 4.0 removes the legacy webhook
+  // authentication block (#8662) and with it core/webhook-authentication.json,
+  // core/webhook-auth-schemes.json, enums/auth-scheme.json and
+  // core/auth-credential.json from every webhook registration (-32 instances,
+  // -4 unique, -4 repeated): 1,600, 419 and 282.
+  assert.equal(report.definition_instances, 1600);
+  assert.equal(report.unique_definitions, 419);
+  assert.equal(report.repeated_definitions, 282);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -257,7 +262,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 423);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 419);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

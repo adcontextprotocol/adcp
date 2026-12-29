@@ -218,9 +218,10 @@ describe('working-group membership field visibility with migrated database', () 
     expect(group.leaders[0]).toMatchObject({ user_id: users.leader, canonical_user_id: users.leader });
   }
 
-  it('returns only the count and public profiles to an anonymous visitor', async () => {
+  it('returns the count and names no members to an anonymous visitor', async () => {
     const body = await getChapter();
-    expectMinimal(body);
+    expect(body.working_group.member_count).toBe(5);
+    expect(body.working_group.memberships).toEqual([]);
     expect(body.is_leader).toBe(false);
   });
 
