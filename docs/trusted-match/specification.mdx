@@ -660,6 +660,7 @@ The signature is transmitted via HTTP headers alongside the JSON body.
 
 Concatenated in this order, UTF-8, newline-separated:
 
+{/* schema-none: signed-payload fields in canonical signing order, including derived values */}
 | Field | Source |
 |---|---|
 | `type` | `context_match_request` |
@@ -678,6 +679,7 @@ Because the signed fields are static per seller per placement per provider, the 
 
 The signed input is the hex-encoded SHA-256 of the [RFC 8785 JCS](https://datatracker.ietf.org/doc/html/rfc8785) serialization of the following canonical object. Using JCS eliminates delimiter-injection risk — raw `tcf_consent` / `gpp` / `us_privacy` / `package_id` values may contain any byte, but JSON string escaping in JCS renders any framing byte harmless.
 
+{/* schema-none: signed-payload fields in canonical signing order, including derived values */}
 | Field | Source |
 |---|---|
 | `type` | `"identity_match_request"` |

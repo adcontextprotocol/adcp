@@ -19,15 +19,18 @@ The `activate_signal` task handles the entire activation lifecycle, including:
 
 ## Request Parameters
 
+{/* schema-fields: signals/activate-signal-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request. Prevents duplicate activations on retries. MUST be unique per (seller, request) pair. Min 16 chars. See [Idempotency](/docs/building/by-layer/L1/security#idempotency) for normative semantics. |
-| `signal_agent_segment_id` | string | Yes | Opaque signal handle from [`get_signals`](/docs/signals/tasks/get_signals) for the signal to activate |
-| `action` | string | No | `"activate"` (default) or `"deactivate"`. Deactivating removes segments from downstream platforms for data governance compliance (GDPR, CCPA). |
-| `destinations` | Destination[] | Yes | Target destination(s) for activation (see Destination Object below) |
-| `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account for this activation. Associates with a commercial relationship established via [`sync_accounts`](/docs/accounts/tasks/sync_accounts). |
-| `pricing_option_id` | string | Yes (if signal has pricing options) | The pricing option selected from `pricing_options` in the [`get_signals`](/docs/signals/tasks/get_signals) response. Records the buyer's pricing commitment at activation time. Pass this same value in subsequent [`report_usage`](/docs/accounts/tasks/report_usage) calls. |
-| `governance_context` | string | Conditional | Opaque approval context returned by [`check_governance`](/docs/governance/campaign/tasks/check_governance) for this activation. Required when the activation account has a registered governance agent. |
+| `action` | `activate` \| `deactivate`; default `"activate"` | No | Whether to activate or deactivate the signal. Deactivating removes the segment from downstream platforms, required when campaigns end to comply with data governance policies (GDPR, CCPA). Defaults to 'activate' when omitted. |
+| `signal_agent_segment_id` | string | Yes | Opaque activation handle returned in the signal_agent_segment_id field of each get_signals response entry. Pass this string verbatim — do not pass the signal_id object. |
+| `destinations` | Destination[]; at least 1 item | Yes | Target destination(s) for activation. If the authenticated caller matches one of these destinations, activation keys will be included in the response. |
+| `pricing_option_id` | string | No | The pricing option selected from the signal's pricing_options in the get_signals response. Required when the signal has pricing options. Records the buyer's pricing commitment at activation time; pass this same value in report_usage for billing verification. |
+| `governance_context` | string; 1–4096 characters; pattern `^[\x20-\x7E]+$` | No | Opaque authorization context returned by an approved check_governance decision for this signal activation. Required when the account has a registered governance agent; signal agents MUST reject governed activations that omit a valid context. Conditions and denied decisions never produce this value. |
+| `account` | Account Reference | No | Account for this activation. Associates with a commercial relationship established via sync_accounts. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate activations on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Governance
 

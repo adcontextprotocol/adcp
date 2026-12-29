@@ -110,33 +110,44 @@ Each signal in the `signals` array describes a targetable segment:
 
 The signal definition is not itself a `signal_ref`. In `adagents.json`, the hosting domain supplies the namespace, so the definition only needs its local `id`. A media-buy product that makes this provider-published signal selectable points back to it with `signal_ref: { "scope": "data_provider", "data_provider_domain": "<this adagents.json domain>", "signal_id": "<signals[].id>" }`. If a seller publishes its own `signals[]`, the seller can be the data-provider domain for these references; `scope: "data_provider"` means adagents.json-resolved, not necessarily third-party.
 
-### Required Fields
+### Fields
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | string | Unique identifier within your published `signals[]`. Pattern: `^[a-zA-Z0-9_-]+$` |
-| `name` | string | Human-readable signal name |
-| `value_type` | enum | Data type: `binary`, `categorical`, or `numeric` |
-
-### Optional Fields
-
-| Field | Type | Description |
-|-------|------|-------------|
-| `description` | string | Detailed description of what this signal represents |
-| `tags` | array | Tags for grouping (lowercase, alphanumeric: `^[a-z0-9_-]+$`) |
-| `allowed_values` | array | For categorical signals: valid values |
-| `range` | object | For numeric signals: `{ min, max, unit }` |
-| `demographic_predicate` | object | Authoritative demographic meaning: 3.2 age bounds and 3.3 gender value sets, with independent explicit unknown membership. Names and taxonomy labels are insufficient. Age predicates require `restricted_attributes` containing `age`, gender requires `sex_gender`, and joint predicates require both. |
-| `age_determination_bases` | array | Optional. User-level bases (`verified`, `declared`, `inferred`) by which members' ages were established. Valid only with `demographic_predicate.age`; absent means no basis claim. Listings that project it for another provider's signal MUST match this definition. See [Age determination basis](/docs/media-buy/advanced-topics/targeting#age-determination-basis-on-included-signals). |
-| `restricted_attributes` | array | Restricted attribute categories this signal touches (e.g., `["health_data"]`). Enables structural governance matching. |
-| `policy_categories` | array | Policy categories this signal is sensitive for (e.g., `["children_directed"]`). Enables structural governance matching. |
-| `taxonomy` | object | External taxonomy metadata for discovery, review, and translation. Does not change `value_type` or package targeting grammar. |
-| `data_sources` | array | IAB Data Transparency Standard-aligned source categories used to compile the signal. |
-| `methodology` | enum | How membership or attribute values were determined: `observed`, `declared`, `derived`, `inferred`, or `modeled`. |
-| `modeling` | object | Required when `methodology` is `modeled` or `audience_expansion` is `true`. Includes seed source, training jurisdictions, AI risk class, and disclosure notes. |
-| `countries` | array | ISO 3166-1 alpha-2 countries where the signal is applicable. |
-| `consent_basis` | array | GDPR Article 6 lawful basis or consent basis for processing this signal's data. Use `countries`, `policy_categories`, and disclosure fields for non-GDPR obligations. |
-| `data_subject_rights` | object | Per-signal rights-routing channels and commitments for access, erasure, objection, and related requests. Use this when routing or SLA varies by signal, upstream source, or custom/private signal context. |
+{/* schema-fields: core/signal-definition.json# */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `id` | string; pattern `^[a-zA-Z0-9_-]+$` | Yes | Signal identifier within the publishing domain's adagents.json signals[] |
+| `name` | string; 1–255 characters | Yes | Human-readable signal name |
+| `description` | string; at most 2000 characters | No | Detailed description of what this signal represents and how it's derived |
+| `value_type` | Signal Value Type | Yes | The data type of this signal's values |
+| `tags` | string[] | No | Tags for grouping and filtering this domain's published signal definitions |
+| `allowed_values` | string[]; at least 1 item | No | For categorical signals, the valid values users can be assigned |
+| `restricted_attributes` | Restricted Attribute[]; at least 1 item | No | Restricted attribute categories this signal touches. Data providers SHOULD declare these so governance agents can structurally match signals against a plan's restricted_attributes without relying on semantic inference from the signal name or description. |
+| `demographic_predicate` | Demographic Predicate | No | Authoritative machine-readable age and/or gender meaning for this signal. Signal names and taxonomy labels alone never establish exact demographic equivalence. Signals MUST declare restricted_attributes containing age for age predicates and sex_gender for gender predicates; joint predicates require both. |
+| `age_determination_bases` | Age Determination Basis[]; 1–32 items | No | User-level bases by which the ages of this signal's members were established: verified, declared, and/or inferred. Sibling of demographic_predicate, not nested in it; only valid when demographic_predicate.age is present. Population estimates are out of scope (aggregate composition cannot establish an individual's age; use audience_evidence). Absent means the signal makes no basis claim (for a listing that projects a data_provider or signal_source definition, resolve the value from that definition; only the resolved value counts), and a buyer whose request names accepted_bases MUST NOT treat a signal with no resolved basis as satisfying the age predicate. A signal satisfies a requested age predicate with accepted_bases only when its demographic_predicate.age is within the request AND every value in age_determination_bases is in accepted_bases. The bases describe how known ages were established; unknown-age membership is governed only by include_unknown. Forward note: when gender targeting (#7925, experimental) graduates, gender will need an equivalent disclosure; this field is age-specific and the enum is not generalized. This definition is authoritative; listings that project it for data_provider and signal_source refs MUST match it exactly, the same rule demographic_predicate follows. Added in 3.3. |
+| `policy_categories` | string[]; at least 1 item | No | Policy categories this signal is sensitive for (e.g., a children's interest signal declares ['children_directed']). Governance agents match these against a plan's policy_categories to flag sensitive data usage. |
+| `range` | object | No | For numeric signals, the valid value range |
+| `taxonomy` | object | No | Optional taxonomy metadata describing what this signal means in an external audience, content, retail-media, or provider-owned taxonomy. Taxonomy metadata does not create a new value_type and does not change package targeting grammar: buyers still target the named signal according to value_type. When a taxonomy value is a parent node, parent/descendant expansion is seller behavior and must be declared through parent_match_behavior rather than assumed. |
+| `segmentation_criteria` | string; at most 500 characters | No | Rules governing inclusion of identifiers in the segment. Aligns with IAB Data Transparency Standard audience criteria disclosure. |
+| `criteria_url` | string (uri) | No | Optional URL to a longer-form methodology or criteria document. This is a disclosure pointer; buyers should not branch programmatically on the linked content. |
+| `data_sources` | string, one of 17 values in the schema[]; at least 1 item | No | Origin categories of the raw data used to compile the signal, aligned with IAB Data Transparency Standard source disclosure. Use 'panel' for respondent-panel or JIC-style audience sources. Offline and public-record sources require onboarder disclosure. Co-viewing projection and reconciliation of seller claims against a JIC or measurement vendor belong in measurement reporting/vendor metrics rather than package signal targeting. |
+| `methodology` | `observed` \| `declared` \| `derived` \| `inferred` \| `modeled` | No | How the signal's audience membership or attribute was determined. 'modeled' requires the modeling block. |
+| `audience_expansion` | boolean | No | Whether look-alike or similar-audience expansion was used to include additional identifiers. When true, modeling is required. |
+| `device_expansion` | boolean | No | Whether the signal was expanded deterministically across devices of the same user, household, or business. Probabilistic cross-device expansion is modeling and should use methodology 'modeled' or the modeling block. |
+| `refresh_cadence` | `intra_day` \| `daily` \| `weekly` \| `monthly` \| `bi_monthly` \| `quarterly` \| `bi_annually` \| `annually` | No | Cadence at which the signal definition's underlying segment membership is refreshed. |
+| `lookback_window` | `intra_day` \| `daily` \| `weekly` \| `monthly` \| `bi_monthly` \| `quarterly` \| `bi_annually` \| `annually` | No | Time window in which a qualifying event can occur for inclusion. |
+| `onboarder` | object | No | Onboarder disclosure. Required when data_sources includes an offline_* or public_record_* source. |
+| `subject_type` | Audience Subject Type | No | What kind of subject this signal characterizes. |
+| `resolution_method` | Audience Resolution Method | No | How the subject is resolved at decision time. |
+| `id_types` | (`cookie` \| `mobile_id` \| `platform_id` \| `user_enabled_id`)[]; at least 1 item | No | Identifier currencies analyzed to determine audience membership or attributes. |
+| `audience_scope` | `single_domain` \| `cross_domain_owned` \| `cross_domain_unowned` \| `offline` | No | Context within which the audience attribute was determined. 'single_domain' requires originating_domain. |
+| `originating_domain` | string (hostname) | When `audience_scope` is `single_domain` | Domain of the digital property where the audience originates. Required when audience_scope is 'single_domain'. |
+| `countries` | string[]; at least 1 item | No | ISO 3166-1 alpha-2 country codes where the signal is applicable. Sellers must not expose a signal for media buys in countries outside this list. Federating agents that surface a peer's signal MUST treat the peer-published list as an upper bound, re-check it against the buyer's intended deployment countries, and may apply only narrower local policy. |
+| `consent_basis` | Consent Basis[]; at least 1 item | No | Declared GDPR Article 6 lawful basis or consent basis under which this signal's data is processed. For non-GDPR regimes, use countries, policy_categories, and disclosure fields to describe jurisdiction-specific obligations unless a future enum value applies. |
+| `art9_basis` | `explicit_consent` \| `manifestly_made_public` \| `substantial_public_interest` \| `vital_interests` | No | GDPR Article 9 basis when restricted_attributes is non-empty and the signal is used in jurisdictions where Article 9 applies. Required by policy for applicable use cases rather than universally required at schema level because sensitivity and lawful basis are jurisdiction-relative. |
+| `modeling` | object | When `methodology` is `modeled` | Modeling disclosure for modeled data signals. Required when methodology is 'modeled' or audience_expansion is true. This describes data modeling and intentionally does not reuse creative provenance, which is content/render oriented. |
+| `data_subject_rights` | object | No | Per-signal data-subject-rights routing. Inline on the signal because upstream source, rights routing, and response commitments can differ by segment or may be unavailable from a public provider document for custom/private signals. This is a contact/routing reference, not a machine-callable AdCP API. |
+| `last_updated` | Timestamp | No | When this definition record was last updated. This indicates freshness of the definition record, not an attestation that the underlying data or model was refreshed at that time. |
+| `dts_compliant_version` | string | No | IAB Data Transparency Standard version this signal definition self-attests as satisfying, when applicable. |
 
 ### Definition Enrichment
 
@@ -708,10 +719,11 @@ Without governance metadata, a governance agent must infer sensitivity from sign
 
 Signal definitions declare `policy_categories` and `restricted_attributes` using the same vocabulary as the [Policy Registry](/docs/governance/policy-registry). These fields enable governance agents to match signal metadata against policy entries during campaign validation.
 
+{/* schema-fields: core/signal-definition.json# fields=policy_categories,restricted_attributes */}
 | Signal field | Registry equivalent | Purpose |
 |-------------|-------------------|---------|
-| `policy_categories` | `policy_categories` on [policy entries](/docs/governance/policy-registry#policy-category-definitions) | Declares which regulatory regimes the signal touches (e.g., `children_directed`, `health_wellness`) |
-| `restricted_attributes` | `restricted_attributes` on [policy categories](/docs/governance/policy-registry#restricted-attribute-definitions) | Declares restricted personal-attribute categories, including applicable Article 9 categories and additional policy categories such as `age` and `sex_gender`. |
+| `restricted_attributes` | `restricted_attributes` on [policy categories](/docs/governance/policy-registry#restricted-attribute-definitions) | Restricted attribute categories this signal touches. Data providers SHOULD declare these so governance agents can structurally match signals against a plan's restricted_attributes without relying on semantic inference from the signal name or description. |
+| `policy_categories` | `policy_categories` on [policy entries](/docs/governance/policy-registry#policy-category-definitions) | Policy categories this signal is sensitive for (e.g., a children's interest signal declares ['children_directed']). Governance agents match these against a plan's policy_categories to flag sensitive data usage. |
 
 Values MUST match the canonical definitions in the Policy Registry. See [policy category definitions](/docs/governance/policy-registry#policy-category-definitions) for the full list of valid `policy_categories` values and [restricted attribute definitions](/docs/governance/policy-registry#restricted-attribute-definitions) for valid `restricted_attributes` values.
 

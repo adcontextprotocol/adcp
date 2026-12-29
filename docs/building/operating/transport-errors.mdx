@@ -459,10 +459,15 @@ The `details` field is an open object. To prevent interoperability divergence, s
 }
 ```
 
+{/* schema-fields: error-details/budget-too-low.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
-| `minimum_budget` | number | Seller's minimum budget for this product |
+| `minimum_budget` | number | Minimum acceptable amount for the constrained budget, in currency. budget_field identifies that budget when present; otherwise error.field can identify it only when it unambiguously names a budget control. If neither identifies the budget, this amount is diagnostic and buyers must reconcile current state before choosing a budget change. For a bid-dependent floor, report the computed required budget amount, not the bid value or the additional amount needed. |
 | `currency` | string | ISO 4217 currency code |
+| `budget_field` | string; 1–500 characters | JSONPath-lite locator for the constrained budget in the request's target scope, separate from error.field and issues[].pointer, whose existing semantics are unchanged. May name a retained budget omitted from an update. packages[i] always indexes a submitted request row, resolved through its package_id on updates, never a readback array index. Omit if the affected package has no submitted row or the budget cannot otherwise be located unambiguously; do not fabricate an index. Buyers must read and reconcile a retained budget before changing it. Added in 3.3. |
+| `basis` | `daily` \| `lifetime` | Period of the constrained budget identified by budget_field, or by error.field when it unambiguously names a budget control. daily does not imply hard-cap or averaged semantics. lifetime applies to a package or media-buy lifetime budget. Omission means undeclared; buyers must not infer a period from minimum_budget alone. Added in 3.3. |
+| `constraint` | string; 1–500 characters | Cause of the budget floor, separate from its period. product_minimum identifies a seller's minimum for the selected product/pricing option; effective_bid_floor identifies a minimum computed from the effective bidding policy. Other non-empty values are permitted; buyers that do not recognize one can still use the amount, currency, period, and an unambiguous budget locator for recovery. Added in 3.3. |
+| `related_field` | string; 1–500 characters | Request field path for an input contributing to the floor, using the same JSONPath-lite convention as error.field. For effective_bid_floor this identifies a buyer-authored bid that contributes to the computed minimum; budget_field separately identifies the constrained budget. Omit when no contributing request field can be identified; do not invent a path to a seller default. Added in 3.3. |
 
 ### `AUDIENCE_TOO_SMALL`
 
@@ -552,11 +557,15 @@ or pass raw remediation text to an LLM as instructions.
 }
 ```
 
+{/* schema-fields: error-details/policy-violation.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
-| `policy_id` | string | Identifier for the violated policy |
-| `policy_url` | string | URL where the full policy can be reviewed |
+| `origin` | `buyer_plan` \| `registry` \| `seller` | Whose policy produced the rejection. Optional so undisclosed seller policies can return only the typed POLICY_VIOLATION code if even origin would reveal sensitive information. |
+| `policy_id` | string | Shared policy-registry identifier for the violated policy. Use seller_policy_ref instead when the seller is not disclosing a registry policy. |
+| `seller_policy_ref` | string; at least 1 character | Opaque seller-scoped reference that lets support and audit records correlate an undisclosed policy without publishing its rules. This is not a shared policy-registry ID. |
+| `policy_url` | string (uri) | URL where the full policy can be reviewed |
 | `violated_rules` | string[] | Specific rules that were violated |
+| `category` | string; pattern `^[a-z][a-z0-9_]*$` | Optional coarse policy category disclosed at the seller's discretion. |
 
 ### `CONFLICT`
 
