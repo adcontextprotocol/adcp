@@ -396,6 +396,19 @@ function sectionFor(offset, headings) {
   return section;
 }
 
+const RENDERED_TABLE_MARKER = /^\s*\/\*\s*schema-(?:values|keys|fields):/;
+
+// A table under a schema-values/keys/fields marker is written by
+// scripts/docs-schema-examples.cjs from the schemas; links added here would be
+// overwritten on the next render, so its cells are left alone.
+function insideRenderedTable(ancestors) {
+  const index = ancestors.findIndex(node => node.type === 'table');
+  if (index < 1) return false;
+  const siblings = ancestors[index - 1].children ?? [];
+  const previous = siblings[siblings.indexOf(ancestors[index]) - 1];
+  return previous?.type === 'mdxFlowExpression' && RENDERED_TABLE_MARKER.test(previous.value ?? '');
+}
+
 function tableColumnHeader(ancestors) {
   const table = [...ancestors].reverse().find(node => node.type === 'table');
   const row = [...ancestors].reverse().find(node => node.type === 'tableRow');
@@ -571,6 +584,7 @@ function transformDocument(source, context) {
   visitParents(tree, 'inlineCode', (node, ancestors) => {
     const parent = ancestors.at(-1);
     if (ancestors.some(ancestor => ancestor.type === 'heading')) return;
+    if (insideRenderedTable(ancestors)) return;
     const link = parent?.type === 'link' ? parent : null;
     const pseudo = link ? PSEUDO_LINK.exec(link.url) : null;
     if (link && !pseudo) {
