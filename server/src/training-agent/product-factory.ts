@@ -5,9 +5,8 @@
  * combinations. Products reference formats from formats.ts via format_id.
  */
 
-import type { PublisherProfile, PricingTemplate, CatalogProduct, ShowDefinition, ShowResponse } from './types.js';
+import type { PublisherProfile, PricingTemplate, CatalogProduct, Product, ShowDefinition, ShowResponse } from './types.js';
 import type {
-  LegacyProduct as Product,
   Proposal,
   LegacyFormatID as FormatID,
 } from '@adcp/sdk';

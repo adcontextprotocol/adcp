@@ -12,6 +12,14 @@
       "reason": "Intentional opt-in 3.2 additional field for reporting correlation (#7885), pending core standardization in 3.3 (#7895). The pinned 3.2.1 schema permits additionalProperties; JSON Schema validation remains enabled."
     },
     {
+      "file": "docs/building/by-layer/L3/webhooks.mdx",
+      "path": "$",
+      "field": "authentication",
+      "schema": "https://adcontextprotocol.org/schemas/3.2.1/core/reporting-webhook.json",
+      "count": 1,
+      "reason": "The 3.2.1 interim reporting example is pinned to the 3.2.1 schema, which requires authentication on reporting_webhook. 4.0 removes the block (#8662); the example still shows the 3.2 wire shape it documents, and JSON Schema validation against 3.2.1 remains enabled."
+    },
+    {
       "file": "docs/creative/channels/broadcast.mdx",
       "path": "$",
       "field": "type",

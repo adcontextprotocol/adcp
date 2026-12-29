@@ -2,11 +2,11 @@
   "meta": {
     "schema_version": "4.0.0-beta.1",
     "last_stable_release": "3.2.14",
-    "source_files": 1295,
-    "already_bounded_arrays": 488,
+    "source_files": 1294,
+    "already_bounded_arrays": 482,
     "skipped_strings": {
       "const": 1271,
-      "enum": 982,
+      "enum": 981,
       "format:uri": 308,
       "bounded-pattern": 520,
       "bounded": 869,
@@ -88,25 +88,25 @@
       }
     },
     "string": {
-      "total": 1841,
-      "files": 476,
+      "total": 1836,
+      "files": 473,
       "by_stability": {
         "experimental": 1,
         "new-3.3": 1,
-        "stable": 1839
+        "stable": 1834
       },
       "by_side": {
-        "both": 564,
+        "both": 560,
         "other": 411,
-        "request": 291,
+        "request": 290,
         "response": 575
       },
       "by_stability_and_side": {
         "experimental/response": 1,
         "new-3.3/response": 1,
-        "stable/both": 564,
+        "stable/both": 560,
         "stable/other": 411,
-        "stable/request": 291,
+        "stable/request": 290,
         "stable/response": 573
       },
       "by_tier": {
@@ -116,12 +116,12 @@
         "string-generic": 435,
         "string-id": 868,
         "string-text": 198,
-        "string-token": 40,
+        "string-token": 35,
         "string-url": 11
       },
       "by_action": {
         "deferred (SDK generation)": 1,
-        "tighten in 4.0": 1839,
+        "tighten in 4.0": 1834,
         "withdrawn (#8501)": 1
       }
     },
@@ -1143,7 +1143,6 @@
     {"file":"core/agent-encryption-key.json","pointer":"/properties/x","kind":"string","property":"x","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/agent-notification-config-state.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"response","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
     {"file":"core/agent-notification-config.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"both","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
-    {"file":"core/agent-notification-config.json","pointer":"/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"core/agent-signing-key.json","pointer":"/properties/kid","kind":"string","property":"kid","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/agent-signing-key.json","pointer":"/properties/kty","kind":"string","property":"kty","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/agent-signing-key.json","pointer":"/properties/alg","kind":"string","property":"alg","side":"response","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
@@ -1861,7 +1860,6 @@
     {"file":"core/media-buy.json","pointer":"/properties/packages","kind":"array","property":"packages","side":"other","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/package.json","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/negative-keyword.json","pointer":"/properties/keyword","kind":"string","property":"keyword","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"core/notification-config.json","pointer":"/properties/event_types","kind":"array","property":"event_types","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (24 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
-    {"file":"core/notification-config.json","pointer":"/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"core/offering-asset-group.json","pointer":"/properties/asset_group_id","kind":"string","property":"asset_group_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/offering-asset-group.json","pointer":"/properties/items","kind":"array","property":"items","side":"other","stability":"stable","in_last_stable":"yes","items":"schema","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/offering.json","pointer":"/properties/offering_id","kind":"string","property":"offering_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
@@ -2171,7 +2169,6 @@
     {"file":"core/publisher-property-selector.json","pointer":"/oneOf/2/properties/publisher_domains","kind":"array","property":"publisher_domains","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":null,"tier":"inline-property-list","rationale":"Property/collection list carried inline; the WG rule is that such lists are passed by reference (agent_url + list_id).","action":"move out of band (4.0)"},
     {"file":"core/publisher-property-selector.json","pointer":"/oneOf/2/properties/publisher_domains/items","kind":"string","property":"publisher_domains","side":"both","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$","proposed_limit":253,"tier":"string-domain","rationale":"DNS name, at most 253 octets (RFC 1035).","action":"tighten in 4.0"},
     {"file":"core/publisher-property-selector.json","pointer":"/oneOf/2/properties/property_tags","kind":"array","property":"property_tags","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/property-tag.json","proposed_limit":null,"tier":"inline-property-list","rationale":"Property/collection list carried inline; the WG rule is that such lists are passed by reference (agent_url + list_id).","action":"move out of band (4.0)"},
-    {"file":"core/push-notification-config.json","pointer":"/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"core/real-estate-item.json","pointer":"/properties/listing_id","kind":"string","property":"listing_id","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/real-estate-item.json","pointer":"/properties/title","kind":"string","property":"title","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":2000,"tier":"string-text","rationale":"Prose for a human or model; 2,000 is the repository default (41 fields).","action":"tighten in 4.0"},
     {"file":"core/real-estate-item.json","pointer":"/properties/address/properties/street","kind":"string","property":"street","side":"other","stability":"stable","in_last_stable":"yes","proposed_limit":200,"tier":"string-id","rationale":"Matches street fields already bounded at 200.","action":"tighten in 4.0"},
@@ -2256,7 +2253,6 @@
     {"file":"core/reporting-subscription-coverage.json","pointer":"/properties/excluded/items/properties/package_ids","kind":"array","property":"package_ids","side":"response","stability":"experimental","added_in_3_3":true,"in_last_stable":"no","items":"$ref /schemas/core/reporting-coverage.json#/definitions/ReportingPackageId","proposed_limit":1000,"tier":"array-large","rationale":"Id-like list that scales with an account or portfolio; 1,000 keeps one payload well under the 4 MiB response default.","action":"deferred (SDK generation)"},
     {"file":"core/reporting-verification-profile-set.json","pointer":"","kind":"array","property":"","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (3 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/reporting-webhook.json","pointer":"/properties/token","kind":"string","property":"token","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
-    {"file":"core/reporting-webhook.json","pointer":"/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"core/reporting-webhook.json","pointer":"/properties/requested_metrics","kind":"array","property":"requested_metrics","side":"both","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/enums/available-metric.json","proposed_limit":51,"tier":"array-enum","rationale":"Enum-valued items (51 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/representation-destination.json","pointer":"/properties/product_id","kind":"string","property":"product_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"core/representation-destination.json","pointer":"/properties/placement_refs","kind":"array","property":"placement_refs","side":"request","stability":"stable","in_last_stable":"yes","items":"$ref /schemas/core/placement-ref.json","proposed_limit":100,"tier":"array-batch","rationale":"Request id list; 100 matches creative_ids, media_buy_ids and task_ids, which are already bounded at 100.","action":"tighten in 4.0"},
@@ -3208,7 +3204,6 @@
     {"file":"media-buy/create-media-buy-request.json","pointer":"/properties/io_acceptance/properties/signature_id","kind":"string","property":"signature_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/create-media-buy-request.json","pointer":"/properties/po_number","kind":"string","property":"po_number","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
     {"file":"media-buy/create-media-buy-request.json","pointer":"/properties/artifact_webhook/properties/token","kind":"string","property":"token","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
-    {"file":"media-buy/create-media-buy-request.json","pointer":"/properties/artifact_webhook/properties/authentication/properties/credentials","kind":"string","property":"credentials","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":4096,"tier":"string-token","rationale":"Opaque token; 4,096 matches cursor and token fields already bounded.","action":"tighten in 4.0"},
     {"file":"media-buy/decline-proposals-completed.json","pointer":"/properties/errors","kind":"array","property":"errors","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/error.json","proposed_limit":100,"tier":"array-typical","rationale":"Diagnostics: more than 100 entries in one payload is a flood, not information.","action":"tighten in 4.0"},
     {"file":"media-buy/decline-proposals-request.json","pointer":"/properties/context_id","kind":"string","property":"context_id","side":"request","stability":"stable","in_last_stable":"yes","proposed_limit":255,"tier":"string-id","rationale":"Identifier or name; 255 is the repository default (262 fields).","action":"tighten in 4.0"},
     {"file":"media-buy/decline-proposals-results.json","pointer":"","kind":"array","property":"","side":"response","stability":"stable","in_last_stable":"no","items":"object","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
@@ -3712,7 +3707,7 @@
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/webhook_signing/properties/profiles","kind":"array","property":"profiles","side":"response","stability":"experimental","added_in_3_3":true,"in_last_stable":"no","items":"$ref /schemas/enums/webhook-signing-profile.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (2 values), so the enum bounds it; 32 floor.","action":"deferred (#8198)"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/compliance_testing/properties/scenarios","kind":"array","property":"scenarios","side":"response","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/compliance_testing/properties/scenarios/items","kind":"string","property":"scenarios","side":"response","stability":"stable","in_last_stable":"no","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},
-    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/specialisms","kind":"array","property":"specialisms","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/specialism.json","proposed_limit":33,"tier":"array-enum","rationale":"Enum-valued items (33 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
+    {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/specialisms","kind":"array","property":"specialisms","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/enums/specialism.json","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (32 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/extensions_supported","kind":"array","property":"extensions_supported","side":"response","stability":"stable","in_last_stable":"no","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/extensions_supported/items","kind":"string","property":"extensions_supported","side":"response","stability":"stable","in_last_stable":"no","pattern":"^[a-z][a-z0-9_]*$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
     {"file":"protocol/get-adcp-capabilities-completed.json","pointer":"/properties/experimental_features","kind":"array","property":"experimental_features","side":"response","stability":"stable","in_last_stable":"no","items":"$ref /schemas/core/experimental-feature-id.json","proposed_limit":32,"tier":"array-small","rationale":"Closed or near-closed vocabulary; a payload naming more than 32 is a modelling error.","action":"tighten in 4.0"},
