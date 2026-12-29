@@ -1232,9 +1232,9 @@
           "keller_type": "master",
           "properties": [
             {"type": "website", "identifier": "mediavine.com", "primary": true},
-            {"type": "website", "identifier": "thehollywoodgossip.com", "relationship": "delegated"},
-            {"type": "website", "identifier": "foodfanatic.com", "relationship": "delegated"},
-            {"type": "website", "identifier": "thebiglead.com", "relationship": "delegated"}
+            {"type": "website", "identifier": "thehollywoodgossip.com", "relationship": "ad_network"},
+            {"type": "website", "identifier": "foodfanatic.com", "relationship": "ad_network"},
+            {"type": "website", "identifier": "thebiglead.com", "relationship": "ad_network"}
           ],
           "agents": [
             {

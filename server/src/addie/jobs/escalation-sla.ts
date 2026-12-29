@@ -40,7 +40,7 @@ import { sanitizeSlackLine } from '../../utils/slack-escape.js';
 
 const logger = createLogger('escalation-sla');
 
-const SUPPORT_EMAIL = 'support@agenticadvertising.org';
+const SUPPORT_EMAIL = 'hello@agenticadvertising.org';
 
 /** Re-surface pacing. Hours unless noted. */
 export const ESCALATION_SLA_CADENCE = {

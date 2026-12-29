@@ -333,7 +333,7 @@ export function buildSalesTenantConfig(
             'Push product catalogs (feeds, items, inventory) for catalog-driven campaigns. Supports URL feeds for scheduled re-fetch and inline items for small catalogs. Returns per-item approval status. Omit catalogs to discover existing synced catalogs.',
             SYNC_CATALOGS_SCHEMA,
             handleSyncCatalogs,
-            { annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false }, enforceIdempotency: true },
+            { annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false }, enforceIdempotency: true },
           ),
           // sync_governance is a 3.1+ account task. The released 3.0.x sales
           // scenarios predate it and gracefully skip the step when the tool is
