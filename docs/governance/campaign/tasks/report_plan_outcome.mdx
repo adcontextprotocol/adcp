@@ -360,19 +360,28 @@ For the standard policy-violation shape of `error.details`, see
 
 ### Response
 
+{/* schema-fields: governance/report-plan-outcome-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `outcome_id` | string | Unique identifier for this outcome record. |
-| `outcome_state` | enum | `accepted` (state updated, no issues) or `findings` (issues detected). |
-| `committed_budget` | number | Governance-authorized budget reserved by this completed outcome. |
-| `delivery_reconciliation_status` | enum | `consistent`, `measurement_variance`, `disputed`, `unmatched`, or `closed_unresolved`; present for delivery observations. Only `disputed` blocks adjustment acceptance. |
-| `delivery_period_state` | enum | `open` or `closed`. Closure freezes governance evidence but does not settle billing. |
-| `findings` | array | Present only when `outcome_state` is `findings`. |
-| `findings[].category_id` | string | Which validation category flagged the issue. |
-| `findings[].severity` | enum | `info`, `warning`, or `critical`. |
-| `findings[].explanation` | string | Human-readable description of the issue. |
-| `findings[].details` | object | Structured details for programmatic consumption. |
-| `plan_summary` | object | Updated plan budget state (present for `completed`/`failed` outcomes). |
+| `outcome_id` | string; at most 255 characters | Unique identifier for this outcome record. |
+| `outcome_state` | `accepted` \| `findings` | Outcome state. 'accepted' means state updated with no issues. 'findings' means issues were detected. Renamed from `status` in 3.1 to free the top-level `status` key for the envelope task-status (TaskStatus) under MCP flat-on-the-wire serialization. |
+| `committed_budget` | number | Budget committed from this outcome. Present for 'completed' and 'failed' outcomes. |
+| `delivery_reconciliation_status` | `consistent` \| `measurement_variance` \| `disputed` \| `unmatched` \| `closed_unresolved` | Comparison state between the buyer-attributed observation and canonical seller statement. Present for delivery outcomes. Only a disputed state blocks adjustment verification, and only while the period is open. measurement_variance records a buyer-measured cumulative_spend that differs from the seller statement; it never blocks verification — the higher amount bounds conservative exposure and decommitments instead. closed_unresolved preserves the discrepancy after operational closure without claiming a final billing result. |
+| `delivery_period_state` | `open` \| `closed` | Operational state of the governance reporting period. Closure freezes governance evidence for that period but is not billing settlement. |
+| `findings` | object[]; at most 100 items | Issues detected. Present only when outcome_state is 'findings'. |
+| `plan_summary` | object | Updated plan budget state. Present for 'completed' and 'failed' outcomes. |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `findings` entry:
+
+{/* schema-fields: governance/report-plan-outcome-response.json#/properties/findings/items */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `category_id` | string; at most 255 characters | Which validation category flagged the issue. |
+| `severity` | Escalation Severity | Finding severity. |
+| `explanation` | string; at most 2000 characters | Human-readable description of the issue. |
+| `details` | object | Structured details for programmatic consumption. |
 
 ## Error codes
 

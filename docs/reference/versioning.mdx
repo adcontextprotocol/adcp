@@ -259,6 +259,7 @@ AdCP 3.2 contains a bounded set of stable-surface changes that can reject a payl
 
 **Tightened request validation.** These rules can reject a request that the 3.1.x schemas accepted:
 
+{/* schema-none: request rules that 3.2 tightened */}
 | Request schema | 3.2 rule | Basis |
 |---|---|---|
 | `create_media_buy` | Root `anyOf`: either explicit `packages` (each with a `budget` in fixed allocation, or with `total_budget` + `budget_allocation.mode: "seller_optimized"`) and no `proposal_id`, or `proposal_id` + `total_budget` with no `packages`. | Encodes 3.1 prose ("packages required when not using `proposal_id`"). Also rejects `proposal_id` sent together with `packages`. |

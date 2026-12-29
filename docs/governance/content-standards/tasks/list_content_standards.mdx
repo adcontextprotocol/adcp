@@ -14,12 +14,15 @@ List available content standards configurations.
 
 **Schema**: [list-content-standards-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/list-content-standards-request.json)
 
+{/* schema-fields: content-standards/list-content-standards-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `countries` | array | No | Filter by ISO 3166-1 alpha-2 country codes (case-insensitive) |
-| `channels` | array | No | Filter by channels |
-| `languages` | array | No | Filter by ISO 639-1 or BCP 47 language tags (case-insensitive) |
-| `pagination` | object | No | Pagination: `max_results` (1-100, default 50) and `cursor` (opaque cursor from previous response) |
+| `channels` | Media Channel[]; at least 1 item | No | Filter by channel |
+| `languages` | string[]; at least 1 item | No | Filter by BCP 47 language tags (case-insensitive) |
+| `countries` | string[]; at least 1 item | No | Filter by ISO 3166-1 alpha-2 country codes (case-insensitive) |
+| `pagination` | Pagination Request | No | Standard cursor-based pagination parameters for list operations |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 

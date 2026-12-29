@@ -69,24 +69,23 @@ CTV scene (the artifact_id encodes show, season, episode, and scene):
 }
 ```
 
-### Required Fields
+### Fields
 
-| Field | Description |
-|-------|-------------|
-| `property_id` | Where this artifact lives - uses standard identifier types (`domain`, `app_id`, `apple_podcast_id`, etc.) |
-| `artifact_id` | Unique identifier within the property - the property owner defines their scheme |
-| `assets` | Content in document order - text blocks, images, video, audio |
-
-### Optional Fields
-
-| Field | Description |
-|-------|-------------|
-| `variant_id` | Identifies a specific variant (A/B test, translation, temporal version) |
-| `format_kind` | Optional canonical media/creative kind associated with the artifact |
-| `url` | Web URL if the artifact has one |
-| `metadata` | Artifact-level metadata (Open Graph, JSON-LD, author info) |
-| `published_time` | When the artifact was published |
-| `last_update_time` | When the artifact was last modified |
+{/* schema-fields: content-standards/artifact.json# */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `property_rid` | Yes | Stable property identifier from the property catalog. Globally unique across the ecosystem. |
+| `artifact_id` | Yes | Identifier for this artifact within the property. The property owner defines the scheme (e.g., 'article_12345', 'episode_42_segment_3', 'post_abc123'). |
+| `variant_id` | No | Identifies a specific variant of this artifact. Use for A/B tests, translations, or temporal versions. Examples: 'en', 'es-MX', 'v2', 'headline_test_b'. The combination of artifact_id + variant_id must be unique. |
+| `format_id` | No | **DEPRECATED in 3.2.** Legacy named-format reference. Use `format_kind` for canonical artifact media classification. |
+| `format_kind` | No | Optional canonical media/creative kind associated with this artifact. |
+| `url` | No | Optional URL for this artifact (web page, podcast feed, video page). Not all artifacts have URLs (e.g., Instagram content, podcast segments, TV scenes). |
+| `published_time` | No | When the artifact was published (ISO 8601 format) |
+| `last_update_time` | No | When the artifact was last modified (ISO 8601 format) |
+| `assets` | Yes | Artifact assets in document flow order - text blocks, images, video, audio |
+| `metadata` | No | Rich metadata extracted from the artifact |
+| `provenance` | No | Provenance metadata for this artifact. Serves as the default provenance for all assets within this artifact — individual assets can override with their own provenance. |
+| `identifiers` | No | Platform-specific identifiers for this artifact |
 
 ## Variants
 
@@ -296,6 +295,7 @@ See [Migrating secured asset access for AdCP 3.2](/docs/reference/migration/asse
 
 The `property_id` uses standard identifier types from the AdCP property schema:
 
+{/* schema-none: identifier-type values, not artifact.identifiers properties */}
 | Type | Example | Use Case |
 |------|---------|----------|
 | `domain` | `reddit.com` | Websites |

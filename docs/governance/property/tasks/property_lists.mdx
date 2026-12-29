@@ -748,10 +748,11 @@ Pass a property list to a media buy through each package's `targeting_overlay`: 
 
 The [`get_property_list`](/docs/governance/property/tasks/property_lists#get_property_list) response includes caching guidance. When it supplies `resolved_at`, sellers copy that timestamp into product `list_applications` receipts; otherwise the seller timestamps completion of its full snapshot fetch, including all pages:
 
+{/* schema-fields: property/get-property-list-response.json# fields=resolved_at,cache_valid_until */}
 | Field | Description |
 |-------|-------------|
-| `resolved_at` | When filters were applied and properties resolved |
-| `cache_valid_until` | When consumers should re-fetch the list |
+| `resolved_at` | When the list was resolved |
+| `cache_valid_until` | Cache expiration timestamp. Re-fetch the list after this time to get updated identifiers. |
 
 **Typical flow for orchestrators/sellers:**
 

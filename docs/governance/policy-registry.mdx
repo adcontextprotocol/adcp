@@ -300,15 +300,19 @@ The registry defines policy categories — regulatory regime groupings that dete
 
 Each category definition includes:
 
+{/* schema-fields: governance/policy-category-definition.json# */}
 | Field | Description |
 |-------|-------------|
-| `category_id` | Unique identifier (e.g., `children_directed`, `fair_housing`) |
-| `name` | Human-readable name |
-| `description` | What regulatory regime this category represents |
-| `regulatory_frameworks` | Specific laws and regulations grouped under this category |
-| `restricted_attributes` | Personal data categories that must not be used for targeting when this category applies |
-| `industries` | Industries where this category commonly applies |
-| `guidance` | Implementation guidance for governance agents |
+| `category_id` | Unique identifier for this category. Used in plan.policy_categories, signal-definition.policy_categories, and policy-entry.policy_categories. |
+| `name` | Human-readable name (e.g., 'Children-Directed Content'). |
+| `description` | What this category covers. Defines the boundary — what campaigns or data fall under this category. |
+| `facets` | Registry-defined distinctions within the category that materially affect policy applicability or seller acceptance. Facets refine a category without creating a new top-level policy category. |
+| `regulatory_frameworks` | Key regulations and standards grouped under this category. Governance agents use this to resolve specific policies from the registry. |
+| `restricted_attributes` | Restricted attribute categories that regulations in this category prohibit for targeting. Governance agents enforce these when the category is active on a plan — if a plan declares policy_categories: ['fair_housing'], the governance agent restricts targeting on these attributes. |
+| `requires_human_review` | When true, the governance agent MUST set plan.human_review_required = true on any plan declaring this category. Use for regulatory regimes that mandate human oversight under GDPR Art 22 or EU AI Act Annex III — fair_housing, fair_lending, fair_employment, pharmaceutical_advertising, and similar high-risk categories. Category-level setting applies to all policies and plans referencing it. A policy's own `requires_human_review: true` adds the requirement to plans that resolve that policy; no policy removes a category's requirement. Effective immediately regardless of individual policy `effective_date` fields. |
+| `industries` | Industries where this category commonly applies (e.g., 'pharmaceutical' for age_restricted). Governance agents MAY suggest relevant categories when a plan's brand industry matches but no policy_categories are declared. |
+| `guidance` | Implementation notes for governance agents. Edge cases, disambiguation, and common pitfalls. |
+| `related_categories` | Categories that frequently co-occur (e.g., 'children_directed' often appears with 'age_restricted'). |
 
 ### Seeded categories
 

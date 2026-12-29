@@ -39,12 +39,15 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
 
 **Schema**: [validate-content-delivery-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/validate-content-delivery-request.json)
 
+{/* schema-fields: content-standards/validate-content-delivery-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `standards_id` | string | Yes | Standards configuration to validate against |
-| `records` | array | Yes | Delivery records to validate (max 10,000) |
-| `feature_ids` | array | No | Specific features to evaluate (defaults to all) |
-| `include_passed` | boolean | No | Include passed records in results (default: true) |
+| `records` | object[]; 1–10000 items | Yes | Delivery records to validate (max 10,000) |
+| `feature_ids` | string[]; at least 1 item | No | Specific features to evaluate (defaults to all) |
+| `include_passed` | boolean; default `true` | No | Include passed records in results |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Delivery Record
 

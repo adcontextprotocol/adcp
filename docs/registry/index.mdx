@@ -358,11 +358,18 @@ This returns every measurement agent enrolled in the registry by an AgenticAdver
 
 The registry caches measurement catalogs; it does not endorse or independently review their links or claims. Read each URL according to its field-level purpose:
 
+{/* schema-fields: protocol/get-adcp-capabilities-response.json#/properties/measurement/properties/metrics/items fields=methodology_url,standard_reference */}
 | Field | Meaning | What it does not prove |
 |-------|---------|------------------------|
-| `methodology_url` | Vendor-published methodology documentation for the metric. | That AgenticAdvertising.org, an accreditor, or another independent party reviewed the methodology. |
-| `standard_reference` | The industry-standard document the vendor says the metric implements. | That the implementation conforms to the standard or holds accreditation. |
-| `accreditations[].evidence_url` | The vendor-supplied pointer intended to lead to the accreditor's public listing or other public evidence for the named accreditation. | That the accreditation is valid, current, or independently verified by the registry. |
+| `standard_reference` | Optional URI pointing at the published standard this metric IMPLEMENTS (e.g., IAB Attention Measurement Guidelines, MRC Viewable Impression Measurement, GARM emissions framework). Distinct from `accreditations[]` — `standard_reference` is what the metric is built against; `accreditations[]` is third-party certification that the implementation actually conforms. Buyer agents normalizing across vendors SHOULD apply the AdCP URL canonicalization rules before comparing — vendors implementing the same standard MAY use different URL forms for the same canonical document. | That the implementation conforms to the standard or holds accreditation. |
+| `methodology_url` | URL to the vendor's full methodology documentation for this metric. Buyers SHOULD link or fetch this when human review of the methodology is in scope (compliance, RFP review, accreditation audit). Field name mirrors `governance.property_features[].methodology_url`. | That AgenticAdvertising.org, an accreditor, or another independent party reviewed the methodology. |
+
+For each `accreditations` entry:
+
+{/* schema-fields: protocol/get-adcp-capabilities-response.json#/properties/measurement/properties/metrics/items/properties/accreditations/items fields=evidence_url */}
+| Field | Meaning | What it does not prove |
+|-------|---------|------------------------|
+| `evidence_url` | Optional vendor-supplied URL pointing at the accrediting body's public listing or other public evidence for this certification (the buyer's path to verify the claim independently). | That the accreditation is valid, current, or independently verified by the registry. |
 
 An accreditation entry is a vendor assertion while `verified_by_aao` is `false`. Treat it as independently verified only when a separate, explicit attestation or verification state establishes who verified the claim, what was verified, and when. Enrollment, catalog caching, a plausible accreditor name, and an `evidence_url` alone do not establish that state.
 
@@ -413,6 +420,7 @@ Endpoints publish their canonical build, validation, and preview surface in [`ge
 
 Creative filters do not force a primary `type`, because mixed sales/creative endpoints are valid renderer candidates. Multiple `format_kind` or `creative_operation` values are OR'd within that parameter; different parameters must match the same `supported_formats[]` entry.
 
+{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
 | Param | Match |
 |---|---|
 | `format_kind` | Exact canonical `format.format_kind` |
@@ -735,6 +743,7 @@ Poll a cursor-based feed of registry changes. Use this to keep a local copy of t
 
 **Query parameters:**
 
+{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `cursor` | UUID | — | Resume after this event ID. Omit for the earliest available events. |
@@ -865,6 +874,7 @@ Search agents by inventory profile — channels, markets, content categories, pr
 
 **Query parameters:**
 
+{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `channels` | CSV | — | Filter by channel (e.g. `ctv,olv,display`) |

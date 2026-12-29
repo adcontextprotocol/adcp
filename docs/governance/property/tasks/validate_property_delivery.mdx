@@ -53,15 +53,26 @@ Validates delivery records against a property list to determine compliance. Answ
 
 ### Parameters
 
+{/* schema-fields: property/validate-property-delivery-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `list_id` | string | Yes | ID of the property list to validate against |
-| `records` | array | Yes | Delivery records to validate (1-10,000 records) |
-| `records[].identifier` | object | Yes | Property identifier (`type` and `value`) |
-| `records[].impressions` | integer | Yes | Number of impressions delivered |
-| `records[].record_id` | string | No | Client-provided ID for correlation |
-| `records[].sales_agent_url` | string | No | Sales agent URL to validate authorization against adagents.json |
-| `include_compliant` | boolean | No | Include compliant records in results (default: false) |
+| `account` | Account Reference | No | Account that owns the list. Required when the authenticated agent has access to multiple accounts; optional otherwise. |
+| `records` | Delivery Record[]; 1–10000 items | Yes | Delivery records to validate. Each record represents impressions delivered to a property identifier. |
+| `include_compliant` | boolean; default `false` | No | Include compliant records in results (default: only return non_compliant, unmodeled, and unidentified) |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `records` entry:
+
+{/* schema-fields: property/validate-property-delivery-request.json#/properties/records/items */}
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `identifier` | Identifier | Yes | The property identifier where impressions were delivered |
+| `impressions` | integer; at least 0 | Yes | Number of impressions delivered to this identifier |
+| `record_id` | string | No | Optional client-provided ID for correlating results back to source data |
+| `sales_agent_url` | string (uri) | No | URL of the sales agent that sold this inventory. If provided, authorization is validated against the property's adagents.json. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 
@@ -129,27 +140,37 @@ Validates delivery records against a property list to determine compliance. Answ
 
 ### Response Fields
 
+{/* schema-fields: property/validate-property-delivery-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
+| `compliant` | boolean | Overall compliance flag for the submitted delivery — true when every record is compliant, false when any record is non_compliant. Derived from summary.non_compliant_records === 0 but surfaced at the root as a convenience signal for buyers. Agents MAY omit this field when the response represents a partial validation (e.g., when include_compliant is false and results only contains non_compliant records); consumers SHOULD fall back to summary counts if compliant is absent. |
 | `list_id` | string | ID of the property list validated against |
-| `summary` | object | Raw counts for property compliance validation |
-| `aggregate` | object | Optional computed metrics from the governance agent |
-| `results` | array | Per-record validation results |
-| `validated_at` | datetime | When validation was performed |
-| `list_resolved_at` | datetime | Resolution timestamp of the property list used |
+| `summary` | object | Aggregate validation statistics |
+| `aggregate` | object | Optional aggregate measurements computed by the governance agent. Format and meaning are agent-specific. |
+| `authorization_summary` | object | Aggregate authorization statistics. Only present if any records included sales_agent_url. |
+| `results` | Validation Result[] | Per-record validation results. By default only includes non_compliant and unknown records. Set include_compliant=true to include all records. |
+| `validated_at` | Timestamp | Timestamp when validation was performed |
+| `list_resolved_at` | Timestamp | Timestamp of the property list resolution used for validation |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Summary Fields
 
 The summary provides raw counts - consumers calculate rates as needed:
 
+{/* schema-fields: property/validate-property-delivery-response.json#/properties/summary */}
 | Field | Description |
 |-------|-------------|
-| `total_records` | Total records validated |
+| `total_records` | Total number of records validated |
 | `total_impressions` | Total impressions across all records |
-| `compliant_records` / `compliant_impressions` | Records/impressions in the property list |
-| `non_compliant_records` / `non_compliant_impressions` | Records/impressions NOT in the property list |
-| `not_covered_records` / `not_covered_impressions` | Identifier recognized but no data available |
-| `unidentified_records` / `unidentified_impressions` | Identifier type not resolvable |
+| `compliant_records` | Number of records with compliant status |
+| `compliant_impressions` | Impressions from compliant records |
+| `non_compliant_records` | Number of records with non_compliant status |
+| `non_compliant_impressions` | Impressions from non_compliant records |
+| `not_covered_records` | Number of records where identifier was recognized but no data available |
+| `not_covered_impressions` | Impressions from not_covered records |
+| `unidentified_records` | Number of records where identifier type was not resolvable |
+| `unidentified_impressions` | Impressions from unidentified records |
 
 ### Validation Statuses
 

@@ -52,15 +52,18 @@ Retrieve content safety policies for a specific standards configuration.
 
 ### Fields
 
+{/* schema-fields: content-standards/content-standards.json# */}
 | Field | Description |
 |-------|-------------|
 | `standards_id` | Unique identifier for this standards configuration |
-| `name` | Human-readable name |
-| `countries_all` | ISO 3166-1 alpha-2 country codes (case-insensitive, uppercase recommended) - standards apply in ALL listed countries |
-| `channels_any` | Ad channels - standards apply to ANY of the listed channels |
-| `languages_any` | ISO 639-1 or BCP 47 language tags (case-insensitive, lowercase recommended) - standards apply to content in ANY of these languages |
-| `policy` | Natural language policy describing acceptable and unacceptable content contexts |
-| `calibration_exemplars` | Training/test set of content contexts (pass/fail) to calibrate policy interpretation |
+| `name` | Human-readable name for this standards configuration |
+| `countries_all` | ISO 3166-1 alpha-2 country codes, case-insensitive (uppercase recommended). Standards apply in ALL listed countries (AND logic). |
+| `channels_any` | Advertising channels. Standards apply to ANY of the listed channels (OR logic). |
+| `languages_any` | BCP 47 language tags (e.g., 'en', 'de', 'fr'), case-insensitive (lowercase recommended). Standards apply to content in ANY of these languages (OR logic). Content in unlisted languages is not covered by these standards. |
+| `policies` | Bespoke policies for this content-standards configuration, using the same shape as registry entries. Each policy is addressable by policy_id; governance findings reference the policy_id that triggered them. |
+| `calibration_exemplars` | Training/test set to calibrate policy interpretation. Provides concrete examples of pass/fail decisions. |
+| `pricing_options` | Pricing options for this content standards service. The buyer passes the selected pricing_option_id in report_usage for billing verification. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 <Note>
 **Brand Safety Floor Requirement**

@@ -29,14 +29,17 @@ Publishing a `trust.json` is not implementing a task, so a publisher declares no
 
 The record answers one question: which agents does this organization run, who may act for it, and whose grants does it accept. The core is protocol-neutral. Roles and scopes are namespaced tokens such as `adcp:sales`, and AdCP defines the `adcp` namespace as the first profile.
 
+{/* schema-fields: trust/v1/trust.json#/oneOf/1 fields=agents,grants,exclusive_grants,acknowledgements,acknowledgements_url,profiles */}
 | Field | Purpose |
 |---|---|
-| `agents[]` | Agents the organization runs: `url`, namespaced `roles`, optional `protocols`, `countries`, and per-protocol `profiles`; the `adcp` profile can carry `onboarding`, a buying agent's posture toward sellers. One agent per origin, and no keys |
-| `grants[]` | Authority the organization delegates: `grantee` registrable domain, optional `agents[]` narrowing, namespaced `scopes`, `countries`, `valid_from` and `valid_until`. Grants never carry keys |
-| `exclusive_grants` | When true, `grants[]` is exhaustive |
-| `acknowledgements[]` or `acknowledgements_url` (not both) | Grants the organization accepts, by reference: `grantor`, `agent_url`, and `via`. Terms stay in the grantor's document |
-| `profiles` | Record-level per-protocol data. The `adcp` profile can carry `onboarding`, a buying agent's default posture toward sellers |
-| `authoritative_location` | Pointer variant for hosted records, instead of the fields above |
+| `agents` | Agents this organization runs, one agent per origin. Agent entries never carry keys. |
+| `grants` | Authority this organization delegates to others. Grants never carry keys. |
+| `exclusive_grants` | When true, grants[] is exhaustive: relying parties MUST reject an acts-for claim that no active grant covers, whatever its scope. When false or absent, an uncovered claim is at the relying party's discretion. In the AdCP profile, only the parent organization's record counts. Relying parties ignore exclusive_grants in an intermediary's record, and in a brand's own record when the brand has a separate parent organization. |
+| `acknowledgements` | Inline acknowledgements. Mutually exclusive with acknowledgements_url. Organizations acknowledging more than a few hundred grants SHOULD use acknowledgements_url so the key-resolution fetch stays small. |
+| `acknowledgements_url` | Same-host HTTPS URL of a trust-acknowledgements.json sub-document (untrusted input; see https_url). Fetched only by verifiers checking a grant relationship, never on the signature-verification path, under its own size and cache profile. |
+| `profiles` | Record-level per-protocol data. The adcp profile can carry onboarding, a buying agent's default posture toward sellers. |
+
+A hosted record can instead be a pointer: `authoritative_location`, the HTTPS URL of the authoritative `trust.json` for this host, in place of the fields above.
 
 The top level of a record is closed. Vendor data goes under `ext.{vendor}`. The `trust-acknowledgements.json` schema is the optional sub-document that `acknowledgements_url` points to, for organizations that accept many grants.
 

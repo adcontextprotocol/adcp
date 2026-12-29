@@ -39,13 +39,16 @@ Evaluates a creative manifest and returns feature values from a creative governa
 
 ### Parameters
 
+{/* schema-fields: creative/get-creative-features-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | No (SHOULD in 3.x; required in 4.0) | Client-generated UUID for this logical evaluation. Exact retries reuse the same key and canonical payload. |
-| `creative_manifest` | object | Yes | Canonical creative manifest with `format_kind`, optional `format_option_ref`, and typed `assets` |
-| `feature_ids` | string[] | No | Filter to specific features. If omitted, evaluates all features the agent supports. |
-| `account` | object | Conditional | Account used to scope the evaluation and any provider billing. Required when the provider charges per evaluation. |
-| `push_notification_config` | object | No | Webhook registration for terminal delivery when the provider returns `status: "submitted"`. Polling by `task_id` remains available. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | No | Optional in AdCP 3.x for wire compatibility; clients SHOULD send a unique key for every logical evaluation. When supplied to a provider that advertises adcp.idempotency.supported: true, exact retries with the same canonical payload MUST return the cached initial response with replayed: true and MUST NOT dispatch a second provider evaluation or record a second consumption or cost event. Reusing the key with a different creative_manifest, account, or feature_ids payload returns IDEMPOTENCY_CONFLICT. The provider MUST retain the replay record for at least 24 hours. Keys MUST be unique per (provider, request) pair to prevent cross-provider correlation. This field becomes required in AdCP 4.0; use a fresh UUID v4 for each logical evaluation. |
+| `creative_manifest` | Creative Manifest | Yes | The canonical creative manifest to evaluate. In 3.2 it contains `format_kind`, optional `format_option_ref`, and typed assets. The deprecated named `format_id` branch remains available only for older 3.x peers. |
+| `feature_ids` | string[]; at least 1 item | No | Optional filter to specific features. If omitted, returns all available features. |
+| `account` | Account Reference | No | Account for billing this evaluation. Required when the governance agent charges per evaluation. |
+| `push_notification_config` | Push Notification Config | No | Optional webhook configuration for async terminal completion/failure notifications. A submitted acknowledgement remains pollable through get_task_status whether or not this field is present. If the provider accepts this field and returns status: submitted, it MUST deliver at least the terminal completion or failure notification to the configured URL. If it cannot honor the webhook channel, it MUST reject the request instead of silently downgrading delivery. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Retry and reconciliation contract
 
@@ -219,28 +222,50 @@ When this call was initiated by [`build_creative`](/docs/creative/task-reference
 
 ### Response fields
 
+A submitted acknowledgement carries `task_id`, the AdCP task identity; use it to poll current state. It is distinct from `evaluation_id`. The terminal success response:
+
+{/* schema-fields: creative/get-creative-features-terminal-success.json# */}
 | Field | Description |
 |-------|-------------|
-| `evaluation_id` | Provider-generated evaluation identity. Optional in 3.x (providers SHOULD emit it) and required in 4.0. When present, stable across exact replays and async completion. |
-| `task_id` | AdCP task identity on a submitted acknowledgement. Use it to poll current state; it is distinct from `evaluation_id`. |
-| `results` | Array of feature evaluation results |
-| `results[].feature_id` | Which feature was evaluated |
-| `results[].value` | Feature value: boolean (binary), number (quantitative), or string (categorical) |
-| `results[].confidence` | Confidence score (0-1), when applicable |
-| `results[].unit` | Unit for quantitative values (e.g., `percentage`, `score`) |
-| `results[].expires_at` | When this evaluation expires and should be refreshed |
-| `results[].measured_at` | When this feature was evaluated |
-| `results[].methodology_version` | Version of methodology used |
-| `results[].details` | Vendor-specific details |
-| `detail_url` | URL to vendor's full assessment. Access-controlled by the vendor. |
-| `audit_observations[]` | Non-blocking observations for audit routing. These are not rejection signals by themselves. |
-| `audit_observations[].code` | Machine-readable observation code, such as `OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED` |
-| `audit_observations[].severity` | Routing severity; currently `audit-worthy` |
-| `audit_observations[].recovery` | Caller recovery category; currently `informational` |
-| `audit_observations[].field` | Resolved creative manifest path for the risky claim side of the observation. Multi-field observations anchor the primary claim path, not necessarily every trigger field. |
-| `audit_observations[].message` | Human-readable audit queue summary; do not include PII, cross-tenant data, or vendor-only report details |
-| `audit_observations[].details` | Audit-safe details limited to `{ agent_url, feature_id, claimed_value, observed_value, confidence, substituted_for }` |
-| `audit_observations[].details.claimed_value` | For `OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED`, a compact object `{ human_oversight, disclosure_required }`; `disclosure_required` is the flattened alias for `creative_manifest.provenance.disclosure.required`. |
+| `evaluation_id` | Provider-generated identity for this evaluation. Optional in AdCP 3.x and required in AdCP 4.0. Providers SHOULD emit it in 3.x. When present, it MUST be stable across exact response replays and, for async work whose submitted acknowledgement included evaluation_id, MUST be identical to that value. Used for result provenance, consumption and provider-cost reconciliation, and support; it is not an idempotency key or task identity. |
+| `results` | Feature values for the evaluated creative |
+| `detail_url` | URL to the vendor's full assessment report. The vendor controls what information is disclosed and access control. |
+| `audit_observations` | Non-blocking audit observations from the governance agent. Observations surface audit-worthy claims that are not verifier refutations and are not rejection grounds by themselves. |
+| `pricing_option_id` | Which rate card pricing option was applied for this evaluation. Present when the governance agent charges for evaluations and account was provided in the request. |
+| `vendor_cost` | Cost incurred for this evaluation, denominated in currency. |
+| `currency` | ISO 4217 currency code for vendor_cost. |
+| `consumption` | Structured consumption details for this evaluation. Informational — lets the buyer verify that vendor_cost is consistent with the rate card. vendor_cost is the billing source of truth. |
+| `context` | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `results` entry:
+
+{/* schema-fields: creative/creative-feature-result.json# */}
+| Field | Description |
+|-------|-------------|
+| `feature_id` | The feature that was evaluated (e.g., 'auto_redirect', 'brand_consistency'). Features prefixed with 'registry:' reference standardized policies from the shared policy registry (e.g., 'registry:eu_ai_act_article_50'). Unprefixed feature IDs are agent-defined. |
+| `value` | The feature value. Type depends on feature definition: boolean for binary, number for quantitative, string for categorical. |
+| `unit` | Unit of measurement for quantitative values (e.g., 'percentage', 'score') |
+| `confidence` | Confidence score for this value (0-1) |
+| `measured_at` | When this feature was evaluated |
+| `expires_at` | When this evaluation expires and should be refreshed |
+| `methodology_version` | Version of the methodology used to evaluate this feature |
+| `details` | Additional vendor-specific details about this evaluation |
+| `policy_id` | Optional attribution — when this feature was evaluated for the purpose of a specific policy, policy_id references the authorizing PolicyEntry. Creative agents and sellers populate when the measurement was motivated by a specific policy; do NOT populate when the feature is a generic measurement (carbon score, brand consistency) unrelated to any policy. See /docs/governance/policy-attribution. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `audit_observations` entry:
+
+{/* schema-fields: creative/audit-observation.json# */}
+| Field | Description |
+|-------|-------------|
+| `code` | Machine-readable observation code. `OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED` means provenance declares `human_oversight` as `edited` or `directed` while also declaring `disclosure.required: false`; the verifier is surfacing the carve-out claim for audit, not adjudicating it. |
+| `severity` | Routing severity. `audit-worthy` means the observation should be retained and may be routed to human or downstream audit review, but it is not a protocol rejection signal. |
+| `recovery` | Caller recovery category for audit observations, distinct from the canonical error-code recovery enum. `informational` means the creative can continue through the normal flow; the observation is audit context rather than a required correction. |
+| `field` | Resolved creative manifest path for the risky claim side of the observation, for example `creative_manifest.provenance.disclosure.required`. Some observations are triggered by a combination of fields; `field` anchors the primary claim, not necessarily every field in the trigger condition. |
+| `message` | Human-readable summary suitable for an audit queue. Do not include PII, cross-tenant data, or vendor-only report details. |
+| `details` | Audit-safe structured details. Mirrors the safe allowlist keys used for `PROVENANCE_CLAIM_CONTRADICTED`; value shapes remain observation-specific. Top-level `ext` remains the standard protocol extension point, but details do not allow arbitrary verifier response fields. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 `feature_ids` filters `results[]`; `audit_observations[]` may still appear when the submitted provenance itself is audit-worthy. `OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED` fires when `human_oversight` is `edited` or `directed` and `disclosure.required` is `false`; verifier observations such as `observed_value` and `confidence` are optional audit context.
 

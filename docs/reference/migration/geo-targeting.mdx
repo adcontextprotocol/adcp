@@ -101,20 +101,34 @@ Each entry specifies a system and the codes within that system. Multiple systems
 
 ### Postal systems
 
-| Country | System | Precision | Example codes |
-|---------|--------|-----------|---------------|
-| `US` | `zip` | 5-digit ZIP | `10001`, `90210` |
-| `US` | `zip_plus_four` | ZIP+4 | `10001-1234` |
-| `GB` | `outward` | Outward postcode | `SW1`, `EC2` |
-| `GB` | `full` | Full postcode | `SW1A 1AA` |
-| `CA` | `fsa` | Forward sortation area | `M5V`, `V6B` |
-| `CA` | `full` | Full postal code | `M5V 2T6` |
-| `DE` | `plz` | Postleitzahl | `10115`, `80331` |
-| `FR` | `code_postal` | Code postal | `75001`, `13001` |
-| `AU` | `postcode` | Postcode | `2000`, `3000` |
-| `ZA` | `postal_code` | Normal postal code | `2196` |
-| `NL` | `pc4` | Four-digit postcode area, `1000` to `9999` | `1012`, `3511` |
-| `NL` | `full` | Full postcode: four digits, a space, two upper-case letters | `1012 AB`, `3511 LX` |
+The postal area support declaration (`postal-area-support.json`) keys each registered country's systems by its ISO 3166-1 alpha-2 code, beside the deprecated country-fused aliases:
+
+{/* schema-fields: core/postal-area-support.json# */}
+| Key | Type | Description |
+|---|---|---|
+| `US` | (`zip` \| `zip_plus_four`)[]; at least 1 item | US postal systems: zip is the 5-digit ZIP (10001, 90210); zip_plus_four is ZIP+4 (10001-1234). |
+| `GB` | (`outward` \| `full`)[]; at least 1 item | UK postal systems: outward is the outward postcode (SW1, EC2); full is the full postcode (SW1A 1AA). |
+| `CA` | (`fsa` \| `full`)[]; at least 1 item | Canadian postal systems: fsa is the forward sortation area (M5V, V6B); full is the full postal code (M5V 2T6). |
+| `DE` | `"plz"`[]; at least 1 item | German Postleitzahl (10115, 80331). |
+| `CH` | `"plz"`[]; at least 1 item | Swiss Postleitzahl. |
+| `AT` | `"plz"`[]; at least 1 item | Austrian Postleitzahl. |
+| `FR` | `"code_postal"`[]; at least 1 item | French code postal (75001, 13001). |
+| `AU` | `"postcode"`[]; at least 1 item | Australian postcode (2000, 3000). |
+| `BR` | `"cep"`[]; at least 1 item | Brazilian CEP code. |
+| `IN` | `"pin"`[]; at least 1 item | Indian PIN code. |
+| `ZA` | `"postal_code"`[]; at least 1 item | South African postal code (2196). |
+| `NL` | (`pc4` \| `full` \| `postal_code` \| `custom`)[]; at least 1 item | Dutch postal systems: pc4 is the four-digit postcode area, 1000 to 9999 (1012, 3511); full is the full postcode: four digits, a space, two upper-case letters (1012 AB, 3511 LX). postal_code is deprecated in favour of full. |
+| `us_zip` | boolean | Deprecated: use US with zip. |
+| `us_zip_plus_four` | boolean | Deprecated: use US with zip_plus_four. |
+| `gb_outward` | boolean | Deprecated: use GB with outward. |
+| `gb_full` | boolean | Deprecated: use GB with full. |
+| `ca_fsa` | boolean | Deprecated: use CA with fsa. |
+| `ca_full` | boolean | Deprecated: use CA with full. |
+| `de_plz` | boolean | Deprecated: use DE with plz. |
+| `fr_code_postal` | boolean | Deprecated: use FR with code_postal. |
+| `au_postcode` | boolean | Deprecated: use AU with postcode. |
+| `ch_plz` | boolean | Deprecated: use CH with plz. |
+| `at_plz` | boolean | Deprecated: use AT with plz. |
 
 **Netherlands (added in 4.0).** For `NL`, `postal_code` means the full postcode and is deprecated in favour of `full`. It stays valid so existing requests keep working, and a seller SHOULD keep honoring it for a buyer that sends it, alongside declaring `pc4`, `full` or both.
 
