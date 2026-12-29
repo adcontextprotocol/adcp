@@ -36,7 +36,7 @@ Each record requires `account`, `vendor_cost`, and `currency`. Additional fields
 | `media_buy_id` | string | No | Seller-assigned media buy identifier. Links this usage record to a specific media buy. Required for revenue-share records: the media buy whose selected package pricing is being reconciled. |
 | `vendor_cost` | number; at least 0 | Yes | Amount owed to the vendor for this record, denominated in currency. |
 | `currency` | string; pattern `^[A-Z]{3}$` | Yes | ISO 4217 currency code. |
-| `pricing_option_id` | string | No | Pricing option identifier from the vendor's discovery response (e.g., get_signals, list_creatives, list_content_standards, list_property_lists) or execution response (build_creative). Required for vendor records. The vendor uses this to verify the correct rate was applied. |
+| `pricing_option_id` | string | No | Pricing option identifier from the pricing_options of the vendor's discovery or execution response. Required for vendor records. The vendor uses this to verify the correct rate was applied. |
 | `impressions` | integer; at least 0 | No | Impressions delivered using this vendor service. Required for signals agents. |
 | `media_spend` | number; at least 0 | No | Media spend in currency for the period. Required when a percent_of_media pricing model was used, so the vendor can verify the applied rate. |
 | `conversions` | number; at least 0 | No | Number of attributed conversion events for the reporting period. Optional analytics context for revenue_share reconciliation. |

@@ -1151,7 +1151,7 @@
         "action": {
           "type": "string",
           "enum": ["hold", "confirm"],
-          "description": "force_media_buy_confirmation: hold registers a single-shot directive that holds the next create_media_buy (confirmed_at null); confirm commits the held media buy media_buy_id."
+          "description": "force_media_buy_confirmation: hold registers a single-shot directive that holds the next create_media_buy (confirmed_at null); confirm commits the held media buy named by media_buy_id."
         },
         "product_id": {
           "type": "string",
@@ -1189,7 +1189,7 @@
         },
         "fixture": {
           "type": "object",
-          "description": "Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Typical fields: product delivery_type, channels, pricing_options[], format_options[] (sellers MAY fill in defaults for omitted fields); pricing option per the PricingOption schema (pricing_model, currency, floor_price for auction-based, fixed_price for fixed); creative status, format_kind, assets, click_through_url; plan budget, brand, flight, line_items[]; media buy status, packages[], budget, flight.",
+          "description": "Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema.",
           "additionalProperties": true
         },
         "operation": {
@@ -1548,7 +1548,7 @@
           "description": "Response arm for the next forced operation call. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm. 'submitted' is supported for all four operations; get_creative_features also supports 'completed' with a deterministic result; create_media_buy also supports 'input-required'; get_products also supports 'rejected'. Async completion after a submitted task is covered by force_task_completion; 'working' is an out-of-band progress signal, not an initial response arm."
         },
         "task_id": {
-          "description": "Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. For force_task_completion it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and sellers MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account.",
+          "description": "Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. As the force_task_completion parameter, it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and the controller MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account.",
           "allOf": [{ "$ref": "/schemas/core/task-id.json" }],
           "maxLength": 128
         },
@@ -1562,7 +1562,7 @@
         "message": {
           "type": "string",
           "maxLength": 2000,
-          "description": "Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm, and surfaced verbatim. Plain text only. Buyers consuming the resulting response MUST apply the prompt-injection sanitization documented for message on the submitted envelope; this is where a runner injects adversarial strings to test that sanitization."
+          "description": "Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm, and surfaced verbatim. Plain text only. For force_create_media_buy_arm, buyers consuming the resulting create_media_buy response MUST apply the prompt-injection sanitization documented for message on the submitted envelope; this is where a runner injects adversarial strings to test that sanitization."
         },
         "reason": {
           "type": "string",

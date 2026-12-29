@@ -226,7 +226,7 @@
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json",
-      "description": "Pagination state: has_more, cursor, and optional total_count. Required for wholesale mode."
+      "description": "Pagination state. Required for wholesale mode."
     },
     "sandbox": {
       "type": "boolean",

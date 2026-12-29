@@ -48,7 +48,7 @@
           },
           "pricing_option_id": {
             "type": "string",
-            "description": "Pricing option identifier from the vendor's discovery response (e.g., get_signals, list_creatives, list_content_standards, list_property_lists) or execution response (build_creative). Required for vendor records. The vendor uses this to verify the correct rate was applied.",
+            "description": "Pricing option identifier from the pricing_options of the vendor's discovery or execution response. Required for vendor records. The vendor uses this to verify the correct rate was applied.",
             "x-entity": "vendor_pricing_option"
           },
           "impressions": {

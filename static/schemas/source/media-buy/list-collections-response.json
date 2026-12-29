@@ -24,7 +24,7 @@
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json",
-      "description": "Cursor pagination metadata: has_more, and cursor when there is a next page. Omitted when outcome is unchanged."
+      "description": "Cursor pagination metadata. Omitted when outcome is unchanged."
     },
     "collections_version": {
       "type": "string",
