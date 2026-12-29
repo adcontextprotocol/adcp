@@ -283,3 +283,29 @@ test('subsets, tables in code fences, release notes and generated pages are not 
   const result = run(dir, '--check');
   assert.equal(result.status, 0, result.output);
 });
+
+test('a schema-values table takes the discriminator of object branches', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/shape.json#/oneOf */}', '| Shape | Meaning |', []));
+  const branch = (kind, description) => ({ type: 'object', description, properties: { kind: { const: kind }, label: { type: 'string' } } });
+  const shape = { $id: '/schemas/demo/shape.json', oneOf: [branch('circle', 'Round.'), branch('square', 'Four sides.')] };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'shape.json'), JSON.stringify(shape, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `circle` \| Round\. \|\n\| `square` \| Four sides\. \|/);
+});
+
+test('a schema-values table takes a union of const branches and a referenced enum', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/hue.json#/anyOf */}', '| Hue | Meaning |', []));
+  const hue = { $id: '/schemas/demo/hue.json', anyOf: [{ const: 'white', description: 'All light.' }, { $ref: '/schemas/demo/color.json' }] };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'hue.json'), JSON.stringify(hue, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.equal(page(dir), table('{/* schema-values: demo/hue.json#/anyOf */}', '| Hue | Meaning |', ['| `white` | All light. |', ...COLOR_ROWS]));
+});
+
+test('the declared discriminator picks the value when branches fix several properties', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/event.json#/oneOf */}', '| Event | Meaning |', []));
+  const branch = (type, entity, description) => ({ description, properties: { type: { const: type }, entity: { const: entity } } });
+  const event = { $id: '/schemas/demo/event.json', discriminator: { propertyName: 'type' }, oneOf: [branch('made', 'cup', 'A cup was made.'), branch('broke', 'cup', 'A cup broke.')] };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'event.json'), JSON.stringify(event, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `made` \| A cup was made\. \|\n\| `broke` \| A cup broke\. \|/);
+});

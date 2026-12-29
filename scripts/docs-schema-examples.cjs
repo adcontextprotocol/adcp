@@ -29,7 +29,10 @@
  *
  * Column 1 is each value in schema order. In a `schema-values` table, column
  * 2 is the value's description: the `enumDescriptions` entry beside an enum,
- * or the `description` of a `oneOf`/`anyOf` const branch. A
+ * or the `description` of a `oneOf`/`anyOf` branch. A branch's value is its
+ * own `const`, or the `const` of the one property every branch fixes (the
+ * `discriminator` names it when they fix several); a branch that is a `$ref`
+ * to an enum adds that enum's values. A
  * `schema-keys` table has no description column. Further columns say what
  * the page maps each value to, so each row keeps its own cells there, and
  * every value then needs a row.
@@ -337,10 +340,39 @@ function valueList(source) {
     const descriptions = parent.enumDescriptions ?? {};
     return node.map((value) => ({ value, description: descriptions[value] }));
   }
-  if (Array.isArray(node) && node.length > 0 && node.every((branch) => branch && typeof branch.const === 'string')) {
-    return node.map((branch) => ({ value: branch.const, description: branch.description }));
-  }
+  const owner = resolvePointer(schema, pointer.replace(/\/[^/]*$/, ''));
+  const branches = constBranches(node, owner?.discriminator?.propertyName);
+  if (branches) return branches;
   return `${source} names neither an enum nor a list of const branches`;
+}
+
+/**
+ * The values of a `oneOf`/`anyOf` list and each branch's description: each
+ * branch's own `const`, or the `const` of the one property every branch
+ * fixes (the discriminator of a list of object branches). Null otherwise.
+ */
+function constBranches(node, declared) {
+  if (!Array.isArray(node) || node.length === 0 || !node.every((branch) => branch && typeof branch === 'object')) return null;
+  if (node.every((branch) => typeof branch.const === 'string' || referencedEnum(branch))) {
+    return node.flatMap((branch) => referencedEnum(branch) ?? [{ value: branch.const, description: branch.description }]);
+  }
+  const fixed = (branch) => Object.keys(branch.properties ?? {}).filter((key) => typeof branch.properties[key]?.const === 'string');
+  let discriminators = fixed(node[0]).filter((key) => node.every((branch) => fixed(branch).includes(key)));
+  // Branches that fix several properties name theirs with `discriminator`.
+  if (discriminators.length > 1 && discriminators.includes(declared)) discriminators = [declared];
+  if (discriminators.length !== 1) return null;
+  const [key] = discriminators;
+  return node.map((branch) => ({ value: branch.properties[key].const, description: branch.description }));
+}
+
+/** The values and descriptions of the string enum a `{ "$ref" }` branch names, or null. */
+function referencedEnum(branch) {
+  if (typeof branch.$ref !== 'string' || !branch.$ref.startsWith('/schemas/') || branch.$ref.includes('#')) return null;
+  const file = path.join(SCHEMAS_DIR, branch.$ref.slice('/schemas/'.length));
+  if (!file.startsWith(`${SCHEMAS_DIR}${path.sep}`) || !fs.existsSync(file)) return null;
+  const target = loadSchema(file);
+  if (!Array.isArray(target.enum) || !target.enum.every((value) => typeof value === 'string')) return null;
+  return target.enum.map((value) => ({ value, description: target.enumDescriptions?.[value] }));
 }
 
 /** A schema description as one table cell: one line, pipes escaped, MDX-safe outside code spans. */
@@ -369,10 +401,12 @@ function valueSetIndex() {
       if (key === 'enum' && Array.isArray(value) && value.every((item) => typeof item === 'string')) {
         const described = value.every((item) => typeof node.enumDescriptions?.[item] === 'string');
         sets.push({ source: `${file}#${here}`, values: new Set(value), described });
-      } else if ((key === 'oneOf' || key === 'anyOf') && Array.isArray(value)
-        && value.length > 0 && value.every((branch) => branch && typeof branch.const === 'string')) {
-        const described = value.every((branch) => typeof branch.description === 'string');
-        sets.push({ source: `${file}#${here}`, values: new Set(value.map((branch) => branch.const)), described });
+      } else if (key === 'oneOf' || key === 'anyOf') {
+        const branches = constBranches(value, node.discriminator?.propertyName);
+        if (branches) {
+          const described = branches.every((branch) => typeof branch.description === 'string');
+          sets.push({ source: `${file}#${here}`, values: new Set(branches.map((branch) => branch.value)), described });
+        }
       }
       visit(value, here, file);
     }
