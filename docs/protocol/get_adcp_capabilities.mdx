@@ -1329,14 +1329,13 @@ Subdivision inclusion and exclusion are declared independently through `geo_regi
 
 **geo_metros** specifies which metro classification systems are supported:
 
-{/* schema-values: enums/metro-system.json */}
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/targeting/properties/geo_metros */}
 | System           | Description                                        |
 | ---------------- | -------------------------------------------------- |
 | `nielsen_dma` | Nielsen designated market areas (DMAs) in the US. Example codes: 501 (New York), 602 (Chicago). |
 | `uk_itl1` | UK ITL Level 1 regions. Example codes: UKC (North East), UKD (North West). |
 | `uk_itl2` | UK ITL Level 2 sub-regions. Example codes: UKC1 (Tees Valley), UKD3 (Greater Manchester). |
 | `eurostat_nuts2` | Eurostat NUTS Level 2 statistical regions in the EU. Example codes: DE11 (Stuttgart), FR10 (Ile-de-France). |
-| `custom` | Publisher-defined areas, with publisher-specific codes. |
 
 **geo_postal_areas** specifies which country-local postal code systems are supported. The preferred shape is keyed by ISO 3166-1 alpha-2 country, with each country listing supported systems:
 

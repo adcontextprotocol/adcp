@@ -2286,16 +2286,20 @@
                   "description": "Metro area targeting. Properties indicate which classification systems are supported.",
                   "properties": {
                     "nielsen_dma": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Nielsen designated market areas (DMAs) in the US. Example codes: 501 (New York), 602 (Chicago)."
                     },
                     "uk_itl1": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "UK ITL Level 1 regions. Example codes: UKC (North East), UKD (North West)."
                     },
                     "uk_itl2": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "UK ITL Level 2 sub-regions. Example codes: UKC1 (Tees Valley), UKD3 (Greater Manchester)."
                     },
                     "eurostat_nuts2": {
-                      "type": "boolean"
+                      "type": "boolean",
+                      "description": "Eurostat NUTS Level 2 statistical regions in the EU. Example codes: DE11 (Stuttgart), FR10 (Ile-de-France)."
                     }
                   },
                   "additionalProperties": true

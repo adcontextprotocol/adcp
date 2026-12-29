@@ -258,7 +258,7 @@ test('a table marker that names no value list fails', (t) => {
   const dir = tableFixture(t, table('{/* schema-values: demo/thing.json#/examples */}', '| Color | Meaning |', COLOR_ROWS));
   const result = run(dir, '--check');
   assert.equal(result.status, 1);
-  assert.match(result.output, /page\.mdx:2: demo\/thing\.json#\/examples names neither an enum nor a list of const branches/);
+  assert.match(result.output, /page\.mdx:2: demo\/thing\.json#\/examples names neither an enum, a list of const branches, nor an object with properties/);
 });
 
 test('an unbound table that restates a schema list fails', (t) => {
@@ -308,4 +308,12 @@ test('the declared discriminator picks the value when branches fix several prope
   fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'event.json'), JSON.stringify(event, null, 2));
   assert.equal(run(dir).status, 0);
   assert.match(page(dir), /\| `made` \| A cup was made\. \|\n\| `broke` \| A cup broke\. \|/);
+});
+
+test('a pointer to an object schema lists its declared property names', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/box.json# */}', '| Field | Meaning |', []));
+  const box = { $id: '/schemas/demo/box.json', type: 'object', properties: { width: { type: 'integer', description: 'Across.' }, height: { type: 'integer', description: 'Up.' } } };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'box.json'), JSON.stringify(box, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `width` \| Across\. \|\n\| `height` \| Up\. \|/);
 });

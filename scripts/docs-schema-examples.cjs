@@ -32,7 +32,8 @@
  * or the `description` of a `oneOf`/`anyOf` branch. A branch's value is its
  * own `const`, or the `const` of the one property every branch fixes (the
  * `discriminator` names it when they fix several); a branch that is a `$ref`
- * to an enum adds that enum's values. A
+ * to an enum adds that enum's values. A pointer to an object schema lists
+ * its declared property names with their descriptions. A
  * `schema-keys` table has no description column. Further columns say what
  * the page maps each value to, so each row keeps its own cells there, and
  * every value then needs a row.
@@ -343,7 +344,12 @@ function valueList(source) {
   const owner = resolvePointer(schema, pointer.replace(/\/[^/]*$/, ''));
   const branches = constBranches(node, owner?.discriminator?.propertyName);
   if (branches) return branches;
-  return `${source} names neither an enum nor a list of const branches`;
+  // An object schema: its declared property names, each with its description.
+  if (node && !Array.isArray(node) && typeof node === 'object' && node.properties && typeof node.properties === 'object') {
+    const names = Object.keys(node.properties);
+    if (names.length > 0) return names.map((value) => ({ value, description: node.properties[value]?.description }));
+  }
+  return `${source} names neither an enum, a list of const branches, nor an object with properties`;
 }
 
 /**
