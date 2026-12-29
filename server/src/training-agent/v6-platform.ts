@@ -19,6 +19,7 @@ import {
   type SignalsPlatform,
   type AccountStore,
 } from '@adcp/sdk/server';
+import { handlerListingNames } from './served-listing-names.js';
 import { handleGetSignals, handleActivateSignal } from './task-handlers.js';
 import {
   syncAccountsUpsert,
@@ -228,7 +229,10 @@ export class TrainingPlatform implements DecisioningPlatform<TrainingConfig, Tra
 
   signals: SignalsPlatform<TrainingMeta> = {
     getSignals: async (req, ctx) => {
-      const trainingCtx = buildTrainingCtx(ctx, this.storyboardCompat);
+      const trainingCtx: TrainingContext = {
+        ...buildTrainingCtx(ctx, this.storyboardCompat),
+        ...(ctx.servedAdcpVersion && { servedAdcpVersion: ctx.servedAdcpVersion }),
+      };
       const rawAccount = ctx.input && typeof ctx.input === 'object'
         ? (ctx.input as { account?: ToolArgs['account'] }).account
         : undefined;
@@ -243,10 +247,10 @@ export class TrainingPlatform implements DecisioningPlatform<TrainingConfig, Tra
             ...(ctx.account.sandbox && { sandbox: true }),
           }
         : undefined;
-      const args = {
+      const args = handlerListingNames({
         ...(req as ToolArgs),
         ...((rawAccount ?? resolvedAccount) && { account: rawAccount ?? resolvedAccount }),
-      };
+      });
       const result = await handleGetSignals(args, trainingCtx);
       if (
         result && typeof result === 'object'

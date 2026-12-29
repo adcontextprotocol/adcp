@@ -20,6 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createRequire } from 'node:module';
+import { renameListingVocabulary } from '@adcp/sdk';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'collections-test-public-token';
 
@@ -533,7 +534,10 @@ describe('experimental 3.3 collections on the training agent', () => {
     expect(anchored.error).toBe('INVALID_PARAMS');
 
     // Every event was delivered, signed, to the local receiver, in order.
-    const deliveries = received.map(entry => entry.body);
+    // The subscriber registered on 3.3, so the envelope uses the 3.x names; the
+    // grader reads the 4.0 names of the source schema (#9543).
+    for (const { body } of received) expect(body.wholesale_feed_version).toEqual(expect.any(String));
+    const deliveries = received.map(entry => renameListingVocabulary(entry.body, 'listed'));
     expect(deliveries.map(body => body.notification_type)).toEqual([
       'collection_card.updated', 'collection_card.removed', 'collection_card.updated',
       'collection_catalog.bulk_change', 'collection_catalog.bulk_change',

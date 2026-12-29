@@ -40,7 +40,7 @@ const validate = {
   request: ajv.getSchema('/schemas/media-buy/list-collections-request.json'),
   response: ajv.getSchema('/schemas/media-buy/list-collections-response.json'),
   error: ajv.getSchema('/schemas/core/error.json'),
-  webhook: ajv.getSchema('/schemas/core/wholesale-feed-webhook.json'),
+  webhook: ajv.getSchema('/schemas/core/listing-webhook.json'),
 };
 
 // ---------------------------------------------------------------------------
@@ -272,7 +272,7 @@ function applyEvents(vector) {
   for (const { webhook, signature_valid: signatureValid = true } of vector.events) {
     if (!signatureValid) return stop('repair_conditional', mirror.version);
     if (seenDelivery.has(webhook.idempotency_key) || seenLogical.has(webhook.notification_id)) continue;
-    const previous = webhook.previous_wholesale_feed_version;
+    const previous = webhook.previous_listing_version;
     if (previous !== undefined && previous !== mirror.version) return stop('repair_conditional', mirror.version);
     if (mirror.last_event_id && webhook.event.event_id < mirror.last_event_id) {
       return stop('repair_conditional', mirror.version);
@@ -281,7 +281,7 @@ function applyEvents(vector) {
     if (type === 'collection_catalog.bulk_change') return stop('repair_full', null);
     if (type === 'collection_card.updated') cards.set(keyOf(payload.collection), clone(payload.collection));
     else if (type === 'collection_card.removed') cards.delete(keyOf(payload));
-    mirror.version = webhook.wholesale_feed_version;
+    mirror.version = webhook.listing_version;
     mirror.last_event_id = webhook.event.event_id;
     seenDelivery.add(webhook.idempotency_key);
     seenLogical.add(webhook.notification_id);

@@ -19,7 +19,7 @@ brief; they put machine-representable facts in typed fields.
 | `get_products` | Depends on `buying_mode` | Compatibility facade for the same list, proposal, and refinement behaviors |
 
 For `buying_mode: "brief"`, `brief` is required.
-For `buying_mode: "wholesale"`, omit `brief`.
+For `buying_mode: "listed"`, omit `brief`.
 For `buying_mode: "refine"`, omit `brief` and use the `refine` array instead.
 
 The `brand` field is optional for `get_products` unless the request includes `catalog`. When supplied, the seller may use it to apply general policy rules or limit discovery. A `create_media_buy` request always must include `brand`.
@@ -162,7 +162,7 @@ graph TD
 Listing is not “targeting later.” It is non-curated product-feed behavior.
 Buyers may still send `offer_filters`, `targeting_overlay`, and
 `required_overlay_support`; returned products must honor them exactly as in
-proposal mode. The legacy `get_products` wholesale mode has the same rule.
+proposal mode. The legacy `get_products` listed mode has the same rule.
 
 For `action: "revise"`, refine requests are self-contained through opaque
 product/proposal IDs plus structured fields, a semantic `ask`, or both.

@@ -20,6 +20,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { WebhookAuthentication } from '@adcp/sdk/server';
 import { getPrincipalNotificationSubscribers } from '../account-handlers.js';
+import { listingNamesForRelease } from '../served-listing-names.js';
 import { emitAccountNotificationWebhook } from '../webhooks.js';
 import { keyOf, type CollectionCard, type CollectionCardEventType, type CollectionKey } from './card-catalog.js';
 
@@ -175,12 +176,12 @@ export async function deliverCardEvents(principal: string | undefined, events: r
       try {
         const result = await emitAccountNotificationWebhook({
           url: subscriber.url,
-          payload: {
+          payload: listingNamesForRelease({
             idempotency_key: idempotencyKey,
             ...envelope,
             subscriber_id: subscriber.subscriberId,
             account_id: subscriber.accountId,
-          },
+          }, subscriber.servedAdcpVersion),
           operationId: `${subscriber.accountId}:${subscriber.subscriberId}:${envelope.notification_id}`,
           notificationType: event.type,
           authentication: webhookAuthentication(subscriber.authentication),

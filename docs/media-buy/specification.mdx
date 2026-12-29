@@ -83,7 +83,7 @@ Use `platform_id` for an object's ID in the seller's ad platform, consistently a
 
 The existing `seller_id` fields on event source and audience results are deprecated aliases for `platform_id` starting in AdCP 3.3. When reporting a platform identifier in 3.3 and later 3.x responses, sellers MUST emit both names with identical values. Buyers MUST prefer `platform_id` and fall back to `seller_id` only when `platform_id` is absent. These aliases retain their object-ID semantics and MUST NOT be repurposed as seller identity. They remain functional throughout 3.x, with removal no earlier than 4.0 under the [deprecation policy](/docs/reference/versioning#deprecation-policy).
 
-- **`product_id`**: Opaque identifier for a product returned by `get_products`. A non-custom wholesale ID remains stable for the same logical offer within the seller and declared `cache_scope`, including across reads and wholesale-feed webhooks; feed and pricing versions communicate temporal catalog mutation, while retirement or replacement may end the identity. Binding commercial terms are immutable under `pricing_option_id`, so changed price, floor, currency, model, or priced applicability receives a new option ID. An `is_custom: true` ID remains stable only in its issuing discovery/refinement lineage through its promised lifetime. Creating a package with the product and pricing-option IDs accepts the disclosed configuration and commercial option. A caller-authorized custom ID past `expires_at` returns `PRODUCT_EXPIRED`; after its tombstone is no longer retained or outside its account/lineage, `PRODUCT_NOT_FOUND` applies without disclosing cross-tenant existence.
+- **`product_id`**: Opaque identifier for a product returned by `get_products`. A non-custom listed ID remains stable for the same logical offer within the seller and declared `cache_scope`, including across reads and listing webhooks; feed and pricing versions communicate temporal catalog mutation, while retirement or replacement may end the identity. Binding commercial terms are immutable under `pricing_option_id`, so changed price, floor, currency, model, or priced applicability receives a new option ID. An `is_custom: true` ID remains stable only in its issuing discovery/refinement lineage through its promised lifetime. Creating a package with the product and pricing-option IDs accepts the disclosed configuration and commercial option. A caller-authorized custom ID past `expires_at` returns `PRODUCT_EXPIRED`; after its tombstone is no longer retained or outside its account/lineage, `PRODUCT_NOT_FOUND` applies without disclosing cross-tenant existence.
 
 ### Structured requirements and briefs
 
@@ -316,7 +316,7 @@ Rules:
   `catalog_types`) are any-of.
 - **Account-independent.** The declaration says what the product needs, not
   whether the caller's account has it. It does not change `cache_scope`, so a
-  public wholesale catalog stays cacheable, and it MUST NOT carry
+  public listing catalog stays cacheable, and it MUST NOT carry
   account-specific resource IDs or names. Connection entries carry no
   `resource_ref`, `connection_id`, or `expires_at`, no `status` other than
   `unknown`, and a `required_for` that includes `create_media_buy` when present.
@@ -510,11 +510,11 @@ Rules:
 
 **Caching.** The map is not part of the `cache_scope` layer. It does not change
 `cache_scope`, `feed_version`, or `pricing_version`, so a public
-wholesale catalog stays `cache_scope: "public"` when readiness is added.
+listing catalog stays `cache_scope: "public"` when readiness is added.
 `execution_readiness.version` is an opaque token for the account's readiness,
 independent of both feed tokens. Buyers MUST NOT dedupe or cache the map under
 the public key; they key it by `(account, execution_readiness.version)`. Sellers
-MUST NOT put it in wholesale feed webhooks. It is omitted on an `unchanged`
+MUST NOT put it in listing webhooks. It is omitted on an `unchanged`
 outcome, which carries no products, so refreshing readiness means refetching the
 page; conditional fetch of the map is not specified. `version` identifies the
 account's readiness state, not the page: equal versions MUST imply identical
@@ -1031,14 +1031,14 @@ The Media Buy Protocol defines the following tasks. See task reference pages for
 
 **Reference**: [`get_products` task](/docs/media-buy/task-reference/get_products)
 
-Discover advertising inventory using natural language briefs or explicit wholesale intent.
+Discover advertising inventory using natural language briefs or explicit listed intent.
 
 **Requirements:**
-- Orchestrators MUST set `buying_mode` to `"brief"`, `"wholesale"`, or `"refine"`
+- Orchestrators MUST set `buying_mode` to `"brief"`, `"listed"`, or `"refine"`
 - Orchestrators MUST include `brief` when `buying_mode` is `"brief"`
-- Orchestrators MUST NOT include `brief` when `buying_mode` is `"wholesale"` or `"refine"`
+- Orchestrators MUST NOT include `brief` when `buying_mode` is `"listed"` or `"refine"`
 - Orchestrators MUST include `refine` when `buying_mode` is `"refine"`
-- Orchestrators MUST NOT include `refine` when `buying_mode` is `"brief"` or `"wholesale"`
+- Orchestrators MUST NOT include `refine` when `buying_mode` is `"brief"` or `"listed"`
 - Orchestrators MUST provide `scope` and `product_id` for each product entry in `refine`, and `scope` and `proposal_id` for each proposal entry
 - Orchestrators MAY omit `action` on product and proposal entries (defaults to `"include"`)
 - Orchestrators MUST NOT include multiple entries for the same product ID or proposal ID in a single `refine` array

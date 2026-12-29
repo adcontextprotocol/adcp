@@ -51,7 +51,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "scope": { "type": "string", "enum": ["products", "pricing", "forecast", "proposals", "wholesale_feed"] },
+          "scope": { "type": "string", "enum": ["products", "pricing", "forecast", "proposals", "listing"] },
           "description": { "type": "string", "minLength": 1 },
           "estimated_wait": { "$ref": "/schemas/core/duration.json" }
         },
@@ -115,7 +115,7 @@
       { "required": ["refinement_applied"] },
       { "required": ["pagination"] },
       { "required": ["unchanged"] },
-      { "required": ["wholesale_feed_version"] },
+      { "required": ["listing_version"] },
       { "required": ["feed_version"] },
       { "required": ["pricing_version"] }
     ]

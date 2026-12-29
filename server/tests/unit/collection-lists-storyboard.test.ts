@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import YAML from 'yaml';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
+import { renameListingVocabulary } from '@adcp/sdk';
 import {
   createTrainingAgentServer,
   invalidateCache,
@@ -130,7 +131,8 @@ async function validateAgainstSchema(
   addFormats(ajv);
   const schema = await loadExternalSchema('/schemas/' + schemaRef);
   const validate = await ajv.compileAsync(schema);
-  const ok = validate(data);
+  // Served on 3.x, so it carries the `wholesale` names the 4.0 source schema renamed (#9543).
+  const ok = validate(renameListingVocabulary(data, 'listed'));
   if (ok) return { valid: true, errors: '' };
   const errs = (validate.errors ?? [])
     .map(e => `${e.instancePath || '(root)'}: ${e.message}`)

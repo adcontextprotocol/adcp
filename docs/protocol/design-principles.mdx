@@ -86,9 +86,9 @@ the seller to plan sends a brief plus the same structured criteria to
 paths the returned product, price, forecast, and targeting resolution describe
 the executable result.
 
-Wholesale synchronization belongs to the published-offer path: feed versions
+Listed synchronization belongs to the published-offer path: feed versions
 and account-level product webhooks keep a mirror current. Proposal negotiation
-is a separate immutable-snapshot lifecycle. Treating wholesale as a planning
+is a separate immutable-snapshot lifecycle. Treating listed as a planning
 mode conflates catalog topology with commercial negotiation.
 
 **Why we chose it.** A brief is the natural unit of seller-planned intent; a
@@ -96,7 +96,7 @@ versioned offer feed is the natural unit for buyers that select products
 directly. Both need the same targeting semantics. Keeping the paths distinct
 lets sellers curate when their expertise matters without forcing catalog
 mirrors and direct buyers through a conversational planning loop. Neither path
-outranks the other: the wholesale feed is optional and deliberately
+outranks the other: the listing is optional and deliberately
 lower-resolution, and it is never a capability assessment — a seller's full
 planning capability shows in how it answers a brief, not in what it publishes.
 

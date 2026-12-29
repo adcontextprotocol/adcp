@@ -8,7 +8,7 @@
  * seed step's `params.fixture`. Fixtures are sparse: the seller fills the
  * fields a fixture omits from its own baseline, so a missing top-level
  * `name` or `reporting_capabilities` is fine. A discriminator is different.
- * Arrays replace the baseline wholesale and the seller cannot guess which
+ * Arrays replace the baseline listed and the seller cannot guess which
  * branch an entry meant, so an entry that omits its discriminator (or names
  * an unknown one) is echoed as authored and fails the storyboard's own
  * response-schema check. #8646 was this shape: two `publisher_properties`

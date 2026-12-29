@@ -82,6 +82,7 @@ import {
   mintRevokedDemoToken,
   mintWrongAudDemoToken,
 } from './governance-verify.js';
+import { listingNamesForRelease } from './served-listing-names.js';
 import { emitAccountNotificationWebhook } from './webhooks.js';
 import { handleSeedCollection, SEED_COLLECTION_SCENARIO } from './collections/seed-collection.js';
 import {
@@ -3026,12 +3027,12 @@ async function handleForceWholesaleFeedWebhook(
   const failures: string[] = [];
   for (const subscriber of subscribers) {
     const idempotencyKey = `whk_${randomUUID()}`;
-    const payload = {
+    const payload = listingNamesForRelease({
       ...basePayload,
       idempotency_key: idempotencyKey,
       subscriber_id: subscriber.subscriberId,
       account_id: subscriber.accountId,
-    };
+    }, subscriber.servedAdcpVersion);
     try {
       const result = await emitAccountNotificationWebhook({
         url: subscriber.url,

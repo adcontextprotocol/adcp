@@ -19,7 +19,7 @@ requires:
 
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 
 introduced_in: "3.2"
 required_tools: [get_products, comply_test_controller]
@@ -98,7 +98,7 @@ phases:
           Return the seeded product with its delivery_measurement vendor and
           every field the served product schema makes mandatory.
         sample_request: &legacy_fields_request
-          buying_mode: wholesale
+          buying_mode: listed
           account:
             brand: {domain: acmeoutdoor.example}
             operator: pinnacle-agency.example

@@ -18,8 +18,8 @@ narrative: |
   array. Omission means unknown scope, never global coverage. The declarations
   are SHOULD-level during 3.2, so omission is an advisory finding rather than a
   conformance failure. Product availability remains a get_products concern.
-  When a channel declaration is present and the seller declares wholesale
-  buying, a wholesale product read (synchronous by contract) proves that every
+  When a channel declaration is present and the seller declares listed
+  buying, a listed product read (synchronous by contract) proves that every
   returned product channel stays within the exhaustive channel allowlist.
   Brief-only sellers skip that read: a brief read may return a Submitted
   envelope, so it cannot ground a synchronous-page assertion. Empty product
@@ -134,11 +134,11 @@ phases:
             path: "media_buy.portfolio.primary_channels"
 
   - id: declared_channel_products
-    title: "Detect wholesale products outside the declared channel scope"
+    title: "Detect listed products outside the declared channel scope"
     depends_on: [declared_channel_scope]
     requires_capability:
       path: media_buy.buying_modes
-      contains: wholesale
+      contains: listed
     skip_if: "!context.portfolio_channels"
     steps:
       - id: query_declared_channel
@@ -149,7 +149,7 @@ phases:
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         sample_request:
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"

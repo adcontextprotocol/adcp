@@ -171,7 +171,7 @@
 #                    before fixture mutation. Availability means syntax support,
 #                    not that the operator supplied a matching declaration.
 #
-#     collect_product_pages_runner — intrinsic support for the opt-in wholesale
+#     collect_product_pages_runner — intrinsic support for the opt-in listed
 #                    product-page collector. No operator configuration is needed.
 #                    A storyboard using collect_product_pages MUST declare this
 #                    requirement so older runners report requirement_unmet before
@@ -614,7 +614,7 @@
 #       fixture exemplar.
 #     - discover: enumerate the normal read surface and match seller-owned
 #       entities. Product and pricing-option discovery uses a fully paginated
-#       `get_products` wholesale request, scoped to the run's resolved sandbox
+#       `get_products` listed request, scoped to the run's resolved sandbox
 #       account when one exists. The request omits `brief`, filters, and `fields`
 #       so matching operates on the complete returned product objects.
 #       A run at AdCP 3.2 or later MAY instead sweep with `list_products`, but
@@ -1163,7 +1163,7 @@
 #   post-builder injection path.
 #
 # collect_product_pages: true (optional; omit to read one page). Only valid for a
-#   get_products step with sample_request.buying_mode: wholesale and the
+#   get_products step with sample_request.buying_mode: listed and the
 #   storyboard requirement collect_product_pages_runner. The runner walks the
 #   complete, stable enumeration using the actual authored account, filters,
 #   fields, credentials, context, and page size. Every physical response must
@@ -1172,7 +1172,7 @@
 #   Collected reads MUST omit idempotency_key: each cursor changes the request
 #   body and must execute a fresh read rather than replay a prior page.
 #   The initial request MUST NOT
-#   contain a cursor or if_wholesale_feed_version/if_pricing_version token.
+#   contain a cursor or if_listing_version/if_pricing_version token.
 #   Negative-auth, parallel-dispatch, and response-applicability probe paths
 #   cannot be combined with collection.
 #

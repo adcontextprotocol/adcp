@@ -51,7 +51,7 @@ fixture into catalog resolution through explicit `fixture_resolution` match
 rules; the runner never guesses that an arbitrary fixture object is a generic
 subset predicate.
 
-For product discovery, the runner reads the fully paginated wholesale catalog
+For product discovery, the runner reads the fully paginated listing catalog
 for the resolved sandbox account, validates the response normally, selects a
 qualifying entity deterministically, and binds the authored handle to the
 seller's `product_id`. Product pricing options bind as the scoped pair
@@ -59,7 +59,7 @@ seller's `product_id`. Product pricing options bind as the scoped pair
 substituted only into request fields carrying the corresponding `x-entity`
 annotation.
 
-The sweep uses [`get_products`](/docs/media-buy/task-reference/get_products) in wholesale mode. A runner at AdCP 3.2 or later
+The sweep uses [`get_products`](/docs/media-buy/task-reference/get_products) in listed mode. A runner at AdCP 3.2 or later
 may sweep with [`list_products`](/docs/media-buy/task-reference/list_products) instead, but only when the agent does not
 advertise `get_products`: it omits `criteria` and `fields`, asks for 100
 products per page, and follows `next_cursor` to the last page. Validation,
@@ -168,15 +168,15 @@ Every agent MUST pass every storyboard below.
 | [`account_identity_reconciliation`](/compliance/latest/universal/account-identity-reconciliation.yaml) | Deprecated in 3.3 with `account.identity_updates`; runs only for sellers that still declare it. Capability-gated account identity lifecycle: mandatory revision fences, stale-write atomicity, in-place operator-unit rekeying, collision rollback, preserved account IDs, and authorized former-key [`ACCOUNT_MOVED`](/docs/building/verification/compliance-catalog#error-code-account-moved) recovery |
 | [`notification_config_lifecycle`](/compliance/latest/universal/notification-config-lifecycle.yaml) | Account-level `notification_configs[]` lifecycle on [`sync_accounts`](/docs/accounts/tasks/sync_accounts): paused registration, durable [`list_accounts`](/docs/accounts/tasks/list_accounts) echo, subscriber-keyed replacement, and clear-all semantics |
 | [`notification_config_rejections`](/compliance/latest/universal/notification-config-rejections.yaml) | Semantic `notification_configs[]` request rejection path for duplicate `subscriber_id` values |
-| [`wholesale_feed_products`](/compliance/latest/universal/wholesale-feed-products.yaml) | Product wholesale feed versioning: bootstrap responses carry `wholesale_feed_version`/`cache_scope`, and matching `if_wholesale_feed_version` probes return `unchanged` without product rows |
-| [`wholesale_feed_signals`](/compliance/latest/universal/wholesale-feed-signals.yaml) | Signals wholesale feed versioning: bootstrap responses carry `wholesale_feed_version`/`cache_scope`, and matching `if_wholesale_feed_version` probes return `unchanged` without signal rows |
-| [`wholesale_feed_products_scope_isolation`](/compliance/latest/universal/wholesale-feed-products-scope-isolation.yaml) | Product wholesale feed cache-scope isolation: a `wholesale_feed_version` minted under one `cache_scope` must not short-circuit (`unchanged: true`) a request the seller resolves to a different `cache_scope` |
-| [`wholesale_feed_signals_scope_isolation`](/compliance/latest/universal/wholesale-feed-signals-scope-isolation.yaml) | Signals wholesale feed cache-scope isolation: a `wholesale_feed_version` minted under one `cache_scope` must not short-circuit (`unchanged: true`) a request the agent resolves to a different `cache_scope` |
-| [`wholesale_feed_product_webhooks`](/compliance/latest/universal/wholesale-feed-product-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise product wholesale feed webhook events |
-| [`wholesale_feed_signal_webhooks`](/compliance/latest/universal/wholesale-feed-signal-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise signal wholesale feed webhook events |
-| [`wholesale_feed_bulk_webhooks`](/compliance/latest/universal/wholesale-feed-bulk-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise `wholesale_feed.bulk_change` |
+| [`wholesale_feed_products`](/compliance/latest/universal/wholesale-feed-products.yaml) | Product listing versioning: bootstrap responses carry `listing_version`/`cache_scope`, and matching `if_listing_version` probes return `unchanged` without product rows |
+| [`wholesale_feed_signals`](/compliance/latest/universal/wholesale-feed-signals.yaml) | Signals listing versioning: bootstrap responses carry `listing_version`/`cache_scope`, and matching `if_listing_version` probes return `unchanged` without signal rows |
+| [`wholesale_feed_products_scope_isolation`](/compliance/latest/universal/wholesale-feed-products-scope-isolation.yaml) | Product listing cache-scope isolation: a `listing_version` minted under one `cache_scope` must not short-circuit (`unchanged: true`) a request the seller resolves to a different `cache_scope` |
+| [`wholesale_feed_signals_scope_isolation`](/compliance/latest/universal/wholesale-feed-signals-scope-isolation.yaml) | Signals listing cache-scope isolation: a `listing_version` minted under one `cache_scope` must not short-circuit (`unchanged: true`) a request the agent resolves to a different `cache_scope` |
+| [`wholesale_feed_product_webhooks`](/compliance/latest/universal/wholesale-feed-product-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise product listing webhook events |
+| [`wholesale_feed_signal_webhooks`](/compliance/latest/universal/wholesale-feed-signal-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise signal listing webhook events |
+| [`wholesale_feed_bulk_webhooks`](/compliance/latest/universal/wholesale-feed-bulk-webhooks.yaml) | Account-level `notification_configs[]` registration for agents that advertise `listing.bulk_change` |
 | [`pagination_integrity`](/compliance/latest/universal/pagination-integrity.yaml) | `cursor` ↔ `has_more` invariant on paginated [`list_creatives`](/docs/creative/task-reference/list_creatives) responses, walked from a continuation page through to a terminal page |
-| [`get_products_pagination_integrity`](/compliance/latest/universal/get-products-pagination-integrity.yaml) | [`get_products`](/docs/media-buy/task-reference/get_products) wholesale pagination semantics: walks a seeded product feed from continuation to terminal while preserving brief/refine as capped curated/refined answers, not feed enumeration |
+| [`get_products_pagination_integrity`](/compliance/latest/universal/get-products-pagination-integrity.yaml) | [`get_products`](/docs/media-buy/task-reference/get_products) listed pagination semantics: walks a seeded product feed from continuation to terminal while preserving brief/refine as capped curated/refined answers, not feed enumeration |
 | [`get_signals_pagination_integrity`](/compliance/latest/universal/get-signals-pagination-integrity.yaml) | `cursor` ↔ `has_more` invariant on paginated `get_signals` responses under a broad query, with first-page non-terminal assertion against any non-trivial signal set |
 | [`pagination_integrity_list_accounts`](/compliance/latest/universal/pagination-integrity-list-accounts.yaml) | Continuation-side pagination integrity on `list_accounts` responses; storyboard bootstraps three sandbox accounts via `sync_accounts`, requires `has_more=true` with a usable cursor on the first page, and follows that cursor once |
 | [`pagination_integrity_creative_formats`](/compliance/latest/universal/pagination-integrity-creative-formats.yaml) | Deprecated named-format compatibility check: `cursor` ↔ `has_more` invariant when an agent still exposes [`list_creative_formats`](/docs/creative/task-reference/list_creative_formats) |

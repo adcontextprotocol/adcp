@@ -11,6 +11,9 @@ require("tsx/cjs");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
+const { sourceRelease } = require("./helpers/source-release.cjs");
+// The stub seller speaks the release these storyboards ship in (#9543).
+const SOURCE_RELEASE = sourceRelease();
 const {
   loadStoryboardFile,
   prepareStoryboardFixtures,
@@ -137,7 +140,7 @@ async function execute(
     hosted = false,
     responsePadding = 0,
     prepareOnly = false,
-    buyingModes = ["wholesale"],
+    buyingModes = ["listed"],
     doc = load(name),
     mutateAfterCreate,
     omitCreateLifecycle = false,
@@ -170,8 +173,7 @@ async function execute(
   const caps = {
     status: "completed",
     adcp: {
-      major_versions: [3],
-      supported_versions: ["3.2"],
+      supported_versions: ["3.3", SOURCE_RELEASE.wireVersion],
       idempotency: { supported: false },
     },
     supported_protocols: ["media_buy"],
@@ -240,7 +242,7 @@ async function execute(
           ? { success: true, scenarios: ["seed_account"] }
           : { success: true };
     } else if (task === "get_products") {
-      assert.equal(request.buying_mode, "wholesale");
+      assert.equal(request.buying_mode, "listed");
       assert.deepEqual(request.account, doc.context.sandbox_account);
       if (fault === "transport")
         throw new Error("Controlled catalog transport failure");
@@ -267,7 +269,7 @@ async function execute(
                 ? pages[index]
                 : catalog,
           cache_scope: "account",
-          wholesale_feed_version: "catalog-v1",
+          listing_version: "catalog-v1",
           ...(fault === "invalid_version" && { adcp_version: "not-a-release" }),
           ...(pages && {
             pagination: {
@@ -416,7 +418,9 @@ async function execute(
     });
   };
   let options = {
-    adcpVersion: "3.2.5",
+    adcpVersion: SOURCE_RELEASE.version,
+    wireAdcpVersion: SOURCE_RELEASE.wireVersion,
+    schemaRoot: SOURCE_RELEASE.schemaRoot,
     timeout_ms: 3000,
     ...(noProfile
       ? {}
@@ -451,7 +455,7 @@ async function execute(
     standalone &&
     stepId === "read_selection" &&
     reader &&
-    buyingModes.includes("wholesale")
+    buyingModes.includes("listed")
   ) {
     created = await runStoryboardStep(URL, doc, "create_selection", options);
     if (!continueFailedCreate)
@@ -472,7 +476,7 @@ async function execute(
     if (readProfileMode === "malformed_modes")
       options.profile = {
         ...options.profile,
-        raw_capabilities: { ...caps, media_buy: { buying_modes: "wholesale" } },
+        raw_capabilities: { ...caps, media_buy: { buying_modes: "listed" } },
       };
     if (readProfileMode === "fail_once") {
       delete options.profile;

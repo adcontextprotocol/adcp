@@ -40,6 +40,7 @@ import type {
 import { AdcpError } from '@adcp/sdk/server';
 import { handleSyncAccounts, isNaturalAccountRefProvisioned } from './account-handlers.js';
 import type { CanonicalAccountRef } from './account-scope.js';
+import { handlerListingNames } from './served-listing-names.js';
 import { pickFromInput } from './v6-input-helpers.js';
 import type { ToolArgs, TrainingContext } from './types.js';
 
@@ -94,7 +95,7 @@ export const syncAccountsUpsert: NonNullable<AccountStore['upsert']> = async (re
       }))
     : refs;
   const v5Result = await handleSyncAccounts(
-    { accounts: refsWithRawConfig as unknown[], ...fromInput } as ToolArgs,
+    handlerListingNames({ accounts: refsWithRawConfig as unknown[], ...fromInput } as ToolArgs),
     trainingCtx,
   );
   const topLevelErrors = (v5Result as { errors?: Array<{ code: string; message: string }> }).errors;

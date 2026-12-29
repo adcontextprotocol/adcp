@@ -179,9 +179,9 @@ A `list_collections` entry is a response copy, and the rules in [Collections in 
 
 - **Scope.** The version is scoped to the agent, the canonicalized `collections` selectors and the canonicalized `filters`, plus account identity when `cache_scope` is `account`. Arrays have set semantics. `pagination.cursor` is outside the scope. A token presented with different selectors or filters is a mismatch and gets a full `listed` response.
 - **What moves it.** The version changes when any copy the selection would return changes, or when the set of collections it selects changes. A follower refresh that leaves a count's `lower_bound`, `upper_bound` and `precision` unchanged is not a change: it moves no version and keeps the earlier `as_of` (see [follower counts](/docs/media-buy/product-discovery/collections-and-installments#follower-counts)).
-- **Pages.** If a later page arrives with a different `collections_version`, the catalog changed mid-walk: restart from the first page, as with wholesale feed versioning.
-- **Independent of product feeds.** `collections_version` is not the `include_collections` scope of `feed_version` or `wholesale_feed_version`. A change to one says nothing about the others, so card churn never forces a product mirror to refetch.
-- **`cache_scope`.** A request without `account` gets `public`. A request with `account` gets `public` or `account`, as the seller declares, with the same downgrade semantics as wholesale feeds: a later `public` on a conditional request that was `account` means the account no longer has its own visible set. Only the set of visible collections may vary by account. The content of a copy for a given key never does: there is one card per collection per seller.
+- **Pages.** If a later page arrives with a different `collections_version`, the catalog changed mid-walk: restart from the first page, as with listing versioning.
+- **Independent of product feeds.** `collections_version` is not the `include_collections` scope of `feed_version` or `listing_version`. A change to one says nothing about the others, so card churn never forces a product mirror to refetch.
+- **`cache_scope`.** A request without `account` gets `public`. A request with `account` gets `public` or `account`, as the seller declares, with the same downgrade semantics as listings: a later `public` on a conditional request that was `account` means the account no longer has its own visible set. Only the set of visible collections may vary by account. The content of a copy for a given key never does: there is one card per collection per seller.
 
 There is no delta read (`updated_since`). Push goes through webhooks.
 
@@ -191,7 +191,7 @@ Registry `collection.*` events report the publisher's authoritative `adagents.js
 
 ### Registration
 
-Subscriptions are account-level and durable, through `sync_accounts.accounts[].notification_configs[]`, exactly like `product.*` and `wholesale_feed.bulk_change`. A `list_collections` call never creates one: the request takes no `push_notification_config`. A seller that emits these events lists them in `wholesale_feed_webhooks.event_types` on [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities#wholesale_feed_webhooks). Buyers register only types the seller lists, and sellers reject undeclared types. Subscribing requires an account; buyers browsing without one poll.
+Subscriptions are account-level and durable, through `sync_accounts.accounts[].notification_configs[]`, exactly like `product.*` and `listing.bulk_change`. A `list_collections` call never creates one: the request takes no `push_notification_config`. A seller that emits these events lists them in `listing_webhooks.event_types` on [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities#listing_webhooks). Buyers register only types the seller lists, and sellers reject undeclared types. Subscribing requires an account; buyers browsing without one poll.
 
 ```json
 {
@@ -223,32 +223,32 @@ Subscriptions are account-level and durable, through `sync_accounts.accounts[].n
 |---|---|---|
 | `collection_card.updated` | A card enters the seller's catalog for a scope, or any field of its copy changes. This is an upsert; there is no `created` event. | `collection`: the full post-change card, which replaces the mirror entry. Also optional advisory `changed_fields[]`, and required `applies_to`. |
 | `collection_card.removed` | The seller no longer offers the card in that scope | `publisher_domain`, `collection_id`, optional `removal_reason` and required `applies_to`. Never a card. |
-| `collection_catalog.bulk_change` | One operation touches more cards than the threshold below | `summary`, `affected_count`, `recommendation: "wholesale_resync"` and `applies_to`. No cards. |
+| `collection_catalog.bulk_change` | One operation touches more cards than the threshold below | `summary`, `affected_count`, `recommendation: "listing_resync"` and `applies_to`. No cards. |
 
-The names are not `collection.*`, which registry events use for the publisher's declaration: a buyer dispatching both feeds on the type string must never read a seller's display copy as the publisher's declaration. The bulk event is separate from `wholesale_feed.bulk_change`, so existing product and signal subscribers never receive it.
+The names are not `collection.*`, which registry events use for the publisher's declaration: a buyer dispatching both feeds on the type string must never read a seller's display copy as the publisher's declaration. The bulk event is separate from `listing.bulk_change`, so existing product and signal subscribers never receive it.
 
 ### Envelope
 
-The events reuse the [wholesale feed webhook](/docs/media-buy/task-reference/list_products#wholesale-feed-webhooks) envelope (`core/wholesale-feed-webhook.json`) unchanged, with one receiver, one signing profile and one set of delivery rules:
+The events reuse the [listing webhook](/docs/media-buy/task-reference/list_products#listing-webhooks) envelope (`core/listing-webhook.json`) unchanged, with one receiver, one signing profile and one set of delivery rules:
 
 - `notification_id` equals `event.event_id`, and `notification_type` equals `event.event_type`.
 - `account_id` is required, and `cache_scope` equals `event.payload.applies_to.scope`.
 - `product_payload_view` is omitted.
-- `wholesale_feed_version` carries the post-change `collections_version` of the unfiltered catalog, the same way the [`list_products`](/docs/media-buy/task-reference/list_products) `feed_version` travels in that field.
+- `listing_version` carries the post-change `collections_version` of the unfiltered catalog, the same way the [`list_products`](/docs/media-buy/task-reference/list_products) `feed_version` travels in that field.
 - `event.entity_type` is `collection` for card events and `feed` for the bulk event. `entity_id` is opaque: receivers key the mirror on the payload's `(publisher_domain, collection_id)`, never on `entity_id`.
-- Delivery follows the persistent webhook contract unchanged: at least once, deduped on `idempotency_key`, no ordering guarantee, and RFC 9421 signing (`webhook_signing.supported` is `true` once `wholesale_feed_webhooks.supported` is).
+- Delivery follows the persistent webhook contract unchanged: at least once, deduped on `idempotency_key`, no ordering guarantee, and RFC 9421 signing (`webhook_signing.supported` is `true` once `listing_webhooks.supported` is).
 
 ```json
 {
-  "$schema": "/schemas/latest/core/wholesale-feed-webhook.json",
+  "$schema": "/schemas/latest/core/listing-webhook.json",
   "idempotency_key": "whk_01JAC2N4S8J4TK8M6D3K9Q2P1A7",
   "notification_id": "0192a6f0-0000-7000-8000-000000000101",
   "notification_type": "collection_card.updated",
   "fired_at": "2026-10-17T14:00:02Z",
   "subscriber_id": "card-mirror",
   "account_id": "acct_nova_agency",
-  "wholesale_feed_version": "cc_2026_10_17_r89",
-  "previous_wholesale_feed_version": "cc_2026_10_16_r88",
+  "listing_version": "cc_2026_10_17_r89",
+  "previous_listing_version": "cc_2026_10_16_r88",
   "cache_scope": "public",
   "event": {
     "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -283,16 +283,16 @@ The events reuse the [wholesale feed webhook](/docs/media-buy/task-reference/lis
 ### Volume
 
 - Per-card `collection_card.updated` is for an editorial change to one card (a new thumbnail, a new sample, a description or `season` edit, a status change) and for one card entering the catalog. `collection_card.removed` is for one card leaving it.
-- A seller SHOULD send one `collection_catalog.bulk_change` instead of per-card events when one operation touches more than 5% of the catalog or more than 100 cards, whichever is smaller. This is the wholesale feed threshold. A scheduled sweep that refreshes follower counts is the typical case and SHOULD always go out as one bulk event, never as a stream of per-card events.
+- A seller SHOULD send one `collection_catalog.bulk_change` instead of per-card events when one operation touches more than 5% of the catalog or more than 100 cards, whichever is smaller. This is the listing threshold. A scheduled sweep that refreshes follower counts is the typical case and SHOULD always go out as one bulk event, never as a stream of per-card events.
 - A refresh that leaves a count's bounds and `precision` unchanged is not a card change: it fires nothing and produces no new version, and the earlier `as_of` stays.
 
 ### Versions and repair
 
-These follow the [wholesale feed rules](/docs/media-buy/task-reference/list_products#wholesale-feed-webhooks), applied to `list_collections`:
+These follow the [listing rules](/docs/media-buy/task-reference/list_products#listing-webhooks), applied to `list_collections`:
 
 1. **Bootstrap** from an unfiltered `list_collections` read (no selectors, no filters) of every page, and store `collections_version` and `cache_scope`. Webhook versions describe the unfiltered catalog for their `cache_scope`, so tokens from filtered reads cannot be compared with them.
 2. **Apply** each event, then store the event's version.
-3. **On a gap** (`previous_wholesale_feed_version` doesn't match the stored version), a failed signature, or a stale version, repair with `list_collections` and `if_collections_version` set to the **last applied** version. The webhook's version is never the conditional token for a stale mirror.
+3. **On a gap** (`previous_listing_version` doesn't match the stored version), a failed signature, or a stale version, repair with `list_collections` and `if_collections_version` set to the **last applied** version. The webhook's version is never the conditional token for a stale mirror.
 4. **On `collection_catalog.bulk_change`**, or any uncertain state, drop the token and replace the mirror from a complete unfiltered read.
 
 Conditional reads are the repair path. A mirror does not need to poll while webhooks are healthy.
@@ -308,7 +308,7 @@ Conditional reads are the repair path. A mirror does not need to poll while webh
 
 - **Feature id.** `media_buy.collection_catalog` covers `list_collections`, its request and response schemas, and the three webhook event types. A seller that lists it MUST also list `media_buy.collection_cards`. A seller can serve cards in-band through `include_collections` without running this read, and the two surfaces can graduate separately.
 - **Discovery.** The task is not in `media_buy.lifecycle_tools`, which lists the product and MediaBuy lifecycle. Buyers see the feature id, and the tool in `tools/list` or the A2A skills.
-- **Webhooks are optional within the feature.** A seller can declare the read without push. Listing any `collection_card.*` event or `collection_catalog.bulk_change` in `wholesale_feed_webhooks.event_types` requires listing `media_buy.collection_catalog`, because `list_collections` is the repair path.
+- **Webhooks are optional within the feature.** A seller can declare the read without push. Listing any `collection_card.*` event or `collection_catalog.bulk_change` in `listing_webhooks.event_types` requires listing `media_buy.collection_catalog`, because `list_collections` is the repair path.
 - **Version gate.** `list_collections` is a 3.3 task. A seller MUST NOT serve it to a caller whose `adcp_version` is below 3.3, and fails such a request with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature).
 
 ## Conformance

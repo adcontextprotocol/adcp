@@ -16,6 +16,7 @@ import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import { createLogger } from '../../logger.js';
 import { runWithSessionContext, flushDirtySessions } from '../state.js';
 import type { ToolArgs, TrainingContext } from '../types.js';
+import { handlerListingNames, listingNamesForRelease } from '../served-listing-names.js';
 import { projectTaskOutcomeForRelease } from '../served-outcome-status.js';
 import { governanceAgentCredentialFromExtra, hostedGraderCredentialFromExtra } from '../governance-agent-credentials.js';
 import { AccountRefValidationError, accountScopeFromRef } from '../account-scope.js';
@@ -244,7 +245,7 @@ export function customToolFor(
         ...(hostedGraderCredential && { hostedGraderCredential }),
         ...options.trainingContext,
       };
-      const { context: callerContext, ...handlerArgs } = params;
+      const { context: callerContext, ...handlerArgs } = handlerListingNames(params);
       // The SDK serves a custom tool at any release. A caller that pins a
       // release older than the tool's first defining line (search_brands and
       // list_transformers arrive in 3.1) is refused, as the SDK refuses a
@@ -331,7 +332,10 @@ export function customToolFor(
             if (replayed.status === undefined) replayed.status = 'completed';
             return toAdaptedResponse(
               name,
-              projectTaskOutcomeForRelease(name, replayed, trainingCtx.servedAdcpVersion),
+              listingNamesForRelease(
+                projectTaskOutcomeForRelease(name, replayed, trainingCtx.servedAdcpVersion),
+                trainingCtx.servedAdcpVersion,
+              ),
               callerContext,
               options,
             );
@@ -362,7 +366,10 @@ export function customToolFor(
         // for this caller's served release.
         const response = toAdaptedResponse(
           name,
-          projectTaskOutcomeForRelease(name, result, trainingCtx.servedAdcpVersion),
+          listingNamesForRelease(
+            projectTaskOutcomeForRelease(name, result, trainingCtx.servedAdcpVersion),
+            trainingCtx.servedAdcpVersion,
+          ),
           callerContext,
           options,
         );

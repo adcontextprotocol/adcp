@@ -134,7 +134,7 @@ phases:
             description: "Context correlation_id returned unchanged"
 
   - id: mirror_read
-    # The availability promise does not require the optional wholesale path.
+    # The availability promise does not require the optional listed path.
     requires_capability:
       path: media_buy.lifecycle_tools
       contains: list_products

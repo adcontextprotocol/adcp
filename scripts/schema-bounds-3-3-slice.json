@@ -283,7 +283,7 @@
     {"file":"core/signal-targeting-rules.json","pointer":"/properties/signal_pricing_group_rules","keyword":"maxItems","limit":100,"stability":"experimental","tier":"array-typical"},
     {"file":"core/spot-reporting-capability.json","pointer":"/properties/available_statuses","keyword":"maxItems","limit":32,"stability":"experimental","tier":"array-enum"},
     {"file":"core/vendor-metric-provenance.json","pointer":"/properties/mechanisms","keyword":"maxItems","limit":32,"stability":"experimental","tier":"array-enum"},
-    {"file":"core/wholesale-feed-event.json","pointer":"/oneOf/10/properties/payload/properties/collection_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
+    {"file":"core/listing-event.json","pointer":"/oneOf/10/properties/payload/properties/collection_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"creative/creative-staged-update-changed-webhook.json","pointer":"/properties/account_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"creative/creative-staged-update-changed-webhook.json","pointer":"/properties/creative_id","keyword":"maxLength","limit":255,"stability":"experimental","tier":"string-id"},
     {"file":"creative/list-creatives-response.json","pointer":"/properties/creatives/items/properties/assignments/properties/assigned_packages/items/properties/trackers","keyword":"maxItems","limit":100,"stability":"new-3.3","tier":"array-typical"},

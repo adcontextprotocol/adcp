@@ -37,7 +37,7 @@ For product design and adopter communication, these capability sets are useful s
 |---|---|---|
 | Proposal exploration | `request_proposals`, optionally `refine_proposals` and `decline_proposals` | Request, compare, and negotiate seller-authored proposals; no executable purchase is implied. |
 | Executable proposal lifecycle | `request_proposals`, `refine_proposals`, and `accept_proposal` | Negotiate, create a seller-backed hold through finalization, and consume accepted terms into a MediaBuy. |
-| Direct purchase | `list_products` and `buy_products` | Read a wholesale offer feed and buy an eligible published offer without proposal negotiation. |
+| Direct purchase | `list_products` and `buy_products` | Read a listed offer feed and buy an eligible published offer without proposal negotiation. |
 | Campaign operations | `control_media_buy` | Operate an existing MediaBuy within its accepted rights and current state. |
 
 These labels are non-normative adopter shorthand, not new conformance profiles. The advertised `lifecycle_tools` array remains authoritative, and buyers must inspect the individual tools rather than infer support from a label. In particular, a proposal-exploration implementation must not claim executable acceptance unless the seller also exposes the hold and acceptance path.

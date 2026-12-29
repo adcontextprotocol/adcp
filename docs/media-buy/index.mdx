@@ -27,7 +27,7 @@ planning. AdCP 3.2 exposes two distinct commercial paths:
 | Published offer | The buyer can select and price a seller's published products directly | `list_products` → `buy_products` |
 | Seller-planned proposal | The seller should curate, price, or negotiate a plan from the brief | `request_proposals` → `refine_proposals` → finalize → `accept_proposal` |
 
-Wholesale mirrors use the published-offer path: `list_products` bootstraps and
+Listing mirrors use the published-offer path: `list_products` bootstraps and
 repairs the feed, while account-level product webhooks keep it current. They are
 not proposal conversations. See [Product discovery and planning](/docs/media-buy/product-discovery/)
 for both paths.
@@ -303,7 +303,7 @@ with revision-checked controls.
 ## Continue
 
 - [Product discovery and planning](/docs/media-buy/product-discovery/) — choose
-  published offers, wholesale mirroring, or proposals
+  published offers, listed mirroring, or proposals
 - [Proposal negotiation](/docs/media-buy/product-discovery/proposal-negotiation)
   — implement immutable revisions and holds
 - [Media buy lifecycle](/docs/media-buy/media-buys/lifecycle) — state,

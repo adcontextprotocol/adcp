@@ -12,7 +12,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { canonicalize } from '@adcp/sdk';
+import { canonicalize, isListedMode } from '@adcp/sdk';
 import { dispatchTrainingGcsReporting } from './gcs-reporting-tools.js';
 import { createLogger } from '../logger.js';
 import {
@@ -1192,7 +1192,7 @@ export function legacyGetProductsHandler(
     );
     const normalizedRecord = normalizedReq as unknown as Record<string, unknown>;
     const buyingMode = normalizedRecord.buying_mode ?? 'brief';
-    const pushConfig = buyingMode === 'wholesale'
+    const pushConfig = isListedMode(buyingMode)
       ? undefined
       : await validateAsyncGetProductsPushConfig(normalizedRecord.push_notification_config);
     const versionResolution = resolveServedAdcpVersion(normalizedReq as unknown as Record<string, unknown>);

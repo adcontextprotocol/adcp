@@ -7,19 +7,19 @@ track: media_buy
 requires:
   - controller
 
-# The scenario-level gate selects sellers that advertise both wholesale feeds
-# this storyboard reads (get_products buying_mode: wholesale and get_signals
-# discovery_mode: wholesale). `signals.discovery_modes present: true` is not
+# The scenario-level gate selects sellers that advertise both listings
+# this storyboard reads (get_products buying_mode: listed and get_signals
+# discovery_mode: listed). `signals.discovery_modes present: true` is not
 # enough: every signals agent supports brief discovery, so a brief-only
 # declaration would select it. Phase-level audience gates add the audience
-# conjunction. Signal-only wholesale sellers still exercise exact signal
+# conjunction. Signal-only listed sellers still exercise exact signal
 # readback; both cross-path rejection probes run only when the seller also
 # advertises audience targeting.
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: signals.discovery_modes
-    contains: wholesale
+    contains: listed
 
 required_tools:
   - get_products
@@ -62,10 +62,10 @@ caller:
 
 prerequisites:
   description: |
-    The seller advertises wholesale in both media_buy.buying_modes and
+    The seller advertises listed in both media_buy.buying_modes and
     signals.discovery_modes. Cross-path rejection steps additionally require
     media_buy.audience_targeting. The runner seeds a
-    signal-targetable wholesale product; the seller's get_signals feed supplies
+    signal-targetable listed product; the seller's get_signals feed supplies
     the canonical seller-signal identities used by the scenario.
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
@@ -121,7 +121,7 @@ phases:
           option for the later positive and negative create requests.
         sample_request:
           idempotency_key: "$generate:uuid_v4#cross_path_targeting_provenance_get_products"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["display"]
             is_fixed_price: false
@@ -162,7 +162,7 @@ phases:
           selectable pricing option. These values must remain on the signal
           targeting path and round-trip without substitution.
         sample_request:
-          discovery_mode: "wholesale"
+          discovery_mode: "listed"
           account:
             brand:
               domain: "acmeoutdoor.example"

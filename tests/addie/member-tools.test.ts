@@ -264,7 +264,7 @@ describe('createMemberToolHandlers', () => {
             ...scenario.options,
             // The current source schema is the artifact under test; hosted
             // target selection and envelope caller/run binding remain actual.
-            schemaRoot: undefined, servedReleaseSchemaRoots: undefined,
+            servedReleaseSchemaRoots: undefined,
           };
           memberToolMocks.runStoryboardStep.mockImplementation(memberToolMocks.realRunStoryboardStep);
           const handler = createMemberToolHandlers(null).get('run_storyboard_step')!;

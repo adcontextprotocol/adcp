@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { renameListingVocabulary } from '@adcp/sdk';
 import { createTrainingAgentServer, clearTaskStore, invalidateCache } from '../../src/training-agent/task-handlers.js';
 import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
@@ -41,7 +42,11 @@ describe('training seller targeting declarations', () => {
     expect(targeting).toMatchObject(DECLARED);
     expect(targeting.geo_proximity).toEqual({ radius: true });
     for (const field of UNDECLARED) expect(targeting).not.toHaveProperty(field);
-    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', result);
+    // Served on 3.x, so it carries the `wholesale` names the 4.0 source schema renamed (#9543).
+    const validation = validateSourceSchema(
+      'protocol/get-adcp-capabilities-response.json',
+      renameListingVocabulary(result, 'listed'),
+    );
     expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
   });
 

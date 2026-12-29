@@ -11,7 +11,7 @@ id: media_buy_seller/legacy_get_products_preferred_delivery_types
 version: "1.0.0"
 title: "Retained get_products keeps preferred_delivery_types non-excluding"
 category: media_buy_seller
-summary: "Checks that preferred_delivery_types on a retained wholesale get_products read does not exclude products of other delivery types, or is rejected at its original path."
+summary: "Checks that preferred_delivery_types on a retained listed get_products read does not exclude products of other delivery types, or is rejected at its original path."
 track: media_buy
 requires:
   - controller
@@ -19,7 +19,7 @@ requires:
 
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 
 introduced_in: "3.2"
 required_tools: [get_products, comply_test_controller]
@@ -30,7 +30,7 @@ narrative: |
   this field does not. A compact facade that maps the preference onto
   offer_filters.delivery_type turns a preference into an exclusion.
 
-  The request is a wholesale read. Wholesale is the exhaustive feed read, and
+  The request is a listing read. Listed is the exhaustive feed read, and
   only filters remove products from it. No filter is supplied, so the feed
   must still contain every product, including products of a delivery type
   the buyer did not list.
@@ -83,7 +83,7 @@ phases:
       semantics: any_of
     steps:
       - id: legacy_preference_preserved
-        title: "Return the non-preferred product in the wholesale feed"
+        title: "Return the non-preferred product in the listing"
         task: get_products
         collect_product_pages: true
         schema_ref: media-buy/get-products-request.json
@@ -92,10 +92,10 @@ phases:
         stateful: false
         contributes_to: legacy_preferred_delivery_types_handled
         expected: |
-          Return the complete wholesale feed. The non-guaranteed product is
+          Return the complete listing. The non-guaranteed product is
           present even though the buyer prefers guaranteed delivery.
         sample_request: &preferred_delivery_request
-          buying_mode: wholesale
+          buying_mode: listed
           account:
             brand: {domain: acmeoutdoor.example}
             operator: pinnacle-agency.example

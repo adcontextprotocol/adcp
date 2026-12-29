@@ -11,7 +11,7 @@ required_tools:
 narrative: |
   AdCP 3.1 makes `sync_accounts.accounts[].notification_configs[]` the
   durable account-level subscription surface for creative lifecycle and
-  wholesale-feed webhook events. This storyboard verifies the positive
+  listing webhook events. This storyboard verifies the positive
   lifecycle: a paused subscriber can be registered without endpoint proof,
   the seller echoes the applied state on `sync_accounts` and `list_accounts`, re-sending the same
   `subscriber_id` replaces the subscriber rather than appending a duplicate,

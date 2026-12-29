@@ -22,7 +22,7 @@ substantial implementation, with specific gaps:
 2. A tokenless legacy listing succeeds, but the direct-buy coordinator still
    requires `feed_version` after the caller accepts legacy fencing limitations.
    The separate products-only brief continuation handles legacy creation, but
-   does not automatically complete this wholesale catalog-to-purchase path.
+   does not automatically complete this listing catalog-to-purchase path.
 3. Python and Go provide useful versioning and server support, but do not ship
    the same general buyer lifecycle coordinator as TypeScript.
 4. Version-selection behavior differs across implementations and from parts
@@ -139,7 +139,7 @@ product filter and never becomes delivery targeting.
 Acceptance: run the same coverage-filtered catalog query on 3.0, 3.1 and 3.2,
 assert the actual legacy filter, result eligibility, pagination and diagnostics,
 and reject a genuinely unrepresentable criterion before transport. Do not
-switch a wholesale query into brief curation to bypass this restriction.
+switch a listed query into brief curation to bypass this restriction.
 
 ### 2. Tokenless catalog discovery has no direct coordinator purchase
 
@@ -152,7 +152,7 @@ succeeds; the SDK sends legacy `packages`, keeps the retry key, removes the
 unsupported fence fields, and returns the legacy receipt with its loss report.
 
 The existing [old-wire release fixture](https://github.com/adcontextprotocol/adcp-client/blob/2b27442fbaf972f7a4236af227800feec268aeb0/test/lib/media-buy-lifecycle-release-gate.test.js#L123)
-always supplies `wholesale_feed_version` and `pricing_version`, including in its
+always supplies `listing_version` and `pricing_version`, including in its
 3.0 lane. Those extra fields pass its open legacy schema, but they are not a
 guarantee of an unchanged 3.0 seller. That explains why the full direct-purchase
 test passes while the tokenless case remains uncovered.

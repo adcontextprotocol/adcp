@@ -21,7 +21,7 @@ required_tools:
   - comply_test_controller
 
 narrative: |
-  A wholesale catalogue is the same for every buyer, but whether an account can
+  A listing catalogue is the same for every buyer, but whether an account can
   run a product depends on what that account has: a conversion product needs an
   event source, and the buyer needs to know before buying whether the account
   has none, one, or several to choose from.
@@ -55,13 +55,13 @@ prerequisites:
     one: the reserved brand `readiness-unreadable.example` MUST resolve to an
     account whose resources the seller cannot read (a revoked or insufficient
     platform credential), so the seller reports permission_denied for it. This
-    follows the reserved account-overlay identity used by the wholesale feed
+    follows the reserved account-overlay identity used by the listing
     scope-isolation scenarios.
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
 # Bind pre-flight product and pricing-option seeds to one owner. The scenario
-# reads the wholesale catalogue through four provisioned accounts, so the
+# reads the listing catalogue through four provisioned accounts, so the
 # runner cannot infer the owner from the steps.
 context:
   account:

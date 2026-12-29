@@ -92,7 +92,7 @@ phases:
     title: "Preserve coverage on retained get_products"
     requires_capability:
       path: media_buy.buying_modes
-      contains: wholesale
+      contains: listed
     steps:
       - id: legacy_country_and_metro
         title: "Apply both coverage predicates before pagination"
@@ -102,7 +102,7 @@ phases:
         doc_ref: /media-buy/task-reference/get_products
         stateful: false
         sample_request:
-          buying_mode: wholesale
+          buying_mode: listed
           pagination: {max_results: 1}
           account: &account
             brand: {domain: acmeoutdoor.example}

@@ -127,7 +127,7 @@ function seller({ accountCurrency, convertMandatory = false, reorder = false, du
       }
       return { success: true, data: {
         status: 'completed', products: page, context,
-        cache_scope: 'account', wholesale_feed_version: 'currency-test-v1',
+        cache_scope: 'account', listing_version: 'currency-test-v1',
         ...(pagination ? { pagination } : {}),
       } };
     },
@@ -138,7 +138,7 @@ function seller({ accountCurrency, convertMandatory = false, reorder = false, du
   return { client, calls };
 }
 
-async function run(options = {}, buyingModes = ['wholesale']) {
+async function run(options = {}, buyingModes = ['listed']) {
   const { client, calls } = seller(options);
   const result = await runStoryboard('https://seller.example/mcp', scenario(), {
     protocol: 'mcp',

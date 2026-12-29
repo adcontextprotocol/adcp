@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const {runStoryboard}=require('@adcp/sdk/testing');
 const tools=['get_adcp_capabilities','create_media_buy','get_media_buys'];
-const caps={status:'completed',adcp:{major_versions:[3],supported_versions:['3.2'],idempotency:{supported:false}},supported_protocols:['media_buy'],media_buy:{buying_modes:['wholesale']}};
+const caps={status:'completed',adcp:{major_versions:[3],supported_versions:['3.2'],idempotency:{supported:false}},supported_protocols:['media_buy'],media_buy:{buying_modes:['listed']}};
 const account={brand:{domain:'acmeoutdoor.example'},operator:'pinnacle-agency.example',sandbox:true};
 const doc={id:'media_buy_seller/status_identity_probe',version:'1.0.0',title:'Task status is not resource lifecycle',category:'media_buy_seller',required_tools:['create_media_buy'],phases:[{id:'lifecycle',title:'Create then read',steps:[
  {id:'create',title:'Create',task:'create_media_buy',stateful:true,schema_ref:'media-buy/create-media-buy-request.json',response_schema_ref:'media-buy/create-media-buy-response.json',sample_request:{brand:account.brand,account,idempotency_key:'status-probe-create',start_time:'asap',end_time:'2099-09-30T23:59:59Z',packages:[{product_id:'seller-product',pricing_option_id:'seller-price',budget:1000}]},context_outputs:[{key:'buy_id',path:'media_buy_id'}],validations:[{check:'response_schema',description:'Canonical create schema'}]},

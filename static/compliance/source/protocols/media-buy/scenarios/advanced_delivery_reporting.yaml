@@ -15,9 +15,9 @@ required_tools:
   - comply_test_controller
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 narrative: >-
-  Applicability comes from a schema-valid, fully paginated wholesale sandbox catalog, not from
+  Applicability comes from a schema-valid, fully paginated listed sandbox catalog, not from
   accepting a seeded product. This scope discovers its own qualifying product and fixed CPM option;
   the other reporting feature is not required. A valid no-match is an explicit fixture_unsatisfied
   coverage gap, not a pass or proof of nonsupport. Seeded-only and brief-only feature support is

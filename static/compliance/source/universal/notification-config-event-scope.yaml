@@ -12,7 +12,7 @@ narrative: |
   event types (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`,
   `impairment`) and
   account-anchored event types (`creative.*`, `product.*`, `signal.*`,
-  `wholesale_feed.bulk_change`). Account-level notification config schemas now
+  `listing.bulk_change`). Account-level notification config schemas now
   expose only account-anchored event types so media-buy registrations fail
   closed before persistence.
 

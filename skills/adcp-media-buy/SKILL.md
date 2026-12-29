@@ -89,7 +89,7 @@ means:
   requirements without a structured representation.
 - `filters`: hard offer filters such as metadata, dates, budget, availability,
   commercial fit, and reporting support. They decide which products may be
-  returned and apply in `brief`, `wholesale`, and `refine`.
+  returned and apply in `brief`, `listed`, and `refine`.
 - `targeting_overlay`: exact delivery constraints known now. Use this for
   countries, ages, placements, properties, collections, and other typed
   targeting so availability, price, and forecast already reflect them.
@@ -130,7 +130,7 @@ prose that materially affects eligibility, pricing, or forecasting, require one 
 ```
 
 **Key fields:**
-- `buying_mode` (string): `"brief"`, `"wholesale"`, or `"refine"`
+- `buying_mode` (string): `"brief"`, `"listed"`, or `"refine"`
 - `brief` (string): Natural-language curation input; hard statements remain requirements
 - `brand` (object): Brand identity - `{ "domain": "acmecorp.com" }`
 - `filters` (object, optional): Hard offer filters that decide which products may be returned

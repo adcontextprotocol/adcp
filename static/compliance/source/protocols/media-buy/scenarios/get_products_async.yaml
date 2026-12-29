@@ -29,8 +29,8 @@ narrative: |
   and observes the terminal webhook payload registered on the original
   push_notification_config.
 
-  Wholesale product feeds are intentionally out of scope. A
-  buying_mode='wholesale' request is feed access and MUST NOT consume this
+  Product listings are intentionally out of scope. A
+  buying_mode='listed' request is feed access and MUST NOT consume this
   directive or enter the Submitted arm.
 
 agent:

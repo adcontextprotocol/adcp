@@ -100,7 +100,7 @@ for (const v of vectors.mirror_vectors) {
     assert.deepEqual(result, v.expected);
     if (result.verdict === 'repair_conditional') {
       // The webhook's post-change version is never the conditional token for a stale mirror.
-      const unapplied = v.events.map(e => e.webhook.wholesale_feed_version).filter(ver => ver !== result.mirror.version);
+      const unapplied = v.events.map(e => e.webhook.listing_version).filter(ver => ver !== result.mirror.version);
       assert.ok(!unapplied.includes(result.repair_token), `${v.id}: repair token is a webhook version`);
     }
   });

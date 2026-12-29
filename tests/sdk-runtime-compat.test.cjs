@@ -309,7 +309,7 @@ async function runScopedCapabilityCase(SingleAgentClient, supportedVersion, meth
     };
   };
   const result = await client[methodName]({
-    buying_mode: 'wholesale',
+    buying_mode: 'listed',
     filters: { pricing_currencies: ['USD'] },
   });
   return { client, outbound, result };

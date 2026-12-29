@@ -312,9 +312,9 @@ describe.each(['source', 'published bundle'])('authored optional-tool applicabil
     const tools = allTools.filter(tool => tool !== 'list_products');
     // required_tools is any-of: get_products/controller start this storyboard,
     // and the mandatory legacy path still produces a real failure. The legacy
-    // phase sends a wholesale read, so it applies only to wholesale sellers.
+    // phase sends a listing read, so it applies only to listed sellers.
     const raw = capabilities();
-    Object.assign(raw.media_buy, { buying_modes: ['brief', 'wholesale'] });
+    Object.assign(raw.media_buy, { buying_modes: ['brief', 'listed'] });
     const { result, calls } = await execute(storyboard, tools, raw);
     expect(calls.map(call => call.task)).toEqual(['get_products']);
     const compact = result.phases.flatMap(phase => phase.steps).find(step => step.step_id === 'compact_country_and_metro');

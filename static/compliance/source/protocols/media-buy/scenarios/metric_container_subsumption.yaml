@@ -8,12 +8,12 @@ track: reporting
 requires:
   - controller
 
-# Every product read is a wholesale enumeration, and the media buy is created
-# from the product it returns. Wholesale is opt-in (buying_modes defaults to
+# Every product read is a listing enumeration, and the media buy is created
+# from the product it returns. Listed is opt-in (buying_modes defaults to
 # ["brief"]), so brief-only sellers are not applicable.
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 
 required_tools:
   - get_products
@@ -167,7 +167,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_metric_container_subsumption_required_metrics_container_subsumption_get_products_required_viewable_rate"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["streaming_audio"]
             delivery_type: "non_guaranteed"
@@ -345,7 +345,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#media_buy_seller_metric_container_subsumption_required_metrics_leaf_does_not_satisfy_sibling_get_products_required_viewed_seconds"
-          buying_mode: "wholesale"
+          buying_mode: "listed"
           filters:
             channels: ["streaming_audio"]
             required_metrics: ["viewed_seconds"]

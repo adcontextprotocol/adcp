@@ -19,7 +19,7 @@
     "source_feed_version": {
       "type": "string",
       "minLength": 1,
-      "description": "Wholesale product feed version against which direct published offers were accepted. Omitted when the seller authored terms outside a wholesale snapshot."
+      "description": "Product listing version against which direct published offers were accepted. Omitted when the seller authored terms outside a listing snapshot."
     },
     "source_pricing_version": {
       "type": "string",

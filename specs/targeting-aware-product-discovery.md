@@ -138,7 +138,7 @@ configured product constitutes acceptance of the disclosed modification.
 ### Product identifiers identify buyable configurations
 
 `product_id` identifies the thing the buyer can purchase. Buyers treat it as
-opaque. Sellers reuse a non-custom wholesale ID for the same logical offer
+opaque. Sellers reuse a non-custom listed ID for the same logical offer
 within the seller and declared cache scope, including across reads and webhooks.
 Feed and pricing versions communicate temporal catalog mutation; retirement or
 replacement may end that identity. Binding commercial terms are immutable under
@@ -718,9 +718,9 @@ different purposes and do not need identical verbosity.
 ### Product ID semantics
 
 A returned `product_id` identifies a buyable offer and buyers treat it as
-opaque. For non-custom wholesale products, sellers reuse the ID for the same
+opaque. For non-custom listed products, sellers reuse the ID for the same
 logical offer within the seller and declared `cache_scope`, including across
-reads and wholesale-feed webhooks. `wholesale_feed_version` and
+reads and listing webhooks. `listing_version` and
 `pricing_version` communicate mutation; removal or replacement may retire the
 ID. This stability is scoped, not a promise of permanent identity.
 
@@ -789,7 +789,7 @@ They select product attributes and commercial or operational capabilities.
 Filter behavior is invariant across buying modes. For every deterministic
 filter predicate, every returned product must satisfy that predicate according
 to its field-level match semantics. A seller must not accept `filters` and then
-return an unfiltered curated set, wholesale feed, or refinement result. On
+return an unfiltered curated set, listing, or refinement result. On
 `refine`, a supplied `filters` object is the complete replacement filter state;
 when it is omitted, the referenced configured product's bound discovery
 constraints remain in force.
@@ -970,13 +970,13 @@ This targeting model is independent of whether discovery is curated or a raw
 catalog read. Targeting, curation, and feed synchronization are orthogonal
 concerns.
 
-The current `brief` versus `wholesale` distinction bundles several behaviors:
+The current `brief` versus `listed` distinction bundles several behaviors:
 
 - whether a brief is allowed;
 - whether seller curation occurs;
 - whether proposals may be returned;
 - whether asynchronous completion is allowed; and
-- whether wholesale feed versioning applies.
+- whether listing versioning applies.
 
 That remains confusing even after targeting is fixed. A follow-on design should
 consider separating:
@@ -997,7 +997,7 @@ release, so no released 3.1 wire shape is removed.
 1. Add `targeting_overlay` and `required_overlay_support` to
    `get_products`.
 2. Define sparse targeting modifications and configured-product acceptance.
-3. Define product IDs as opaque buyable identities: non-custom wholesale IDs
+3. Define product IDs as opaque buyable identities: non-custom listed IDs
    are stable for the same logical offer within seller and cache scope, while
    custom configured IDs are stable only inside one discovery/refinement lineage.
 4. Scope product forecasts normatively to effective targeting.
@@ -1005,7 +1005,7 @@ release, so no released 3.1 wire shape is removed.
 6. Align demographic discovery and package readback with lifecycle-specific
    targeting-resolution schemas without permitting non-equivalent stored execution.
 7. Add conformance scenarios for deterministic filter behavior in brief,
-   wholesale, and refine modes; exact targeting; inherent and selectable
+   listed, and refine modes; exact targeting; inherent and selectable
    satisfaction; sparse modification acceptance; large set deltas; product
    expiration; future overlay support; purchased inventory selection; and the
    separation between inventory selection and creative routing.
@@ -1066,7 +1066,7 @@ The implemented schema surface is:
 ### Response product
 
 - `product.json`
-  - clarify scoped-stable wholesale and lineage-bound custom `product_id`
+  - clarify scoped-stable listed and lineage-bound custom `product_id`
   - require `expires_at` when `targeting_resolution` is present; the
     targeting-aware task contract also requires it for exact request-specific
     products without changing the legacy `is_custom` schema contract
@@ -1104,7 +1104,7 @@ The implemented schema surface is:
    selecting the configured product.
 7. Large set-valued targeting supports semantic deltas.
 8. `equivalent: false` is never a successful booked-package state.
-9. `product_id` is opaque. Non-custom wholesale IDs are stable within seller and
+9. `product_id` is opaque. Non-custom listed IDs are stable within seller and
    cache scope for the same logical offer; custom IDs are lineage-bound.
 10. Placement, property, and collection selection are targeting dimensions;
     creative placement references remain routing instructions only.

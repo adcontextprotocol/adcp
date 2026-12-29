@@ -236,7 +236,7 @@ async function runTests() {
     filter_diagnostics: {},
     refinement_applied: [{ scope: 'request', status: 'unable' }],
     unchanged: true,
-    wholesale_feed_version: 'feed_v1',
+    listing_version: 'feed_v1',
     pricing_version: 'pricing_v1',
     pagination: { has_more: false }
   };
@@ -249,7 +249,7 @@ async function runTests() {
       ...productsRejected,
       [forbidden]: value,
       ...(forbidden === 'unchanged' && {
-        wholesale_feed_version: 'feed_v1',
+        listing_version: 'feed_v1',
         cache_scope: 'public'
       })
     }, `canonical get_products response rejects rejected arm with ${forbidden}`);

@@ -21,6 +21,7 @@ import type { MemberContext } from '../member-context.js';
 import { AgentContextDatabase } from '../../db/agent-context-db.js';
 import {
   AuthenticationRequiredError,
+  isListedMode,
   type AdcpTaskName,
   type AgentClient,
   type TaskRequestFor,
@@ -285,8 +286,8 @@ export function validateGetProductsParams(params: Record<string, unknown>): stri
   const keyError = validateIdempotencyKey(params);
   if (keyError) return keyError;
   const mode = params.buying_mode;
-  if (!['brief', 'wholesale', 'refine'].includes(String(mode))) {
-    return 'buying_mode is required and must be "brief", "wholesale", or "refine".';
+  if (mode !== 'brief' && mode !== 'refine' && !isListedMode(mode)) {
+    return 'buying_mode is required and must be "brief", "wholesale" ("listed" in AdCP 4.0), or "refine".';
   }
   const hasBrief = typeof params.brief === 'string' && params.brief.trim().length > 0;
   const hasRefine = Array.isArray(params.refine) && params.refine.length > 0;

@@ -6,7 +6,7 @@
   "x-adcp-validation": {
     "required_point_dimension_kind": "signal",
     "enclosing_signal_identity_match": {
-      "description": "When SignalCoverageForecast is nested under a get_signals signal item or wholesale signal object, every point's signal dimension MUST resolve to the enclosing signal identity. If a point uses signal_ref, compare it to the enclosing signal_ref when present. If it uses signal_id shorthand, compare it to the enclosing signal_ref.signal_id or legacy signal_id.id. Mismatches are conformance failures."
+      "description": "When SignalCoverageForecast is nested under a get_signals signal item or listed signal object, every point's signal dimension MUST resolve to the enclosing signal identity. If a point uses signal_ref, compare it to the enclosing signal_ref when present. If it uses signal_id shorthand, compare it to the enclosing signal_ref.signal_id or legacy signal_id.id. Mismatches are conformance failures."
     },
     "complete_exclusive_partition": {
       "description": "When bucket_completeness is 'complete' and bucket_semantics is 'exclusive', returned points are declared to cover the full denominator. Conformance tooling SHOULD verify coverage_rate mid values sum to 1.0 when all points provide mid values, and SHOULD apply equivalent low/high partition checks when ranges are supplied."

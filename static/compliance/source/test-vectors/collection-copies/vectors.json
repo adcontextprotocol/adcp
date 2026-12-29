@@ -16,7 +16,7 @@
     "completeness": "A missing entry is graded only when the response is listed, is the first page (no request cursor), and has no next page.",
     "token_scope": "A collections_version is scoped to the canonicalized selectors and filters (arrays as sets, pagination.cursor excluded), plus account_id when its cache_scope is account. token_issued_for records the scope of the presented token.",
     "adcp_version": "The caller version is request.adcp_version, compared by major and minor. Below 3.3, the only conformant answer is an UNSUPPORTED_FEATURE task error.",
-    "mirror": "A mirror holds one cache_scope: its stored version, the event_id of the last applied event, and its cards. Events apply in arrival order. A delivery is skipped when its idempotency_key or notification_id was already applied. A failed signature, a previous_wholesale_feed_version that differs from the stored version, or an event_id lower than the last applied one (UUID v7 order) stops application with verdict repair_conditional and the stored, last applied version as repair_token, never the webhook's version. collection_catalog.bulk_change stops application with verdict repair_full and no token. Otherwise collection_card.updated upserts the card, collection_card.removed deletes the key, and the mirror stores the event's version and event_id. expected.mirror is the state when application stops."
+    "mirror": "A mirror holds one cache_scope: its stored version, the event_id of the last applied event, and its cards. Events apply in arrival order. A delivery is skipped when its idempotency_key or notification_id was already applied. A failed signature, a previous_listing_version that differs from the stored version, or an event_id lower than the last applied one (UUID v7 order) stops application with verdict repair_conditional and the stored, last applied version as repair_token, never the webhook's version. collection_catalog.bulk_change stops application with verdict repair_full and no token. Otherwise collection_card.updated upserts the card, collection_card.removed deletes the key, and the mirror stores the event's version and event_id. expected.mirror is the state when application stops."
   },
   "fixtures": {
     "declarations": {
@@ -247,7 +247,7 @@
     "token_scope_mismatch": "The seller answers unchanged to a token issued for a different scope.",
     "cache_scope_without_account": "A request without account is answered with cache_scope account.",
     "notification_id_mismatch": "notification_id differs from event.event_id.",
-    "undeclared_event_type": "The webhook's type is not in the seller's wholesale_feed_webhooks.event_types.",
+    "undeclared_event_type": "The webhook's type is not in the seller's listing_webhooks.event_types.",
     "unsubscribed_event_type": "The webhook's type is not in the subscriber's registered event_types.",
     "account_mismatch": "account_id differs from the account that registered the subscription.",
     "visibility_leak": "collection_card.updated carries a card the subscriber's account cannot see through list_collections."
@@ -2360,8 +2360,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -2445,8 +2445,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r90",
-        "previous_wholesale_feed_version": "cc_r89",
+        "listing_version": "cc_r90",
+        "previous_listing_version": "cc_r89",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000102",
@@ -2490,8 +2490,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r91",
-        "previous_wholesale_feed_version": "cc_r90",
+        "listing_version": "cc_r91",
+        "previous_listing_version": "cc_r90",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000103",
@@ -2502,7 +2502,7 @@
           "payload": {
             "summary": "Nightly follower count refresh",
             "affected_count": 2140,
-            "recommendation": "wholesale_resync",
+            "recommendation": "listing_resync",
             "applies_to": {"scope": "public"}
           }
         }
@@ -2535,8 +2535,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -2619,7 +2619,7 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r90",
+        "listing_version": "cc_r90",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000104",
@@ -2678,7 +2678,7 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r91",
+        "listing_version": "cc_r91",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000105",
@@ -2689,7 +2689,7 @@
           "payload": {
             "summary": "Nightly follower count refresh",
             "affected_count": 2140,
-            "recommendation": "wholesale_resync",
+            "recommendation": "listing_resync",
             "applies_to": {"scope": "public"},
             "collections": [
               {
@@ -2743,7 +2743,7 @@
     {
       "id": "bulk-with-affected-entity-type",
       "case": "webhook_payload",
-      "name": "collection_catalog.bulk_change has no affected_entity_type: it is not a wholesale_feed.bulk_change",
+      "name": "collection_catalog.bulk_change has no affected_entity_type: it is not a listing.bulk_change",
       "spec_reference": "/docs/media-buy/task-reference/list_collections#collection-card-webhooks",
       "seller": {
         "experimental_features": ["media_buy.collection_cards", "media_buy.collection_catalog"],
@@ -2766,7 +2766,7 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r91",
+        "listing_version": "cc_r91",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000106",
@@ -2777,7 +2777,7 @@
           "payload": {
             "summary": "Nightly follower count refresh",
             "affected_count": 2140,
-            "recommendation": "wholesale_resync",
+            "recommendation": "listing_resync",
             "applies_to": {"scope": "public"},
             "affected_entity_type": "product"
           }
@@ -2811,8 +2811,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -2896,8 +2896,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "account",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -2981,8 +2981,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3065,8 +3065,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3150,8 +3150,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3236,8 +3236,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3321,8 +3321,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3383,7 +3383,7 @@
     {
       "id": "event-type-not-declared",
       "case": "webhook_payload",
-      "name": "The seller emits collection_card.removed without listing it in wholesale_feed_webhooks.event_types",
+      "name": "The seller emits collection_card.removed without listing it in listing_webhooks.event_types",
       "spec_reference": "/docs/media-buy/task-reference/list_collections#collection-card-webhooks",
       "seller": {
         "experimental_features": ["media_buy.collection_cards", "media_buy.collection_catalog"],
@@ -3406,7 +3406,7 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r90",
+        "listing_version": "cc_r90",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000107",
@@ -3450,8 +3450,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3532,8 +3532,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_nova_agency",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3612,8 +3612,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_other",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "account",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000108",
@@ -3668,8 +3668,8 @@
         "fired_at": "2026-10-17T14:00:02Z",
         "subscriber_id": "card-mirror",
         "account_id": "acct_other",
-        "wholesale_feed_version": "cc_r89",
-        "previous_wholesale_feed_version": "cc_r88",
+        "listing_version": "cc_r89",
+        "previous_listing_version": "cc_r88",
         "cache_scope": "public",
         "event": {
           "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3822,8 +3822,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -3888,8 +3888,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r90",
-            "previous_wholesale_feed_version": "cc_r89",
+            "listing_version": "cc_r90",
+            "previous_listing_version": "cc_r89",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000102",
@@ -4069,8 +4069,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -4186,7 +4186,7 @@
     {
       "id": "no-previous-version-still-applies",
       "case": "mirror_application",
-      "name": "previous_wholesale_feed_version is optional, and its absence is not a gap",
+      "name": "previous_listing_version is optional, and its absence is not a gap",
       "spec_reference": "/docs/media-buy/task-reference/list_collections#versions-and-repair",
       "mirror": {
         "cache_scope": "public",
@@ -4276,7 +4276,7 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
+            "listing_version": "cc_r89",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -4510,8 +4510,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r90",
-            "previous_wholesale_feed_version": "cc_r89",
+            "listing_version": "cc_r90",
+            "previous_listing_version": "cc_r89",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -4745,8 +4745,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -4811,8 +4811,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r96",
-            "previous_wholesale_feed_version": "cc_r95",
+            "listing_version": "cc_r96",
+            "previous_listing_version": "cc_r95",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000103",
@@ -5007,7 +5007,7 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r87",
+            "listing_version": "cc_r87",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000099",
@@ -5241,8 +5241,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -5307,8 +5307,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r91",
-            "previous_wholesale_feed_version": "cc_r89",
+            "listing_version": "cc_r91",
+            "previous_listing_version": "cc_r89",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000103",
@@ -5319,7 +5319,7 @@
               "payload": {
                 "summary": "Nightly follower count refresh",
                 "affected_count": 2140,
-                "recommendation": "wholesale_resync",
+                "recommendation": "listing_resync",
                 "applies_to": {"scope": "public"}
               }
             }
@@ -5503,8 +5503,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -5569,8 +5569,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -5805,8 +5805,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -5871,8 +5871,8 @@
             "fired_at": "2026-10-17T14:05:00Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",
@@ -6107,8 +6107,8 @@
             "fired_at": "2026-10-17T14:00:02Z",
             "subscriber_id": "card-mirror",
             "account_id": "acct_nova_agency",
-            "wholesale_feed_version": "cc_r89",
-            "previous_wholesale_feed_version": "cc_r88",
+            "listing_version": "cc_r89",
+            "previous_listing_version": "cc_r88",
             "cache_scope": "public",
             "event": {
               "event_id": "0192a6f0-0000-7000-8000-000000000101",

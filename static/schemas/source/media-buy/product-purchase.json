@@ -82,7 +82,7 @@
     },
     "targeting_overlay": {
       "$ref": "/schemas/core/targeting.json",
-      "description": "Resolved effective buyer-selected targeting, including compatible wholesale signal selections, applied within the product's published targeting contract. Cleared dimensions are omitted; null is invalid in an accepted snapshot."
+      "description": "Resolved effective buyer-selected targeting, including compatible listed signal selections, applied within the product's published targeting contract. Cleared dimensions are omitted; null is invalid in an accepted snapshot."
     },
     "optimization_goals": {
       "type": "array",

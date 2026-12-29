@@ -211,7 +211,7 @@ test('media-buy brand guidance matches request schema requirements', () => {
     'utf8',
   );
   assert.match(briefGuide, /For `buying_mode: "brief"`, `brief` is required/);
-  assert.match(briefGuide, /For `buying_mode: "wholesale"`, omit `brief`/);
+  assert.match(briefGuide, /For `buying_mode: "listed"`, omit `brief`/);
   assert.match(briefGuide, /For `buying_mode: "refine"`, omit `brief` and use the `refine` array instead/);
 
   const policyGuide = fs.readFileSync(

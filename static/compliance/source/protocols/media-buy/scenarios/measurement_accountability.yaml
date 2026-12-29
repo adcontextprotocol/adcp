@@ -9,7 +9,7 @@ requires:
 
 requires_all_capabilities:
   - path: media_buy.buying_modes
-    contains: wholesale
+    contains: listed
   - path: compliance_testing.scenarios
     contains: seed_product
   - path: compliance_testing.scenarios
@@ -59,7 +59,7 @@ caller:
 
 prerequisites:
   description: |
-    The seller supports wholesale discovery and publishes a native CTV product
+    The seller supports listed discovery and publishes a native CTV product
     whose available_metrics includes completed_views. Fully paginated, schema-valid
     discovery establishes this support before the controller seeds the synthetic
     reporting fixture. A valid no-match is fixture_unsatisfied coverage, not a pass

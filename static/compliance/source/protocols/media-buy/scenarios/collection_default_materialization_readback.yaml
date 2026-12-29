@@ -11,9 +11,9 @@ required_tools:
   - get_media_buys
 requires_capability:
   path: media_buy.buying_modes
-  contains: wholesale
+  contains: listed
 narrative: >-
-  Applicability comes only from fully paginated, schema-valid wholesale sandbox discovery. Select
+  Applicability comes only from fully paginated, schema-valid listed sandbox discovery. Select
   one seller-owned non-guaranteed product and a fixed-price CPM option from that SAME product. No
   collection product or price is seeded. A completed valid no-match is fixture_unsatisfied: feature
   not tested, not a pass or proof of nonsupport. Discovery, pagination, schema, capture and

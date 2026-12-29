@@ -106,6 +106,14 @@ const WITHDRAWN = {
   'core/measurement-terms.json#/properties/billing_measurement/properties/counting_mechanisms': '#8767',
 };
 
+// Files renamed after the last stable release, current name -> released name.
+// The released file answers for the renamed one, so a rename does not make its
+// nodes new. 4.0 renames the wholesale feed files (#9543).
+const RENAMED_FILES = {
+  'core/listing-event.json': 'core/wholesale-feed-event.json',
+  'core/listing-webhook.json': 'core/wholesale-feed-webhook.json',
+};
+
 // Formats the inventory skips. `uri` is skipped on request but is not length-bounded, so it is counted separately.
 const SKIP_FORMATS = new Set(['date-time', 'uri', 'email', 'uuid', 'date', 'time', 'ipv4', 'ipv6']);
 
@@ -742,6 +750,9 @@ function build({ sourceDir = SOURCE_DIR, distDir = DIST_DIR } = {}) {
   const docs = loadDocs(sourceDir);
   const lastStable = lastStableRelease(distDir);
   const lastStableDocs = lastStable ? loadDocs(path.join(distDir, lastStable)) : new Map();
+  for (const [now, then] of Object.entries(RENAMED_FILES)) {
+    if (!lastStableDocs.has(now) && lastStableDocs.has(then)) lastStableDocs.set(now, lastStableDocs.get(then));
+  }
   const { reached, unresolved } = traceSides(docs);
   const inbound = buildInboundIndex(docs);
   const wireMemo = new Map();

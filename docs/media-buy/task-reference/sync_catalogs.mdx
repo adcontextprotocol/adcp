@@ -7,7 +7,7 @@ description: "sync_catalogs task — sync product feeds, store locations, and ve
 
 Manage buyer-provided catalog feeds on a seller account. Sync product feeds, inventory data, store locations, offerings, and industry-vertical catalogs (hotel, flight, job, vehicle, real estate, education, destination). Supports URL-based feeds with scheduled re-fetch, inline item data, discovery of existing catalogs, and immediate suppression or restoration of specific items.
 
-**Terminology.** `sync_catalogs` manages buyer-provided data feeds that a seller uses to render or target ads. This is separate from the seller-side wholesale product feed exposed by `get_products buying_mode: "wholesale"` and the wholesale signals feed exposed by `get_signals discovery_mode: "wholesale"`; webhooks are the push layer for changes to those seller-side feeds.
+**Terminology.** `sync_catalogs` manages buyer-provided data feeds that a seller uses to render or target ads. This is separate from the seller-side product listing exposed by `get_products buying_mode: "listed"` and the signals listing exposed by `get_signals discovery_mode: "listed"`; webhooks are the push layer for changes to those seller-side feeds.
 
 **Response Time**: Instant to days (returns `completed` for small catalogs, or `submitted` for large feeds requiring platform review)
 
@@ -96,7 +96,7 @@ to require the existing buyer-supplied `feed_field_mappings`.
 
 ## Immediate item availability
 
-`item_availability_updates` lets the buyer correct time-sensitive availability without re-sending a full feed or waiting for the next scheduled fetch. It applies only to catalogs the buyer manages on the seller account. Seller-owned wholesale inventory and seller policy removals continue to use the seller's wholesale-feed and impairment lifecycles.
+`item_availability_updates` lets the buyer correct time-sensitive availability without re-sending a full feed or waiting for the next scheduled fetch. It applies only to catalogs the buyer manages on the seller account. Seller-owned listed inventory and seller policy removals continue to use the seller's listing and impairment lifecycles.
 
 Before sending updates, check [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) for:
 

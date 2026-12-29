@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { renameListingVocabulary } from '@adcp/sdk';
 import { createTrainingAgentServer, clearTaskStore, invalidateCache } from '../../src/training-agent/task-handlers.js';
 import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
@@ -72,7 +73,11 @@ describe('training seller core gender targeting', () => {
     const candidate = await call('get_adcp_capabilities', {});
     expect(candidate.media_buy.execution.targeting.demographics.gender.supported).toBe(true);
     expect(candidate.experimental_features).toContain('media_buy.gender_targeting');
-    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', candidate);
+    // Served on 3.x, so it carries the `wholesale` names the 4.0 source schema renamed (#9543).
+    const validation = validateSourceSchema(
+      'protocol/get-adcp-capabilities-response.json',
+      renameListingVocabulary(candidate, 'listed'),
+    );
     expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
     const stable = await call('get_adcp_capabilities', { adcp_version: '3.2' });
     expect(stable.media_buy.execution.targeting).not.toHaveProperty('demographics.gender');

@@ -12,6 +12,7 @@ import {
   scryptSync,
   timingSafeEqual,
 } from "node:crypto";
+import { isListedMode } from "@adcp/sdk";
 import {
   PreparedFixturesDeniedError,
   redactOAuthUrlForOutput,
@@ -527,7 +528,7 @@ async function withReportingPreparation<T extends object>(
   const tools = new Set(profile.tools);
   if (
     !Array.isArray(mediaBuy?.buying_modes) ||
-    !mediaBuy.buying_modes.includes("wholesale") ||
+    !mediaBuy.buying_modes.some(isListedMode) ||
     !storyboard.required_tools?.some((tool) => tools.has(tool))
   ) {
     if (scope.collections && executeRootGate) {

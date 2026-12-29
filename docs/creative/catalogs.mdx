@@ -46,7 +46,7 @@ Each vertical type (job through app) has a defined AdCP schema with examples —
 
 `sync_catalogs` is a **buyer-to-seller** task. The buyer pushes catalog feeds to the seller's account, and the seller reviews and approves them before they can be used in campaigns.
 
-That ownership direction also governs real-time availability. When an item in a buyer-managed feed becomes unavailable or available again, the buyer can push an immediate `suppress` or `restore` overlay through [`item_availability_updates`](/docs/media-buy/task-reference/sync_catalogs#immediate-item-availability). This is distinct from seller-owned wholesale inventory and from seller-initiated policy withdrawal. A buyer restore never overrides the seller's review or eligibility controls.
+That ownership direction also governs real-time availability. When an item in a buyer-managed feed becomes unavailable or available again, the buyer can push an immediate `suppress` or `restore` overlay through [`item_availability_updates`](/docs/media-buy/task-reference/sync_catalogs#immediate-item-availability). This is distinct from seller-owned listed inventory and from seller-initiated policy withdrawal. A buyer restore never overrides the seller's review or eligibility controls.
 
 ### The actors
 

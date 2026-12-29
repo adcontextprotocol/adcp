@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/audience-evidence-requirements.json",
   "title": "Audience Evidence Requirements",
-  "description": "Buyer-authored admissibility and ranking policy for product audience evidence. This reusable object attaches to get_products filters in 3.2, so the same semantics apply in brief, wholesale, and refine modes. It never requests exact audience targeting.",
+  "description": "Buyer-authored admissibility and ranking policy for product audience evidence. This reusable object attaches to get_products filters in 3.2, so the same semantics apply in brief, listed, and refine modes. It never requests exact audience targeting.",
   "type": "object",
   "properties": {
     "requirement_mode": {

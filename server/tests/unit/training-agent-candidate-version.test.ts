@@ -34,7 +34,13 @@ describe('local candidate wire contract', () => {
     for (const file of readdirSync(schemaRoot, { recursive: true }) as string[]) {
       if (!file.endsWith('.json')) continue;
       const filename = path.join(schemaRoot, file);
-      writeFileSync(filename, readFileSync(filename, 'utf8').replaceAll('"/schemas/', '"/schemas/latest/'));
+      let schema = readFileSync(filename, 'utf8').replaceAll('"/schemas/', '"/schemas/latest/');
+      // A 3.x release keeps the listing names 4.0 renames (#9543).
+      if (file === path.join('protocol', 'get-adcp-capabilities-response.json')) {
+        schema = schema.replaceAll('"listed"', '"wholesale"').replaceAll('"listing.bulk_change"', '"wholesale_feed.bulk_change"')
+          .replaceAll('"listing_versioning"', '"wholesale_feed_versioning"').replaceAll('"listing_webhooks"', '"wholesale_feed_webhooks"');
+      }
+      writeFileSync(filename, schema);
     }
     const indexPath = path.join(schemaRoot, 'index.json');
     const index = JSON.parse(readFileSync(indexPath, 'utf8'));
