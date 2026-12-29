@@ -80,7 +80,7 @@ import {
   reportingDayStart,
   resolveReportingAccountDurably,
 } from './reporting-reliability.js';
-import { loadSourceSchema, validateSourceSchema } from './source-schema.js';
+import { loadSourceSchema, sourceSchemaDocument, validateSourceSchema } from './source-schema.js';
 import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolAddedAfterRelease, undeclaredMembers } from './served-release-fields.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
@@ -11568,6 +11568,9 @@ const TOOLS = [
             cursor: { type: 'string' },
           },
         },
+        // Declared so legacy dispatch keeps `sort` on the wire; the handler
+        // rejects a field that isn't a creative property or assignment_count.
+        sort: loadSourceSchema('core/creative-sort.json'),
       },
     },
   },
@@ -19914,7 +19917,39 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
   return assetMapsForServedRelease(await handleListCreativesAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
 }
 
+let creativeSortFields: ReadonlySet<string> | undefined;
+
+/** The names list_creatives sort.field accepts, read from the schemas: each
+ * property of a creatives item, and the named values core/creative-sort-field.json
+ * declares beside them (assignment_count). This seller keeps its listing order
+ * whichever of these the buyer names. */
+function creativeSortFieldNames(): ReadonlySet<string> {
+  if (!creativeSortFields) {
+    type Node = { properties?: Record<string, unknown>; allOf?: Node[]; anyOf?: Array<{ const?: unknown }> };
+    const response = sourceSchemaDocument('creative/list-creatives-response.json') as { properties: { creatives: { items: Node } } };
+    const item = response.properties.creatives.items;
+    const names = new Set(Object.keys(item.properties ?? {}));
+    for (const member of item.allOf ?? []) for (const name of Object.keys(member.properties ?? {})) names.add(name);
+    for (const branch of (sourceSchemaDocument('core/creative-sort-field.json') as Node).anyOf ?? []) {
+      if (typeof branch.const === 'string') names.add(branch.const);
+    }
+    creativeSortFields = names;
+  }
+  return creativeSortFields;
+}
+
 async function handleListCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
+  const sortField = (args as { sort?: { field?: unknown } }).sort?.field;
+  if (sortField !== undefined && (typeof sortField !== 'string' || !creativeSortFieldNames().has(sortField))) {
+    return {
+      errors: [{
+        code: 'INVALID_REQUEST',
+        message: `list_creatives can't sort by ${JSON.stringify(sortField)}: it isn't a property of a listed creative or assignment_count`,
+        field: 'sort.field',
+        recovery: 'correctable',
+      }] as TaskError[],
+    };
+  }
   const req = args as unknown as ListCreativesRequest & ToolArgs & {
     creative_ids?: string[];
     include_pricing?: boolean;

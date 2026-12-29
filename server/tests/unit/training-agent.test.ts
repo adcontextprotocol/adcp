@@ -11058,6 +11058,22 @@ describe('list_creatives handler', () => {
     expect(pg.total_count).toBe(1);
   });
 
+  it('rejects a sort field that names no creative property, and accepts assignment_count', async () => {
+    const account = { brand: { domain: 'sortcreatives.example' }, operator: 'sortcreatives.example' };
+    const server = createTrainingAgentServer(DEFAULT_CTX);
+    const { result: rejected } = await simulateCallTool(server, 'list_creatives', {
+      account,
+      sort: { field: 'not_a_creative_property', direction: 'asc' },
+    });
+    expect(rejected).toMatchObject({ code: 'INVALID_REQUEST', field: 'sort.field' });
+
+    for (const field of ['name', 'assignment_count']) {
+      const { result } = await simulateCallTool(server, 'list_creatives', { account, sort: { field, direction: 'desc' } });
+      expect(result.code, field).toBeUndefined();
+      expect(Array.isArray(result.creatives), field).toBe(true);
+    }
+  });
+
   it('falls back to compliance fixtures when nothing is synced', async () => {
     const account = { brand: { domain: 'emptycreatives.example' }, operator: 'emptycreatives.example' };
     const server = createTrainingAgentServer(DEFAULT_CTX);
