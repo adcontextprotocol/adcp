@@ -12503,7 +12503,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -12615,7 +12615,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -12727,7 +12727,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
