@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/principal-identity-field-exclusion.json",
+  "title": "Principal Identity Field Exclusion",
+  "description": "Rejects principal identity fields in a request body. The seller resolves the principal from the authenticated transport and never accepts its identity from the request body; get_principal and sync_principal requests reference this schema.",
+  "not": {
+    "anyOf": [
+      { "required": ["buyer_agent_url"] },
+      { "required": ["agent_url"] },
+      { "required": ["principal_id"] },
+      { "required": ["connection_id"] }
+    ]
+  }
+}

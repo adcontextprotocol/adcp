@@ -115,12 +115,6 @@
     "name",
     "assets"
   ],
-  "not": {
-    "anyOf": [
-      { "required": ["capability_id"] },
-      { "required": ["capability_ref"] }
-    ]
-  },
   "oneOf": [
     {
       "title": "v1 creative (named-format reference)",
@@ -144,7 +138,8 @@
       },
       "then": { "required": ["component_assets"] },
       "else": { "not": { "required": ["component_assets"] } }
-    }
+    },
+    { "$ref": "/schemas/core/build-capability-field-exclusion.json" }
   ],
   "additionalProperties": true
 }

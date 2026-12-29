@@ -72,12 +72,6 @@
   "required": [
     "assets"
   ],
-  "not": {
-    "anyOf": [
-      { "required": ["capability_id"] },
-      { "required": ["capability_ref"] }
-    ]
-  },
   "oneOf": [
     {
       "title": "Named-format manifest",
@@ -126,7 +120,8 @@
           }
         }
       }
-    }
+    },
+    { "$ref": "/schemas/core/build-capability-field-exclusion.json" }
   ],
   "additionalProperties": true
 }

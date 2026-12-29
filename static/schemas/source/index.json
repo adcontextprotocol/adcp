@@ -41,6 +41,18 @@
     "core": {
       "description": "Core data models used throughout AdCP",
       "schemas": {
+        "build-capability-field-exclusion": {
+          "$ref": "/schemas/core/build-capability-field-exclusion.json",
+          "description": "Rejects creative-agent build capability references on a creative."
+        },
+        "placement-private-field-exclusion": {
+          "$ref": "/schemas/core/placement-private-field-exclusion.json",
+          "description": "Rejects the seller-private delivery mapping fields that a public placement never carries."
+        },
+        "principal-identity-field-exclusion": {
+          "$ref": "/schemas/core/principal-identity-field-exclusion.json",
+          "description": "Rejects principal identity fields in a request body."
+        },
         "product": {
           "$ref": "/schemas/core/product.json",
           "description": "Represents available advertising inventory"
@@ -207,6 +219,18 @@
         "account-with-authorization": {
           "$ref": "/schemas/core/account-with-authorization.json",
           "description": "List-accounts response item combining Account with caller-specific authorization metadata"
+        },
+        "product-action-review-field-exclusion": {
+          "$ref": "/schemas/core/product-action-review-field-exclusion.json",
+          "description": "Rejects the review timing fields of a media buy's available action on an action that a product advertises."
+        },
+        "seller-production-authority-exclusion": {
+          "$ref": "/schemas/core/seller-production-authority-exclusion.json",
+          "description": "Rejects the seller's tracker execution contract and its digest on a format declaration that carries no seller production authority, such as a creative agent's or a transformer's."
+        },
+        "seller-targeting-limit-exclusion": {
+          "$ref": "/schemas/core/seller-targeting-limit-exclusion.json",
+          "description": "Rejects the per-package seller limits on a buyer's targeting requirement."
         },
         "targeting": {
           "$ref": "/schemas/core/targeting.json",

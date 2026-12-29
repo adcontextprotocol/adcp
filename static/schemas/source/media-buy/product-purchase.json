@@ -103,12 +103,5 @@
     }
   },
   "required": ["product_id", "pricing_option_id"],
-  "additionalProperties": false,
-  "not": {
-    "anyOf": [
-      { "required": ["creatives"] },
-      { "required": ["creative_assignments"] },
-      { "required": ["catalogs"] }
-    ]
-  }
+  "additionalProperties": false
 }

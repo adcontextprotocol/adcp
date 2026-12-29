@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/product-action-review-field-exclusion.json",
+  "title": "Product Action Review Field Exclusion",
+  "description": "Rejects the review timing fields of a media buy's available action on an action that a product advertises. A product's review commitment is creative_policy.review_sla; the authoritative per-buy action lives in the buy's available_actions.",
+  "not": {
+    "anyOf": [
+      { "required": ["review_sla"] },
+      { "required": ["typical_review_duration"] }
+    ]
+  }
+}

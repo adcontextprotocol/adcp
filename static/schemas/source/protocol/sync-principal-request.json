@@ -11,30 +11,7 @@
       "$ref": "/schemas/core/version-envelope.json"
     },
     {
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "buyer_agent_url"
-            ]
-          },
-          {
-            "required": [
-              "agent_url"
-            ]
-          },
-          {
-            "required": [
-              "principal_id"
-            ]
-          },
-          {
-            "required": [
-              "connection_id"
-            ]
-          }
-        ]
-      }
+      "$ref": "/schemas/core/principal-identity-field-exclusion.json"
     }
   ],
   "x-mutates-state": true,

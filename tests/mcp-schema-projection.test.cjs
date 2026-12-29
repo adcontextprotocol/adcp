@@ -359,8 +359,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // 1_429_000. Merged with #9220 after main's 8dbbcecadc (main's additions net
 // of its 4.0 removals, #9463; #8536's 15-significant-digit rule on
 // core/money.json's amount; core/hex-color-list.json): 1_434_907 bytes; bound
-// at 1_435_000.
-const PARITY_COMPILE_LIMIT = 1_435_000;
+// at 1_435_000. Writing each shared rejection list once in its own document
+// (the placement private-field and product action review exclusions reach this
+// schema, each with its $id, title, and description): 1_434_907 bytes before,
+// 1_436_287 after; bound at 1_437_000.
+const PARITY_COMPILE_LIMIT = 1_437_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));

@@ -8,20 +8,7 @@
       "$ref": "/schemas/core/product-format-declaration.json"
     },
     {
-      "not": {
-        "anyOf": [
-          {
-            "required": [
-              "tracker_execution_contract"
-            ]
-          },
-          {
-            "required": [
-              "tracker_execution_contract_digest"
-            ]
-          }
-        ]
-      }
+      "$ref": "/schemas/core/seller-production-authority-exclusion.json"
     }
   ]
 }

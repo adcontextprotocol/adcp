@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/placement-private-field-exclusion.json",
+  "title": "Placement Private Field Exclusion",
+  "description": "Rejects the seller-private delivery mapping fields that a public placement never carries. Product placements and adagents.json placement declarations reference this schema. A validator that finds one of these fields should surface PRIVATE_FIELD_IN_PUBLIC_PLACEMENT, so monitoring can tell a data leak from a generic schema failure.",
+  "not": {
+    "anyOf": [
+      { "required": ["visibility"] },
+      { "required": ["source"] },
+      { "required": ["origin"] },
+      { "required": ["delivery_mappings"] }
+    ]
+  }
+}

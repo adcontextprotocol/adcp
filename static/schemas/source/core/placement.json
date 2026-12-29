@@ -155,14 +155,7 @@
   "allOf": [
     {
       "$comment": "Public product placements must not leak seller-private delivery mapping fields. Consumers that detect this leak should surface PRIVATE_FIELD_IN_PUBLIC_PLACEMENT for monitoring.",
-      "not": {
-        "anyOf": [
-          { "required": ["visibility"] },
-          { "required": ["source"] },
-          { "required": ["origin"] },
-          { "required": ["delivery_mappings"] }
-        ]
-      }
+      "$ref": "/schemas/core/placement-private-field-exclusion.json"
     },
     {
       "if": {

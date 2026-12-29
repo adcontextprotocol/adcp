@@ -59,12 +59,7 @@
   "allOf": [
     {
       "$comment": "Creative operation declarations never carry seller production authority. The explicit prohibition remains effective even though the object is open for forward-compatible creative metadata.",
-      "not": {
-        "anyOf": [
-          { "required": ["tracker_execution_contract"] },
-          { "required": ["tracker_execution_contract_digest"] }
-        ]
-      }
+      "$ref": "/schemas/core/seller-production-authority-exclusion.json"
     },
     {
       "if": { "required": ["publisher_domain"] },

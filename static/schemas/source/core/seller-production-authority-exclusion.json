@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/seller-production-authority-exclusion.json",
+  "title": "Seller Production Authority Exclusion",
+  "description": "Rejects the seller's tracker execution contract and its digest on a format declaration that carries no seller production authority, such as a creative agent's or a transformer's. The prohibition holds even though the declaration is open for forward-compatible metadata.",
+  "not": {
+    "anyOf": [
+      { "required": ["tracker_execution_contract"] },
+      { "required": ["tracker_execution_contract_digest"] }
+    ]
+  }
+}

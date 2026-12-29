@@ -34,5 +34,5 @@
   },
   "required": ["systems"],
   "additionalProperties": true,
-  "not": { "anyOf": [{ "required": ["max_values_per_package"] }, { "required": ["max_packages"] }] }
+  "allOf": [{ "$ref": "/schemas/core/seller-targeting-limit-exclusion.json" }]
 }

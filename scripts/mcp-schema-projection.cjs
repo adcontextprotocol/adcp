@@ -836,8 +836,23 @@ function isNamedRejection(not) {
     && Array.isArray(not.anyOf) && not.anyOf.length > 0 && not.anyOf.every(requiredOnly);
 }
 
+/** True for an `allOf` member that only rejects names: `{ not: <named rejection> }`. */
+function isNamedRejectionSchema(schema) {
+  return Boolean(schema) && typeof schema === 'object' && !Array.isArray(schema)
+    && Object.keys(schema).length === 1 && isNamedRejection(schema.not);
+}
+
 function stripModelContextAnnotations(schema) {
   const stripped = stripPresentationAnnotations(schema);
+  // A rejection list written once in its own document arrives as a root
+  // definition that only rejects names; a reference to it is the same
+  // validation as an inline named rejection.
+  const rejectionRefs = new Set(Object.entries(stripped.$defs || {})
+    .filter(([, definition]) => isNamedRejectionSchema(definition))
+    .map(([name]) => `#/$defs/${name.replace(/~/g, '~0').replace(/\//g, '~1')}`));
+  const isRejectionMember = member => isNamedRejectionSchema(member)
+    || (Boolean(member) && typeof member === 'object' && Object.keys(member).length === 1
+      && rejectionRefs.has(member.$ref));
   walkSchema(stripped, node => {
     if (!node || typeof node !== 'object' || Array.isArray(node)) return;
     for (const keyword of MODEL_CONTEXT_OMISSIONS) delete node[keyword];
@@ -867,6 +882,10 @@ function stripModelContextAnnotations(schema) {
     // properties) is validation, like the bounds omitted above; the validation
     // profile keeps it. A bare `not` branch of a union is logic and stays.
     if (node.properties && isNamedRejection(node.not)) delete node.not;
+    if (node.properties && Array.isArray(node.allOf)) {
+      node.allOf = node.allOf.filter(member => !isRejectionMember(member));
+      if (node.allOf.length === 0) delete node.allOf;
+    }
     for (const keyword of Object.keys(node)) {
       if (keyword.startsWith('x-')) delete node[keyword];
     }

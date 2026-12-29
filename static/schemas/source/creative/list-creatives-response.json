@@ -631,21 +631,10 @@
                   "component_assets"
                 ]
               }
-            },
-            "not": {
-              "anyOf": [
-                {
-                  "required": [
-                    "capability_id"
-                  ]
-                },
-                {
-                  "required": [
-                    "capability_ref"
-                  ]
-                }
-              ]
             }
+          },
+          {
+            "$ref": "/schemas/core/build-capability-field-exclusion.json"
           }
         ],
         "x-adcp-validation": {

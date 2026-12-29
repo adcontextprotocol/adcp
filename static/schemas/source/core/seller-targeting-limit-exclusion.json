@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/seller-targeting-limit-exclusion.json",
+  "title": "Seller Targeting Limit Exclusion",
+  "description": "Rejects the per-package seller limits on a buyer's targeting requirement. Only product targeting support discloses these limits.",
+  "not": {
+    "anyOf": [
+      { "required": ["max_values_per_package"] },
+      { "required": ["max_packages"] }
+    ]
+  }
+}

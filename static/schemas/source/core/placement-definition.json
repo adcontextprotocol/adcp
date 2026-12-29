@@ -219,16 +219,9 @@
   "allOf": [
     {
       "$comment": "adagents.json placements are public catalog declarations. If a file exposes private seller delivery fields here, validators should surface PRIVATE_FIELD_IN_PUBLIC_PLACEMENT so monitoring can distinguish data leaks from generic schema failures.",
-      "not": {
-        "anyOf": [
-          { "required": ["visibility"] },
-          { "required": ["source"] },
-          { "required": ["origin"] },
-          { "required": ["delivery_mappings"] },
-          { "required": ["format_ids"] }
-        ]
-      }
-    }
+      "$ref": "/schemas/core/placement-private-field-exclusion.json"
+    },
+    { "not": { "required": ["format_ids"] } }
   ],
   "additionalProperties": true
 }
