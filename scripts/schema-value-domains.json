@@ -492,6 +492,7 @@
         "core/canonical-proposal.json#/properties/holds/items/properties/product_id",
         "core/canonical-proposal.json#/properties/media_buy_id",
         "core/canonical-proposal.json#/properties/parent_proposal_id",
+        "core/canonical-proposal.json#/properties/products_without_hold/items",
         "core/canonical-proposal.json#/properties/proposal_id",
         "core/catalog-item-availability-ref.json#/properties/catalog_generation",
         "core/catalog-item-availability-ref.json#/properties/catalog_id",
