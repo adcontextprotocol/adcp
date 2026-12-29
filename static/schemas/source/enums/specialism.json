@@ -2,10 +2,9 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/specialism.json",
   "title": "AdCP Specialism",
-  "description": "Specialized capability claims an agent can make. Each specialism maps to a compliance storyboard bundle published at /compliance/{version}/specialisms/{id}/. An agent asserts specialisms it supports in get_adcp_capabilities; the AAO compliance runner executes the matching storyboards to verify the claim.",
+  "description": "Specialized capability claims an agent can make. Each specialism maps to a compliance storyboard bundle published at /compliance/{version}/specialisms/{id}/. An agent asserts specialisms it supports in get_adcp_capabilities; the AAO compliance runner executes the matching storyboards to verify the claim. 4.0 removes `signed-requests`, the 3.x specialism spelling of the `request_signing.supported: true` capability (#3078); request signing is graded by the universal signed_requests storyboard.",
   "type": "string",
   "x-deprecated-enum-values": [
-    "signed-requests",
     "sales-proposal-mode"
   ],
   "x-deprecated-enum-values-doc": "Enum values listed here are retained for backward compatibility but their corresponding storyboard has been relocated or removed. Build-time parity checks (scripts/build-compliance.cjs verifyEnumParity) skip filesystem-backing enforcement for these values. Targeted for removal in a future major version.",
@@ -41,7 +40,6 @@
     "signal-marketplace",
     "orchestrator-multi-agent",
     "signal-owned",
-    "signed-requests",
     "sponsored-intelligence"
   ],
   "enumDescriptions": {
@@ -76,7 +74,6 @@
     "signal-marketplace": "Marketplace signal agent reselling third-party data",
     "orchestrator-multi-agent": "Orchestrator agent that coordinates across multiple sellers, handles partial failures, and reconciles cross-agent budget and state",
     "signal-owned": "Owned signal agent exposing first-party segments",
-    "signed-requests": "DEPRECATED in 3.1 — reclassified to /compliance/{version}/universal/signed-requests.yaml. Advertise request_signing.supported: true in get_adcp_capabilities; this enum value is retained until 4.0 for backward compat but is no longer needed. See https://github.com/adcontextprotocol/adcp/issues/3075 (reclassification) and https://github.com/adcontextprotocol/adcp/issues/3078 (4.0 enum removal).",
     "sponsored-intelligence": "PREVIEW — agent claim for SDKs that dispatch on specialism ID (parity with `signal-marketplace`, `creative-template`, etc.). The storyboard is a placeholder pointing back to the `sponsored-intelligence` protocol baseline (`si_get_offering` → `si_initiate_session` → `si_send_message` → `si_terminate_session`). Promotes to `stable` when the SI tools graduate from `x-status: experimental`. See https://github.com/adcontextprotocol/adcp/issues/3961."
   }
 }
