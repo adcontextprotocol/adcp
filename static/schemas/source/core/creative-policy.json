@@ -101,7 +101,7 @@
           },
           "hosts": {
             "type": "array",
-            "description": "Serving hostnames a tag from this vendor may load from, canonicalized per /docs/reference/url-canonicalization. This is what the seller or a pre-flight check actually matches. Omit when the vendor's domain alone is enough to identify it.",
+            "description": "Serving hostnames a tag from this vendor may load from, canonicalized per /docs/reference/url-canonicalization. This is what the seller or a pre-flight check actually matches; the vendor's domain alone identifies who the vendor is, not which hostnames it serves from, so this is always required rather than inferred from it.",
             "items": {
               "type": "string",
               "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
@@ -111,15 +111,16 @@
           },
           "asset_types": {
             "type": "array",
-            "description": "Which tag-bearing asset content types this entry applies to. Absent means every third-party tag.",
+            "description": "Which tag-bearing asset content types this entry applies to. Absent means every third-party tag type.",
             "items": {
-              "$ref": "/schemas/enums/asset-content-type.json"
+              "type": "string",
+              "enum": ["html", "javascript", "url", "vast", "daast"]
             },
             "minItems": 1,
             "uniqueItems": true
           }
         },
-        "required": ["vendor"],
+        "required": ["vendor", "hosts"],
         "additionalProperties": true
       }
     },

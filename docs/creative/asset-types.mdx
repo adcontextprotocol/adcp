@@ -270,8 +270,8 @@ In format requirements, `role` declares what the URL slot is for:
 ```
 
 - **`vendor`**: a [BrandRef](/docs/brand-protocol/brand-json) identifying the ad-serving or tag vendor.
-- **`hosts`** (optional): the serving hostnames a tag from this vendor may load from, canonicalized per [URL canonicalization](/docs/reference/url-canonicalization). This is what a seller or a pre-flight check actually matches.
-- **`asset_types`** (optional): which tag-bearing [asset content types](/docs/creative/asset-types) the entry applies to. Absent means every third-party tag.
+- **`hosts`** (required): the serving hostnames a tag from this vendor may load from, canonicalized per [URL canonicalization](/docs/reference/url-canonicalization). This is what a seller or a pre-flight check actually matches — the vendor's domain alone identifies who the vendor is, not which hostnames it serves from, so a seller and a buyer can't disagree over an unlisted subdomain.
+- **`asset_types`** (optional): which tag-bearing asset content types the entry applies to — `html`, `javascript`, `url`, `vast`, or `daast`; types that aren't tags (such as `image`) don't apply. Absent means every tag-bearing type.
 
 When present, the seller accepts a third-party tag on this product only from a listed vendor; a tag from any other vendor is rejected at `sync_creatives` or assignment with `AD_SERVER_NOT_ACCEPTED`. When absent, the product has declared no restriction — that is not a promise that any vendor is accepted. It applies only to tags the buyer supplies; hosted creative the seller serves itself is unaffected. Buyers pre-flight against `get_products` / `list_products` and choose an approved ad server before booking, so a certification or storyboard run can pick an approved vendor instead of failing as an unexplained creative rejection.
 
