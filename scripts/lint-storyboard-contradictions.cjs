@@ -223,7 +223,7 @@ function canonicalizeRequest(req) {
 
 function fingerprintRequest(req) {
   const canonical = canonicalizeRequest(req);
-  return crypto.createHash('sha256').update(canonical).digest('hex').slice(0, 12);
+  return crypto.createHash('sha1').update(canonical).digest('hex').slice(0, 12);
 }
 
 /**
@@ -364,7 +364,7 @@ function describeStepAuth(auth) {
   if (typeof auth.from_test_kit === 'string') return `${type}:from_test_kit:${auth.from_test_kit}`;
   if (auth.from_test_kit === true) return `${type}:from_test_kit`;
   if (typeof auth.value === 'string') {
-    const hash = crypto.createHash('sha256').update(auth.value).digest('hex').slice(0, 8);
+    const hash = crypto.createHash('sha1').update(auth.value).digest('hex').slice(0, 8);
     return `${type}:literal:${hash}`;
   }
   return `${type}:?`;
@@ -537,7 +537,7 @@ function extractEvents(doc, file) {
       const requestFp = fingerprintRequest(step.sample_request);
       const envFp = fingerprintEnv(step, phase, doc);
       const statePathFp = crypto
-        .createHash('sha256')
+        .createHash('sha1')
         .update(innerPath.map(([t, f]) => `${t}:${f}`).join('|'))
         .digest('hex')
         .slice(0, 12);
