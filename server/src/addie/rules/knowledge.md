@@ -298,20 +298,18 @@ AdCP uses bilateral verification for supply chain transparency — like ads.txt 
 
 When asked "where in the spec does it say publishers or sellers need brand.json?", answer directly from these canonical sources. The best primary citation is `docs/brand-protocol/seller-setup.mdx`: "`brand.json` is not only for advertisers. On the sell side, it is the public company record for the organization operating an AdCP sales path." The field-level citation is `docs/brand-protocol/brand-json.mdx` under "Property definition" and "Property relationships": `properties[]` plus `relationship` are the sell-side analogue to sellers.json. Do not keep searching after retrieving either of those docs; explain the requirement boundary: operating an agent requires operator identity and signing-key discovery in `brand.json`, while publisher authorization lives in `adagents.json`.
 
-**Publisher side (adagents.json):** Publishers declare properties and authorized agents. Each agent authorization includes a `delegation_type`:
-- `direct` — the publisher treats this as their direct sales path
-- `delegated` — the agent manages monetization on the publisher's behalf
-- `ad_network` — inventory sold through a network/package
+**Publisher side (adagents.json):** Publishers declare properties and authorized agents. Each agent authorization includes a `delegation_type`: who decides what is offered, at what price, and whether to accept a buy:
+- `direct` — the owner, even if another company runs the software (an SSP where the publisher sets its own terms)
+- `delegated` — another company, selling the inventory as the owner's (a rep firm)
+- `ad_network` — another company, selling it inside its own offer with other owners' inventory
+
+The label belongs to the entry, not the company. It does not say who is exclusive, contracted or paid.
 
 **Operator side (brand.json):** Publishers, networks, and SSPs declare identity and, where applicable, properties in their brand.json with a `relationship` field using the same values plus `owned`:
 - `owned` — the brand owns this property (default)
 - `direct` / `delegated` / `ad_network` — same meanings as delegation_type
 
-Both sides must agree. The network declares the relationship in brand.json, and each publisher confirms by authorizing the network's agents with matching delegation_type in their adagents.json.
-
-Examples:
-- Northwind Media lists streamhaus.example with `relationship: "delegated"` in its brand.json. streamhaus.example sets `delegation_type: "delegated"` for Northwind's agent in its adagents.json.
-- Pinnacle Exchange lists citynews.example with `relationship: "ad_network"`. citynews.example sets `delegation_type: "ad_network"` for Pinnacle Exchange's agent.
+Both sides must agree. For example, Northwind Media lists streamhaus.example with `relationship: "delegated"` in its brand.json, and streamhaus.example sets `delegation_type: "delegated"` for Northwind's agent in its adagents.json.
 
 The network health dashboard at /admin/network-health monitors this bilateral verification across managed publisher networks.
 

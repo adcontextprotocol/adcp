@@ -328,6 +328,25 @@ A deprecated union branch carries the marker too. 4.0 removes the single-value f
 
 The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/5).
 
+## Sales-path labels in published files
+
+`direct`, `delegated` and `ad_network` now have [one definition](/docs/governance/property/adagents#delegation_type), used for `delegation_type` in `adagents.json`, `relationship` in `brand.json` and the experimental `trust.json`. The label says who makes the sales decisions. Before, `brand.json` asked who was in charge of monetization, so a publisher and a seller could each follow their own page and still not match ([#9788](https://github.com/adcontextprotocol/adcp/issues/9788)).
+
+No value is added, removed or renamed, and validation does not change, so a file with the old label stays valid. These files are read without version negotiation, so the definitions are the same for 3.x and 4.0. These kinds of path can need a new label:
+
+| Path | Label under the old text | Label now |
+|---|---|---|
+| The owner makes its own sales decisions, and a provider runs the endpoint | `delegated` | `direct` |
+| A network sells packages across its portfolio, and used `delegated` because it is in charge | `delegated` | `ad_network` |
+| A network's own sales team sells premium placements | `direct` | `delegated`, or `ad_network` when it sells them as a package |
+| A network makes the sales decisions behind an agent branded as the publisher | `direct` | `delegated`, or `ad_network` when it sells the inventory inside its own offer |
+| A rep firm sells the publisher by name, and is one of several paths | `ad_network` | `delegated` |
+| The owner makes its own sales decisions in its account on an SSP or exchange | `ad_network` | `direct` |
+
+The publisher and the seller should change the label together, because a difference between the files reads as a mismatch. A seller that uses `trust.json` can leave its copy out, which defers to the publisher.
+
+A file does not say which definition its author used. While files change over, a buyer should treat the label as the publisher's statement, and ask when the exact meaning decides a purchase.
+
 ## Adding a check
 
 Every 4.0 issue that removes or tightens something an agent relies on declares a stable check id and a one-line detection rule. When the change is accepted, the same PR:
