@@ -216,7 +216,8 @@ const GET_PRINCIPAL_SCHEMA = {
   ...TOOL_INPUT_SHAPES.get_principal!,
   reporting_subscription_page: z.object({
     subscription_id: z.string().min(1).max(64).regex(/^[A-Za-z0-9_.:-]{1,64}$/),
-    list: z.enum(['accounts_with_exceptions', 'accounts_unauthorized', 'prior_versions']),
+    // A property name; the handler rejects a list it doesn't page.
+    list: z.string().regex(/^[a-z][a-z0-9_]*$/),
     pagination: z.object({
       max_results: z.number().int().min(1).max(100).optional(),
       cursor: z.string().min(1).max(1024).optional(),

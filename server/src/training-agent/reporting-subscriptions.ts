@@ -1051,11 +1051,22 @@ function priorVersion(version: SubscriptionVersion): Json {
   };
 }
 
+/** The lists this seller pages through get_principal reporting_subscription_page:
+ * the arrays of core/reporting-subscription-state.json that carry a count. */
+export type SubscriptionPageList = 'accounts_with_exceptions' | 'accounts_unauthorized' | 'prior_versions';
+const SUBSCRIPTION_PAGE_LISTS: ReadonlySet<string> = new Set<SubscriptionPageList>(['accounts_with_exceptions', 'accounts_unauthorized', 'prior_versions']);
+
+/** reporting_subscription_page.list is a property name; a name this seller
+ * doesn't page is rejected with INVALID_REQUEST. */
+export function isSubscriptionPageList(list: unknown): list is SubscriptionPageList {
+  return typeof list === 'string' && SUBSCRIPTION_PAGE_LISTS.has(list);
+}
+
 /** One page of a subscription's accounts_with_exceptions, accounts_unauthorized, or prior_versions. */
 export function subscriptionPage(
   record: SubscriptionRecord,
   extras: SubscriptionReadbackExtras,
-  list: 'accounts_with_exceptions' | 'accounts_unauthorized' | 'prior_versions',
+  list: SubscriptionPageList,
   pagination: { max_results?: number; cursor?: string } | undefined,
 ): Json {
   const items: Json[] = list === 'prior_versions'
