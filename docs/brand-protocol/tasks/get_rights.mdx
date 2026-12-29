@@ -102,16 +102,19 @@ Typically 2-10 seconds. The agent may perform compatibility checks against the b
 
 ### Request
 
+{/* schema-fields: brand/get-rights-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `query` | string | Yes | Natural language description of desired rights. Include budget, geography, use case. |
-| `uses` | string[] | Yes | Rights uses being requested (`likeness`, `voice`, `name`, `endorsement`, etc.) |
-| `buyer_brand` | brand-ref | No | Buyer's brand. Agent fetches buyer's brand.json for compatibility filtering. |
-| `countries` | string[] | No | Countries where rights are needed (ISO 3166-1 alpha-2) |
-| `brand_id` | string | No | Search within a specific brand's rights |
-| `right_type` | string | No | Filter by rights type (`talent`, `music`, `stock_media`, etc.) |
-| `include_excluded` | boolean | No | Include filtered-out results in the `excluded` array with reasons. Defaults to false. |
-| `pagination` | object | No | Pagination parameters for large result sets |
+| `query` | string; at most 2000 characters | Yes | Natural language description of desired rights; include budget, geography, and use case. The agent interprets intent, budget signals, and compatibility from this text. |
+| `uses` | Right Use[]; 1–32 items | Yes | Rights uses being requested. The agent returns options covering these uses, potentially bundled into composite pricing. |
+| `buyer_brand` | Brand Reference | No | The buyer's brand. The agent fetches the buyer's brand.json for compatibility filtering (e.g., dietary conflicts, competitor exclusions). |
+| `countries` | string[]; at most 256 items | No | Countries where rights are needed (ISO 3166-1 alpha-2). Filters to rights available in these markets. |
+| `brand_id` | string; at most 255 characters | No | Search within a specific brand's rights. If omitted, searches across the agent's full roster. |
+| `right_type` | Right Type | No | Filter by type of rights (talent, music, stock_media, etc.) |
+| `include_excluded` | boolean; default `false` | No | Include filtered-out results in the excluded array with reasons. Defaults to false. |
+| `pagination` | Pagination Request | No | Pagination parameters for large result sets |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Response
 
@@ -139,16 +142,19 @@ Typically 2-10 seconds. The agent may perform compatibility checks against the b
 
 Pricing options are specific to rights — they include period, impression caps, overage rates, and use-type scoping:
 
+{/* schema-fields: brand/rights-pricing-option.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `pricing_option_id` | string | Yes | Referenced in `acquire_rights` and [`report_usage`](/docs/accounts/tasks/report_usage) |
-| `model` | string | Yes | Pricing model (`cpm`, `flat_rate`, etc.) |
-| `price` | number | Yes | Price amount |
-| `currency` | string | Yes | ISO 4217 currency code |
-| `uses` | string[] | Yes | Rights uses covered by this option |
-| `period` | string | No | Billing period (`monthly`, `quarterly`, etc.) |
-| `impression_cap` | integer | No | Max impressions included per period |
-| `overage_cpm` | number | No | CPM for impressions exceeding the cap |
+| `pricing_option_id` | string; at most 255 characters | Yes | Unique identifier for this pricing option. Referenced in acquire_rights and report_usage. |
+| `model` | Pricing Model | Yes | Pricing model (cpm, flat_rate, etc.) |
+| `price` | number; at least 0 | Yes | Price amount. Interpretation depends on model: CPM = cost per 1,000 impressions, flat_rate = fixed cost per period. |
+| `currency` | string; pattern `^[A-Z]{3}$` | Yes | ISO 4217 currency code |
+| `uses` | Right Use[]; 1–32 items | Yes | Which rights uses this pricing option covers. A single option can bundle multiple uses (e.g., likeness + voice). |
+| `period` | Rights Billing Period | No | Billing period for flat_rate and time-based models |
+| `impression_cap` | integer; at least 1 | No | Maximum impressions included in this pricing option per period |
+| `overage_cpm` | number; at least 0 | No | CPM rate applied to impressions exceeding the impression_cap |
+| `description` | string; at most 2000 characters | No | Human-readable description of this pricing option |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Composite rights
 

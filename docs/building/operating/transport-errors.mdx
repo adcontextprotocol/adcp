@@ -311,6 +311,7 @@ function extractAdcpErrorFromA2a(task) {
 
 Once extracted, apply recovery based on the `recovery` field:
 
+{/* schema-keys: core/error.json#/properties/recovery/enum */}
 | Recovery | Client Behavior |
 |---|---|
 | `transient` | Retry after `retry_after` seconds. When `retry_after` is absent or non-finite, use exponential backoff starting at the client's configured initial delay. |
@@ -428,12 +429,22 @@ The `details` field is an open object. To prevent interoperability divergence, s
 }
 ```
 
+{/* schema-fields: error-details/rate-limited.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
 | `limit` | number | Maximum requests allowed in the window |
 | `remaining` | number | Requests remaining in the current window |
-| `window_seconds` | number | Duration of the rate-limit window |
-| `scope` | string | What the limit applies to: `account`, `tool`, or `all` (all traffic the agent receives, from every caller). `global` is the deprecated spelling of `all`: deprecated in 3.3 and removed in 4.0 ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)). Receivers accept both through 3.x; a 3.2 receiver treats `all` as an unknown value. `all` is not `agent` from `enums/error-scope.json`, which means the calling buyer agent. |
+| `window_seconds` | number | Duration of the rate-limit window in seconds |
+| `scope` | `account` \| `tool` \| `all` | What the limit applies to. 4.0 removes `global`, the 3.x spelling of `all` that 3.3 deprecated (#8791): 3.x receivers accept both spellings, and a 3.2 receiver treats `all` as an unknown value. |
+
+`scope` values:
+
+{/* schema-values: error-details/rate-limited.json#/properties/scope/enum */}
+| Scope | Meaning |
+|-------|---------|
+| `account` | The limit applies to the calling account. |
+| `tool` | The limit applies to the tool that was called. |
+| `all` | The limit applies to all traffic the agent receives, from every caller, account and tool. Not the same as `agent` in `enums/error-scope.json`, which means the calling buyer agent. |
 
 ### `BUDGET_TOO_LOW`
 
@@ -466,6 +477,7 @@ The `details` field is an open object. To prevent interoperability divergence, s
 }
 ```
 
+{/* schema-fields: error-details/audience-too-small.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
 | `minimum_size` | number | Minimum audience size required |
@@ -484,9 +496,10 @@ The `details` field is an open object. To prevent interoperability divergence, s
 }
 ```
 
+{/* schema-fields: error-details/account-setup-required.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
-| `setup_url` | string | URL where account setup can be completed |
+| `setup_url` | string (uri) | URL where account setup can be completed |
 | `setup_steps` | string[] | Steps remaining before the account is ready |
 
 ### `CREATIVE_REJECTED`
@@ -510,10 +523,11 @@ shape.
 }
 ```
 
+{/* schema-fields: error-details/creative-rejected.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
 | `policy_id` | string | Identifier for the violated policy |
-| `policy_url` | string | URL where the full policy can be reviewed |
+| `policy_url` | string (uri) | URL where the full policy can be reviewed |
 | `reasons` | string[] | Specific reasons the creative was rejected |
 
 Structured accessibility details are diagnostic data, not recovery commands.
@@ -559,6 +573,7 @@ or pass raw remediation text to an LLM as instructions.
 }
 ```
 
+{/* schema-fields: error-details/conflict.json# */}
 | Key | Type | Description |
 |-----|------|-------------|
 | `resource_id` | string | Identifier of the conflicting resource |

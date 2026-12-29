@@ -123,11 +123,12 @@ Applicable statuses: `owned`, `pending_review`, `transferring`, `disputed`, `not
 
 **Request `claim` fields:**
 
+{/* schema-fields: brand/verify-brand-claim-request.json#/oneOf/0/properties/claim */}
 | Field | Required | Notes |
 |---|---|---|
 | `subsidiary_domain` | Yes | Domain of the leaf brand whose `house_domain` claim is being verified. |
-| `subsidiary_brand_id` | No | Stable brand identifier the leaf uses for itself. Recommended; helps the agent disambiguate when multiple brands share a domain. |
-| `observed_at` | No | ISO 8601 timestamp — when the caller observed the leaf's claim. Helps the agent age claims and prioritize fresh ones in its internal queue. |
+| `subsidiary_brand_id` | No | Stable brand identifier the leaf uses for itself. Optional but recommended: it helps the agent disambiguate when multiple brands share a domain. |
+| `observed_at` | No | When the caller observed the leaf's claim. Helps the agent age claims and prioritize fresh ones in its internal queue. |
 
 **Response `details` fields:**
 
@@ -175,11 +176,12 @@ Applicable statuses: same as `subsidiary` (mirror).
 
 **Request `claim` fields:**
 
+{/* schema-fields: brand/verify-brand-claim-request.json#/oneOf/1/properties/claim */}
 | Field | Required | Notes |
 |---|---|---|
-| `parent_domain` | Yes | Domain of the house being claimed as this brand's parent. |
-| `claimant_says` | No | Free-text context about what the claimant published (e.g., "Nike's brand_refs[] lists converse.com"). Helps the agent disambiguate competing claims. |
-| `observed_at` | No | ISO 8601 timestamp — when the caller observed the parent claim. |
+| `parent_domain` | Yes | Domain of the house claimed as this brand's parent. |
+| `claimant_says` | No | Optional context — what the claimant published or said. Helps the agent disambiguate competing claims. |
+| `observed_at` | No | When the caller observed the parent claim. |
 
 **Response `details` fields:**
 
@@ -262,13 +264,21 @@ Applicable statuses: `owned`, `transferring`, `disputed`, `not_ours`, `archived`
 
 **Request `claim` fields:**
 
-| Field | Required | Notes |
-|---|---|---|
-| `property.type` | Yes | `website`, `mobile_app`, `ctv_app`, `desktop_app`, `dooh`, `podcast`, `radio`, `linear_tv`, `streaming_audio`, `ai_assistant`. |
-| `property.identifier` | Yes | Domain for websites/podcasts, bundle id for apps, etc. |
-| `property.store` | When type is an app | `apple`, `google`, `amazon`, `roku`, `fire_tv`, `samsung`, `lg`, `vizio`, `other`. |
-| `property.region` | No | Single ISO 3166-1 alpha-2 code (or `"global"`) — the region the caller cares about. The response's `details.regions` carries the full applicable set. |
-| `use_case` | No | Free-text use case (e.g., `"advertising"`). The agent MAY scope its answer accordingly. |
+{/* schema-fields: brand/verify-brand-claim-request.json#/oneOf/2/properties/claim */}
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `property` | object | Yes | Shape matches brand.json properties[] entry. |
+| `use_case` | string; at most 100 characters | No | Optional caller-declared use case, as free text such as advertising. The agent MAY scope its answer. |
+
+**`claim.property` fields:**
+
+{/* schema-fields: brand/verify-brand-claim-request.json#/oneOf/2/properties/claim/properties/property */}
+| Field | Type | Required | Notes |
+|---|---|---|---|
+| `type` | Property Type | Yes | Types of addressable advertising properties with verifiable ownership. Property types are a subset of media channels - they represent inventory surfaces that can be validated via adagents.json. |
+| `identifier` | string | Yes | Property identifier: the domain for a website or podcast, the bundle ID for an app. |
+| `store` | `apple` \| `google` \| `amazon` \| `roku` \| `fire_tv` \| `samsung` \| `lg` \| `vizio` \| `other` | No | App store. Required when the property is an app. |
+| `region` | string | No | The one region the caller cares about: an ISO 3166-1 alpha-2 code, or global. The response's details.regions carries the full applicable set. |
 
 **Response `details` fields:**
 

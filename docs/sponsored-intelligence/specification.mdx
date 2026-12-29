@@ -153,11 +153,12 @@ Sponsored context accountability has four handoff points:
 
 This model separates **presentation disclosure** from **reasoning influence**. Presentation disclosure is the user-visible label, card treatment, notice, or equivalent disclosure the host renders when required. Reasoning influence is whether the sponsored context may shape a comparison set, ranking, generated answer, plan, or model/orchestration context. `context_use` declares the allowed influence boundary; `disclosure_obligation` declares the user-facing disclosure obligation.
 
-| `context_use` | Applies when |
-|---------------|--------------|
-| `presentation_only` | The context is rendered or offered as a distinct labeled unit, such as a sponsored card, answer block, or brand-agent handoff. |
-| `comparison_set` | The context forms a sponsored candidate set for comparison, ranking, or selection. This applies naturally to `matching_products`: the returned products may shape comparison even when not every item is rendered. |
-| `reasoning_context` | The context is intended to be available to the host model or orchestration layer for answer generation, planning, ranking, or other reasoning. |
+{/* schema-values: sponsored-intelligence/si-context-use.json */}
+| `context_use` | Meaning |
+|---------------|---------|
+| `presentation_only` | The sponsored context is intended to be rendered or offered as a distinct labeled unit, such as a sponsored card, answer block, or brand-agent handoff, not used as comparison candidates or folded into host model reasoning. |
+| `comparison_set` | The sponsored context is intended to form or influence a candidate set used for comparison, ranking, or selection; individual candidates may or may not be rendered. This applies naturally to matching_products: the returned products may shape comparison even when not every item is rendered. |
+| `reasoning_context` | The sponsored context is intended to be available to the host model or orchestration layer as context for answer generation, planning, ranking, or other reasoning. |
 
 The declaration applies to the returned offering and `matching_products` package as a whole unless a future extension narrows it to individual items.
 
@@ -329,12 +330,13 @@ Hosts MUST include:
 
 When `reason` is `handoff_transaction`, the brand agent SHOULD return an `acp_handoff` object in the termination response:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/acp_handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `checkout_url` | uri | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening (see Security Considerations). |
-| `checkout_token` | string | Opaque token to pass to the checkout endpoint. Correlates the SI session with the transaction. |
-| `payload` | object | Rich checkout context (product details, applied offers, pricing). Alternative to `checkout_token` for integrations that need structured data. |
-| `expires_at` | datetime | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
+| `checkout_url` | string (uri) | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening. |
+| `checkout_token` | string; at most 4096 characters | Opaque token for the checkout flow. The host passes this to the checkout endpoint to correlate the SI session with the transaction. |
+| `payload` | object | Rich checkout context to pass to the ACP endpoint (product details, applied offers, pricing). Alternative to checkout_token for integrations that need structured data. |
+| `expires_at` | Timestamp | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
 
 Brand agents SHOULD include either `checkout_token` or `payload` (or both) so the host can pass session context to the checkout endpoint.
 
@@ -355,12 +357,13 @@ Brand agents MAY also return a `follow_up` object with post-session context (e.g
 
 Modalities define interaction modes:
 
+{/* schema-fields: sponsored-intelligence/si-capabilities.json#/properties/modalities */}
 | Modality | Description | Required Support |
 |----------|-------------|------------------|
-| `conversational` | Text exchange | REQUIRED for all implementations |
-| `voice` | Audio-based interaction | OPTIONAL |
-| `video` | Video content playback | OPTIONAL |
-| `avatar` | Animated video presence | OPTIONAL |
+| `conversational` | Pure text exchange - the baseline modality | REQUIRED for all implementations |
+| `voice` | Audio-based interaction using brand voice | OPTIONAL |
+| `video` | Brand video content playback | OPTIONAL |
+| `avatar` | Animated video presence with brand avatar | OPTIONAL |
 
 All SI implementations MUST support `conversational` modality.
 

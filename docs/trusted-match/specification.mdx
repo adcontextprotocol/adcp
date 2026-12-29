@@ -44,39 +44,46 @@ All TMP message types include a `type` field that identifies the message for des
 
 Sent by the publisher (via router) to buyer agents. Contains content context. MUST NOT contain user identity.
 
+{/* schema-fields: trusted-match/context-match-request.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"context_match_request"`. Message type discriminator for deserialization. |
-| `protocol_version` | string | No | TMP protocol version. Default: `1.0`. Allows receivers to handle semantic differences across versions. |
-| `request_id` | string | Yes | Unique request identifier for logging. MUST NOT correlate with any Identity Match request_id. |
-| `property_rid` | UUID | Yes | Property catalog UUID (v7). Globally unique, stable. |
-| `property_id` | string | No | Publisher's human-readable slug. Optional when `property_rid` is present. |
-| `property_type` | enum | Yes | One of: `website`, `mobile_app`, `ctv_app`, `desktop_app`, `dooh`, `podcast`, `radio`, `linear_tv`, `streaming_audio`, `ai_assistant`. See `property-type` enum. |
-| `placement_id` | string | Yes | Placement identifier from the publisher's placement registry in `adagents.json`. One placement per request. |
-| `seller_agent_url` | string (URI) | Yes | API endpoint URL of the seller agent issuing this request. The provider resolves the active package set it has synced for this seller against it; an unsynced seller MUST yield an empty offer set, never a fall-back to another seller's set. A single per-placement value carrying no user identity. Compared with AdCP URL canonicalization. Consistent with `seller_agent_url` on the Identity Match request and `agent_url` in `adagents.json`. |
-| `artifact` | Artifact | No | Full content artifact adjacent to this ad opportunity. Same schema as content standards evaluation. The publisher sends the full artifact when they want the buyer to evaluate the actual content. Contractual protections govern buyer use. TEE deployment upgrades contractual trust to cryptographic verification. |
-| `artifact_refs` | List\<ArtifactRef\> | No | Public content references the buyer can resolve independently. Each has a `type` (one of: `url`, `url_hash`, `eidr`, `gracenote`, `isrc`, `gtin`, `rss_guid`, `isbn`, `custom`) and a `value`. For URL-addressable content, the buyer may have pre-classified these. Use `url_hash` when the publisher prefers not to reveal the URL (contextual clean room). |
-| `context_signals` | ContextSignals | No | Pre-computed classifier outputs for the content environment. Use to supplement artifact-based matching or when content cannot be referenced directly. Ephemeral content that many users encounter (a trending query, a syndicated segment) is shared content; one user's turn or query is not. For non-public content attributable to a single user or session, only the privacy-reduced outputs permitted under [ContextSignals](#contextsignals) may be sent. Raw content MUST NOT be included. The publisher is the classifier and privacy boundary. |
-| `geo` | Geo | No | Coarse geographic location of the viewer. Publisher controls granularity — country for regulatory compliance, region/metro for campaign targeting and valuation. No postcode or coordinates — coarsened to prevent user identification. |
-| `package_ids` | List\<string\> | No | Restrict evaluation to specific packages. When omitted, the provider evaluates all eligible packages for this placement (the common case). Package metadata (formats, catalogs) is synced at media buy time — not sent per request. |
+| `$schema` | string (uri) | No | Optional schema URI for validation. Ignored at runtime. |
+| `adcp_version` | string; at most 64 characters; pattern in the schema | No | Release-precision AdCP version (VERSION.RELEASE, e.g. "3.0", "3.1", "3.1-beta"). On a request: the buyer's release pin. Inlined here (rather than via core/version-envelope.json allOf) so this schema can keep `additionalProperties: false` — the privacy boundary on this endpoint is contract-bearing. |
+| `adcp_major_version` | integer; 1–99 | No | DEPRECATED in favor of adcp_version. Removed in 4.0. Inlined alongside adcp_version to preserve strict-mode on this endpoint. |
+| `type` | `"context_match_request"` | Yes | Message type discriminator for deserialization. |
+| `protocol_version` | string; at most 64 characters; default `"1.0"` | No | TMP protocol version. Allows receivers to handle semantic differences across versions. |
+| `request_id` | string; at most 255 characters | Yes | Unique request identifier. MUST NOT correlate with any identity match request_id. |
+| `property_rid` | string (uuid) | Yes | Property catalog UUID (UUID v7). Globally unique, stable identifier assigned by the property catalog. The primary key for TMP matching and property list targeting. |
+| `property_id` | Property ID | No | Publisher's human-readable property slug (e.g., 'cnn_homepage'). Optional when property_rid is present. Useful for logging and debugging. |
+| `property_type` | Property Type | Yes | Type of the publisher property |
+| `placement_id` | string; at most 255 characters | Yes | Placement identifier from the publisher's placement registry in adagents.json. Identifies where on the property this ad opportunity exists. One placement per request. |
+| `seller_agent_url` | string (uri) | Yes | API endpoint URL of the seller agent issuing this request. The provider uses this to resolve the active package set it has synced for this seller; when `package_ids` is omitted, evaluation occurs against that full set. If `seller_agent_url` does not match any seller the provider has synced packages for, the provider MUST return an empty offer set — it MUST NOT fall back to another seller's active set. The value identifies the asking seller, is identical for every user on a given placement, and carries no user identity, so it neither varies the request per user nor weakens the context/identity decorrelation boundary. Compared using the AdCP URL canonicalization rules, not byte-equality — see docs/reference/url-canonicalization. Consistent with `seller_agent_url` on the identity match request, `seller_agent.agent_url` on `AvailablePackage`, and `agent_url` in `adagents.json`. |
+| `artifact` | Artifact | No | Full content artifact adjacent to this ad opportunity. Same schema used for content standards evaluation. The publisher sends the artifact when they want the buyer to evaluate the full content. Contractual protections govern buyer use. TEE deployment upgrades contractual trust to cryptographic verification. Because the router fans out to multiple buyer agents, publishers MUST NOT include bearer tokens, service-account credentials, or signed URLs in this artifact. Routers MUST remove every asset `access` object and remove or replace every credential-bearing asset `url` before forwarding; only public asset URLs that recipients can resolve independently may remain. |
+| `artifact_refs` | object[]; 1–20 items | No | Public content references adjacent to this ad opportunity. Each artifact identifies content via a public identifier the buyer can resolve independently — no private registry sync required. |
+| `geo` | object | No | Coarse geographic location of the viewer. Publisher controls granularity — country is sufficient for regulatory compliance and volume filtering, region or metro helps with campaign targeting and valuation. Coarsened to prevent user identification: no postcode, no coordinates. All fields optional. |
+| `context_signals` | object | No | Pre-computed classifier outputs for the content environment. Use when the publisher wants to provide privacy-reduced context without sharing content or public references. Can supplement artifact_refs or replace them entirely. Ephemeral content that many users encounter (a trending query, a syndicated segment) is shared content; one user's turn or query is not. For non-public content attributable to a single user or session, only the field-specific privacy-reduced outputs permitted below may be sent. Raw content MUST NOT be included. The publisher is the classifier and privacy boundary. |
+| `package_ids` | string[]; 1–500 items | No | Restrict evaluation to specific packages. When omitted, the provider evaluates all eligible packages for this placement (the common case). MUST NOT vary by user — the same package_ids must be sent for every user on a given placement. User-dependent filtering leaks identity into the context path. |
 
 #### ContextSignals
 
 Pre-computed classifier outputs for the content environment. MUST NOT contain raw content (conversation text, article body, URLs). Treating a derived value as classifier output does not by itself make that value privacy-preserving: publishers MUST apply the field-specific restrictions below. The publisher is the classifier and privacy boundary.
 
+{/* schema-fields: trusted-match/context-match-request.json#/properties/context_signals */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `topics` | List\<string\> | No | Content topic identifiers. Use IAB Content Taxonomy 3.0 IDs when `taxonomy_id` is 7 (default), or bounded human-readable category labels for custom taxonomies. For non-public content attributable to a single user or session, publishers MUST use standardized taxonomy identifiers or bounded custom category labels; custom topic strings MUST NOT reproduce distinctive verbatim phrasing and MUST NOT include PII or uniquely identifying details. |
-| `taxonomy_source` | enum | No | Organization that defines the topic taxonomy. Default: `iab`. |
-| `taxonomy_id` | integer | No | Taxonomy version within the source. For IAB, follows the AdCOM cattax enum: `7` = Content Taxonomy 3.0 (CC-BY-3.0). Default: `7`. |
-| `sentiment` | enum | No | Content sentiment: `positive`, `negative`, `neutral`, `mixed`. |
-| `keywords` | List\<string\> | No | Content keywords produced by the publisher's classifier. For non-public content attributable to a single user or session, keywords MUST be policy-filtered, MUST NOT reproduce distinctive verbatim phrasing, and MUST NOT include PII or uniquely identifying details. Publishers SHOULD prefer bounded category labels. |
-| `language` | string | No | ISO 639-1 language code. |
-| `content_policies` | List\<string\> | No | Policy IDs from the [AdCP Policy Registry](/docs/governance/policy-registry) that this content satisfies. Routers populate this from the publisher's property governance configuration or content metadata. Buyers filter on policies they require via `required_policies` on packages. This is a **pre-filtering optimization** — contexts missing required policies are excluded before reaching downstream governance. Definitive enforcement happens at the governance layer via [`check_governance`](/docs/governance/campaign/tasks/check_governance). |
-| `summary` | string | No | Publisher-generated natural language summary for relevance judgment. For non-public content attributable to a single user or session, the summary MUST be policy-filtered, MUST NOT reproduce raw user-authored text, and MUST NOT include PII or uniquely identifying details. Useful for LLM-native buyers that evaluate semantically. |
-| `embedding` | string | No | Content embedding as base64-encoded int8 vector. Captures semantic content beyond topics and keywords. MUST NOT be computed directly or indirectly from non-public content authored by or attributable to a single user or session, including conversation turns, prompts, and individual search queries. MAY represent public content or a shared content environment that is not attributable to one user's activity. For individual contexts, use bounded topics, sentiment, and language plus policy-filtered keywords or summary. |
-| `embedding_model` | string | No | Embedding model identifier (e.g., `nomic-embed-text-v1.5`). Required when `embedding` is present. |
-| `embedding_dims` | integer | No | Number of dimensions in the embedding vector. Required when `embedding` is present. |
+| `topics` | string[]; at most 50 items | No | Content topic identifiers. Use IAB Content Taxonomy 3.0 IDs (e.g., '632' for Food & Drink) when taxonomy_id is 7, or bounded human-readable category labels (e.g., 'cooking.pasta') for custom taxonomies. For non-public content attributable to a single user or session, publishers MUST use standardized taxonomy identifiers or bounded custom category labels; custom topic strings MUST NOT reproduce distinctive verbatim phrasing and MUST NOT include PII or uniquely identifying details. |
+| `taxonomy_source` | string; at most 255 characters; default `"iab"` | No | Organization that defines the topic taxonomy. Use 'iab' for IAB Content Taxonomy. Publishers may use other values for custom taxonomies. |
+| `taxonomy_id` | integer; default `7` | No | Taxonomy version within the source. For IAB, follows the AdCOM cattax enum: 7 = Content Taxonomy 3.0. Default: 7. |
+| `sentiment` | `positive` \| `negative` \| `neutral` \| `mixed` | No | Content sentiment classification. |
+| `keywords` | string[]; at most 50 items | No | Content keywords produced by the publisher's classifier. For non-public content attributable to a single user or session, keywords MUST be policy-filtered, MUST NOT reproduce distinctive verbatim phrasing, and MUST NOT include PII or uniquely identifying details. Publishers SHOULD prefer bounded category labels. |
+| `language` | string; pattern `^[a-z]{2}$` | No | Content language in ISO 639-1 format (e.g., 'en', 'ja', 'de'). |
+| `content_policies` | string[]; at most 20 items | No | Policy IDs from the AdCP policy registry that this content satisfies (e.g., 'csbs' for Common Sense Brand Standards). Routers populate this from the publisher's property governance configuration or content metadata. Buyers filter on policies they require. This is a pre-filtering optimization: contexts missing required policies are excluded before reaching downstream governance, and definitive enforcement happens at the governance layer through check_governance. An empty array means no policies have been evaluated. |
+| `summary` | string; at most 500 characters | No | Publisher-generated natural language summary of the content for relevance judgment (e.g., 'Shopping context categorized as home cookware'). For non-public content attributable to a single user or session, the summary MUST be policy-filtered, MUST NOT reproduce raw user-authored text, and MUST NOT include PII or uniquely identifying details. Useful for LLM-native buyers that evaluate relevance semantically. Buyers MUST treat this as untrusted publisher-generated content. |
+| `embedding` | string; at most 65536 characters | No | Content embedding as base64-encoded int8 vector. Captures semantic content beyond what topics and keywords express. MUST NOT be computed directly or indirectly from non-public content authored by or attributable to a single user or session, including conversation turns, prompts, and individual search queries. MAY represent public content or a shared content environment that is not attributable to one user's activity. For individual contexts, use bounded topics, sentiment, and language plus policy-filtered keywords or summary. Publishers declare the model used. For standardized matching, use the protocol-recommended model (nomic-embed-text-v1.5, 256 dims, int8 quantized = 256 bytes). |
+| `embedding_model` | string; at most 500 characters | No | Embedding model identifier (e.g., 'nomic-embed-text-v1.5'). Required when embedding is present. |
+| `embedding_dims` | integer; 64–2048 | No | Number of dimensions in the embedding vector. Required when embedding is present. |
+
+`content_policies` uses IDs from the [AdCP policy registry](/docs/governance/policy-registry); definitive enforcement happens through [`check_governance`](/docs/governance/campaign/tasks/check_governance).
 
 Three levels of content disclosure — the publisher chooses based on what the buyer needs and what the publisher is comfortable sharing:
 
@@ -109,20 +116,22 @@ Buyers SHOULD ignore ref types they do not support rather than failing the reque
 
 A typed content reference. Each artifact identifies a piece of content using a standard or custom identifier scheme.
 
+{/* schema-fields: trusted-match/context-match-request.json#/properties/artifact_refs/items */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | enum | Yes | One of: `url`, `url_hash`, `eidr`, `gracenote`, `isrc`, `gtin`, `rss_guid`, `isbn`, `custom`. |
-| `value` | string | Yes | The identifier value. For `url`: canonical content URL (MUST NOT contain user-specific paths or query params; use `url_hash` to avoid revealing URLs). For `url_hash`: base64-encoded Blake3 hash (canonicalization: strip scheme, strip www./m./amp. prefixes, lowercase, strip trailing slash, strip query params and fragments). For `eidr`: EIDR DOI (e.g., `10.5240/xxxx`). For `gracenote`: Gracenote TMS ID (e.g., `SH032541890000`). For `isrc`: ISRC code (e.g., `USRC17607839`). For `gtin`: GTIN (e.g., `00012345678905`). For `rss_guid`: episode GUID from RSS feed. For `isbn`: ISBN (e.g., `978-0-123456-78-9`). For `custom`: publisher-defined string. |
+| `type` | `url` \| `url_hash` \| `eidr` \| `gracenote` \| `isrc` \| `gtin` \| `rss_guid` \| `isbn` \| `custom` | Yes | Identifier type. 'url' for web pages, 'url_hash' for URL-addressable content the publisher prefers not to share directly (buyer matches against pre-crawled index), 'eidr' for film/TV (EIDR DOI), 'gracenote' for music/TV (Gracenote TMS ID), 'isrc' for music recordings (International Standard Recording Code), 'gtin' for products (Global Trade Item Number — UPC, EAN, ISBN-13), 'rss_guid' for podcast episodes (RSS GUID), 'isbn' for books, 'custom' for publisher-defined identifiers. |
+| `value` | string; at most 255 characters | Yes | The identifier value. For 'url': the canonical content URL — MUST NOT contain user-specific path segments, query parameters, or fragments; use 'url_hash' when the publisher prefers not to reveal the URL. For 'url_hash': Blake3 hash of the canonicalized URL, base64-encoded (canonicalization: strip scheme, strip www./m./amp. prefixes, lowercase, strip trailing slash, strip query params and fragments). For 'eidr': the EIDR DOI (e.g., '10.5240/xxxx'). For 'gracenote': the Gracenote TMS ID (e.g., 'SH032541890000'). For 'isrc': the ISRC code (e.g., 'USRC17607839'). For 'gtin': the GTIN (e.g., '00012345678905'). For 'rss_guid': the episode GUID from the RSS feed. For 'isbn': the ISBN (e.g., '978-0-123456-78-9'). For 'custom': a publisher-defined identifier. |
 
 #### Geo
 
 Geographic context for the impression opportunity. Publisher controls granularity.
 
+{/* schema-fields: trusted-match/context-match-request.json#/properties/geo */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `country` | string | No | ISO 3166-1 alpha-2 country code (e.g., `US`, `GB`). |
-| `region` | string | No | ISO 3166-2 subdivision code (e.g., `US-CA`, `GB-SCT`). |
-| `metro` | Metro | No | Metro area using AdCP's metro classification systems. |
+| `country` | string; pattern `^[A-Z]{2}$` | No | ISO 3166-1 alpha-2 country code (e.g., 'US', 'GB', 'DE'). |
+| `region` | string; pattern `^[A-Z]{2}-[A-Z0-9]{1,3}$` | No | ISO 3166-2 subdivision code (e.g., 'US-CA', 'GB-SCT'). |
+| `metro` | object | No | Metro area, using the same classification systems as AdCP targeting. |
 
 ### ContextMatchResponse
 
@@ -130,23 +139,25 @@ Contains offers for matched packages and optional response-level signals. Two sc
 
 **Provider → router** (`provider-context-match-response.json`):
 
+{/* schema-fields: trusted-match/provider-context-match-response.json# scope=own */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"context_match_response"`. Message type discriminator for deserialization. |
-| `request_id` | string | Yes | Echo of the request's `request_id`. |
-| `offers` | List\<Offer\> | Yes | Offers from the buyer, one per activated package. Empty list means no packages matched. |
-| `cache_ttl` | integer | No | Provider override (in seconds) for the router's default Context Match response cache TTL. When present, routers MUST use this value instead of their default. `0` disables caching (e.g., when targeting configuration has just changed); schema-enforced maximum is 86400 seconds. See [Caching](#caching). |
-| `signals` | Signals | No | Provider-origin response-level signals. Targeting pairs use the provider's local vocabulary in `signals.targeting_kvs`; the provider MUST NOT author `signals_by_provider`. |
+| `type` | `"context_match_response"` | Yes | Message type discriminator for deserialization. Same const as the router→publisher variant so decoders can key off type before dispatching on hop shape. |
+| `request_id` | string; at most 255 characters | Yes | Echoed request identifier from the context match request. |
+| `offers` | Offer[]; at most 100 items | Yes | Offers from this provider, one per activated package. An empty array means no packages matched. For simple activation, each offer has just package_id. For richer responses, offers include brand, price, summary, and creative manifest. |
+| `cache_ttl` | integer; 0–86400 | No | Optional override for the router's default 5-minute response cache TTL, in seconds. When present, the router MUST use this value instead of its default. Set to 0 to disable caching, for example when targeting configuration has just changed. |
+| `signals` | object | No | Provider-origin response-level signals. Targeting pairs in signals.targeting_kvs use the provider's local key vocabulary; the router preserves and attributes them rather than passing them through as flattened publisher targeting. |
 
 **Router → publisher** (`context-match-response.json`):
 
+{/* schema-fields: trusted-match/context-match-response.json# scope=own */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"context_match_response"`. Message type discriminator for deserialization. |
-| `request_id` | string | Yes | Echo of the request's `request_id`. |
-| `offers` | List\<Offer\> | Yes | Offers collected across the provider fan-out. Empty list means no packages matched. |
-| `signals` | Signals | No | Merged non-keyed response-level signals such as `segments`. The router-facing schema forbids flattened `signals.targeting_kvs`, even when `signals_by_provider` is absent. |
-| `signals_by_provider` | Map\<provider_id, ProviderSignals\> | No | Router-authored targeting pairs grouped under the publisher-assigned `provider_id` from provider registration. For every provider response containing a non-empty `signals.targeting_kvs` list, the router copies the complete list unchanged into `signals_by_provider[provider_id].targeting_kvs`. The router derives the key from registration and MUST ignore or reject provider-supplied buckets. Providers with no targeting pairs are omitted. Map keys match the registered `provider_id` charset (`^[A-Za-z0-9_]+$`, 1–64 chars). |
+| `type` | `"context_match_response"` | Yes | Message type discriminator for deserialization. |
+| `request_id` | string; at most 255 characters | Yes | Echoed request identifier from the context match request. |
+| `offers` | Offer[]; at most 100 items | Yes | Offers collected across the provider fan-out, one per activated package. An empty array means no packages matched. For simple activation, each offer has just package_id. For richer responses, offers include brand, price, summary, and creative manifest. |
+| `signals` | object | No | Merged non-keyed response-level signals. Provider-local targeting pairs do not pass through this object; the router emits them only in signals_by_provider. |
+| `signals_by_provider` | object | No | Router-authored map of provider targeting pairs, keyed by the publisher-assigned provider_id from provider registration. For every provider response containing a non-empty signals.targeting_kvs list, the router copies the complete list unchanged into that provider's bucket. The router derives the map key from its registration and MUST ignore or reject provider-supplied signals_by_provider data. A provider with no targeting pairs is omitted. Map keys match the registered provider_id charset. Publishers resolve each (provider_id, key) tuple to a local ad-server destination and drop tuples that have no local mapping. |
 
 The hop-specific fields are disjoint. `provider-context-match-response.json` permits `signals.targeting_kvs` and forbids `signals_by_provider`; `context-match-response.json` permits `signals_by_provider` and forbids `signals.targeting_kvs` whether or not the attributed map is present. Both forbid `context` and `ext` so extension data cannot cross the context privacy boundary.
 
@@ -156,15 +167,16 @@ The hop-specific fields are disjoint. `provider-context-match-response.json` per
 
 A buyer's response for a single package.
 
+{/* schema-fields: trusted-match/offer.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `package_id` | string | Yes | Package identifier from the media buy. |
-| `seller_agent` | SellerAgentRef | No | Optional echo of the package's seller agent for publisher-side observability. Non-authoritative — the binding on the cached AvailablePackage is source of truth. Routers MAY stamp this field from the cached package→seller map when omitted by the provider. See [Package Sync](#package-sync). |
-| `brand` | BrandRef | No | Brand for this offer. Required when the product allows dynamic brands. For single-brand packages, already known from the media buy. |
-| `price` | OfferPrice | No | Variable price for this offer. Only present when the product supports variable pricing. |
-| `summary` | string | No | Buyer-generated description of the offer for the publisher to judge relevance. E.g., "50% off Goldenfield mayo — recipe integration". |
-| `creative_manifest` | CreativeManifest | No | Full creative details, inline. When present, the publisher has everything needed to render. For large creatives (VAST, video), the manifest references external assets via URLs. |
-| `creative_data` | Map\<string, string\> | No | Optional free-form string enhancements for dynamic creative rendering, such as sponsor labels and promotion codes. This is not ad-server macro substitution or attribution tracking; tracker URLs belong in `creative_manifest` assets and exposure tracking uses TMPX. |
+| `package_id` | string; at most 255 characters | Yes | Package identifier from the media buy. |
+| `seller_agent` | Seller Agent Reference | No | Optional echo of the package's seller agent from sync-time metadata. Provided for publisher-side observability so log pipelines can attribute offers to sellers without round-tripping to the media-buy store. Non-authoritative: the binding on the cached AvailablePackage is source of truth. When omitted, the router MAY stamp this field from its cached package→seller map. |
+| `brand` | Brand Reference | No | Brand for this offer. Required when the product allows dynamic brands (brand selected at match time rather than fixed on the package). For single-brand packages, the brand is already known from the media buy. |
+| `price` | Offer Price | No | Price for this offer. Only present when the product supports variable pricing. For fixed-price packages, price is already set on the media buy. |
+| `summary` | string; at most 2000 characters | No | Buyer-generated description of the offer, for the publisher to judge relevance. E.g., '50% off Goldenfield mayo — recipe integration'. The publisher (or their AI assistant) uses this to decide whether the offer fits the context. |
+| `creative_manifest` | Creative Manifest | No | Full creative details, inline. When present, the publisher has everything needed to render. Inline for small creatives (markdown, product card). For large creatives (VAST, video), the manifest references external assets via URLs. |
+| `creative_data` | object | No | Optional free-form string enhancements for dynamic creative rendering, such as sponsor labels and promotion codes. The map has no protocol-level key registry or required keys: meanings are package-local, receivers MUST ignore unknown keys, and a missing key MUST NOT make an otherwise renderable offer fail. Required renderable content belongs in creative_manifest assets, so creative_data may complement but never replace a manifest's required assets. This is not ad-server macro substitution or attribution tracking; tracker URLs belong in creative_manifest assets and per-user exposure tracking uses TMPX. |
 
 `creative_data` deliberately has no protocol-level key registry and declares no
 required keys. Key meanings are package-local. Receivers MUST ignore unknown
@@ -177,59 +189,68 @@ format schema.
 
 #### OfferPrice
 
+{/* schema-fields: trusted-match/offer-price.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `amount` | number | Yes | Price amount in the specified currency. |
-| `currency` | string | No | ISO 4217 currency code. Default: `USD`. |
-| `model` | enum | Yes | One of: `cpm`, `cpc`, `cpcv`, `cpa`, `flat`. |
+| `amount` | number; at least 0 | Yes | Price amount in the specified currency |
+| `currency` | string; pattern `^[A-Z]{3}$`; default `"USD"` | No | ISO 4217 currency code. |
+| `model` | `cpm` \| `cpc` \| `cpcv` \| `cpa` \| `flat` | Yes | Pricing model for this offer |
 
 #### Signals
 
 Response-level context signals. Providers may emit both fields; routers combine `segments` but move targeting pairs to `signals_by_provider` rather than passing provider-local keys through as flattened publisher targeting.
 
+{/* schema-fields: trusted-match/provider-context-match-response.json#/properties/signals */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `segments` | List\<string\> | No | Audience or contextual segment IDs. |
-| `targeting_kvs` | List\<KeyValuePair\> | No | Provider-hop only. Provider-local key-value pairs for ad-server targeting. A router preserves the complete list unchanged in the corresponding `signals_by_provider` bucket; this field is forbidden on router-to-publisher responses. |
+| `segments` | string[]; at most 100 items | No | Contextual segment identifiers. |
+| `targeting_kvs` | object[] | No | Provider-local key-value pairs for ad-server targeting. Provider hop only: forbidden on router-to-publisher responses. The router preserves the complete list unchanged in the emitting provider's `signals_by_provider` bucket, keyed by its registered provider_id. |
 
 #### ProviderSignals
 
 Router-authored bucket preserving one provider's targeting pairs.
 
+{/* schema-fields: trusted-match/context-match-response.json#/properties/signals_by_provider/additionalProperties */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `targeting_kvs` | List\<KeyValuePair\> | Yes | Non-empty exact copy of the provider's `signals.targeting_kvs` list. Providers with an absent or empty list have no bucket. |
+| `targeting_kvs` | object[]; at least 1 item | Yes | Non-empty exact copy of the provider's signals.targeting_kvs list. Providers with an absent or empty list have no bucket. |
 
 #### KeyValuePair
 
+{/* schema-fields: trusted-match/context-match-response.json#/definitions/targeting_kvs/items */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `key` | string | Yes | Provider-local targeting key. Publishers resolve it together with `provider_id`; it is not globally unique or itself a publisher ad-server destination. |
-| `value` | string | Yes | Targeting value, preserved unchanged by the router. |
+| `key` | string; at most 255 characters | Yes | Provider-local targeting key. Publishers resolve this together with provider_id; it is not a globally unique or publisher-owned ad-server key. |
+| `value` | string; at most 255 characters | Yes | Targeting value preserved unchanged by the router. |
 
 ### IdentityMatchRequest
 
 Sent by the publisher (via router) to buyer agents. Contains the seller agent URL, one or more opaque identity tokens, and an optional package ID list. MUST NOT contain page context.
 
+{/* schema-fields: trusted-match/identity-match-request.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"identity_match_request"`. Message type discriminator for deserialization. |
-| `protocol_version` | string | No | TMP protocol version. Default: `1.0`. |
-| `request_id` | string | Yes | Unique request identifier. MUST NOT correlate with any Context Match request_id. |
-| `seller_agent_url` | string (URI) | Yes | API endpoint URL of the seller agent issuing this request. The buyer's identity-match service uses this to resolve the active package set it has registered for this seller; when `package_ids` is omitted, evaluation occurs against that full set. Compared using the [AdCP URL canonicalization rules](/docs/reference/url-canonicalization), not byte-equality. Consistent with `seller_agent.agent_url` on `AvailablePackage` and `agent_url` in `adagents.json`. |
-| `identities` | List\<Identity\> | Yes | One or more identity tokens for the user. Publishers SHOULD include every token they have available — the buyer resolves on whichever graph matches, maximizing match rate. Each entry is an independent identifier for the same user; buyers MUST NOT treat the combination as a new correlated identity. |
-| `consent` | Consent | No | Privacy consent signals. Buyers in regulated jurisdictions MUST NOT process identity tokens without consent information. |
-| `package_ids` | List\<string\> | No | When omitted, the buyer evaluates eligibility against the full set of active packages it has registered for `seller_agent_url`. When provided, composition MUST be statistically independent of the current placement. Two acceptable modes: **all-active** (every active package for this buyer at this publisher) or **fuzzed** (a random sample of active packages, optionally padded with synthetic non-existent IDs, drawn from a distribution that does not depend on the current placement). The page-specific subset is forbidden — it would let the buyer correlate with Context Match by comparing package sets. |
-| `country` | string | No | ISO 3166-1 alpha-2 country code. Routing directive — the router uses this to select the correct regional provider. The router MUST strip this field before forwarding to the buyer agent. Not an identity signal. |
-| `sealed_credentials` | List\<SealedCredential\> | No | **Experimental (`trusted_match.verified_identity`).** HPKE-sealed verified-identity credentials addressed to specific audiences — the network-as-RP carrier. Opaque pass-through for the publisher. See [Verified Identity Attestation](#verified-identity-attestation). |
+| `$schema` | string (uri) | No | Optional schema URI for validation. Ignored at runtime. |
+| `adcp_version` | string; at most 64 characters; pattern in the schema | No | Release-precision AdCP version (VERSION.RELEASE, e.g. "3.0", "3.1", "3.1-beta"). On a request: the buyer's release pin. Inlined here (rather than via core/version-envelope.json allOf) so this schema can keep `additionalProperties: false` — the privacy boundary on this endpoint is contract-bearing. |
+| `adcp_major_version` | integer; 1–99 | No | DEPRECATED in favor of adcp_version. Removed in 4.0. Inlined alongside adcp_version to preserve strict-mode on this endpoint. |
+| `type` | `"identity_match_request"` | Yes | Message type discriminator for deserialization. |
+| `protocol_version` | string; at most 64 characters; default `"1.0"` | No | TMP protocol version. Allows receivers to handle semantic differences across versions. |
+| `request_id` | string; at most 255 characters | Yes | Unique request identifier. MUST NOT correlate with any context match request_id. |
+| `seller_agent_url` | string (uri) | Yes | API endpoint URL of the seller agent issuing this request. The buyer's identity-match service uses this to resolve the active package set it has registered for this seller; when `package_ids` is omitted, evaluation occurs against that full set. If `seller_agent_url` does not match any seller for which the buyer has registered active packages, the buyer MUST return an empty `eligible_package_ids` set — it MUST NOT fall back to evaluating against another seller's active set. Compared using the AdCP URL canonicalization rules, not byte-equality — see docs/reference/url-canonicalization. Consistent with `seller_agent.agent_url` on `AvailablePackage` and `agent_url` in `adagents.json`. |
+| `identities` | object[]; 1–3 items | Yes | Identity tokens for the user, each tagged with its type. Publishers SHOULD include every token they have available — the buyer resolves on whichever graph matches. Each entry is an independent identifier for the same user; buyers MUST NOT treat the combination as a new correlated identity. Entry order is not semantically significant; buyers use their own preference order when multiple entries resolve. Duplicate `(uid_type, user_token)` pairs MUST NOT appear; routers MAY reject or dedupe. `maxItems: 3` matches the TMPX plaintext budget (~120 bytes after HPKE overhead fits three 32-byte tokens); exceeding it forces buyer-side truncation. |
+| `consent` | object | No | Privacy consent signals. Buyers in regulated jurisdictions MUST NOT process the user token without consent information. |
+| `package_ids` | string[]; 1–500 items | No | Optional. When omitted, the buyer evaluates eligibility against the full set of active packages it has registered for `seller_agent_url`. When provided, the composition of `package_ids` MUST be statistically independent of the current placement — sending only the page-specific subset would let the buyer correlate Identity Match with Context Match by comparing package sets. Two acceptable modes: (a) **all-active** — include every active package this buyer has at this publisher; (b) **fuzzed** — include a random sample of active packages, optionally padded with synthetic non-existent IDs, drawn from a distribution that does not depend on the current placement. The buyer's silent-drop behavior on unknown IDs (specified below) is what makes synthetic-ID padding safe — they do not affect the response shape and cannot leak registry membership. When both `seller_agent_url` and `package_ids` are present, the buyer evaluates against the intersection of its registered active set and `package_ids`; IDs in `package_ids` that the buyer has not registered for this seller MUST be silently ignored (not surfaced as errors) to avoid leaking registry membership back to the publisher. |
+| `country` | string; pattern `^[A-Z]{2}$` | No | ISO 3166-1 alpha-2 country code. Routing directive for the TMP Router — used to select the correct regional provider. The router MUST strip this field before forwarding the request to the buyer agent. Not an identity signal. |
+| `sealed_credentials` | object[]; at most 8 items | No | Experimental (trusted_match.verified_identity). Optional HPKE-sealed credentials addressed to specific audiences — the network-as-RP ("issuer-as-RP"/Mechanism B) carrier. Each payload is opaque to the publisher, who relays it untouched; the inner plaintext is an `attestation` (see identities[].attestation) scoped to the audience's relying party. Reuses the TMPX envelope format. Router handling (normative — see docs/trusted-match/specification.mdx): the router forwards each entry only to the provider that owns its `audience_kid` (not broadcast), folds `sealed_credentials` into the per-provider re-signature canonical bytes so an injected/swapped blob breaks the signature, and includes a `sealed_credentials_hash` in the dedup cache key. Receivers decrypt only entries whose `audience_kid` they hold a key for and ignore the rest. Receivers MUST bound count and size to prevent DoS amplification. |
 
 Each entry in `identities` is a `{user_token, uid_type, attestation?}` triple:
 
+{/* schema-fields: trusted-match/identity-match-request.json#/properties/identities/items */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `user_token` | string | Yes | Opaque token from an identity provider (ID5, LiveRamp, UID2) or publisher-generated. Buyer may map to internal identity graph but cannot reverse to PII. |
-| `uid_type` | enum | Yes | Type of user identifier, one of the values of the `uid-type` enum. Tells the buyer which identity graph to resolve against. |
-| `attestation` | Attestation | No | **Experimental (`trusted_match.verified_identity`).** Verifiable proof *about* this identity (proof-of-personhood and/or age). The receiver MUST verify it and treat an unverifiable attestation as absent — never as asserted-true. See [Verified Identity Attestation](#verified-identity-attestation). |
+| `user_token` | string; at most 4096 characters | Yes | Opaque token from an identity provider (ID5, LiveRamp, UID2) or publisher-generated. Buyer may map to internal identity graph but cannot reverse to PII. |
+| `uid_type` | UID Type | Yes | Type of the user identifier. Tells the buyer which identity graph to resolve against, avoiding trial-and-error matching. |
+| `attestation` | object | No | Experimental (trusted_match.verified_identity). Optional verifiable proof ABOUT this identity (e.g. World ID proof-of-personhood and/or age). The receiver MUST verify it (see conformance) and MUST treat an absent-or-unverifiable attestation as 'no attestation' — never as an asserted-true claim. Issuer-agnostic: World ID is the first scheme; mDL / VC-style issuers use the same shape. Receivers MUST bound attestation size to prevent DoS. |
 
 ### IdentityMatchResponse
 
@@ -237,30 +258,33 @@ Returned by the buyer agent. A list of eligible package IDs with a serve-window 
 
 **Provider → router** (`provider-identity-match-response.json`):
 
+{/* schema-fields: trusted-match/provider-identity-match-response.json# scope=own */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"identity_match_response"`. Message type discriminator for deserialization. |
-| `request_id` | string | Yes | Echo of the request's `request_id`. |
-| `eligible_package_ids` | List\<string\> | Yes | Package IDs the user is eligible for. Packages not listed are ineligible. |
-| `serve_window_sec` | integer | Yes | Per-package single-shot fcap window, in seconds. Range: 1–300. Default: 60. |
-| `tmpx_chunks` | List\<TmpxChunk\> | No | Ordered TMPX chunks minted by this identity agent. Each entry pairs a provider-local `slot_id` (from the provider's registered `tmpx_slots` on provider-registration.json) with an opaque URL-safe `value`. Slot IDs are provider-local opaque tokens — the agent does NOT emit publisher-local ad-server names. Ordered-prefix invariant: a response that carries fewer chunks than the provider registered MUST emit an ordered prefix of the registered `tmpx_slots` (never shifted or sparse). Capped at 2 chunks in v1; the cap MAY rise without a shape change. Omitted when the agent mints no TMPX for this request. |
+| `type` | `"identity_match_response"` | Yes | Message type discriminator for deserialization. Same const as the router→publisher variant so publisher-facing decoders can key off type before dispatching on shape. |
+| `request_id` | string; at most 255 characters | Yes | Echoed request identifier from the identity match request. |
+| `eligible_package_ids` | string[]; at most 1000 items | Yes | Package IDs the user is eligible for. Packages not listed are ineligible. |
+| `serve_window_sec` | integer; 1–300 | Yes | Per-package single-shot fcap window, in seconds. After serving the user one impression on each eligible package within this window, the publisher MUST re-query Identity Match before serving from those packages again. Not a router response cache TTL — it is a buyer-asserted serve throttle. Multi-impression frequency caps are handled separately by the buyer's impression tracker. Maximum 300; 60 is a typical value. |
+| `tmpx_chunks` | TMPX Chunk[]; 1–2 items | No | Ordered TMPX chunk/value pairs this identity agent mints. Each entry names the provider-local `slot_id` the value fills (from the provider's registered `tmpx_slots` in provider-registration.json) and carries an opaque URL-safe `value`. Slot IDs are provider-local opaque tokens; the agent never emits publisher-local ad-server names. Ordered-prefix invariant: a response that carries fewer chunks than the provider registered MUST emit an ordered prefix of the registered `tmpx_slots` — routers MUST NOT reorder or fill gaps. The router MUST validate this contract before forwarding: if the provider has no `tmpx_slots` registration, or if the chunk `slot_id` sequence is not an exact non-empty ordered prefix of the registered list (duplicate, reordered, sparse, or unregistered slot IDs), the router MUST drop that provider's chunks atomically and MUST NOT forward them into `tmpx_providers`. Cap of 2 chunks in v1 aligned with the GAM macro-slot budget; the cap MAY rise without a shape change. Omitted when this provider mints no TMPX (e.g. no eligible packages). |
 
 **Router → publisher** (`identity-match-response.json`):
 
+{/* schema-fields: trusted-match/identity-match-response.json# scope=own */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"identity_match_response"`. Message type discriminator for deserialization. |
-| `request_id` | string | Yes | Echo of the request's `request_id`. |
-| `eligible_package_ids` | List\<string\> | Yes | Union of eligible package IDs across the fan-out. |
-| `serve_window_sec` | integer | Yes | Per-package single-shot fcap window, in seconds. Range: 1–300. Default: 60. After serving the user one impression on each eligible package within this window, the publisher MUST re-query Identity Match before serving from those packages again. This is **not** a router response cache TTL — it is a buyer-asserted serve throttle. Multi-impression frequency caps are handled separately by the buyer's impression tracker, which writes cap-fire events to the IdentityMatch cap-state store at the boundary regardless of this window — see [Frequency-Cap Data Flow](/docs/trusted-match/identity-match-implementation). |
-| `tmpx_providers` | Map\<provider_id, \{ chunks: List\<TmpxChunk\> \}\> | No | Router-populated. Ordered TMPX chunks grouped by the originating identity provider's `provider_id`. Each entry's `chunks[]` is a copy of the provider's emitted `tmpx_chunks` list in the same order. Each chunk carries `{slot_id, value}` — the publisher's deployment configuration (see [Publisher TMPX macro mapping](#publisher-tmpx-macro-mapping)) resolves each `(provider_id, slot_id)` pair to a local destination on this surface. Required by router conformance when any identity provider emitted TMPX in this request; collapsing per-provider tokens into a single string loses attribution and breaks per-provider impression accounting. Map keys MUST match the `provider_id` charset registered in provider-registration.json (`^[A-Za-z0-9_]+$`, 1–64 chars). |
+| `type` | `"identity_match_response"` | Yes | Message type discriminator for deserialization. |
+| `request_id` | string; at most 255 characters | Yes | Echoed request identifier from the identity match request |
+| `eligible_package_ids` | string[]; at most 1000 items | Yes | Union of the package IDs the user is eligible for across the fan-out. Packages not listed are ineligible. |
+| `serve_window_sec` | integer; 1–300 | Yes | Per-package single-shot fcap window, in seconds. After serving the user one impression on each eligible package within this window, the publisher MUST re-query Identity Match before serving from those packages again. This is NOT a router response cache TTL — it is a buyer-asserted serve throttle. Multi-impression frequency caps are handled separately by the buyer's impression tracker, which writes cap-fire events to the IdentityMatch cap-state store at the boundary regardless of this window. Maximum 300 — longer windows reduce IdentityMatch load but coarsen fcap granularity below what most campaigns require. 60 is a typical value. |
+| `tmpx_providers` | object | No | Router-populated: ordered TMPX chunk/value pairs grouped by the originating identity provider's `provider_id`. Each entry's `chunks[]` is a copy of the provider's emitted `tmpx_chunks` list, in the same order. Each chunk carries a provider-local `slot_id` (from the provider's registered `tmpx_slots`) and an opaque URL-safe `value`; the publisher's deployment configuration (see publisher-tmpx-config.json) resolves each `(provider_id, slot_id)` pair to the ad-server macro name, targeting key, VAST substitution, or play-log field for that surface. The protocol carries values and attribution only. Required by router conformance when any identity provider emitted TMPX in this request; collapsing per-provider tokens into a single string loses attribution and breaks per-provider impression accounting. Map keys MUST match the provider_id charset registered in provider-registration.json (enforced by `propertyNames`). Publishers MUST NOT parse, decode, or transform any chunk's `value` — each is an opaque URL-safe wire string substituted verbatim into the mapped destination. |
 
 #### TmpxChunk
 
+{/* schema-fields: trusted-match/tmpx-chunk.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `slot_id` | string | Yes | Provider-local slot identifier from the emitting provider's registered `tmpx_slots` (provider-registration.json). Opaque provider-namespaced token; publishers map `(provider_id, slot_id)` → local destination via `tmpx_macro_mapping`. Pattern: `^[a-zA-Z][a-zA-Z0-9_]*$`, 1–64 chars. NOT an ad-server macro name. |
-| `value` | string | Yes | Opaque, URL-safe wire string the publisher substitutes verbatim into the destination the publisher's mapping resolves for this `(provider_id, slot_id)` pair. Length capped at 1024 characters. Publishers MUST NOT parse, decode, or transform this value. |
+| `slot_id` | string; 1–64 characters; pattern `^[a-zA-Z][a-zA-Z0-9_]*$` | Yes | Provider-local slot identifier from the emitting provider's registered `tmpx_slots` (provider-registration.json). Opaque provider-namespaced token; publishers map `(provider_id, slot_id)` → local destination via `tmpx_macro_mapping`. NOT an ad-server macro name. |
+| `value` | string; 1–1024 characters | Yes | Opaque, URL-safe wire string the publisher substitutes verbatim into the destination the publisher's mapping resolves for this `(provider_id, slot_id)` pair. Publishers MUST NOT parse, decode, or transform this value. |
 
 Each TMPX `value` is an HPKE-encrypted exposure token that flows through creative tracking URLs to the buyer's impression pixel, enabling real-time per-user frequency state updates without exposing user identity to the publisher. The buyer computes eligibility from whatever identity signals they have (frequency caps, audience membership, purchase history) and returns only the packages that pass. The publisher does not need to know why a package was excluded — just which packages are eligible.
 
@@ -292,12 +316,13 @@ Storage backend (valkey, Aerospike, DynamoDB, in-memory, anything) is implementa
 
 Privacy consent signals for the identity match. Publishers MUST include consent information when operating in regulated jurisdictions (EU/EEA, California, etc.). Buyers MUST NOT process user tokens without consent information when required by applicable law.
 
+{/* schema-fields: trusted-match/identity-match-request.json#/properties/consent */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `gdpr` | bool | No | Whether GDPR applies to this request. |
-| `tcf_consent` | string | No | IAB TCF v2.2 consent string. Present when `gdpr` is true. |
-| `gpp` | string | No | IAB Global Privacy Platform string. |
-| `us_privacy` | string | No | US Privacy string (CCPA). Deprecated in favor of GPP but still widely used. |
+| `gdpr` | boolean | No | Whether GDPR applies to this request. |
+| `tcf_consent` | string; at most 4096 characters | No | IAB TCF v2.2 consent string. Present when gdpr is true. |
+| `gpp` | string; at most 4096 characters | No | IAB Global Privacy Platform string. |
+| `us_privacy` | string; at most 16 characters | No | US Privacy string (CCPA). Deprecated in favor of GPP but still widely used. |
 
 ### Verified Identity Attestation
 
@@ -316,26 +341,28 @@ This widens `identity-match-request.json`, which is otherwise `additionalPropert
 
 Optional object on each `identities[]` entry.
 
+{/* schema-fields: trusted-match/identity-match-request.json#/properties/identities/items/properties/attestation */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `issuer` | BrandRef | Yes | Identity issuer / attestation authority as a vendor BrandRef (e.g. `{"domain": "world.org"}`) — the same shape AdCP uses for measurement/signals vendors. Domain is the anchor; `brand.json` hosting is optional. `scheme` selects the verifier version. |
-| `scheme` | string | Yes | Proof scheme and version, e.g. `world_id_v4`. |
-| `relying_party_id` | string | No | Relying-party id the proof was minted for. Checked against the `relying_party_id` owner's published `identity_relying_parties[]` in `brand.json` (provenance). |
-| `action` | string | No | Issuer action/scope the proof was bound to. |
-| `claims` | List\<enum\> | Yes | Closed, issuer-agnostic set: `unique_human`, `age_over_13`, `age_over_16`, `age_over_18`, `age_over_21`. See `attestation-claim` enum. |
-| `verification_level` | enum | No | `orb` \| `device` \| `document`. Credential strength. |
-| `signal_binding` | string | No | Hash of the signal the proof commits to (replay defense). |
-| `proof` | object | Yes | Scheme-specific verifiable proof material; opaque to this schema. |
-| `expires_at` | string (date-time) | No | Validity horizon; receivers MUST reject when past. |
+| `issuer` | Brand Reference | Yes | Attestation authority / identity issuer, referenced as a vendor BrandRef (e.g. \{"domain": "world.org"\}) — the same vendor-reference shape AdCP uses for measurement and signals vendors. The issuer's canonical domain is the anchor; brand.json hosting is optional. `scheme` selects the verifier version within the issuer. |
+| `scheme` | string; at most 500 characters | Yes | Proof scheme and version, e.g. "world_id_v4". Selects how `proof` is verified. |
+| `relying_party_id` | string; at most 255 characters | No | Relying-party id the proof was minted for. The receiver checks this against the relying_party_id's published owner (brand.json `identity_relying_parties[]`) so a forwarded proof cannot be replayed under a different owner. |
+| `action` | string; at most 255 characters | No | Issuer action/scope the proof was bound to (e.g. "humanity-check-for-ads"). |
+| `claims` | Attestation Claim[]; 1–16 items | Yes | Claims this attestation establishes. Closed, issuer-agnostic set. |
+| `verification_level` | `orb` \| `device` \| `document` | No | Credential strength (e.g. World ID Orb = biometric unique-human; Device = weaker; Document = passport/NFC). |
+| `signal_binding` | string; at most 255 characters | No | Hash of the signal the proof commits to. The receiver MUST verify it matches the context the receiver expects (e.g. a buyer-issued nonce or the request_id) and that the attestation is within its freshness window; this, plus nullifier-reuse tracking, is the replay defense. |
+| `proof` | object | Yes | Scheme-specific verifiable proof material. Opaque to this schema; validated by the scheme's verifier. MUST carry only scheme-defined verification material — never page context or additional user identifiers. |
+| `expires_at` | Timestamp | No | Attestation validity horizon. Receivers MUST reject when past. |
 
 #### SealedCredential
 
 Entry in the top-level `sealed_credentials[]`.
 
+{/* schema-fields: trusted-match/identity-match-request.json#/properties/sealed_credentials/items */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `audience_kid` | string | Yes | Key id of the recipient (network / relying party) whose HPKE private key opens `payload`. |
-| `payload` | string | Yes | HPKE-sealed attestation in the TMPX envelope format `kid.base64url_nopad(ciphertext)`. Opaque pass-through for the publisher. |
+| `audience_kid` | string; at most 128 characters | Yes | Key id identifying the recipient (network / relying party) whose HPKE private key opens `payload`. |
+| `payload` | string; at most 8192 characters | Yes | HPKE-sealed attestation in the TMPX envelope format: `kid.base64url_nopad(ciphertext)` — unpadded base64url per RFC 4648 §5. Opaque pass-through for the publisher. |
 
 #### Conformance invariants (verified attestation)
 
@@ -361,12 +388,13 @@ A verified age claim (`age_over_N`) resolves to `eligible_package_ids` — it is
 
 Returned by a provider or router when a request cannot be processed. Distinct from an empty result — an empty `offers` array or empty `eligible_package_ids` list is a valid response meaning no matches, not an error.
 
+{/* schema-fields: trusted-match/error.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `type` | string | Yes | `"error"`. Message type discriminator for deserialization. |
-| `request_id` | string | Yes | Echo of the original request's `request_id`. |
-| `code` | enum | Yes | Machine-readable error code: `invalid_request`, `unknown_package`, `seller_not_authorized`, `rate_limited`, `timeout`, `internal_error`, `provider_unavailable`. `seller_not_authorized` is returned at [package sync](#package-sync) time when an AvailablePackage declares a `seller_agent.agent_url` not present in the publisher's adagents.json. |
-| `message` | string | No | Human-readable error description for debugging. |
+| `type` | `"error"` | Yes | Message type discriminator for deserialization. |
+| `request_id` | string; at most 255 characters | Yes | Echoed request identifier from the original request |
+| `code` | `invalid_request` \| `unknown_package` \| `seller_not_authorized` \| `rate_limited` \| `timeout` \| `internal_error` \| `provider_unavailable` | Yes | Machine-readable error code. `seller_not_authorized` is returned by providers at sync time when an AvailablePackage declares a `seller_agent.agent_url` that is not present in the `authorized_agents` list of the publisher's adagents.json for a property the package claims to serve. |
+| `message` | string; at most 2000 characters | No | Human-readable error description for debugging |
 
 The router SHOULD exclude providers that return errors from the merged response for that request. The router MAY track error rates per provider and preemptively skip providers with sustained errors.
 
@@ -376,20 +404,23 @@ TMP providers are registered with the router via publisher configuration. The pu
 
 The standard registration path is **static configuration** — the publisher declares providers in their Prebid module config, router YAML, or equivalent surface-specific configuration. Dynamic registration (API-driven, database-backed) is an equally valid variant for publishers who manage many providers or need runtime updates. Both approaches use the same provider registration schema (`/schemas/trusted-match/provider-registration.json`).
 
+{/* schema-fields: trusted-match/provider-registration.json# */}
 | Setting | Type | Required | Description |
 |---|---|---|---|
-| `provider_id` | string | Yes | Stable identifier for this provider registration. Used in logs, metrics, cache keys, as the key in `signals_by_provider` and publisher [`targeting_kv_mapping`](#publisher-targeting-kv-mapping) for Context Match, and as the key in `tmpx_providers` and publisher [`tmpx_macro_mapping`](#publisher-tmpx-macro-mapping) for Identity Match. Pattern: `^[A-Za-z0-9_]+$`, max length 64 — a safe alphanumeric/underscore charset so the value can appear in operational surfaces (logs, metrics, dashboards) without quoting. |
-| `endpoint` | URL | Yes | Provider's base URL. The router appends `/context` or `/identity` when dispatching. |
-| `context_match` | bool | No | Provider handles Context Match requests. At least one of `context_match` or `identity_match` must be true. |
-| `identity_match` | bool | No | Provider handles Identity Match requests. At least one of `context_match` or `identity_match` must be true. |
-| `countries` | List\<string\> | Conditional | ISO 3166-1 alpha-2 country codes this provider serves. MUST be present and non-empty when `identity_match` is true. |
-| `uid_types` | List\<string\> | Conditional | Identity types this provider can resolve (from `uid-type` enum). The router selects providers whose `uid_types` overlaps with any `uid_type` in the request's `identities` array, and filters the forwarded `identities` to the intersection — providers MUST NOT receive tokens for types they did not declare. MUST be present and non-empty when `identity_match` is true. |
-| `match_keys` | List\<MatchKey\> | No | **Experimental.** The keys in `uid_types` in the [match-key shape](/docs/media-buy/specification#match-keys-and-cross-publisher-frequency-capping-experimental), adding the `scopes` and `vendor` each resolves at. `uses` is always `["identity_match"]`. Every `uid_type` listed MUST appear in `uid_types`, which remains the routing and filtering input. Buyers compare these entries with the `identity_match` keys sellers declare on products to decide which products can count toward a cross-seller cap. |
-| `properties` | List\<UUID\> | No | Property RIDs this provider serves. When absent, the provider serves all properties. |
-| `timeout_ms` | integer | No | Per-provider timeout in milliseconds. Must be ≤ the router's overall `latency_budget_ms`. Default: 50. |
-| `priority` | integer | No | Provider ordering for Context Match offer conflicts. Lower values = higher priority; equal priorities are broken by first response received. Default: 0. Identity eligibility remains a responder-scoped union because silent omission is not a negative vote. |
-| `tmpx_slots` | List\<string\> | No | Stable provider-local slot identifiers for the ordered TMPX chunks this provider mints — e.g. `["primary","secondary"]`. Slot IDs are opaque provider-namespaced tokens, NOT ad-server macro names; publishers map `(provider_id, slot_id)` → local destination via [`tmpx_macro_mapping`](#publisher-tmpx-macro-mapping), so the destination namespace stays publisher-owned. Distinct providers MAY reuse the same slot_id without collision (publisher lookup keys on `(provider_id, slot_id)`). Ordering carries the ordered-prefix invariant: a provider that emits fewer chunks than it registered MUST emit an ordered prefix — chunks are never shifted, sparse, or reordered. Pattern: `^[a-zA-Z][a-zA-Z0-9_]*$`, 1–64 chars, `uniqueItems`. Cap of 2 slots in v1; the cap MAY rise without a shape change. A provider that emits TMPX (populates `tmpx_chunks` on its identity-match response) MUST register this list. |
-| `status` | enum | No | Provider lifecycle status: `active`, `inactive`, or `draining`. Default: `active`. |
+| `provider_id` | string; 1–64 characters; pattern `^[A-Za-z0-9_]+$` | Yes | Stable identifier for this provider registration. Used in logs, metrics, cache keys, as the key in `signals_by_provider` on Context Match responses and `targeting_kv_mapping` in publisher configuration, and as the key in `tmpx_providers` on Identity Match responses and `tmpx_macro_mapping` in publisher configuration. Publishers assign this — it is not the provider's agent_url. Charset is constrained to a safe alphanumeric/underscore set so the value can appear in operational surfaces (logs, metrics, dashboards) without quoting. See publisher-targeting-kv-config.json and publisher-tmpx-config.json. |
+| `endpoint` | string (uri) | Yes | Base URL the router calls. The router appends /context for Context Match and /identity for Identity Match. MUST be HTTPS in production, validated against the canonical reserved IPv4 and IPv6 ranges, with the TCP connection pinned to the validated IP (DNS re-resolution alone is insufficient against rebinding). Publishers comparing two provider registrations for the same `endpoint` MUST canonicalize both per the AdCP URL canonicalization rules; two registrations differing only in case, default port, or path-slash collapsing are the same provider. See docs/trusted-match/specification#provider-registration-security, docs/building/by-layer/L1/security#webhook-url-validation-ssrf, and docs/reference/url-canonicalization. |
+| `context_match` | boolean | No | Provider handles Context Match requests (POST /context). At least one of context_match or identity_match must be true. |
+| `identity_match` | boolean | No | Provider handles Identity Match requests (POST /identity). At least one of context_match or identity_match must be true. |
+| `countries` | string[]; 1–256 items | No | ISO 3166-1 alpha-2 country codes this provider serves. The router filters Identity Match providers by the request's country field. MUST be present and non-empty when identity_match is true. |
+| `uid_types` | UID Type[]; 1–32 items | No | Identity types this provider can resolve. The router selects Identity Match providers whose uid_types overlaps with any uid_type in the request's identities array, and filters the forwarded identities to the intersection: providers MUST NOT receive tokens for types they did not declare. MUST be present and non-empty when identity_match is true. |
+| `match_keys` | Match Key[]; 1–64 items | No | Experimental. The same keys as uid_types in the match-key shape, adding the scopes and vendor each resolves at. Uses the shape of Product.identity.match_keys so the serve-time declaration and the buy-time declaration are compared with one rule. Every uid_type here MUST appear in uid_types, which remains the routing and filtering input. uses is always ["identity_match"]. Buyers compare these entries with the identity_match keys sellers declare on products to decide which products can count toward a cross-seller cap. Added in 3.3. |
+| `properties` | string (uuid)[]; at least 1 item | No | Property RIDs (UUID v7) this provider serves. When present, the router only sends requests from these properties to this provider. When absent, the provider serves all properties. |
+| `timeout_ms` | integer; 5–5000; default `50` | No | Per-provider timeout in milliseconds. The router skips this provider if it does not respond within this budget. Must be less than or equal to the router's overall latency_budget_ms. The router may further reduce this based on adaptive timeout allocation. |
+| `priority` | integer; at least 0; default `0` | No | Provider ordering for Context Match offer conflict resolution. Lower values have higher priority. When two providers return offers for the same package_id (a configuration error), the router keeps the offer from the higher-priority provider; equal priorities are broken by first response received. Identity Match eligibility remains a responder-scoped union because silent omission is not a negative vote. Also used for adaptive timeout allocation — higher-priority providers receive a larger share of the latency budget. |
+| `tmpx_slots` | string[]; 1–2 items | No | Stable provider-local slot identifiers for the ordered TMPX chunks this provider mints. Slot IDs are opaque provider-namespaced tokens (e.g. `["primary","secondary"]`), NOT ad-server macro names — publishers map `(provider_id, slot_id)` → local destination via `tmpx_macro_mapping` in publisher-tmpx-config.json, so the destination namespace stays publisher-owned and the router never accepts a destination name from an untrusted provider. Distinct providers MAY reuse the same slot_id without collision because publisher lookup is keyed on `(provider_id, slot_id)`. Publishers use this list at startup to validate `tmpx_macro_mapping` covers every slot the provider mints and to detect config drift when the provider's slot contract changes. Ordering carries the ordered-prefix invariant: a provider that emits fewer chunks than it registered MUST emit an ordered prefix of this list — chunks map to slots in registration order and MUST NOT be shifted, sparse, or reordered. Cap of 2 slots in v1 aligned with the GAM macro-slot budget; the cap MAY rise without a shape change. A provider that emits TMPX (populates `tmpx_chunks` on its identity-match response) MUST register this list; a provider that does not emit TMPX omits it. Schema cannot enforce that predicate because "emits TMPX" is not schema-visible. |
+| `status` | `active` \| `inactive` \| `draining`; default `"active"` | No | Provider lifecycle status. Active providers receive requests. Inactive providers are skipped entirely. Draining providers stop receiving new requests but in-flight requests complete normally. |
+
+`match_keys` uses the [match-key shape](/docs/media-buy/specification#match-keys-and-cross-publisher-frequency-capping-experimental).
 
 At least one of `context_match` or `identity_match` must be true — a provider that handles neither operation is invalid. When `identity_match` is true, `countries` and `uid_types` are **required** — the router cannot perform country-partitioned identity routing without them. The schema enforces both constraints.
 
@@ -467,23 +498,25 @@ Ordered position is preserved on the wire (chunks are an ordered prefix of the p
 
 Publishers declare TMP support on their products via the `trusted_match` field. Buyers see this on `get_products` and know what TMP capabilities are available.
 
+{/* schema-fields: core/product.json#/properties/trusted_match */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `context_match` | bool | Yes | Product supports Context Match requests. |
-| `identity_match` | bool | No | Product supports Identity Match requests. Default: false. |
-| `response_types` | List\<string\> | No | What the publisher can accept back: `activation` (default), `catalog_items`, `creative`, `deal`. |
-| `dynamic_brands` | bool | No | Whether the buyer can select a brand at match time. When false (default), brand must be on the media buy. When true, the buyer's offer can include any brand — the publisher applies approval rules at match time. Enables multi-brand agreements. |
-| `providers` | List\<ProviderEntry\> | No | TMP providers integrated with this product's inventory. Each entry identifies a provider by `agent_url` (from the registry) and declares what match types it supports. The product-level `context_match` and `identity_match` booleans declare overall support; per-provider booleans declare which provider handles each. Enables buyer discovery. |
+| `context_match` | boolean; default `true` | Yes | Whether this product supports Context Match requests. When true, the publisher's TMP router will send context match requests to registered providers for this product's inventory. |
+| `identity_match` | boolean; default `false` | No | Whether this product supports Identity Match requests. When true, the publisher's TMP router will send identity match requests to evaluate user eligibility. |
+| `response_types` | TMP Response Type[]; at least 1 item; default `["activation"]` | No | What the publisher can accept back from context match. |
+| `dynamic_brands` | boolean; default `false` | No | Whether the buyer can select a brand at match time. When false (default), the brand must be specified on the media buy/package. When true, the buyer's offer can include any brand — the publisher applies approval rules at match time. Enables multi-brand agreements where the holding company or buyer agent selects brand based on context. |
+| `providers` | object[]; at least 1 item | No | TMP providers integrated with this product's inventory. Each entry identifies a provider by agent_url (from the registry) and declares what match types it supports for this product. The product-level context_match and identity_match booleans declare what the product supports overall; the per-provider booleans declare which provider handles each match type. Enables buyer discovery: 'find products where a specific provider does context matching.' |
 
 #### ProviderEntry
 
+{/* schema-fields: core/product.json#/properties/trusted_match/properties/providers/items */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `agent_url` | string (URI) | Yes | Provider's agent URL from the registry. Canonical identifier for this TMP provider. Compared against the router's provider registry using the [AdCP URL canonicalization rules](/docs/reference/url-canonicalization), not byte-equality. |
-| `context_match` | bool | No | Whether this provider handles context match for this product. Default: false. |
-| `identity_match` | bool | No | Whether this provider handles identity match for this product. Default: false. |
-| `countries` | List\<string\> | No | ISO 3166-1 alpha-2 country codes this provider serves. The router filters providers by the request's `country` field. Required when `identity_match` is true. |
-| `uid_types` | List\<string\> | No | Identity types this provider can resolve (from `uid-type` enum). The router selects providers whose `uid_types` overlaps with any `uid_type` in the request's `identities` array, and filters the forwarded `identities` to the intersection — providers MUST NOT receive tokens for types they did not declare. Required when `identity_match` is true. |
+| `agent_url` | string (uri) | Yes | Provider's agent URL from the registry. Canonical identifier for this TMP provider. Compared against the router's provider registry using the AdCP URL canonicalization rules, not byte-equality. |
+| `context_match` | boolean; default `false` | No | Whether this provider handles context match for this product. |
+| `identity_match` | boolean; default `false` | No | Whether this provider handles identity match for this product. |
+| `countries` | string[]; at least 1 item | No | ISO 3166-1 alpha-2 country codes this provider serves for identity match. The router uses this to select the correct regional provider based on the request's country field. Required when identity_match is true. |
+| `uid_types` | UID Type[]; at least 1 item | No | Identity types this regional provider can resolve. The router filters providers whose uid_types includes the request's uid_type, and filters the forwarded identities to the intersection: providers MUST NOT receive tokens for types they did not declare. Required when identity_match is true. |
 
 ## Package Sync
 
@@ -495,20 +528,22 @@ Package metadata is synced from seller agents to TMP providers at media buy crea
 
 ### AvailablePackage
 
+{/* schema-fields: trusted-match/available-package.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `package_id` | string | Yes | Unique identifier for the package. |
-| `media_buy_id` | string | Yes | Media buy this package belongs to. |
-| `seller_agent` | SellerAgentRef | Yes | Seller agent that owns this package. `agent_url` MUST match one of `authorized_agents[].url` in the adagents.json authoritative for every property this package may serve. See [Seller Agent Attribution](#seller-agent-attribution). |
-| `format_options` | ProductFormatDeclaration[] | No | Canonical creative contracts eligible for this package. |
-| `catalogs` | List\<Catalog\> | No | Buyer catalogs attached to this package, with selectors scoping which items are in play. Referenced by `catalog_id` against separately-synced catalog data. |
+| `package_id` | string; at most 255 characters | Yes | Unique identifier for the package |
+| `media_buy_id` | string; at most 255 characters | Yes | Media buy that this package belongs to |
+| `seller_agent` | Seller Agent Reference | Yes | The seller agent that owns this package. `agent_url` MUST match one of `authorized_agents[].url` in the publisher's adagents.json authoritative for every property this package may serve. Providers SHOULD validate at sync time and reject mismatches with `seller_not_authorized`. Cached alongside the package and used for offer attribution, per-seller observability, and dispute resolution — not for request-time filtering. |
+| `format_options` | Package Format Snapshot[]; 1–100 items | No | Immutable seller-resolved PackageFormatSnapshots eligible for this package. A sender projects this field only when the Trusted Match transport profile supports the highest AdCP release version of every field in every snapshot. It MUST NOT strip an unsupported selector or digest field from a snapshot; for an older or version-unknown provider, omit the entire contract-bearing snapshot and do not claim production-path evidence from a legacy projection. |
+| `catalogs` | Catalog[]; at most 100 items | No | The buyer's catalogs attached to this package, with selectors (ids, gtins, tags, category, query) scoping which items are in play. References synced catalogs by catalog_id. The provider resolves items from its cached copy. |
 
 #### SellerAgentRef
 
+{/* schema-fields: core/seller-agent-ref.json# */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `agent_url` | string (URI) | Yes | The seller agent's API endpoint URL. It MUST match an `authorized_agents[].url` entry in the property publisher's adagents.json under [Agent URL matching](/docs/governance/property/adagents#agent-url-matching): the same canonical URL as an entry with a path, or the same canonical origin as an origin-only entry. HTTPS in production. |
-| `id` | string | No | Reserved for a future registry-assigned stable seller identifier. Not used today; included so the reference can absorb an opaque ID layer later without a breaking rename. |
+| `agent_url` | string (uri) | Yes | The seller agent's API endpoint URL as declared in the property publisher's adagents.json `authorized_agents[].url`. MUST use the `https://` scheme. Receivers compare this URL against the `authorized_agents` list using the AdCP URL canonicalization rules — not byte-equality — and reject mismatches with `seller_not_authorized`. A match follows the adagents.json agent URL matching rule: the same canonical URL as an entry with a path, or the same canonical origin as an origin-only entry. See docs/reference/url-canonicalization and docs/governance/property/adagents#agent-url-matching. |
+| `id` | string; 1–255 characters; pattern `^[a-zA-Z0-9_-]+$` | No | Reserved for a future registry-assigned stable seller identifier. Not used today — senders MUST NOT populate this field until a registry is defined. When a future release populates both `agent_url` and `id`, `agent_url` remains authoritative and `id` is advisory. |
 
 ### Seller Agent Attribution
 

@@ -31,22 +31,24 @@ Sellers configure the `account` section of [`get_adcp_capabilities`](/docs/proto
 
 The buyer must pass one of these values as `billing` in every `sync_accounts` entry. The seller either accepts or rejects.
 
-| Billing | Who is invoiced | Use case |
-|---------|----------------|----------|
-| `operator` | Operator (agency or brand buying direct) | Operator buying on their own terms |
-| `agent` | Agent | Agent consolidates billing across brands |
-| `advertiser` | Advertiser directly | Operator places orders but advertiser pays (common on social platforms and in DACH B2B workflows) |
+{/* schema-values: enums/billing-party.json */}
+| Billing | Who is invoiced |
+|---------|----------------|
+| `operator` | Seller invoices the operator — agency or brand buying direct — when the operator buys on its own terms |
+| `agent` | Agent consolidates billing across brands and is invoiced by the seller. When a platform provisions accounts on a seller's own agent for that agent's customer, see Provisioning on a seller's own agent in the sync_accounts reference |
+| `advertiser` | Seller invoices the advertiser directly, even when a different operator places orders on their behalf. Common on social platforms and in DACH B2B workflows. |
 
 This is an account-level invoiced-party choice. It does not select a payment rail, clearing intermediary, or settlement route for an individual media buy; AdCP payment and settlement remain out of protocol.
 
 **2. Which account currency models do you support?** (`supported_account_currency_modes`)
 
-Sellers implementing AdCP 3.2 advertiser-account provisioning advertise one or both values. The field remains optional in the shared 3.x wire schema so existing 3.0 and 3.1 responses continue to validate; absence means the older seller's currency model is not discoverable and does not imply support for either mode.
+Sellers implementing AdCP 3.2 advertiser-account provisioning advertise at least one of these values. The field remains optional in the shared 3.x wire schema so existing 3.0 and 3.1 responses continue to validate; absence means the older seller's currency model is not discoverable and does not imply support for either mode.
 
+{/* schema-values: enums/account-currency-mode.json */}
 | Mode | Provisioning behavior |
 |------|------------------------|
-| `fixed` | Include one ISO 4217 `currency`, an account attribute. |
-| `per_media_buy` | Omit account `currency`; select currency on each proposal or media buy. |
+| `fixed` | The advertiser account is bound to one ISO 4217 currency, an account attribute supplied when the account opens. |
+| `per_media_buy` | The advertiser account is not currency-bound; omit account currency and select currency in each proposal or media buy. |
 
 When both are present, the buyer selects the model by including or omitting `currency`.
 

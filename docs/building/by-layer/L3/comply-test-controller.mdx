@@ -734,14 +734,15 @@ none mutates state outside the caller's sandbox accounts.
 `set_account_timezone` returns `SetAccountTimezoneResult`
 (`comply-test-controller-response.json#/definitions/SetAccountTimezoneResult`):
 
+{/* schema-fields: compliance/comply-test-controller-response.json#/definitions/SetAccountTimezoneResult */}
 | Field | Required | Meaning |
 |---|---|---|
 | `simulated_now` | Yes | The caller's sandbox clock after the call. |
-| `account_id` | Yes | The account named in `params.account_id`. |
-| `previous_timezone` | Yes | The account's IANA timezone before the change. Equal to `timezone` when the call changed nothing. |
-| `timezone` | Yes | The account's IANA timezone after the call, as `list_accounts` shows it. |
-| `changed_at` | When the timezone changed | The instant on the sandbox clock at which the change applied: the `simulated_now` of the call that made it, as `revoke_grant` returns `unauthorized_at`. A repeat at the same `simulated_now` returns the same value. |
-| `timezone_cutovers` | Yes | One entry per `account_timezone`-aligned offering, shaped as a `subscription_coverage[].timezone_cutovers[]` entry with `offering_id` and `previous_timezone` always present: `effective_at` is the end of that offering's last old-timezone period that started before `changed_at`. Coverage lists the same instants for the offerings a subscription covers, and may merge entries that share boundaries. Empty when nothing changed or no offering is `account_timezone`-aligned. |
+| `account_id` | Yes | The account whose timezone the call set, as params.account_id named it. |
+| `previous_timezone` | Yes | The account's IANA timezone before the change. list_accounts shows only the new zone, so this is the only place a caller recovers the old one before reading coverage. Equal to timezone when the call changed nothing. |
+| `timezone` | Yes | The account's IANA timezone after the call, as list_accounts shows it: params.timezone. |
+| `changed_at` | No | The instant on the caller's sandbox clock at which the change applied: the simulated_now of the call that made it, as revoke_grant returns unauthorized_at. Account-timezone periods cut over at the first old-timezone boundary at or after this instant. A repeat at the same simulated_now returns the same value. Absent when the call named the account's current timezone and changed nothing. Experimental. Added in 3.3. |
+| `timezone_cutovers` | Yes | The cutovers the change records, shaped as get_reporting_status subscription_coverage[].timezone_cutovers[] entries: one per account_timezone-aligned offering the seller offers, each naming offering_id, previous_timezone, timezone, and effective_at, the end of that offering's last old-timezone period that started before changed_at. Coverage lists the same instants for the offerings a subscription covers, and MAY merge entries that share boundaries into one without offering_id. Empty when the call changed nothing or the seller offers no account_timezone-aligned offering. Experimental. Added in 3.3. |
 
 {/* schema-example: #/examples/13 */}
 ```json

@@ -189,7 +189,12 @@ test('shared 3.x schema keeps recovery optional while documenting the version ga
 });
 
 test('field table, normative guide, and release notes publish the same version gate', () => {
-  assert.match(errorGuide, /\| `recovery` \| string \| 3\.2: Yes; ≤3\.1: No \|/);
+  // The field table renders from core/error.json: recovery is schema-optional, and its
+  // description carries the 3.2 MUST and 3.1 SHOULD.
+  const row = errorGuide.split('\n').find((line) => line.startsWith('| `recovery` |'));
+  assert.ok(row, 'error-handling.mdx has a recovery row');
+  assert.match(row, /\| No \|/);
+  assert.match(row, /3\.2 producers MUST populate/i);
   assert.match(errorGuide, /3\.2 producers \*\*MUST\*\* populate `error\.recovery` on every error/);
   assert.match(errorGuide, /3\.1 producers \*\*SHOULD\*\* populate it/);
   assert.match(releaseNotes, /3\.2 producers populate `error\.recovery` on every error/);

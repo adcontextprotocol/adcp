@@ -39,15 +39,24 @@ When `check_governance` approves the activation, pass the returned `governance_c
 
 Each deployment target uses a `type` field to discriminate between platform-based and agent-based deployments:
 
+Platform destination (`type: "platform"`):
+
+{/* schema-fields: core/destination.json#/oneOf/0 */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `type` | string | Yes | Discriminator: "platform" for DSPs, "agent" for sales agents |
-| `platform` | string | Conditional* | Platform identifier (e.g., 'the-trade-desk', 'amazon-dsp'). Required when type="platform" |
-| `agent_url` | string (URI) | Conditional* | URL identifying the sales agent. Required when type="agent" |
-| `account` | string | No | Account identifier on the platform or agent |
-| `delivery_method` | object | No | **Experimental** (`signals.delivery_methods`). Operator pin for the delivery rail on `type="agent"` destinations — `pattern` plus optional `vendor`. See [Delivering membership to agent destinations](#delivering-membership-to-agent-destinations-experimental). |
+| `type` | `"platform"` | Yes | Discriminator indicating this is a platform-based deployment |
+| `platform` | string | Yes | Platform identifier for DSPs (e.g., 'the-trade-desk', 'amazon-dsp') |
+| `account` | string | No | Optional account identifier on the platform |
 
-*`platform` is required when `type="platform"`, `agent_url` is required when `type="agent"`.
+Agent destination (`type: "agent"`):
+
+{/* schema-fields: core/destination.json#/oneOf/1 */}
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `type` | `"agent"` | Yes | Discriminator indicating this is an agent URL-based deployment |
+| `agent_url` | string (uri) | Yes | URL identifying the deployment agent (for sales agents, etc.) |
+| `account` | string | No | Optional account identifier on the agent |
+| `delivery_method` | object | No | Optional operator pin for provider-initiated delivery to this agent destination. The signal agent MUST use a matching rail or fail this destination with UNSUPPORTED_FEATURE, never falling back. Agents that do not list signals.delivery_methods MUST reject a pin. Without a pin it chooses from the pattern+vendor intersection. Applies to activate_signal only; ignored on get_signals destinations, where it neither filters nor errors. Experimental (signals.delivery_methods). Added in 3.3. |
 
 **Activation Keys**: If the authenticated caller has access to any of the deployment targets in the request, the signal agent will include `activation_key` in the response for those deployments.
 

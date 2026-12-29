@@ -26,10 +26,11 @@ At least one of `message` or `action_response` must be provided.
 
 When the user interacts with a UI element:
 
+{/* schema-fields: sponsored-intelligence/si-send-message-request.json#/properties/action_response */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `action` | string | Yes | The action identifier from the UI element |
-| `payload` | object | No | Additional data from the interaction |
+| `action` | string; at most 255 characters | No | The action that was triggered: the action identifier from the UI element Required whenever action_response is sent. |
+| `payload` | object | No | Action-specific response data |
 
 ## Response
 
@@ -61,11 +62,12 @@ When a `si_send_message` response includes new `sponsored_context`, the same acc
 
 When `session_status` is `pending_handoff`:
 
+{/* schema-fields: sponsored-intelligence/si-send-message-response.json#/properties/handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `type` | string | "transaction" or "complete" |
-| `intent` | object | For transactions: what the user wants to buy |
-| `context_for_checkout` | object | Summary for ACP handoff |
+| `type` | `transaction` \| `complete` | Type of handoff: transaction (ready for ACP checkout) or complete (conversation done) |
+| `intent` | object | For transaction handoffs: what the user wants to purchase |
+| `context_for_checkout` | object | Context to pass to ACP for seamless checkout |
 
 ## Examples
 

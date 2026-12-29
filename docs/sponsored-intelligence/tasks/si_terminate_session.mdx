@@ -33,11 +33,12 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 Fields depend on the reason:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-request.json#/properties/termination_context */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `summary` | string | Summary of the conversation (max 2,000 characters) |
-| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
-| `cause` | string | For `host_terminated`: why the host ended the session (max 500 characters) |
+| `summary` | string; at most 2000 characters | Summary of the conversation |
+| `transaction_intent` | object | For handoff_transaction - what user wants to buy |
+| `cause` | string; at most 500 characters | For host_terminated - why host ended session |
 
 ## Response
 
@@ -53,21 +54,23 @@ Fields depend on the reason:
 
 For transaction terminations, includes data needed for ACP checkout:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/acp_handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `checkout_url` | uri | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS. |
-| `checkout_token` | string | Opaque token to pass to the checkout endpoint |
-| `payload` | object | Rich checkout context (product details, applied offers, pricing). Alternative to `checkout_token` for structured data. |
-| `expires_at` | datetime | When this handoff data expires |
+| `checkout_url` | string (uri) | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening. |
+| `checkout_token` | string; at most 4096 characters | Opaque token for the checkout flow. The host passes this to the checkout endpoint to correlate the SI session with the transaction. |
+| `payload` | object | Rich checkout context to pass to the ACP endpoint (product details, applied offers, pricing). Alternative to checkout_token for integrations that need structured data. |
+| `expires_at` | Timestamp | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
 
 ### Follow-Up Object
 
 Suggestions for future engagement:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/follow_up */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `action` | string | What the host might do next: `save_for_later`, `set_reminder`, `subscribe_updates` or `none` |
-| `data` | object | Relevant data for the action |
+| `action` | `save_for_later` \| `set_reminder` \| `subscribe_updates` \| `none` | What the host might do next |
+| `data` | object | Data for follow-up action |
 
 ## Examples
 

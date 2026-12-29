@@ -46,13 +46,15 @@ The offering lookup serves three purposes:
 
 ## Request
 
+{/* schema-fields: sponsored-intelligence/si-get-offering-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `offering_id` | string | Yes | Offering identifier from the catalog |
-| `intent` | string | No | Natural language description of user intent for personalized results (no PII) |
-| `include_products` | boolean | No | Whether to include matching products (default: false) |
-| `product_limit` | integer | No | Max products to return (default: 5, max: 50) |
-| `context` | object | No | Opaque correlation data echoed unchanged in the response |
+| `offering_id` | string; at most 255 characters | Yes | Offering identifier from the catalog to get details for |
+| `intent` | string; at most 255 characters | No | Optional natural language description of user intent for personalized results (e.g., 'mens size 14 near Cincinnati'). Must be anonymous - no PII. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `include_products` | boolean; default `false` | No | Whether to include matching products in the response |
+| `product_limit` | integer; 1–50; default `5` | No | Maximum number of matching products to return |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Privacy
 
@@ -75,30 +77,32 @@ This request must not include any personally identifiable information. The `inte
 
 ### Offering Object
 
+{/* schema-fields: sponsored-intelligence/si-get-offering-response.json#/properties/offering */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `offering_id` | string | Offering identifier |
-| `title` | string | Offering title |
-| `summary` | string | Brief description |
-| `tagline` | string | Short promotional tagline |
-| `expires_at` | string | When the offering expires |
-| `availability_status` | string | Machine-readable availability state (enum: `available`, `limited`, `sold_out`, `expired`, `region_restricted`, `inactive`). Optional; aligns to the Unavailable Reasons vocabulary below. |
-| `price_hint` | string | Price indication (e.g., "from \$89") |
-| `image_url` | string | Hero image URL |
-| `landing_url` | string | Landing page URL |
+| `offering_id` | string; at most 255 characters | Offering identifier |
+| `title` | string; at most 2000 characters | Offering title |
+| `summary` | string; at most 2000 characters | Brief summary of the offering |
+| `tagline` | string; at most 255 characters | Short promotional tagline |
+| `expires_at` | Timestamp | When this offering expires |
+| `availability_status` | Offering Availability Status | Machine-readable availability state for the offering. Optional; when omitted, derive availability from the top-level 'available' boolean and 'unavailable_reason'. |
+| `price_hint` | string; at most 64 characters | Price indication (e.g., 'from \$199', '50% off') |
+| `image_url` | string (uri) | Hero image for the offering |
+| `landing_url` | string (uri) | Landing page URL |
 
 ### Matching Product Object
 
+{/* schema-fields: sponsored-intelligence/si-get-offering-response.json#/properties/matching_products/items */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `product_id` | string | Product identifier |
-| `name` | string | Product name |
-| `price` | string | Display price |
-| `original_price` | string | Original price if on sale |
-| `image_url` | string | Product image URL |
-| `availability_summary` | string | Brief availability info |
-| `availability_status` | string | Machine-readable availability state (same enum as the offering field). Optional; structured counterpart to `availability_summary`. |
-| `url` | string | Product detail page URL |
+| `product_id` | string; at most 255 characters | Product identifier |
+| `name` | string; at most 255 characters | Product name |
+| `price` | string; at most 64 characters | Display price (e.g., '\$129', '\$89.99') |
+| `original_price` | string; at most 64 characters | Original price if on sale |
+| `image_url` | string (uri) | Product image |
+| `availability_summary` | string; at most 2000 characters | Brief availability info (e.g., 'In stock', 'Size 14 available', '3 left') |
+| `availability_status` | Offering Availability Status | Machine-readable availability state for this product. Structured counterpart to availability_summary. |
+| `url` | string (uri) | Product detail page URL |
 
 ### Sponsored Context Object
 

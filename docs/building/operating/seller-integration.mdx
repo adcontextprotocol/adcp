@@ -295,13 +295,14 @@ if (check.verdict !== "approved") {
 return await commitMediaBuy(candidate); // atomic state transition after approval
 ```
 
-Execution checks cover three phases of the media buy lifecycle:
+Execution checks cover these phases of the media buy lifecycle:
 
-| Phase | When to call | What's checked |
-|-------|-------------|----------------|
-| `purchase` | Before confirming `create_media_buy` | Budget, geo, channels, flight dates, policies |
-| `modification` | Before confirming [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) | Change magnitude, reallocation, new parameters |
-| `delivery` | Periodically during delivery | Pacing, spend rate, geo drift, channel distribution |
+{/* schema-values: enums/governance-phase.json */}
+| Phase | Meaning | When to call |
+|-------|---------|-------------|
+| `purchase` | Initial commitment, checked before the seller confirms it. Validates budget, geo, channels, flight dates, and policies. | Before confirming `create_media_buy` |
+| `modification` | Update to an existing commitment, checked before the seller confirms it. Validates change magnitude, reallocation, and new parameters. | Before confirming [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) |
+| `delivery` | Periodic delivery reporting, initiated by the seller during delivery. Validates pacing, spend rate, geo drift, and channel distribution. | Periodically during delivery |
 
 Agents declare exactly which modes they enforce per task in `adcp.governance_enforcement.tasks`. See [`check_governance`](/docs/governance/campaign/tasks/check_governance) for the full specification.
 

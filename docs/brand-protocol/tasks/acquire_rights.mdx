@@ -264,13 +264,15 @@ When rights are acquired, the agent coordinates with LLM providers to issue scop
 
 **Any creative agent** can use these credentials. The LLM provider enforces usage constraints at generation time — the rights agent sets up the permission, the provider is the gatekeeper.
 
+{/* schema-fields: core/generation-credential.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `provider` | string | LLM/generation service (e.g., "midjourney", "elevenlabs") |
-| `rights_key` | string | Scoped API key for generating rights-cleared content |
-| `uses` | string[] | Rights uses this credential covers |
-| `expires_at` | datetime | When the credential expires (provider-determined) |
-| `endpoint` | uri | Provider endpoint for rights-scoped generation (optional, uses provider default if omitted) |
+| `provider` | string | LLM or generation service provider identifier (e.g., 'midjourney', 'elevenlabs', 'stability') |
+| `rights_key` | string | Scoped API key or token for generating rights-cleared content. The provider validates this key at generation time to verify the caller is authorized. |
+| `uses` | Right Use[]; at least 1 item | Which rights uses this credential covers |
+| `expires_at` | Timestamp | When this credential expires. Key lifetime is determined by the provider. |
+| `endpoint` | string (uri) | Provider API endpoint to use with this credential, if different from the provider's default |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Rights constraint
 

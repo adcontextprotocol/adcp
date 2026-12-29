@@ -228,12 +228,13 @@ A given child appears in **exactly one** of the two arrays. At least one of `bra
 
 The `brand_refs[]` entry shape:
 
+{/* schema-fields: brand.json#/definitions/portfolio_entry */}
 | Field | Required | Meaning |
 |---|---|---|
-| `domain` | yes | Where the child's canonical brand.json lives. Must be unique within `brand_refs[]`. |
-| `brand_id` | yes | Stable identifier for this brand within the house's portfolio. Must be unique within `brand_refs[]` and MUST NOT also appear in `brands[]`. |
-| `managed_by` | no | Domain of the entity that operationally manages this brand (e.g., an agency network within a holdco). House-declared. **Consumers MUST NOT use it for trust or authorization decisions.** Aggregation across houses ("show me everything BBH manages") is the intended use — it's a directory field, not a trust field. |
-| `effective_at` | no | ISO 8601 timestamp when the house established this ownership claim. Consumers age mutual-assertion edges from this date; omit and consumers age from their own first observation. |
+| `domain` | Yes | Domain where the child's canonical brand.json lives. MUST be unique within brand_refs[]. |
+| `brand_id` | Yes | Stable brand identifier within the house portfolio. MUST be unique within brand_refs[]. Required so the cross-array uniqueness invariant (brand_id MUST NOT appear in both brands[] and brand_refs[]) is enforceable. |
+| `managed_by` | No | Optional domain of the entity that operationally manages this brand (e.g., an agency network within a holdco). House-declared. Consumers MUST NOT use it for trust or authorization decisions. Aggregation across houses ('show me everything BBH manages') is the intended use; trust is unaffected. |
+| `effective_at` | No | ISO 8601 timestamp when the house established this ownership claim. Consumers age mutual-assertion edges from this date for TTL purposes and MUST NOT extend relationship trust before a future effective_at is reached. Optional; absent means the consumer ages from its own durable first observation. |
 
 Trust semantics for the relationship between this entry and the child's `house_domain` claim are defined in [Mutual-assertion trust model](#mutual-assertion-trust-model) below.
 
@@ -657,17 +658,18 @@ Controls how brand photography should look when selected or generated:
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/photography_style */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `realism` | enum | `natural`, `stylized`, `hyperreal`, `abstract` |
-| `lighting` | string | Lighting style description |
-| `color_temperature` | enum | `warm`, `neutral`, `cool` |
-| `contrast` | enum | `low`, `medium`, `high` |
-| `depth_of_field` | enum | `shallow`, `medium`, `deep` |
-| `subject` | object | Subject matter guidelines (people, product focus, setting) |
-| `framing` | object | Camera framing rules (position, crop, perspective) |
-| `preferred_aspect_ratios` | array | Preferred aspect ratios (e.g., `["16:9", "4:5", "1:1"]`) |
-| `tags` | array | Additional style descriptors |
+| `realism` | `natural` \| `stylized` \| `hyperreal` \| `abstract` | Level of photographic realism |
+| `lighting` | string | Lighting style (e.g., 'soft daylight', 'studio', 'golden hour', 'high-key', 'low-key') |
+| `color_temperature` | `warm` \| `neutral` \| `cool` | Overall color temperature of photography |
+| `contrast` | `low` \| `medium` \| `high` | Contrast level in photography |
+| `depth_of_field` | `shallow` \| `medium` \| `deep` | Depth of field preference. shallow: blurred background with subject isolation, deep: everything in focus |
+| `subject` | object | Subject matter guidelines |
+| `framing` | object | Camera framing rules |
+| `preferred_aspect_ratios` | string[] | Preferred aspect ratios for brand photography (e.g., '16:9', '4:5', '1:1') |
+| `tags` | string[] | Additional style descriptors |
 
 ### Graphic style
 
@@ -686,13 +688,14 @@ Defines the visual language for brand graphics and illustrations:
 
 Style types: `flat_illustration`, `geometric`, `gradient_mesh`, `editorial_collage`, `hand_drawn`, `minimal_line_art`, `3d_render`, `isometric`, `photographic_composite`.
 
+{/* schema-fields: brand.json#/definitions/graphic_style */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `style_type` | enum | `flat_illustration`, `geometric`, `gradient_mesh`, `editorial_collage`, `hand_drawn`, `minimal_line_art`, `3d_render`, `isometric`, `photographic_composite` |
-| `stroke_style` | enum | `rounded`, `square`, `mixed`, `none` |
-| `stroke_weight` | string | Stroke weight (e.g., `2px`) |
-| `corner_radius` | string | Corner radius for graphic/illustration elements (e.g., `12px`). For UI components, see `border_radius`. |
-| `tags` | array | Additional style descriptors |
+| `style_type` | `flat_illustration` \| `geometric` \| `gradient_mesh` \| `editorial_collage` \| `hand_drawn` \| `minimal_line_art` \| `3d_render` \| `isometric` \| `photographic_composite` | Primary graphic style |
+| `stroke_style` | `rounded` \| `square` \| `mixed` \| `none` | Stroke end/join style |
+| `stroke_weight` | string | Stroke weight (e.g., '2px', 'thin', 'bold') |
+| `corner_radius` | string | Default corner radius for graphic and illustration elements (e.g., '12px', '8px', 'sharp'). For UI component radii (buttons, cards, inputs), see visual_guidelines.border_radius. |
+| `tags` | string[] | Additional style descriptors |
 
 ### Shapes
 
@@ -711,12 +714,20 @@ Brand shapes used as part of visual identity:
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/brand_shapes */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `primary_shape` | string | Primary brand shape (e.g., `circle`, `rounded_rectangle`, `hexagon`) |
-| `secondary_shapes` | array | Secondary shapes in the brand vocabulary |
-| `usage.max_per_layout` | integer | Maximum distinct shapes per layout |
-| `usage.overlap_allowed` | boolean | Whether shapes may overlap |
+| `primary_shape` | string | Primary brand shape (e.g., 'rounded_rectangle', 'circle', 'hexagon') |
+| `secondary_shapes` | string[] | Secondary shapes in the brand vocabulary |
+| `usage` | object | Shape usage rules |
+
+The `usage` object takes these fields:
+
+{/* schema-fields: brand.json#/definitions/brand_shapes/properties/usage */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `max_per_layout` | integer | Maximum distinct shapes per layout |
+| `overlap_allowed` | boolean | Whether shapes may overlap |
 
 ### Iconography
 
@@ -736,13 +747,21 @@ Icon style system and usage rules:
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/iconography */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `style` | enum | `outline`, `filled`, `duotone`, `flat`, `glyph`, `hand_drawn` |
-| `stroke_weight` | string | Icon stroke weight (e.g., `2px`) |
-| `corner_style` | enum | `rounded`, `square`, `mixed` |
-| `usage.max_per_frame` | integer | Maximum icons per creative frame |
-| `usage.size_ratio` | string | Icon-to-layout size ratio (e.g., `1:8`) |
+| `style` | `outline` \| `filled` \| `duotone` \| `flat` \| `glyph` \| `hand_drawn` | Icon rendering style |
+| `stroke_weight` | string | Icon stroke weight (e.g., '2px', '1.5px') |
+| `corner_style` | `rounded` \| `square` \| `mixed` | Corner style for icon paths |
+| `usage` | object | Icon usage rules |
+
+The `usage` object takes these fields:
+
+{/* schema-fields: brand.json#/definitions/iconography/properties/usage */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `max_per_frame` | integer | Maximum icons per creative frame |
+| `size_ratio` | string | Icon-to-layout size ratio (e.g., '1:8') |
 
 ### Composition
 
@@ -787,13 +806,14 @@ Named border radius presets for UI components and layout elements. Border radius
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/border_radius */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `none` | string | Explicitly sharp corners (`0`) |
-| `default` | string | Default border radius for UI components (e.g., `8px`, `12px`) |
-| `small` | string | Small radius for compact elements (e.g., `4px`) |
-| `large` | string | Large radius for cards and containers (e.g., `16px`, `24px`) |
-| `pill` | string | Fully rounded / pill shape (e.g., `999px`) |
+| `none` | string | Explicitly sharp corners (e.g., '0') |
+| `default` | string | Default border radius for UI components (e.g., '8px', '12px', '0'). For graphic/illustration elements, see graphic_style.corner_radius. |
+| `small` | string | Small border radius for compact elements (e.g., '4px') |
+| `large` | string | Large border radius for cards and containers (e.g., '16px', '24px') |
+| `pill` | string | Fully rounded / pill shape (e.g., '999px') |
 
 Additional named presets can be added beyond the five standard levels.
 
@@ -818,12 +838,13 @@ Named shadow levels that define how elements appear to lift off the surface. Bra
 
 Values use CSS `box-shadow` syntax. Generative systems can apply these directly.
 
+{/* schema-fields: brand.json#/definitions/elevation */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `none` | string | No shadow (`none`) |
-| `subtle` | string | Slight lift for interactive elements |
-| `card` | string | Card-level elevation |
-| `modal` | string | Modal/overlay elevation |
+| `none` | string | No shadow (e.g., 'none') |
+| `subtle` | string | Subtle shadow for slight lift on interactive elements (e.g., '0 1px 2px rgba(0,0,0,0.05)') |
+| `card` | string | Card-level shadow (e.g., '0 4px 6px -1px rgba(0,0,0,0.1), 0 2px 4px -2px rgba(0,0,0,0.1)') |
+| `modal` | string | Modal/overlay shadow (e.g., '0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1)') |
 
 Additional named levels (e.g., `dropdown`, `tooltip`) can be added.
 
@@ -847,10 +868,11 @@ Spacing system for consistent layout rhythm. A base unit plus a named scale enab
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/spacing */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `unit` | string | Base grid unit this scale was designed from (e.g., `8px`). Informational — agents should use the named scale values directly. |
-| `scale` | object | Named spacing scale (`xs` through `2xl`) |
+| `unit` | string | Base grid unit this scale was designed from (e.g., '8px', '4px'). Informational — agents should use the named scale values, not compute from this. |
+| `scale` | object | Named spacing scale built from the base unit |
 
 The `scale` object supports standard sizes (`xs`, `sm`, `md`, `lg`, `xl`, `2xl`) and can include additional named values (e.g., `3xl`, `section`).
 
@@ -879,13 +901,14 @@ Reusable decorative or structural visual elements that are part of the brand ide
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/graphic_element */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Element name |
-| `type` | enum | No | `border`, `divider`, `frame`, `watermark`, `pattern`, `texture_overlay`, `decorative` |
+| `name` | string | Yes | Element name (e.g., 'Paper Tear', 'Brand Watermark', 'Section Divider') |
+| `type` | `border` \| `divider` \| `frame` \| `watermark` \| `pattern` \| `texture_overlay` \| `decorative` | No | Element type |
 | `description` | string | No | How the element is used in layouts |
-| `orientation` | enum | No | `horizontal`, `vertical`, `any` |
-| `colors` | array | No | Colors this element may appear in |
+| `orientation` | `horizontal` \| `vertical` \| `any` | No | Preferred orientation when used in layouts |
+| `colors` | Hex Color[] | No | Colors this element may appear in |
 | `max_per_layout` | integer | No | Maximum instances per layout |
 
 ### Motion
@@ -905,15 +928,16 @@ Motion and animation rules for video, animated display, and interactive formats:
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/motion_guidelines */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `transition_style` | enum | `cut`, `dissolve`, `slide`, `wipe`, `zoom`, `fade` |
-| `animation_speed` | enum | `slow`, `moderate`, `fast` |
-| `easing` | string | Default easing function (e.g., `ease-in-out`, `spring`, `linear`) |
-| `text_entrance` | enum | `fade`, `typewriter`, `slide_up`, `slide_left`, `scale`, `none` |
-| `pacing` | enum | `lingering`, `moderate`, `fast_cuts` |
+| `transition_style` | `cut` \| `dissolve` \| `slide` \| `wipe` \| `zoom` \| `fade` | Primary transition style between scenes |
+| `animation_speed` | `slow` \| `moderate` \| `fast` | Overall animation pacing |
+| `easing` | string | Default easing function (e.g., 'ease-in-out', 'spring', 'linear') |
+| `text_entrance` | `fade` \| `typewriter` \| `slide_up` \| `slide_left` \| `scale` \| `none` | How text enters the frame |
+| `pacing` | `lingering` \| `moderate` \| `fast_cuts` | Overall editing rhythm |
 | `kinetic_typography` | boolean | Whether animated/kinetic typography is allowed |
-| `tags` | array | Additional motion style descriptors |
+| `tags` | string[] | Additional motion style descriptors |
 
 ### Logo placement
 
@@ -930,12 +954,13 @@ Logo placement and clear space rules for automated creative production:
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/logo_placement */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `preferred_position` | enum | `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center`, `bottom-right`, `center` |
-| `min_clear_space` | string | Minimum clear space as a multiple of logo height (e.g., `0.5x`, `1x`) or fixed value (e.g., `16px`) |
-| `min_height` | string | Minimum logo height for legibility (e.g., `40px`) |
-| `background_contrast` | enum | `light_only`, `dark_only`, `any` |
+| `preferred_position` | `top-left` \| `top-center` \| `top-right` \| `bottom-left` \| `bottom-center` \| `bottom-right` \| `center` | Preferred logo position in layouts |
+| `min_clear_space` | string | Minimum clear space around the logo, expressed as a multiple of logo height (e.g., '0.5x', '1x') or fixed value (e.g., '16px') |
+| `min_height` | string | Minimum logo height to maintain legibility (e.g., '40px', '24px') |
+| `background_contrast` | `light_only` \| `dark_only` \| `any` | Permitted background contrast behind logo |
 
 ### Logo selection slots
 
@@ -1137,16 +1162,17 @@ Named color pairings that define how colors work together. Allows a creative bri
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/colorway */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Colorway name (e.g., `"primary"`, `"inverted"`, `"dark"`) |
-| `foreground` | hex color | Yes | Text/foreground color |
-| `background` | hex color | Yes | Background color |
-| `accent` | hex color | No | Accent color |
-| `cta_foreground` | hex color | No | Call-to-action text color |
-| `cta_background` | hex color | No | Call-to-action button color |
-| `border` | hex color | No | Border color |
-| `channels` | array | No | Channels where this colorway applies (e.g., `["online"]`, `["print", "pos"]`). Omit for universal colorways. |
+| `name` | string | Yes | Colorway name (e.g., 'primary', 'inverted', 'subtle') |
+| `foreground` | Hex Color | Yes | Text and foreground color |
+| `background` | Hex Color | Yes | Background color |
+| `accent` | Hex Color | No | Accent color |
+| `border` | Hex Color | No | Border color |
+| `cta_foreground` | Hex Color | No | CTA text/icon color, if different from foreground |
+| `cta_background` | Hex Color | No | CTA button/container color, if different from accent |
+| `channels` | string[] | No | Channels or contexts where this colorway applies (e.g., 'online', 'print', 'pos', 'social', 'outdoor'). Omit for universal colorways. |
 
 ### Type scale
 
@@ -1228,13 +1254,14 @@ References to managed asset libraries (icon sets, illustration systems, image co
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/asset_library */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `name` | string | Yes | Display name of the asset library |
-| `type` | enum | Recommended | `icon_set`, `illustration_system`, `image_library`, `video_library`, `template_library` |
-| `url` | string (URI) | Yes | URL to the asset library (for human access) |
-| `description` | string | No | Description of library contents and usage |
-| `color_guide` | object | No | Color roles and palettes used in the library |
+| `type` | `icon_set` \| `illustration_system` \| `image_library` \| `video_library` \| `template_library` | No | Type of asset library. Recommended. |
+| `url` | string (uri) | Yes | URL to the asset library (for human access) |
+| `description` | string | No | Description of the library contents and usage |
+| `color_guide` | object | No | Color guide for the asset library defining roles and palettes |
 
 The `color_guide` provides generative systems with the color palettes used in the library — useful for producing on-brand illustrations or icons without accessing the library itself.
 
@@ -1292,14 +1319,15 @@ Holdcos with cross-jurisdiction conflicts (USPTO `CONVERSE` vs EUIPO `CONVERSE` 
 
 Properties are digital touchpoints associated with brands:
 
+{/* schema-fields: brand.json#/definitions/property */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `type` | enum | Yes | Property type (see below) |
-| `identifier` | string | Yes | Domain or app ID |
-| `store` | enum | No | App store (`apple`, `google`, etc.) |
-| `region` | string | No | ISO country code or `global` |
-| `primary` | boolean | No | Is this the primary property? |
-| `relationship` | enum | No | How this brand relates to the property: `owned` (default), `direct`, `delegated`, `ad_network`. Direct, delegated, and network values match `delegation_type` in adagents.json for bilateral verification; `owned` is a brand.json-only ownership claim. See [ad networks](/docs/sponsored-intelligence/networks). |
+| `type` | Property Type | Yes | Property type |
+| `identifier` | string; at least 1 character | Yes | Property identifier - domain for websites, bundle ID for apps |
+| `store` | `apple` \| `google` \| `amazon` \| `roku` \| `samsung` \| `lg` \| `other` | No | App store for mobile/CTV apps |
+| `region` | string; pattern `^([A-Z]{2}\|global)$` | No | ISO 3166-1 alpha-2 country code or 'global' |
+| `primary` | boolean; default `false` | No | Whether this is the primary property for the brand |
+| `relationship` | `owned` \| `direct` \| `delegated` \| `ad_network`; default `"owned"` | No | How this brand relates to the property. For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json. |
 
 ### Property types
 
