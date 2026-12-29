@@ -199,9 +199,6 @@ account_resolution:
       - path: /sandbox
         operator: equals
         value: true
-      - path: /brand/domain
-        operator: equals
-        value: acmeoutdoor.example
 ```
 
 Accounts use this root key, not `fixture_resolution.accounts`. Older runners
@@ -209,8 +206,13 @@ drop a storyboard with an unknown `fixture_resolution` type. With the root key,
 they load it and report `requirement_unmet`.
 
 The runner binds only an account the seller reports as `sandbox: true` and
-`active`. Production account fixtures stay seed-only. Match `/brand/domain` when
-any request sends a root `brand`, because the runner does not rewrite `brand`.
+`active`. Production account fixtures stay seed-only. List `discover` before
+`construct`, so that a run reuses an account before it opens one.
+
+Do not match on `/brand`. The runner accepts an account with no brand or one
+shared across brands, and rejects one dedicated to another brand. Name the brand
+in each `create_media_buy`, `buy_products` and `request_proposals` step instead,
+using the account fixture's brand. The runner sends it as written.
 
 Write account references as usual. When the account is discovered or
 constructed, the runner replaces each whole reference with the seller's
@@ -227,15 +229,31 @@ controller is still graded, when:
    account) with `discover` or `construct`.
 3. Every `comply_test_controller` step declares
    `requires_tool: comply_test_controller`. So does each later step in the same
-   phase, and each step that depends on the state or values those steps produce.
-4. Every account reference identifies a sandbox account fixture or uses a
-   captured value, every state-changing request sends an account, and every
-   `sync_accounts` provisioning entry sets `sandbox: true`.
+   phase, each step of a phase whose `depends_on` names that phase, and each step
+   that depends on the state or values those steps produce.
 
 The lint checks these rules, except for dependencies on state that no
 `$context` value or `{{prior_step...}}` reference shows. For example, it cannot
 tell that a step in a later phase expects the account status an earlier `force_*` step set.
 Mark those steps yourself.
+
+#### Keeping requests in the sandbox
+
+These rules apply to every storyboard that lists
+`fixture_account_resolution_runner`, even if it also lists `controller`. The lint
+checks them, and the runner blocks a request that breaks them:
+
+- Every request sends the account its schema accepts. Only catalog reads may
+  omit it: wholesale `get_products` and `get_signals`, `list_products`,
+  `list_collections`, `list_creative_formats` and `list_transformers`.
+- Every account reference identifies a sandbox account fixture or uses a captured
+  value.
+- Every state-changing request names an account, in every row if it has rows. If
+  you need a task that accepts none, such as `request_account`, `sync_plans` or
+  `log_event`, keep `requires: [controller]` and seed the accounts.
+- `sync_accounts` provisioning entries set `sandbox: true`, and `sync_accounts`
+  never sets `delete_missing: true`.
+- `list_accounts` sets `sandbox: true`.
 
 ### Pattern C — flow-derived captures via `context_outputs:` + `$context.<name>`
 

@@ -23,22 +23,37 @@
  *       `prerequisites.controller_seeding` is true, and `requires` includes
  *       neither `controller` nor `fixture_account_resolution_runner`.
  *
- * The remaining rules apply when `requires` includes
- * `fixture_account_resolution_runner` but not `controller`:
+ * When `requires` includes `fixture_account_resolution_runner` but not
+ * `controller`:
  *
  *   fixture_needs_controller
  *       A fixture can only be seeded.
  *   controller_step_not_gated
- *       A step calls the controller, follows such a step in its phase, or reads
- *       a value only such steps capture, without
- *       `requires_tool: comply_test_controller`.
+ *       A step calls the controller, follows such a step in its phase, reads a
+ *       value only such steps capture, or is in a phase whose `depends_on` names
+ *       a phase with such steps, without `requires_tool: comply_test_controller`.
+ *
+ * Whenever `requires` includes `fixture_account_resolution_runner`, these mirror
+ * runner-output-contract.yaml > sandbox_account_guard:
+ *
  *   account_reference_unresolved
  *       An account reference does not identify exactly one sandbox account
  *       fixture.
  *   account_reference_missing
- *       A state-changing request omits an account its schema accepts.
+ *       A request omits an account its schema accepts. Catalog reads may omit it.
+ *   state_change_without_account
+ *       A state-changing request cannot name an account, so nothing confines it
+ *       to the sandbox.
  *   account_provisioning_not_sandbox
- *       A `sync_accounts` provisioning entry does not set `sandbox: true`.
+ *       A `sync_accounts` entry provisions an account without `sandbox: true`, or
+ *       sets another `sandbox` value.
+ *   account_delete_missing
+ *       A `sync_accounts` request could deactivate accounts it does not list.
+ *   account_list_not_sandbox
+ *       A `list_accounts` request does not filter on `sandbox: true`.
+ *   brand_missing, brand_differs_from_account
+ *       A purchase or proposal request names no brand, or not its account
+ *       fixture's brand.
  */
 
 'use strict';
@@ -64,6 +79,15 @@ const SOURCE_DIR = path.join(ROOT, 'static', 'compliance', 'source');
 const SCHEMA_DIR = path.join(ROOT, 'static', 'schemas', 'source');
 const CONTROLLER_TOOL = 'comply_test_controller';
 const NATURAL_KEY_FIELDS = ['operator_unit', 'currency', 'timezone'];
+// Requests whose brand the seller needs to price or book them.
+const PURCHASE_TASKS = new Set(['create_media_buy', 'buy_products', 'request_proposals']);
+
+/** Reads of a seller's catalog, which a buyer may make without an account. */
+function isCatalogRead(task, request) {
+  if (task === 'get_products') return request.buying_mode === 'wholesale';
+  if (task === 'get_signals') return request.discovery_mode === 'wholesale';
+  return ['list_products', 'list_collections', 'list_creative_formats', 'list_transformers'].includes(task);
+}
 
 const RULE_MESSAGES = {
   controller_seeding_without_requires_controller: () =>
@@ -83,15 +107,29 @@ const RULE_MESSAGES = {
     'it to a phase without controller steps if it is independent.',
   account_reference_unresolved: () =>
     'this account reference does not identify exactly one sandbox account ' +
-    'fixture. Correct the reference or the fixtures, or add `controller` to ' +
-    '`requires`.',
+    'fixture. Correct the reference or the fixtures.',
   account_reference_missing: () =>
-    'this state-changing request omits the account its schema accepts, so a ' +
-    'seller could apply it to a production account. Send the sandbox account, ' +
-    'or add `controller` to `requires`.',
+    'this request omits the account its schema accepts, so a seller could apply ' +
+    'it to a production account or return data from one. Send the sandbox ' +
+    'account.',
+  state_change_without_account: () =>
+    'this state-changing request cannot name an account, so nothing confines it ' +
+    'to the sandbox. Seed the accounts and require `controller` instead of ' +
+    '`fixture_account_resolution_runner`.',
+  account_delete_missing: () =>
+    '`delete_missing` deactivates every account the caller synced that this ' +
+    'request does not list, including production accounts. Remove it.',
+  account_list_not_sandbox: () =>
+    'this list_accounts request can return production accounts. Set ' +
+    '`sandbox: true`.',
+  brand_missing: () =>
+    'a purchase or proposal must name its brand, on the request or in a ' +
+    'natural-key account.',
+  brand_differs_from_account: () =>
+    'this request names a different brand than its account fixture.',
   account_provisioning_not_sandbox: () =>
     'this sync_accounts entry could open a production account. Set ' +
-    '`sandbox: true`, or add `controller` to `requires`.',
+    '`sandbox: true`.',
 };
 
 function isObject(value) {
@@ -170,9 +208,14 @@ function ungatedControllerSteps(doc, steps) {
 
   const flagged = [];
   const controllerPhases = new Set();
+  const gatedPhaseIds = new Set();
   for (const { step, phase, at } of steps) {
     const callsController = step.task === CONTROLLER_TOOL;
-    if (callsController) controllerPhases.add(phase);
+    const { id, depends_on: dependsOn } = doc.phases[phase];
+    if (callsController || (Array.isArray(dependsOn) && dependsOn.some((name) => gatedPhaseIds.has(name)))) {
+      controllerPhases.add(phase);
+    }
+    if (callsController || isGated(step)) gatedPhaseIds.add(id);
     if (isGated(step)) continue;
     const readsGatedValue = [...readNames(step)].some((name) => gatedOnly.has(name) && !available.has(name));
     if (callsController || controllerPhases.has(phase) || readsGatedValue) flagged.push(at);
@@ -198,15 +241,14 @@ function identifiesFixture(reference, entry) {
       isDeepStrictEqual([...reference.brand.countries].sort(), [...(fields.brand?.countries ?? [])].sort()));
 }
 
-/** Request positions that carry an account, at any depth. */
-function accountPositions(value, at, found = []) {
+/** Positions named `account`, for payloads that have no request schema. */
+function namedAccounts(value, at, found = []) {
   if (Array.isArray(value)) {
-    value.forEach((item, i) => accountPositions(item, `${at}[${i}]`, found));
-  } else if (value && typeof value === 'object') {
+    value.forEach((item, i) => namedAccounts(item, `${at}[${i}]`, found));
+  } else if (isObject(value)) {
     for (const [key, child] of Object.entries(value)) {
-      const childAt = `${at}.${key}`;
-      if (key === 'account') found.push({ value: child, at: childAt });
-      else accountPositions(child, childAt, found);
+      if (key === 'account') found.push({ value: child, at: `${at}.${key}` });
+      else namedAccounts(child, `${at}.${key}`, found);
     }
   }
   return found;
@@ -214,20 +256,113 @@ function accountPositions(value, at, found = []) {
 
 const schemaCache = new Map();
 
-/** True when the step's request schema changes state and accepts a root account. */
-function changesAccountState(step) {
-  const ref = step.schema_ref;
-  if (typeof ref !== 'string' || !ref.endsWith('-request.json')) return false;
-  if (!schemaCache.has(ref)) {
-    let result = false;
-    const file = path.join(SCHEMA_DIR, ref);
-    if (fs.existsSync(file)) {
-      const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
-      result = schema.properties?.account !== undefined && classifyRequestMutating(file);
-    }
-    schemaCache.set(ref, result);
+function readSchema(relative) {
+  if (!schemaCache.has(relative)) {
+    const file = path.join(SCHEMA_DIR, relative);
+    schemaCache.set(relative, fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {});
   }
-  return schemaCache.get(ref);
+  return schemaCache.get(relative);
+}
+
+const COMPOSITIONS = ['allOf', 'anyOf', 'oneOf'];
+const ACCOUNT_REFS = ['/schemas/core/account-ref.json', '/schemas/core/canonical-account-ref.json'];
+
+function isAccountRef(schema) {
+  if (!isObject(schema)) return false;
+  return ACCOUNT_REFS.includes(schema.$ref) ||
+    COMPOSITIONS.some((key) => Array.isArray(schema[key]) && schema[key].some(isAccountRef));
+}
+
+/**
+ * Positions whose schema is an account reference. An object that accepts an
+ * `account` it does not carry yields that position with `value: undefined`.
+ */
+function schemaAccounts(schema, value, at, found = new Map()) {
+  if (!isObject(schema) || value === undefined || value === null) return found;
+  if (typeof schema.$ref === 'string' && schema.$ref.startsWith('/schemas/')) {
+    schemaAccounts(readSchema(schema.$ref.slice('/schemas/'.length)), value, at, found);
+  }
+  for (const key of COMPOSITIONS) {
+    for (const branch of Array.isArray(schema[key]) ? schema[key] : []) schemaAccounts(branch, value, at, found);
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, i) => {
+      const itemAt = `${at}[${i}]`;
+      if (isAccountRef(schema.items)) found.set(itemAt, item);
+      else schemaAccounts(schema.items, item, itemAt, found);
+    });
+  } else if (isObject(value)) {
+    for (const [name, child] of Object.entries(isObject(schema.properties) ? schema.properties : {})) {
+      const childAt = `${at}.${name}`;
+      if (isAccountRef(child)) {
+        if (name === 'account' || value[name] !== undefined) found.set(childAt, value[name]);
+      } else {
+        schemaAccounts(child, value[name], childAt, found);
+      }
+    }
+  }
+  return found;
+}
+
+let toolCache;
+
+/** Request schema and state-changing flag by task name, as the manifest reports them. */
+function toolRequest(task) {
+  if (!toolCache) {
+    toolCache = new Map();
+    for (const dir of fs.readdirSync(SCHEMA_DIR, { withFileTypes: true })) {
+      if (!dir.isDirectory() || ['bundled', 'core', 'enums', 'extensions'].includes(dir.name)) continue;
+      for (const name of fs.readdirSync(path.join(SCHEMA_DIR, dir.name))) {
+        if (!name.endsWith('-request.json')) continue;
+        const relative = `${dir.name}/${name}`;
+        toolCache.set(name.replace(/-request\.json$/, '').replaceAll('-', '_'), {
+          schema: readSchema(relative),
+          mutating: classifyRequestMutating(path.join(SCHEMA_DIR, relative)),
+        });
+      }
+    }
+  }
+  return toolCache.get(task);
+}
+
+/** Set `value` at a dotted path such as `packages[0].account`. */
+function setAt(target, dotted, value) {
+  const keys = dotted.split(/[.[\]]+/).filter(Boolean);
+  if (keys.some((key) => ['__proto__', 'constructor', 'prototype'].includes(key))) return;
+  const last = keys.pop();
+  if (last === undefined) return;
+  let node = target;
+  for (const key of keys) {
+    if (node[key] === null || typeof node[key] !== 'object') node[key] = {};
+    node = node[key];
+  }
+  node[last] = value;
+}
+
+/** Requests a step sends, with `context_inputs` applied as the runner would. */
+function sentRequests({ step, at }, rootContext) {
+  const requests = [];
+  const task = typeof step.task === 'string' && step.task.startsWith('$test_kit.') ? step.task_default : step.task;
+  if (toolRequest(task) || step.sample_request !== undefined) {
+    const request = isObject(step.sample_request) ? structuredClone(step.sample_request) : {};
+    for (const input of Array.isArray(step.context_inputs) ? step.context_inputs : []) {
+      if (typeof input?.inject_at !== 'string') continue;
+      setAt(request, input.inject_at, Object.hasOwn(rootContext, input.key) ? rootContext[input.key] : `$context.${input.key}`);
+    }
+    requests.push({ task, request, at, path: `${at}.sample_request`, step });
+  }
+  if (isObject(step.rate_limit_trip)) {
+    const { trip_target_task: target, trip_target_sample_request: request } = step.rate_limit_trip;
+    const tripAt = `${at}.rate_limit_trip`;
+    requests.push({
+      task: target,
+      request: isObject(request) ? request : {},
+      at: tripAt,
+      path: `${tripAt}.trip_target_sample_request`,
+      step,
+    });
+  }
+  return requests;
 }
 
 function accountViolations(doc, steps) {
@@ -236,44 +371,96 @@ function accountViolations(doc, steps) {
   const rootContext = isObject(doc.context) ? doc.context : {};
   // Values the storyboard root declares are known now. The sandbox account
   // guard confirms captured values at run time.
+  const isCaptured = (value) => typeof value === 'string' && /\$context\.|\{\{prior_step\./.test(value);
   const fromRootContext = (value) => {
     const name = typeof value === 'string' && value.match(/^\$context\.([A-Za-z0-9_]+)$/)?.[1];
     return name && Object.hasOwn(rootContext, name) ? rootContext[name] : value;
   };
 
-  function checkReference(authored, at, { controller = false } = {}) {
+  /** The sandbox fixture a reference identifies, or undefined. */
+  function checkReference(authored, at) {
     let value = fromRootContext(authored);
-    // Other strings are captured values or platform seat names.
-    if (!isObject(value)) return;
-    if (controller && Object.keys(value).every((key) => key === 'sandbox')) return;
-    if (value.account_id !== undefined) value = { ...value, account_id: fromRootContext(value.account_id) };
-    if (typeof value.account_id === 'string' && value.account_id.startsWith('$context.')) return;
-    const matches = accounts.filter((entry) => identifiesFixture(value, entry));
-    if (matches.length !== 1 || accountFields(matches[0]).sandbox !== true) {
-      violations.push({ rule: 'account_reference_unresolved', at });
+    if (isCaptured(value)) return undefined;
+    if (isObject(value)) {
+      if (value.account_id !== undefined) value = { ...value, account_id: fromRootContext(value.account_id) };
+      if (isCaptured(value.account_id) && Object.keys(value).length === 1) return undefined;
+      const matches = accounts.filter((entry) => identifiesFixture(value, entry));
+      if (matches.length === 1 && accountFields(matches[0]).sandbox === true) return matches[0];
     }
+    violations.push({ rule: 'account_reference_unresolved', at });
+    return undefined;
   }
 
-  checkReference(rootContext.account, 'context.account');
-  for (const { step, at } of steps) {
-    const request = step.sample_request;
-    const controller = step.task === CONTROLLER_TOOL;
-    for (const position of accountPositions(request, `${at}.sample_request`)) {
-      checkReference(position.value, position.at, { controller });
+  function checkBrand({ task, request, at, step }, fixture) {
+    if (!PURCHASE_TASKS.has(task)) return;
+    const brand = fromRootContext(request.brand);
+    if (brand === undefined) {
+      const account = fromRootContext(request.account);
+      // A request authored to be invalid may leave the brand out.
+      if (!account?.brand && step.sample_request_skip_schema !== true) violations.push({ rule: 'brand_missing', at });
+      return;
     }
-    if (!controller && changesAccountState(step) && request?.account === undefined) {
-      violations.push({ rule: 'account_reference_missing', at });
+    const same = (entry) => accountFields(entry).brand?.domain === brand?.domain &&
+      accountFields(entry).brand?.brand_id === brand?.brand_id;
+    // Without an account fixture the reference itself is already reported.
+    if (accounts.length > 0 && !(fixture ? [fixture] : accounts).some(same)) violations.push({ rule: 'brand_differs_from_account', at });
+  }
+
+  if (rootContext.account !== undefined) checkReference(rootContext.account, 'context.account');
+  for (const sent of steps.flatMap((entry) => sentRequests(entry, rootContext))) {
+    const { task, request, at, path: requestAt } = sent;
+    if (task === CONTROLLER_TOOL) {
+      // The controller checks its own account. A bare sandbox flag names none.
+      const { account } = request;
+      if (isObject(account) && Object.keys(account).some((key) => key !== 'sandbox')) {
+        checkReference(account, `${requestAt}.account`);
+      }
+      continue;
     }
-    if (step.task === 'sync_accounts' && Array.isArray(request?.accounts)) {
-      request.accounts.forEach((entry, i) => {
-        if (isObject(entry) && entry.account === undefined && entry.sandbox !== true) {
-          violations.push({
-            rule: 'account_provisioning_not_sandbox',
-            at: `${at}.sample_request.accounts[${i}]`,
-          });
+
+    const tool = toolRequest(task);
+    const positions = tool ? schemaAccounts(tool.schema, request, requestAt) : new Map();
+    // Payloads the schema does not describe. Strings there may be seat names.
+    for (const { value, at: namedAt } of namedAccounts(request, requestAt)) {
+      if (!positions.has(namedAt) && isObject(value)) positions.set(namedAt, value);
+    }
+
+    let named = 0;
+    let rootFixture;
+    for (const [position, value] of positions) {
+      const isRoot = position === `${requestAt}.account`;
+      if (value === undefined) {
+        // sync_accounts entries without an account are provisioning entries.
+        if (task === 'sync_accounts' || (isRoot && (task === 'list_accounts' || isCatalogRead(task, request)))) continue;
+        violations.push({ rule: 'account_reference_missing', at: isRoot ? at : position });
+        continue;
+      }
+      const fixture = checkReference(value, position);
+      if (isRoot) rootFixture = fixture;
+      named += 1;
+    }
+
+    const mayOmitAccount = task === 'sync_accounts' || isCatalogRead(task, request) || positions.has(`${requestAt}.account`);
+    if ((tool ? tool.mutating : true) && named === 0 && !mayOmitAccount) {
+      violations.push({ rule: 'state_change_without_account', at });
+    }
+    if (task === 'list_accounts' && request.sandbox !== true) {
+      violations.push({ rule: 'account_list_not_sandbox', at });
+    }
+    if (task === 'sync_accounts') {
+      if (request.delete_missing !== undefined && request.delete_missing !== false) {
+        violations.push({ rule: 'account_delete_missing', at });
+      }
+      if (!Array.isArray(request.accounts)) {
+        violations.push({ rule: 'account_provisioning_not_sandbox', at: `${requestAt}.accounts` });
+      }
+      (Array.isArray(request.accounts) ? request.accounts : []).forEach((entry, i) => {
+        if (entry?.sandbox !== true && (entry?.account === undefined || entry?.sandbox !== undefined)) {
+          violations.push({ rule: 'account_provisioning_not_sandbox', at: `${requestAt}.accounts[${i}]` });
         }
       });
     }
+    checkBrand(sent, rootFixture);
   }
   return violations;
 }
@@ -281,15 +468,15 @@ function accountViolations(doc, steps) {
 function lintDoc(doc) {
   if (!isObject(doc)) return [];
   const requires = requirements(doc);
-  if (requires.includes('controller')) return [];
-
+  const hasController = requires.includes('controller');
   if (!requires.includes(ACCOUNT_RUNNER_REQUIREMENT)) {
-    return doc.prerequisites?.controller_seeding === true
+    return doc.prerequisites?.controller_seeding === true && !hasController
       ? [{ rule: 'controller_seeding_without_requires_controller' }]
       : [];
   }
 
   const steps = stepsOf(doc);
+  if (hasController) return accountViolations(doc, steps);
   return [
     ...fixturesNeedingController(doc).map((at) => ({ rule: 'fixture_needs_controller', at })),
     ...ungatedControllerSteps(doc, steps).map((at) => ({ rule: 'controller_step_not_gated', at })),
@@ -346,4 +533,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { RULE_MESSAGES, lint, lintDoc };
+module.exports = { RULE_MESSAGES, lint, lintDoc, schemaAccounts, toolRequest };

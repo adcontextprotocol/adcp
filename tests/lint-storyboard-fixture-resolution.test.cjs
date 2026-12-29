@@ -220,10 +220,7 @@ function accountStoryboard(edit = () => {}) {
     account_resolution: [{
       handle: 'acct_sandbox',
       strategies: ['seed', 'discover', 'construct'],
-      match: [
-        { path: '/sandbox', operator: 'equals', value: true },
-        { path: '/brand/domain', operator: 'equals', value: 'acmeoutdoor.example' },
-      ],
+      match: [{ path: '/sandbox', operator: 'equals', value: true }],
     }],
     phases: [{ steps: [{ task: 'create_media_buy', sample_request: { brand: { domain: 'acmeoutdoor.example' } } }] }],
   };
@@ -275,13 +272,22 @@ test('account resolution declares runner support before the controller gate', ()
   assert.deepEqual(accountStoryboard((doc) => { doc.requires.push('multi_agent'); }), ['account_multi_agent']);
 });
 
-test('account match rules pin sandbox, and brand when a request sends one', () => {
-  assert.deepEqual(accountStoryboard((doc, entry) => { entry.match.shift(); }), ['account_match_sandbox']);
-  assert.deepEqual(accountStoryboard((doc, entry) => { entry.match.pop(); }), ['account_match_brand']);
+test('account match rules pin sandbox and leave brand to the runner', () => {
   assert.deepEqual(accountStoryboard((doc, entry) => {
-    entry.match.pop();
-    delete doc.phases[0].steps[0].sample_request.brand;
-  }), []);
+    entry.match = [{ path: '/account_id', operator: 'present' }];
+  }), ['account_match_sandbox']);
+  for (const clause of [
+    { path: '/brand/domain', operator: 'equals', value: 'acmeoutdoor.example' },
+    { path: '/brand', operator: 'present' },
+  ]) {
+    assert.deepEqual(accountStoryboard((doc, entry) => { entry.match.push(clause); }), ['account_match_brand']);
+  }
+});
+
+test('discovery comes before construction', () => {
+  assert.deepEqual(accountStoryboard((doc, entry) => {
+    entry.strategies = ['seed', 'construct', 'discover'];
+  }), ['account_strategy_order']);
 });
 
 test('account construction needs the provisioning inputs', () => {

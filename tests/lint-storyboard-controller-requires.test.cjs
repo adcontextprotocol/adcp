@@ -13,7 +13,13 @@ const assert = require('node:assert/strict');
 
 const yaml = require('js-yaml');
 
-const { RULE_MESSAGES, lint, lintDoc: lintParsed } = require('../scripts/lint-storyboard-controller-requires.cjs');
+const {
+  RULE_MESSAGES,
+  lint,
+  lintDoc: lintParsed,
+  schemaAccounts,
+  toolRequest,
+} = require('../scripts/lint-storyboard-controller-requires.cjs');
 const fixtureLint = require('../scripts/lint-storyboard-fixture-resolution.cjs');
 
 test('source tree passes the controller-requires lint', () => {
@@ -121,10 +127,7 @@ function ungatedStoryboard() {
     account_resolution: [{
       handle: 'acct_sandbox',
       strategies: ['seed', 'discover', 'construct'],
-      match: [
-        { path: '/sandbox', operator: 'equals', value: true },
-        { path: '/brand/domain', operator: 'equals', value: BRAND.domain },
-      ],
+      match: [{ path: '/sandbox', operator: 'equals', value: true }],
     }],
     fixture_resolution: {
       products: [{
@@ -165,7 +168,7 @@ function ungatedStoryboard() {
             task: 'create_media_buy',
             requires_tool: 'comply_test_controller',
             schema_ref: 'media-buy/create-media-buy-request.json',
-            sample_request: { account: '$context.account' },
+            sample_request: { account: '$context.account', brand: BRAND },
           },
         ],
       },
@@ -220,6 +223,9 @@ test('steps that depend on the controller must say so', () => {
     ['phases[2].steps[0]'],
   );
   assert.deepEqual(read({ filter: '{{prior_step.force.purged_at}}' }), ['phases[2].steps[0]']);
+  // Later phases that name the gated phase as a dependency.
+  assert.deepEqual(at((d) => { d.phases[2].depends_on = ['purge']; }), ['phases[2].steps[0]']);
+  assert.deepEqual(at((d) => { d.phases[2].depends_on = ['buy']; }), []);
 });
 
 test('every account reference must identify one sandbox fixture', () => {
@@ -261,12 +267,131 @@ test('a reference that fits two fixtures is ambiguous', () => {
   assert.deepEqual(violations.map((v) => v.at), ['context.account', 'phases[1].steps[1].sample_request.account']);
 });
 
-test('state-changing requests must send the account; reads may omit it', () => {
+/** Rules reported when a storyboard also runs `step`. */
+function stepRules(step) {
+  return ungatedRules((d) => { d.phases[2].steps.push({ id: 'extra', ...step }); }).map((v) => v.rule);
+}
+
+const send = (task, request) => stepRules({ task, sample_request: request });
+
+test('every request must send the account its schema accepts, reads included', () => {
   assert.deepEqual(
     ungatedRules((d) => { delete d.phases[0].steps[0].sample_request.account; }),
     [{ rule: 'account_reference_missing', at: 'phases[0].steps[0]' }],
   );
-  assert.deepEqual(ungatedRules((d) => { delete d.phases[2].steps[0].sample_request.account; }), []);
+  assert.deepEqual(send('get_media_buys', { media_buy_ids: ['mb'] }), ['account_reference_missing']);
+  assert.deepEqual(send('get_media_buys', { account: null }), ['account_reference_unresolved']);
+  assert.deepEqual(send('get_media_buys', { account: 'acct_live' }), ['account_reference_unresolved']);
+  assert.deepEqual(send('get_media_buys', { account: '$context.captured' }), []);
+  assert.deepEqual(send('get_products', { buying_mode: 'brief', brief: 'x' }), ['account_reference_missing']);
+  assert.deepEqual(send('list_creatives', { account: ACCOUNT_REF, filters: { accounts: [{ account_id: 'acct_live' }] } }), [
+    'account_reference_unresolved',
+  ]);
+  // A step without a sample_request still sends one.
+  assert.deepEqual(stepRules({ task: 'get_media_buys' }), ['account_reference_missing']);
+});
+
+test('catalog reads may omit the account but not name another one', () => {
+  for (const [task, request] of [
+    ['get_products', { buying_mode: 'wholesale' }],
+    ['list_products', {}],
+    ['list_collections', {}],
+    ['list_creative_formats', {}],
+    ['get_signals', { discovery_mode: 'wholesale' }],
+  ]) {
+    assert.deepEqual(send(task, request), [], task);
+    assert.deepEqual(send(task, { ...request, account: { account_id: 'acct_live' } }), ['account_reference_unresolved'], task);
+  }
+});
+
+test('a state-changing request that cannot name an account is not allowed', () => {
+  assert.deepEqual(send('request_account', { brand: BRAND }), ['state_change_without_account']);
+  assert.deepEqual(send('log_event', { events: [] }), ['state_change_without_account']);
+  assert.deepEqual(send('sync_plans', { plans: [] }), ['state_change_without_account']);
+  // Unknown tools count as state-changing.
+  assert.deepEqual(send('not_an_adcp_tool', {}), ['state_change_without_account']);
+  assert.deepEqual(send('get_adcp_capabilities', {}), []);
+});
+
+test('every row of a bulk request must name its account', () => {
+  assert.deepEqual(send('sync_governance', { accounts: [{ account: ACCOUNT_REF }, {}] }), ['account_reference_missing']);
+  assert.deepEqual(send('report_usage', { usage: [{ account: ACCOUNT_REF }] }), []);
+  assert.deepEqual(send('report_usage', { usage: [] }), ['state_change_without_account']);
+});
+
+test('the tool, not schema_ref, decides which rules apply', () => {
+  assert.deepEqual(stepRules({
+    task: 'create_media_buy',
+    schema_ref: 'media-buy/get-media-buys-request.json',
+    sample_request: { brand: BRAND },
+  }), ['account_reference_missing']);
+  assert.deepEqual(stepRules({
+    task: '$test_kit.auth.probe_task',
+    task_default: 'get_media_buys',
+    sample_request: {},
+  }), ['account_reference_missing']);
+});
+
+test('injected values and requests the runner sends itself are checked', () => {
+  const inject = (value) => ungatedRules((d) => {
+    d.context.live = value;
+    d.phases[2].steps[0].context_inputs = [{ key: 'live', inject_at: 'account' }];
+  }).map((v) => v.rule);
+  assert.deepEqual(inject({ account_id: 'acct_live' }), ['account_reference_unresolved']);
+  assert.deepEqual(inject({ account_id: 'acct_sandbox' }), []);
+
+  const trip = (task, request) => stepRules({
+    task: 'expect_rate_limit_not_replayed',
+    rate_limit_trip: { trip_target_task: task, trip_target_sample_request: request },
+  });
+  assert.deepEqual(trip('create_media_buy', { brand: BRAND, account: ACCOUNT_REF }), []);
+  assert.deepEqual(trip('create_media_buy', { brand: BRAND, account: { account_id: 'acct_live' } }), ['account_reference_unresolved']);
+  assert.deepEqual(trip('create_media_buy', { brand: BRAND }), ['account_reference_missing']);
+});
+
+test('purchases and proposals carry the brand of their account', () => {
+  const buy = (edit) => ungatedRules((d) => { edit(d.phases[0].steps[0]); }).map((v) => v.rule);
+  assert.deepEqual(buy((s) => {
+    s.sample_request.account = { account_id: 'acct_sandbox' };
+    delete s.sample_request.brand;
+  }), ['brand_missing']);
+  assert.deepEqual(buy((s) => {
+    s.sample_request.account = { account_id: 'acct_sandbox' };
+    delete s.sample_request.brand;
+    s.sample_request_skip_schema = true;
+  }), []);
+  assert.deepEqual(buy((s) => { s.sample_request.brand = { domain: 'other.example' }; }), ['brand_differs_from_account']);
+  assert.deepEqual(send('request_proposals', { brief: 'x', account: { account_id: 'acct_sandbox' } }), ['brand_missing']);
+  assert.deepEqual(send('request_proposals', { brief: 'x', account: ACCOUNT_REF }), []);
+  assert.deepEqual(send('buy_products', { account: { account_id: 'acct_sandbox' }, brand: BRAND }), []);
+  // A catalog read needs no brand.
+  assert.deepEqual(send('get_products', { buying_mode: 'wholesale', account: { account_id: 'acct_sandbox' } }), []);
+});
+
+test('list_accounts must filter on sandbox', () => {
+  assert.deepEqual(send('list_accounts', {}), ['account_list_not_sandbox']);
+  assert.deepEqual(send('list_accounts', { sandbox: false }), ['account_list_not_sandbox']);
+  assert.deepEqual(send('list_accounts', { sandbox: true }), []);
+});
+
+test('the lint recognizes the account of every request schema', () => {
+  const root = path.join(__dirname, '..', 'static', 'schemas', 'source');
+  let checked = 0;
+  for (const dir of fs.readdirSync(root)) {
+    if (['bundled', 'core', 'enums', 'extensions'].includes(dir) || !fs.statSync(path.join(root, dir)).isDirectory()) continue;
+    for (const file of fs.readdirSync(path.join(root, dir))) {
+      if (!file.endsWith('-request.json')) continue;
+      const { properties } = JSON.parse(fs.readFileSync(path.join(root, dir, file), 'utf8'));
+      // request_account proposes an account rather than naming one.
+      if (properties?.account === undefined || file === 'request-account-request.json') continue;
+      const task = file.replace(/-request\.json$/, '').replaceAll('-', '_');
+      // The controller has its own account check.
+      if (task === 'comply_test_controller') continue;
+      assert.ok(schemaAccounts(toolRequest(task).schema, {}, 'r').has('r.account'), `${dir}/${file}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 40, `checked ${checked}`);
 });
 
 test('sync_accounts may only provision sandbox accounts', () => {
@@ -276,13 +401,31 @@ test('sync_accounts may only provision sandbox accounts', () => {
   assert.deepEqual(sync({ brand: BRAND, operator: OPERATOR, billing: 'operator' }), ['account_provisioning_not_sandbox']);
   assert.deepEqual(sync({ brand: BRAND, operator: OPERATOR, billing: 'operator', sandbox: true }), []);
   assert.deepEqual(sync({ account: { ...ACCOUNT_REF, sandbox: false } }), ['account_reference_unresolved']);
+  assert.deepEqual(sync({ account: ACCOUNT_REF, payment_terms: 'net_30' }), []);
+  assert.deepEqual(sync({ account: ACCOUNT_REF, sandbox: false }), ['account_provisioning_not_sandbox']);
+
+  assert.deepEqual(send('sync_accounts', { accounts: '$context.accounts' }), ['account_provisioning_not_sandbox']);
+
+  // delete_missing reaches accounts the request does not list.
+  const entry = { brand: BRAND, operator: OPERATOR, billing: 'operator', sandbox: true };
+  assert.deepEqual(send('sync_accounts', { accounts: [entry], delete_missing: true }), ['account_delete_missing']);
+  assert.deepEqual(send('sync_accounts', { accounts: [entry], delete_missing: '$context.flag' }), ['account_delete_missing']);
+  assert.deepEqual(send('sync_accounts', { accounts: [entry], delete_missing: false }), []);
 });
 
-test('requires: [controller] keeps the original contract', () => {
-  assert.deepEqual(ungatedRules((d) => {
-    d.requires.push('controller');
+test('requiring the controller too waives the gating rules, not the account rules', () => {
+  const withController = (edit) => ungatedRules((d) => { d.requires.push('controller'); edit(d); }).map((v) => v.rule);
+  assert.deepEqual(withController((d) => {
     delete d.fixture_resolution.products;
     delete d.phases[1].steps[0].requires_tool;
+  }), []);
+  assert.deepEqual(withController((d) => {
+    d.phases[0].steps[0].sample_request.account = { account_id: 'acct_live' };
+  }), ['account_reference_unresolved']);
+  // Without the runner requirement nothing changes for existing storyboards.
+  assert.deepEqual(ungatedRules((d) => {
+    d.requires = ['controller'];
+    d.phases[0].steps[0].sample_request.account = { account_id: 'acct_live' };
   }), []);
 });
 

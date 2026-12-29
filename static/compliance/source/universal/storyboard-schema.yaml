@@ -669,9 +669,6 @@
 #           - path: /sandbox
 #             operator: equals
 #             value: true
-#           - path: /brand/domain
-#             operator: equals
-#             value: acmeoutdoor.example
 #
 #     The key is separate because older runners reject a storyboard whose
 #     `fixture_resolution` holds a type they do not know, and drop it from the
@@ -682,62 +679,116 @@
 #     in active status may resolve through `discover` or `construct`. An account
 #     fixture whose `sandbox` is not true, or whose `status` is present and not
 #     `active`, is seed-only, so its storyboard keeps requires: [controller].
+#     `discover` comes before `construct`, so a run reuses an account before it
+#     opens one.
 #
 #     discover:
+#       - Unavailable when the agent does not advertise `list_accounts` or does
+#         not declare `account.sandbox: true`.
 #       - Send `list_accounts` with `sandbox: true` and `status: active`, and no
-#         `account` filter, following pagination to the last page. The strategy
-#         is unavailable when the agent does not advertise `list_accounts`.
+#         `account` filter, following pagination to the last page.
+#         ACCOUNT_NOT_FOUND means the caller has no accounts: it is an empty
+#         result, not a failure.
 #       - Exclude every returned account that lacks an `account_id`, whose
 #         `sandbox` is not literally true, or whose `status` is not `active`,
 #         whatever the authored `match` says. A seller that ignores the filters
 #         therefore never causes a production account to bind.
+#       - Exclude every account that conflicts with the fixture:
+#           brand: both name a brand, the brands differ, and `account_scope` is
+#             `brand`, `operator_brand` or absent. Brands differ when their
+#             `domain` differs, or their `brand_id` when both have one. An
+#             account with no brand does not conflict, and neither does one that
+#             serves several brands (`account_scope` `operator` or `agent`).
+#           currency: the account's `currency` differs from the fixture's. When
+#             the fixture has none, it differs from the currency of every
+#             pricing-option fixture in the storyboard.
+#           timezone: both have one and they differ.
+#           operator and operator unit: for a seller that declares
+#             `account.require_operator_auth: true`, both have an
+#             `operator_unit.id` and they differ. For any other seller,
+#             `operator` differs, or `operator_unit.id` differs, where present on
+#             only one side counts as different.
 #       - Apply `match` to the remaining accounts and select the first by UTF-8
-#         bytewise `account_id`.
-#       - `match` MUST include `/sandbox` equals true. When any request in the
-#         storyboard carries a root `brand`, `match` MUST also include
-#         `/brand/domain` equal to the fixture's brand domain, because the
-#         runner does not rewrite `brand` and a buy whose brand differs from its
-#         account's brand is a different test.
+#         bytewise `account_id`. No remaining account means unavailable.
+#       - `match` MUST include `/sandbox` equals true and MUST NOT include a
+#         `/brand` clause, which would reject accounts the brand rule accepts.
 #
 #     construct:
 #       - Available only when the agent advertises `sync_accounts`, declares
 #         `account.sandbox: true`, does not declare
-#         `account.require_operator_auth: true`, and, when it declares
-#         `account.supported_billing`, lists the fixture's `billing` there.
+#         `account.require_operator_auth: true`, and accepts the fixture:
+#           billing: listed in `account.supported_billing`, when declared.
+#           currency: `account.supported_account_currency_modes` of only `fixed`
+#             needs a fixture with `currency`; only `per_media_buy` needs one
+#             without. Both modes, or no declaration, accept either.
+#           timezone: `account.timezone.account_selection: buyer_selected` needs
+#             a fixture with a `timezone` in `supported_timezones`. Any other
+#             declaration needs one without, except that a `timezone` equal to
+#             `fixed_timezone` is accepted and not sent. No declaration accepts
+#             either.
 #       - Send one `sync_accounts` provisioning entry holding only the fixture's
 #         `brand`, `operator`, `billing`, and, when authored, `operator_unit`,
-#         `currency` and `timezone`, plus `sandbox: true`. Use a fresh
-#         `idempotency_key`, and omit `delete_missing` and `dry_run`.
-#       - Resolved when the entry's result row is not `failed` and carries an
-#         `account_id`, `sandbox: true` and `status: active`. The same request on
-#         a later run returns the existing account, so reruns do not open more.
-#       - Unavailable when a sandbox row reports a non-active status, or fails with
-#         UNSUPPORTED_PROVISIONING, UNSUPPORTED_FEATURE, BILLING_NOT_SUPPORTED or
-#         BILLING_NOT_PERMITTED_FOR_AGENT. The runner does not wait for a human
-#         review.
-#       - Failed for any other error, and when a non-failed row in any status
-#         omits `sandbox: true`: the seller may have opened a production
-#         account, so the runner MUST NOT send any further request naming it.
-#       - The runner leaves the account open after the run.
+#         `currency` and `timezone`, plus `sandbox: true`. Omit `delete_missing`
+#         and `dry_run`.
+#       - Send at most one construct request per account fixture per run. A
+#         transport retry reuses its `idempotency_key`. When no response
+#         arrives, the result is failed and the report says that an account may
+#         have been opened.
+#       - Resolved when the entry's row is not `failed`, carries an `account_id`,
+#         `sandbox: true` and `status: active`, and, when the agent advertises
+#         `list_accounts`, a `list_accounts` request for that `account_id` with
+#         `sandbox: true` also returns it with `sandbox: true`.
+#       - Unavailable when the row reports a status other than `active` without
+#         `sandbox: false`, or when the row or the whole call fails with
+#         UNSUPPORTED_PROVISIONING, UNSUPPORTED_FEATURE, BILLING_NOT_SUPPORTED,
+#         BILLING_NOT_PERMITTED_FOR_AGENT or PERMISSION_DENIED. The runner does
+#         not wait for a human review.
+#       - Failed for any other error, for `sandbox: false` in any status, and for
+#         an active row that lacks `account_id` or `sandbox: true` or is not
+#         confirmed. The seller may have opened a production account: the runner
+#         MUST NOT send any further request naming it, and MUST report it as
+#         runner-output-contract.yaml > account_construct_failure requires.
+#       - The runner leaves the account open. A seller SHOULD return the existing
+#         account for the same entry on a later run.
 #
 #     account reference substitution:
 #       An authored account reference is a value at a request position whose
-#       schema is core/account-ref.json, including inside a pseudo-task payload
-#       and the root `context.account`. It identifies a fixture when its
-#       `account_id` equals the handle, or when `brand.domain`, `brand.brand_id`
-#       and `operator` equal the fixture's and every other supplied attribute
-#       equals the fixture's value, with an omitted `sandbox` read as false. It
-#       MUST identify exactly one account fixture.
+#       schema is core/account-ref.json or core/canonical-account-ref.json,
+#       including inside a pseudo-task payload and the root `context.account`.
+#       It identifies a fixture when its `account_id` equals the handle, or when
+#       `brand.domain`, `brand.brand_id` and `operator` equal the fixture's and
+#       every other supplied attribute matches it under the comparison rules of
+#       core/account-ref.json (`brand.countries` as a set, `operator_unit` by
+#       `id`, an omitted `sandbox` as false). The runner compares the authored
+#       value, before any request builder or enrichment changes it.
+#       In a storyboard that requires fixture_account_resolution_runner, every
+#       authored reference MUST identify exactly one account fixture.
 #       - Resolved by discover or construct: the runner replaces the whole
 #         reference with `{ account_id: <seller account_id> }`. Replacing only an
 #         `x-entity` field is not enough, because the natural-key form has none
-#         for the account and excludes `account_id`.
+#         for the account and excludes `account_id`. A plain string field with
+#         `x-entity: account` whose value equals the handle, such as
+#         `comply_test_controller` `params.account_id`, takes the seller's
+#         `account_id`.
 #       - Resolved by seed: the reference is sent as authored, so sellers that
 #         implement `seed_account` see no change.
 #       - The comply_test_controller `account` object is not an AccountRef. When
 #         it carries fields that identify a fixture, the runner sends
 #         `{ account_id: <seller account_id>, sandbox: true }`; a bare
 #         `{ sandbox: true }` is unchanged.
+#
+#     brand:
+#       `create_media_buy`, `buy_products` and `request_proposals` steps name the
+#       brand being bought for, at the root or, for the last two, in a
+#       natural-key `account`. A root `brand` equals the account fixture's brand.
+#       - The runner sends an authored root `brand` as written. It MUST NOT
+#         replace it with a brand configured for the run or read from the
+#         resolved account.
+#       - `buy_products`, `request_proposals`, `list_products` and `get_products`
+#         read the brand from a natural-key `account`. When the runner replaces
+#         that reference with `account_id` and the request has no root `brand`,
+#         it moves the reference's `brand`, without `countries`, to the root.
+#         On other tasks it does not add a brand.
 #
 #     An account binding belongs to one agent and may hold state from earlier
 #     runs. Storyboards that route steps to several agents, or that assert on
@@ -755,16 +806,34 @@
 #         `fixtures.pricing_options` instead);
 #       - every `comply_test_controller` step declares
 #         `requires_tool: comply_test_controller`, and so does every later step
-#         in the same phase and every step that reads a `$context` value only
-#         such steps capture;
-#       - every account reference identifies a sandbox account fixture or reads a
-#         captured `$context` value, every `sync_accounts` provisioning entry
-#         sets `sandbox: true`, and every state-changing request whose schema
-#         accepts an account carries one.
+#         in the same phase, every step that reads a `$context` value only such
+#         steps capture, and every step of a phase whose `depends_on` names a
+#         phase with such a step.
 #     A seller without a controller then resolves its fixtures through the other
 #     strategies and is graded on every step that does not need the controller.
-#     The runner enforces the account conditions again at run time; see
-#     runner-output-contract.yaml > sandbox_account_guard.
+#
+#   Requests in a storyboard that requires fixture_account_resolution_runner:
+#
+#     The runner cannot tell from a request whether a seller would apply it to a
+#     production account, so the storyboard has to name a sandbox account in it.
+#     These rules hold whether or not `requires` also lists `controller`, and the
+#     runner enforces them again at run time (runner-output-contract.yaml >
+#     sandbox_account_guard):
+#       - Every request sends the account its schema accepts. Catalog reads may
+#         omit it: `get_products` with `buying_mode: wholesale`, `get_signals`
+#         with `discovery_mode: wholesale`, `list_products`, `list_collections`,
+#         `list_creative_formats` and `list_transformers`.
+#       - Every account reference identifies a sandbox account fixture or reads a
+#         captured `$context` value.
+#       - A state-changing request names an account, in every row when it has
+#         rows. A task whose schema accepts none, such as `request_account`,
+#         `sync_principal`, `sync_plans` or `log_event`, cannot appear. A
+#         storyboard that needs one keeps requires: [controller] without
+#         fixture_account_resolution_runner.
+#       - A `sync_accounts` provisioning entry sets `sandbox: true`, and no
+#         `sync_accounts` request sets `delete_missing: true`, which deactivates
+#         accounts the request does not list.
+#       - A `list_accounts` request sets `sandbox: true`.
 #
 #   Backward compatibility: when a fixture has no matching
 #   `fixture_resolution` or `account_resolution` entry, its effective strategies
@@ -809,7 +878,8 @@
 #   for pricing options) and selects the first. Response order is never the
 #   tie-breaker. An empty, valid result is an unavailable strategy; a malformed,
 #   rejected, incomplete-without-a-usable-continuation, or transport-failed
-#   discovery response is a conformance failure.
+#   discovery response is a conformance failure, except as stated under
+#   `account_resolution` above.
 #
 #   handle substitution: after the whole fixture dependency graph resolves,
 #   runners replace authored handles only in request fields whose resolved JSON

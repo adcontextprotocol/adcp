@@ -82,12 +82,6 @@ function requirements(doc) {
   return Array.isArray(doc?.requires) ? doc.requires : [];
 }
 
-function sendsRootBrand(doc) {
-  const phases = Array.isArray(doc?.phases) ? doc.phases : [];
-  return phases.some((phase) => Array.isArray(phase?.steps) &&
-    phase.steps.some((step) => step?.sample_request?.brand !== undefined));
-}
-
 // Only an active sandbox account may be discovered or constructed, so a run
 // can never bind a production account. See storyboard-schema.yaml > account_resolution.
 function lintAccountResolution(doc, entry, fixtureEntry, at, violations) {
@@ -111,12 +105,20 @@ function lintAccountResolution(doc, entry, fixtureEntry, at, violations) {
   }
 
   if (strategies.includes('discover') && Array.isArray(entry.match)) {
-    const equals = (pointer, value) => value !== undefined && entry.match.some((clause) =>
-      clause?.path === pointer && clause.operator === 'equals' && clause.value === value);
-    if (!equals('/sandbox', true)) violations.push({ rule: 'account_match_sandbox', at });
-    if (sendsRootBrand(doc) && !equals('/brand/domain', fields.brand?.domain)) {
+    if (!entry.match.some((clause) =>
+      clause?.path === '/sandbox' && clause.operator === 'equals' && clause.value === true)) {
+      violations.push({ rule: 'account_match_sandbox', at });
+    }
+    // The runner compares brand itself. A clause would also reject accounts
+    // that have no brand or are shared across brands.
+    if (entry.match.some((clause) => /^\/brand(\/|$)/.test(clause?.path))) {
       violations.push({ rule: 'account_match_brand', at });
     }
+  }
+  // Constructing first would open an account even when one already exists.
+  if (strategies.includes('discover') && strategies.includes('construct') &&
+      strategies.indexOf('construct') < strategies.indexOf('discover')) {
+    violations.push({ rule: 'account_strategy_order', at });
   }
   if (strategies.includes('construct') &&
       !(fields.brand?.domain && fields.operator && fields.billing)) {
