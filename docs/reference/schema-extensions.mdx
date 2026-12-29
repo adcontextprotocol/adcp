@@ -77,7 +77,7 @@ A key that isn't in this table is an extension term, written `{domain}:{key}`: `
 
 Representative usage:
 
-{/* schema-none: where x-adcp-validation is used, per field path */}
+{/* schema-none: x-adcp-validation uses per field path; source: the x-adcp-validation annotations in the schemas */}
 | Field | Sub-keys used | Rule |
 |---|---|---|
 | `identity.brand_json_url` | `trust_root`, `required_when`, `schema_required_when`, `verifier_constraints`, `distinct_from` | Trust-root pointer for signing-key discovery; required-when tied to signing posture; schema-required in 4.0; distinct from `sponsored_intelligence.brand_url`. See [security.mdx §Discovering an agent's signing keys](/docs/building/by-layer/L1/security#discovering-an-agents-signing-keys-via-brand_json_url). |

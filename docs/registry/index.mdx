@@ -420,7 +420,7 @@ Endpoints publish their canonical build, validation, and preview surface in [`ge
 
 Creative filters do not force a primary `type`, because mixed sales/creative endpoints are valid renderer candidates. Multiple `format_kind` or `creative_operation` values are OR'd within that parameter; different parameters must match the same `supported_formats[]` entry.
 
-{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Param | Match |
 |---|---|
 | `format_kind` | Exact canonical `format.format_kind` |
@@ -743,7 +743,7 @@ Poll a cursor-based feed of registry changes. Use this to keep a local copy of t
 
 **Query parameters:**
 
-{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `cursor` | UUID | — | Resume after this event ID. Omit for the earliest available events. |
@@ -874,7 +874,7 @@ Search agents by inventory profile — channels, markets, content categories, pr
 
 **Query parameters:**
 
-{/* schema-none: HTTP query parameters of the registry API (static/openapi/registry.yaml) */}
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `channels` | CSV | — | Filter by channel (e.g. `ctv,olv,display`) |

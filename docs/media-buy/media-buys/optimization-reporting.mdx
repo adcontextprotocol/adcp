@@ -223,7 +223,7 @@ If Adelaide's coverage on the inventory dropped below the seller's confidence th
 
 A delivery or audience figure can carry several independent provenance fields. Each answers a different question, and none substitutes for another: the provider that produced a row is not the demographic notation it is written in, and neither says how the figure was derived. Read them together.
 
-{/* schema-none: provenance fields that live on different objects */}
+{/* schema-none: page-authored comparison of provenance fields on different objects; no list source */}
 | Field | Question it answers | Value | Where it rides | Scope |
 |---|---|---|---|---|
 | `measurement_source` | Which audience-measurement **provider's data** produced this row? | Lowercase provider slug (`nielsen`, `geopath`, `barb`) | Row-level on [`delivery-metrics.json`](https://adcontextprotocol.org/schemas/v3/core/delivery-metrics.json), mirroring `delivery-forecast.json` so a forecast and its delivery reconcile on the same declaration | One delivery row (measured channels: radio, broadcast, OOH) |
