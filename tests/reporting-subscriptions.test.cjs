@@ -865,7 +865,7 @@ test('membership edits apply in place as excluded_by_buyer intervals', () => {
   assert.match(schema.properties.subscription_version.description, /Membership edits, adding or removing account_ids and changing exclude_account_ids, apply in place/);
   assert.match(schema['x-adcp-validation'].membership, /never as a new version/);
   assert.match(schema['x-adcp-validation'].membership, /from the first boundary at or after accepted_at until the first boundary at or after T/);
-  assert.match(read('core/reporting-subscription-coverage.json').definitions.ReportingSubscriptionExclusionReason.description, /removing it from account_ids/);
+  assert.match(read('core/reporting-subscription-coverage.json').definitions.ReportingSubscriptionExclusionReason.enumDescriptions.excluded_by_buyer, /removing it from account_ids/);
   assert.match(read('media-buy/get-reporting-status-response.json').properties.subscription_coverage.description, /removed from in place/);
   const v = validate('/schemas/core/reporting-subscription-coverage.json');
   // Removed at T = Nov 10 12:00Z on a UTC-5 daily feed: the entry opens at E = Nov 11 05:00Z.
