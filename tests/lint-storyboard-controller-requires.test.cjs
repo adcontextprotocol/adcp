@@ -17,8 +17,8 @@ const {
   RULE_MESSAGES,
   lint,
   lintDoc: lintParsed,
+  requestSchema,
   schemaAccounts,
-  toolRequest,
 } = require('../scripts/lint-storyboard-controller-requires.cjs');
 const fixtureLint = require('../scripts/lint-storyboard-fixture-resolution.cjs');
 
@@ -300,23 +300,67 @@ test('catalog reads may omit the account but not name another one', () => {
     ['get_signals', { discovery_mode: 'wholesale' }],
   ]) {
     assert.deepEqual(send(task, request), [], task);
+    if (task === 'get_products') {
+      assert.deepEqual(send(task, { ...request, refine: [{ action: 'finalize' }] }), ['account_reference_missing']);
+    }
     assert.deepEqual(send(task, { ...request, account: { account_id: 'acct_live' } }), ['account_reference_unresolved'], task);
   }
 });
 
-test('a state-changing request that cannot name an account is not allowed', () => {
-  assert.deepEqual(send('request_account', { brand: BRAND }), ['state_change_without_account']);
-  assert.deepEqual(send('log_event', { events: [] }), ['state_change_without_account']);
-  assert.deepEqual(send('sync_plans', { plans: [] }), ['state_change_without_account']);
-  // Unknown tools count as state-changing.
-  assert.deepEqual(send('not_an_adcp_tool', {}), ['state_change_without_account']);
+test('a request that cannot name an account is not allowed, reads included', () => {
+  assert.deepEqual(send('get_principal', {}), ['request_without_account']);
+  assert.deepEqual(send('check_governance', { plan_id: 'plan_live' }), ['request_without_account']);
+  assert.deepEqual(send('request_account', { brand: BRAND }), ['request_without_account']);
+  assert.deepEqual(send('log_event', { events: [] }), ['request_without_account']);
+  assert.deepEqual(send('sync_plans', { plans: [] }), ['request_without_account']);
+  assert.deepEqual(send('not_an_adcp_tool', {}), ['request_without_account']);
   assert.deepEqual(send('get_adcp_capabilities', {}), []);
+});
+
+test('a preview may omit the account only when it carries its manifests', () => {
+  const inline = { creative_manifest: { format_kind: 'image', assets: {} } };
+  assert.deepEqual(send('preview_creative', { request_type: 'single', ...inline }), []);
+  assert.deepEqual(send('preview_creative', { request_type: 'batch', requests: [inline] }), []);
+  for (const request of [
+    { request_type: 'single', creative_id: 'live' },
+    { request_type: 'single', ...inline, creative_id: 'live' },
+    { request_type: 'variant', variant_id: 'live' },
+    { request_type: 'batch', requests: [inline, { creative_id: 'live' }] },
+  ]) assert.deepEqual(send('preview_creative', request), ['request_without_account']);
+});
+
+test('an account in a field the schema does not define does not count', () => {
+  for (const stray of [{ context: { account: ACCOUNT_REF } }, { ext: { account: ACCOUNT_REF } }, { account: ACCOUNT_REF }]) {
+    assert.deepEqual(send('request_account', { account_id: 'acct_live', billing: 'agent', ...stray }), ['request_without_account']);
+  }
+  assert.deepEqual(send('get_media_buys', { context: { account: ACCOUNT_REF } }), ['account_reference_missing']);
+});
+
+test('only a whole token counts as a captured value', () => {
+  assert.deepEqual(send('get_media_buys', { account: { account_id: 'acct_live_$context.none' } }), ['account_reference_unresolved']);
+  assert.deepEqual(send('get_media_buys', { account: { account_id: '{{prior_step.sync.account_id}}' } }), []);
+});
+
+test('no request may ask the seller to leave its sandbox', () => {
+  assert.deepEqual(send('get_media_buys', { account: ACCOUNT_REF, ext: { adcp: { disable_sandbox: true } } }), ['sandbox_bypass_hint']);
+});
+
+test('controller calls assert a sandbox account', () => {
+  const call = (request) => stepRules({
+    task: 'comply_test_controller',
+    requires_tool: 'comply_test_controller',
+    sample_request: { scenario: 'list_scenarios', ...request },
+  });
+  assert.deepEqual(call({}), ['controller_account_not_sandbox']);
+  assert.deepEqual(call({ account: { sandbox: false } }), ['controller_account_not_sandbox']);
+  assert.deepEqual(call({ account: { sandbox: true } }), []);
+  assert.deepEqual(call({ account: '$context.account' }), []);
 });
 
 test('every row of a bulk request must name its account', () => {
   assert.deepEqual(send('sync_governance', { accounts: [{ account: ACCOUNT_REF }, {}] }), ['account_reference_missing']);
   assert.deepEqual(send('report_usage', { usage: [{ account: ACCOUNT_REF }] }), []);
-  assert.deepEqual(send('report_usage', { usage: [] }), ['state_change_without_account']);
+  assert.deepEqual(send('report_usage', { usage: [] }), ['request_without_account']);
 });
 
 test('the tool, not schema_ref, decides which rules apply', () => {
@@ -347,6 +391,15 @@ test('injected values and requests the runner sends itself are checked', () => {
   assert.deepEqual(trip('create_media_buy', { brand: BRAND, account: ACCOUNT_REF }), []);
   assert.deepEqual(trip('create_media_buy', { brand: BRAND, account: { account_id: 'acct_live' } }), ['account_reference_unresolved']);
   assert.deepEqual(trip('create_media_buy', { brand: BRAND }), ['account_reference_missing']);
+  assert.deepEqual(ungatedRules((d) => {
+    d.context.live = { account_id: 'acct_live' };
+    d.phases[2].steps.push({
+      id: 'burst',
+      task: 'expect_rate_limit_not_replayed',
+      context_inputs: [{ key: 'live', inject_at: 'account' }],
+      rate_limit_trip: { trip_target_task: 'create_media_buy', trip_target_sample_request: { brand: BRAND, account: ACCOUNT_REF } },
+    });
+  }).map((v) => v.rule), ['account_reference_unresolved']);
 });
 
 test('purchases and proposals carry the brand of their account', () => {
@@ -387,7 +440,7 @@ test('the lint recognizes the account of every request schema', () => {
       const task = file.replace(/-request\.json$/, '').replaceAll('-', '_');
       // The controller has its own account check.
       if (task === 'comply_test_controller') continue;
-      assert.ok(schemaAccounts(toolRequest(task).schema, {}, 'r').has('r.account'), `${dir}/${file}`);
+      assert.ok(schemaAccounts(requestSchema(task), {}, 'r').has('r.account'), `${dir}/${file}`);
       checked += 1;
     }
   }

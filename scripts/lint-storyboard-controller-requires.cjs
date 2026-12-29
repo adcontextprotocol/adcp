@@ -41,9 +41,14 @@
  *       fixture.
  *   account_reference_missing
  *       A request omits an account its schema accepts. Catalog reads may omit it.
- *   state_change_without_account
- *       A state-changing request cannot name an account, so nothing confines it
- *       to the sandbox.
+ *   request_without_account
+ *       A request names no account and its schema accepts none, so nothing
+ *       confines it to the sandbox. An `account` in a field the schema does not
+ *       define does not count.
+ *   sandbox_bypass_hint
+ *       A request asks the seller to leave its sandbox.
+ *   controller_account_not_sandbox
+ *       A controller call does not set `account.sandbox: true`.
  *   account_provisioning_not_sandbox
  *       A `sync_accounts` entry provisions an account without `sandbox: true`, or
  *       sets another `sandbox` value.
@@ -72,7 +77,6 @@ const {
   resolutionEntries,
   resolutionKey,
 } = require('./lint-storyboard-fixture-resolution.cjs');
-const { classifyRequestMutating } = require('./build-schemas.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const SOURCE_DIR = path.join(ROOT, 'static', 'compliance', 'source');
@@ -82,9 +86,21 @@ const NATURAL_KEY_FIELDS = ['operator_unit', 'currency', 'timezone'];
 // Requests whose brand the seller needs to price or book them.
 const PURCHASE_TASKS = new Set(['create_media_buy', 'buy_products', 'request_proposals']);
 
+// Requests with their own sandbox rule, or about the seller itself. A
+// sync_accounts entry without an account provisions one.
+const NO_ACCOUNT_TASKS = new Set(['get_adcp_capabilities', 'list_accounts', 'sync_accounts']);
+
+/** A preview of manifests the request carries, not of a stored creative. */
+function isInlinePreview(task, request) {
+  if (task !== 'preview_creative') return false;
+  const items = Array.isArray(request.requests) ? request.requests : [request];
+  return [request, ...items].every((item) => item?.creative_id === undefined && item?.variant_id === undefined) &&
+    items.every((item) => isObject(item?.creative_manifest));
+}
+
 /** Reads of a seller's catalog, which a buyer may make without an account. */
 function isCatalogRead(task, request) {
-  if (task === 'get_products') return request.buying_mode === 'wholesale';
+  if (task === 'get_products') return request.buying_mode === 'wholesale' && request.refine === undefined;
   if (task === 'get_signals') return request.discovery_mode === 'wholesale';
   return ['list_products', 'list_collections', 'list_creative_formats', 'list_transformers'].includes(task);
 }
@@ -112,9 +128,13 @@ const RULE_MESSAGES = {
     'this request omits the account its schema accepts, so a seller could apply ' +
     'it to a production account or return data from one. Send the sandbox ' +
     'account.',
-  state_change_without_account: () =>
-    'this state-changing request cannot name an account, so nothing confines it ' +
-    'to the sandbox. Seed the accounts and require `controller` instead of ' +
+  sandbox_bypass_hint: () =>
+    '`ext.adcp.disable_sandbox` asks the seller to leave its sandbox. Remove it.',
+  controller_account_not_sandbox: () =>
+    'a comply_test_controller call must set `account.sandbox: true`.',
+  request_without_account: () =>
+    'this request cannot name an account, so nothing confines it to the ' +
+    'sandbox. Seed the accounts and require `controller` instead of ' +
     '`fixture_account_resolution_runner`.',
   account_delete_missing: () =>
     '`delete_missing` deactivates every account the caller synced that this ' +
@@ -306,8 +326,8 @@ function schemaAccounts(schema, value, at, found = new Map()) {
 
 let toolCache;
 
-/** Request schema and state-changing flag by task name, as the manifest reports them. */
-function toolRequest(task) {
+/** Request schema by task name. */
+function requestSchema(task) {
   if (!toolCache) {
     toolCache = new Map();
     for (const dir of fs.readdirSync(SCHEMA_DIR, { withFileTypes: true })) {
@@ -315,10 +335,7 @@ function toolRequest(task) {
       for (const name of fs.readdirSync(path.join(SCHEMA_DIR, dir.name))) {
         if (!name.endsWith('-request.json')) continue;
         const relative = `${dir.name}/${name}`;
-        toolCache.set(name.replace(/-request\.json$/, '').replaceAll('-', '_'), {
-          schema: readSchema(relative),
-          mutating: classifyRequestMutating(path.join(SCHEMA_DIR, relative)),
-        });
+        toolCache.set(name.replace(/-request\.json$/, '').replaceAll('-', '_'), readSchema(relative));
       }
     }
   }
@@ -343,20 +360,23 @@ function setAt(target, dotted, value) {
 function sentRequests({ step, at }, rootContext) {
   const requests = [];
   const task = typeof step.task === 'string' && step.task.startsWith('$test_kit.') ? step.task_default : step.task;
-  if (toolRequest(task) || step.sample_request !== undefined) {
-    const request = isObject(step.sample_request) ? structuredClone(step.sample_request) : {};
+  const withInputs = (authored) => {
+    const request = isObject(authored) ? structuredClone(authored) : {};
     for (const input of Array.isArray(step.context_inputs) ? step.context_inputs : []) {
       if (typeof input?.inject_at !== 'string') continue;
       setAt(request, input.inject_at, Object.hasOwn(rootContext, input.key) ? rootContext[input.key] : `$context.${input.key}`);
     }
-    requests.push({ task, request, at, path: `${at}.sample_request`, step });
+    return request;
+  };
+  if (requestSchema(task) || step.sample_request !== undefined) {
+    requests.push({ task, request: withInputs(step.sample_request), at, path: `${at}.sample_request`, step });
   }
   if (isObject(step.rate_limit_trip)) {
     const { trip_target_task: target, trip_target_sample_request: request } = step.rate_limit_trip;
     const tripAt = `${at}.rate_limit_trip`;
     requests.push({
       task: target,
-      request: isObject(request) ? request : {},
+      request: withInputs(request),
       at: tripAt,
       path: `${tripAt}.trip_target_sample_request`,
       step,
@@ -371,7 +391,8 @@ function accountViolations(doc, steps) {
   const rootContext = isObject(doc.context) ? doc.context : {};
   // Values the storyboard root declares are known now. The sandbox account
   // guard confirms captured values at run time.
-  const isCaptured = (value) => typeof value === 'string' && /\$context\.|\{\{prior_step\./.test(value);
+  const isCaptured = (value) => typeof value === 'string' &&
+    /^(\$context\.[\w.[\]-]+|\{\{prior_step\.[^{}]+\}\})$/.test(value);
   const fromRootContext = (value) => {
     const name = typeof value === 'string' && value.match(/^\$context\.([A-Za-z0-9_]+)$/)?.[1];
     return name && Object.hasOwn(rootContext, name) ? rootContext[name] : value;
@@ -409,41 +430,46 @@ function accountViolations(doc, steps) {
   if (rootContext.account !== undefined) checkReference(rootContext.account, 'context.account');
   for (const sent of steps.flatMap((entry) => sentRequests(entry, rootContext))) {
     const { task, request, at, path: requestAt } = sent;
+    if (request.ext?.adcp?.disable_sandbox !== undefined) violations.push({ rule: 'sandbox_bypass_hint', at });
     if (task === CONTROLLER_TOOL) {
       // The controller checks its own account. A bare sandbox flag names none.
-      const { account } = request;
+      const account = fromRootContext(request.account);
+      if (!isCaptured(account) && account?.sandbox !== true) {
+        violations.push({ rule: 'controller_account_not_sandbox', at });
+      }
       if (isObject(account) && Object.keys(account).some((key) => key !== 'sandbox')) {
         checkReference(account, `${requestAt}.account`);
       }
       continue;
     }
 
-    const tool = toolRequest(task);
-    const positions = tool ? schemaAccounts(tool.schema, request, requestAt) : new Map();
+    const schema = requestSchema(task);
+    const positions = schema ? schemaAccounts(schema, request, requestAt) : new Map();
+    const defined = schema && new Set(positions.keys());
     // Payloads the schema does not describe. Strings there may be seat names.
     for (const { value, at: namedAt } of namedAccounts(request, requestAt)) {
       if (!positions.has(namedAt) && isObject(value)) positions.set(namedAt, value);
     }
 
-    let named = 0;
+    const mayOmitAccount = isCatalogRead(task, request) || isInlinePreview(task, request) ||
+      NO_ACCOUNT_TASKS.has(task);
+    let namesAccount = false;
     let rootFixture;
     for (const [position, value] of positions) {
       const isRoot = position === `${requestAt}.account`;
       if (value === undefined) {
-        // sync_accounts entries without an account are provisioning entries.
-        if (task === 'sync_accounts' || (isRoot && (task === 'list_accounts' || isCatalogRead(task, request)))) continue;
+        if (mayOmitAccount) continue;
         violations.push({ rule: 'account_reference_missing', at: isRoot ? at : position });
+        namesAccount = true; // Already reported.
         continue;
       }
       const fixture = checkReference(value, position);
       if (isRoot) rootFixture = fixture;
-      named += 1;
+      // A seller may ignore an account in a field its schema does not define.
+      if (!defined || defined.has(position)) namesAccount = true;
     }
 
-    const mayOmitAccount = task === 'sync_accounts' || isCatalogRead(task, request) || positions.has(`${requestAt}.account`);
-    if ((tool ? tool.mutating : true) && named === 0 && !mayOmitAccount) {
-      violations.push({ rule: 'state_change_without_account', at });
-    }
+    if (!namesAccount && !mayOmitAccount) violations.push({ rule: 'request_without_account', at });
     if (task === 'list_accounts' && request.sandbox !== true) {
       violations.push({ rule: 'account_list_not_sandbox', at });
     }
@@ -533,4 +559,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { RULE_MESSAGES, lint, lintDoc, schemaAccounts, toolRequest };
+module.exports = { RULE_MESSAGES, lint, lintDoc, requestSchema, schemaAccounts };

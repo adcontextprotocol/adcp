@@ -700,8 +700,8 @@
 #             account with no brand does not conflict, and neither does one that
 #             serves several brands (`account_scope` `operator` or `agent`).
 #           currency: the account's `currency` differs from the fixture's. When
-#             the fixture has none, it differs from the currency of every
-#             pricing-option fixture in the storyboard.
+#             the fixture has none but the storyboard has pricing-option
+#             fixtures with a currency, it differs from all of those.
 #           timezone: both have one and they differ.
 #           operator and operator unit: for a seller that declares
 #             `account.require_operator_auth: true`, both have an
@@ -737,15 +737,16 @@
 #       - Resolved when the entry's row is not `failed`, carries an `account_id`,
 #         `sandbox: true` and `status: active`, and, when the agent advertises
 #         `list_accounts`, a `list_accounts` request for that `account_id` with
-#         `sandbox: true` also returns it with `sandbox: true`.
-#       - Unavailable when the row reports a status other than `active` without
-#         `sandbox: false`, or when the row or the whole call fails with
+#         `sandbox: true` also returns it with `sandbox: true`. When the release
+#         in use has no `account` filter, page through `sandbox: true` instead.
+#       - Unavailable when the row carries `sandbox: true` and a status other
+#         than `active`, or when the row or the whole call fails with
 #         UNSUPPORTED_PROVISIONING, UNSUPPORTED_FEATURE, BILLING_NOT_SUPPORTED,
 #         BILLING_NOT_PERMITTED_FOR_AGENT or PERMISSION_DENIED. The runner does
 #         not wait for a human review.
-#       - Failed for any other error, for `sandbox: false` in any status, and for
-#         an active row that lacks `account_id` or `sandbox: true` or is not
-#         confirmed. The seller may have opened a production account: the runner
+#       - Failed for any other error, for a row in any status that is not
+#         `failed` and lacks `sandbox: true`, and for an active row that lacks
+#         `account_id` or is not confirmed. The seller may have opened a production account: the runner
 #         MUST NOT send any further request naming it, and MUST report it as
 #         runner-output-contract.yaml > account_construct_failure requires.
 #       - The runner leaves the account open. A seller SHOULD return the existing
@@ -791,9 +792,9 @@
 #         On other tasks it does not add a brand.
 #
 #     An account binding belongs to one agent and may hold state from earlier
-#     runs. Storyboards that route steps to several agents, or that assert on
-#     the whole contents of an account (a total count, an empty list), stay
-#     seed-only.
+#     runs. Storyboards that route steps with `default_agent`, step `agent` or
+#     `multi_agent`, or that assert on the whole contents of an account (a total
+#     count, an empty list), stay seed-only.
 #
 #   Running without a controller:
 #
@@ -815,25 +816,35 @@
 #   Requests in a storyboard that requires fixture_account_resolution_runner:
 #
 #     The runner cannot tell from a request whether a seller would apply it to a
-#     production account, so the storyboard has to name a sandbox account in it.
+#     production account, so every request has to name a sandbox account.
 #     These rules hold whether or not `requires` also lists `controller`, and the
 #     runner enforces them again at run time (runner-output-contract.yaml >
 #     sandbox_account_guard):
-#       - Every request sends the account its schema accepts. Catalog reads may
-#         omit it: `get_products` with `buying_mode: wholesale`, `get_signals`
-#         with `discovery_mode: wholesale`, `list_products`, `list_collections`,
-#         `list_creative_formats` and `list_transformers`.
-#       - Every account reference identifies a sandbox account fixture or reads a
-#         captured `$context` value.
-#       - A state-changing request names an account, in every row when it has
-#         rows. A task whose schema accepts none, such as `request_account`,
-#         `sync_principal`, `sync_plans` or `log_event`, cannot appear. A
-#         storyboard that needs one keeps requires: [controller] without
+#       - Every request names an account at a position its schema defines as an
+#         account reference, in every row when it has rows. An `account` in
+#         `context`, `ext` or any other field does not count. Only these may
+#         omit it:
+#           `get_adcp_capabilities`;
+#           catalog reads: `get_products` with `buying_mode: wholesale` and no
+#             `refine`, `get_signals` with `discovery_mode: wholesale`,
+#             `list_products`, `list_collections`, `list_creative_formats` and
+#             `list_transformers`;
+#           `preview_creative` that carries each `creative_manifest` and no
+#             `creative_id` or `variant_id`;
+#           `list_accounts`, `sync_accounts` and `comply_test_controller`, which
+#             have their own rules below.
+#       - A task whose schema accepts no account, such as `request_account`,
+#         `sync_plans`, `log_event` or `get_principal`, therefore cannot appear.
+#         A storyboard that needs one keeps requires: [controller] without
 #         fixture_account_resolution_runner.
+#       - Every account reference identifies a sandbox account fixture or is a
+#         captured `$context` or `{{prior_step...}}` value.
 #       - A `sync_accounts` provisioning entry sets `sandbox: true`, and no
 #         `sync_accounts` request sets `delete_missing: true`, which deactivates
 #         accounts the request does not list.
-#       - A `list_accounts` request sets `sandbox: true`.
+#       - A `list_accounts` request sets `sandbox: true`, and a
+#         `comply_test_controller` request sets `account.sandbox: true`.
+#       - No request sets `ext.adcp.disable_sandbox`.
 #
 #   Backward compatibility: when a fixture has no matching
 #   `fixture_resolution` or `account_resolution` entry, its effective strategies

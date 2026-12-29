@@ -243,17 +243,23 @@ These rules apply to every storyboard that lists
 `fixture_account_resolution_runner`, even if it also lists `controller`. The lint
 checks them, and the runner blocks a request that breaks them:
 
-- Every request sends the account its schema accepts. Only catalog reads may
-  omit it: wholesale `get_products` and `get_signals`, `list_products`,
-  `list_collections`, `list_creative_formats` and `list_transformers`.
+- Every request names an account, in every row if it has rows. Put it where the
+  request schema defines it; an `account` under `context` or `ext` does not count.
+  Only these may omit it: `get_adcp_capabilities`, catalog reads (wholesale
+  `get_products` and `get_signals`, `list_products`, `list_collections`,
+  `list_creative_formats`, `list_transformers`), and `preview_creative` with an
+  inline manifest.
+- A task that accepts no account, such as `request_account`, `sync_plans`,
+  `log_event` or `get_principal`, cannot appear. If you need one, keep
+  `requires: [controller]` and seed the accounts.
 - Every account reference identifies a sandbox account fixture or uses a captured
   value.
-- Every state-changing request names an account, in every row if it has rows. If
-  you need a task that accepts none, such as `request_account`, `sync_plans` or
-  `log_event`, keep `requires: [controller]` and seed the accounts.
 - `sync_accounts` provisioning entries set `sandbox: true`, and `sync_accounts`
   never sets `delete_missing: true`.
-- `list_accounts` sets `sandbox: true`.
+- `list_accounts` sets `sandbox: true`, and `comply_test_controller` sets
+  `account.sandbox: true`.
+- No request sets `ext.adcp.disable_sandbox`.
+- No step uses `agent`, and the storyboard has no `default_agent`.
 
 ### Pattern C — flow-derived captures via `context_outputs:` + `$context.<name>`
 

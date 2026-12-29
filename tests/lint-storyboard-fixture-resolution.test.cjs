@@ -270,6 +270,8 @@ test('account resolution declares runner support before the controller gate', ()
   assert.deepEqual(accountStoryboard((doc) => { doc.requires.unshift('controller'); }), ['account_runner_requirement_order']);
   assert.deepEqual(accountStoryboard((doc) => { doc.requires.push('controller'); }), []);
   assert.deepEqual(accountStoryboard((doc) => { doc.requires.push('multi_agent'); }), ['account_multi_agent']);
+  assert.deepEqual(accountStoryboard((doc) => { doc.default_agent = 'sales'; }), ['account_multi_agent']);
+  assert.deepEqual(accountStoryboard((doc) => { doc.phases[0].steps[0].agent = 'sales'; }), ['account_multi_agent']);
 });
 
 test('account match rules pin sandbox and leave brand to the runner', () => {

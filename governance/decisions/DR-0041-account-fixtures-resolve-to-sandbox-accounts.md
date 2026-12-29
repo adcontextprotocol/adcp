@@ -33,9 +33,9 @@ depends on the controller with `requires_tool: comply_test_controller`. A seller
 without a controller is then graded on the remaining steps.
 
 In a storyboard with that requirement, every request names a confirmed sandbox
-account. Only catalog reads may omit it. The runner blocks a state-changing
-request that cannot name one, so a storyboard that needs such a request keeps
-the controller gate.
+account, and the runner blocks one that does not. Only capability and catalog
+reads and inline creative previews may omit it. A storyboard that needs a task
+which cannot name an account keeps the controller gate.
 
 A media buy and a proposal request name the brand they are for. The account does
 not have to: an account with no brand, or one shared across brands, qualifies.
@@ -65,9 +65,9 @@ unmet runner requirement.
 
 A run without a controller has no seller-side check that the target is a
 sandbox, because that check belongs to `comply_test_controller`. The runner
-therefore enforces it. It blocks by default rather than listing dangerous tasks,
-because a request that names no account can reach a production one in ways the
-runner cannot see.
+therefore enforces it. It blocks by default, reads included, rather than listing
+dangerous tasks, because a request that names no account can reach a production
+one in ways the runner cannot see.
 
 Brand belongs to the purchase, not to the account. Sellers let buyers read
 catalogs without a brand, and an account may serve several brands.
@@ -81,8 +81,9 @@ catalogs without a brand, and an account may serve several brands.
 - An account-id seller needs one active sandbox account that is not dedicated to
   another brand.
 - The runner sends the authored `brand`, not one configured for the run.
-- The runner relies on the seller's `sandbox: true`. A seller that marks a
-  production account as a sandbox account has real state changed by the run. A
+- The runner relies on the seller. If a seller marks a production account as a
+  sandbox account, or ignores the requested account without saying which one it
+  used, the run changes real state. A
   seller could also open a production account in answer to a `construct` request;
   the runner then stops and reports it, but cannot undo it.
 - A discovered account can hold state from earlier runs. Storyboards that assert

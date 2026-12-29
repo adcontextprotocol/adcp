@@ -95,7 +95,11 @@ function lintAccountResolution(doc, entry, fixtureEntry, at, violations) {
   } else if (requires.includes('controller') && requires.indexOf('controller') < own) {
     violations.push({ rule: 'account_runner_requirement_order', at });
   }
-  if (requires.includes('multi_agent')) violations.push({ rule: 'account_multi_agent', at });
+  // An account_id means nothing to another agent.
+  const routed = (doc.phases ?? []).some((phase) => (phase?.steps ?? []).some((step) => step?.agent !== undefined));
+  if (requires.includes('multi_agent') || doc.default_agent !== undefined || routed) {
+    violations.push({ rule: 'account_multi_agent', at });
+  }
 
   if (!fixtureEntry) return; // Already reported as dangling_handle.
   const fields = accountFields(fixtureEntry);
