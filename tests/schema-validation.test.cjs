@@ -1607,15 +1607,6 @@ async function runTests() {
 
   // Test 11C: Validate native postal systems and deprecated legacy aliases across geo surfaces
   await test('Postal systems support native country-local form and deprecated legacy aliases', async () => {
-    const postalSystemSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/postal-system.json'));
-    if (!postalSystemSchema.enum?.includes('postal_code') || !postalSystemSchema.enum?.includes('zip')) {
-      return 'postal-system enum must include native country-local systems such as postal_code and zip';
-    }
-
-    if (!postalSystemSchema.enum?.includes('us_zip')) {
-      return 'postal-system enum must retain legacy country-fused systems for 3.x additive enum compatibility';
-    }
-
     const legacyPostalSystemSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/legacy-postal-system.json'));
     if (!legacyPostalSystemSchema.enum?.includes('us_zip')) {
       return 'legacy-postal-system enum must retain deprecated fused aliases such as us_zip';
@@ -1629,6 +1620,19 @@ async function runTests() {
       loadSchema: loadExternalSchema
     });
     addFormats(testAjv);
+
+    // postal-system is the country-local systems plus legacy-postal-system's
+    // fused aliases; read it through validation, not its structure.
+    const validatePostalSystem = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/postal-system.json')));
+    if (!validatePostalSystem('postal_code') || !validatePostalSystem('zip')) {
+      return 'postal-system must accept native country-local systems such as postal_code and zip';
+    }
+    if (!validatePostalSystem('us_zip')) {
+      return 'postal-system must retain legacy country-fused systems for 3.x additive enum compatibility';
+    }
+    if (validatePostalSystem('not_a_system')) {
+      return 'postal-system must reject unknown systems';
+    }
 
     const validateTargeting = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json')));
     const validateProductFilters = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-filters.json')));

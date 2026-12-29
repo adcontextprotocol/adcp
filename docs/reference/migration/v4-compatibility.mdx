@@ -446,6 +446,20 @@ None yet.
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
 
+## Vocabularies with one source
+
+In 4.0 a value list that restates names defined elsewhere is generated from its source or references it ([#9820](https://github.com/adcontextprotocol/adcp/issues/9820)). Most lists keep their values. These change what a payload may carry:
+
+| Change | What to do |
+|---|---|
+| `task-type` lists every task the release manifest lists, 83 instead of 38. `media_buy_delivery` is not a task: only a push-notification envelope's `task_type` carries it. | Accept any task name in task records and filters. Don't send `media_buy_delivery` as a task filter. |
+| Canonical slot asset types are the asset schemas' `asset_type` values; `object`, which no asset schema defines, is gone. | Declare a typed slot, such as `card` or `video_brief`. |
+| `list_creatives` `status_summary` and the metro-system support maps (`geo_metros`, `geo_breakdown_support.metro`) accept only enum keys. `status_summary` counts `suspended` too. | Send only creative-status or metro-system keys. |
+| An agent-level notification subscription that lists `reporting.delivery_ready`, `reporting.status_changed` or `reporting.ledger_changed` needs `all_authorized_accounts: true`, like every account-anchored type. | Set `all_authorized_accounts` when subscribing to those types at caller level. |
+| A standard delivery aggregate row rejects `ooh_metrics`, an object container. | Report OOH values through the container. |
+| A task record's `domain` takes any protocol, not only three. | Accept every `adcp-protocol` value. |
+| The registry feed's badge role takes the verification badge roles, which exclude `measurement`; its agent profile `type` takes every brand.json agent type plus `unknown`. | Read badge roles as `verification-badge-role` values. |
+
 ## Renamed in 4.0
 
 A rename gives a 3.3 name its 4.0 spelling with no 3.x alias, so there is nothing to adopt before 4.0. The registry's `renames` list records each one: the 3.3 site, the 4.0 site, the names it maps, and a test vector that holds one payload in its 3.3 and its 4.0 form. Applying the list to a 3.3 payload gives the 4.0 payload. An agent that serves both lines keeps the 3.3 spelling for callers on a 3.x release.

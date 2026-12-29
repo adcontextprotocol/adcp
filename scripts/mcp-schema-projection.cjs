@@ -22,10 +22,13 @@ const PRESENTATION_ANNOTATIONS = new Set([
 ]);
 
 // Annotations the schema lints read: x-entity (the storyboard context-entity
-// lint and the named-schema checks) and x-concept (the same-schema checks).
-// They tell neither a model nor a validator anything, so no projection
-// carries them.
-const LINT_ANNOTATIONS = new Set(['x-concept', 'x-entity']);
+// lint and the named-schema checks), x-concept (the same-schema checks), and
+// x-derived-from, x-subset-of and x-keys-from (the vocabulary lint, which
+// checks where a list's values come from). enumMetadata holds per-value facts
+// that generated lists, the release manifest and SDKs read from the source
+// schemas. None of them tells a model or a validator anything, so no
+// projection carries them.
+const LINT_ANNOTATIONS = new Set(['x-concept', 'x-entity', 'x-derived-from', 'x-subset-of', 'x-keys-from', 'enumMetadata']);
 
 // Model prompt views communicate request shape while the parent role profile
 // remains the validation authority. Omit low-signal primitive constraints and

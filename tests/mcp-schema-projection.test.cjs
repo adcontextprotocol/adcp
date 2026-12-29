@@ -2242,7 +2242,7 @@ test('no projection carries the annotations the schema lints read', () => {
         (function visit(node, pointer) {
           if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
           if (!node || typeof node !== 'object') return;
-          for (const key of ['x-concept', 'x-entity']) {
+          for (const key of ['x-concept', 'x-entity', 'x-derived-from', 'x-subset-of', 'x-keys-from', 'enumMetadata']) {
             if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
           }
           for (const [key, child] of Object.entries(node)) {
@@ -2252,6 +2252,6 @@ test('no projection carries the annotations the schema lints read', () => {
       }
     }
   })(PROJECTION_DIR);
-  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry x-concept or x-entity`);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry a lint annotation or enumMetadata`);
 });
 
