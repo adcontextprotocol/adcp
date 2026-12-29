@@ -43,10 +43,9 @@
     "package_ids": {
       "type": "array",
       "x-added-in": "4.0.0",
-      "description": "Optional package selector, scoped to the media buy(s) selected via media_buy_ids (or, when media_buy_ids is also omitted, to every accessible media buy). Lets a buyer narrow to a subset of one buy's packages instead of narrowing media_buy_ids, for example when a buy's packages span more than one reporting timezone and the buyer wants a dated read for just the packages in one of them. When present alongside start_date/end_date, the date-bounded-request timezone rule on start_date applies to this package subset rather than to every package of every selected buy. The response's by_package is limited to these package_ids, totals are computed only over them, and reporting_period reflects their shared reporting timezone.",
+      "description": "Optional package selector, scoped to the media buy(s) selected via media_buy_ids (or, when media_buy_ids is also omitted, to every accessible media buy). Lets a buyer narrow to a subset of one buy's packages instead of narrowing media_buy_ids, for example when a buy's packages span more than one reporting timezone and the buyer wants a dated read for just the packages in one of them. When present alongside start_date/end_date, the date-bounded-request timezone rule on start_date applies to this package subset rather than to every package of every selected buy. The response's by_package, daily_breakdown, and windows[] are limited to these package_ids and sum to totals, which are computed only over them; reporting_period reflects their shared reporting timezone. Unknown or out-of-scope package IDs are rejected with PACKAGE_NOT_FOUND (see error-code.json). A seller that does not declare media_buy.features.delivery_package_filtering ignores this filter entirely, so buyers MUST check that capability flag before relying on it.",
       "items": {
-        "type": "string",
-        "x-entity": "package"
+        "$ref": "/schemas/core/applicable-package-id.json"
       },
       "minItems": 1
     },
