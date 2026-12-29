@@ -60,6 +60,11 @@
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
               "description": "Brand-lift dimension this row represents (awareness, consideration, favorability, purchase intent, or ad recall). Required when `metric_id` is `brand_lift`. Each dimension is a separate surveyed outcome with its own sample size and confidence interval; never sum across dimensions."
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0",
+              "description": "Invalid-traffic filtration level of this row. Never sum, average, or compare rows across levels. Rules: `core/canonical-metric-qualifier.json`."
             }
           },
           "additionalProperties": false
@@ -216,6 +221,11 @@
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
               "description": "Lift dimension this row represents (awareness, consideration, favorability, purchase intent, or ad recall) for vendor lift-style metrics. Applicability is defined by the vendor metric; each dimension is a separate surveyed outcome and rows under different dimensions must not be summed."
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0",
+              "description": "Invalid-traffic filtration level of this vendor row. Never sum, average, or compare rows across levels."
             }
           },
           "additionalProperties": false

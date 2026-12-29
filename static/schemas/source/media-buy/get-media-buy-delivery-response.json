@@ -8,7 +8,7 @@
       "row_currency_consistency": "When media_buy_deliveries[].currency is present, every present by_package[].currency and windows[].by_package[].currency MUST equal it",
       "package_currency_presence": "When a package has spend or another currency-denominated monetary value and the media-buy row currency is absent, that package MUST include currency",
       "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values at row or window-total grain MUST be omitted; daily_breakdown MUST also be omitted",
-      "multi_qualifier_totals": "When the buy's packages report a metric_id under more than one qualifier set (in by_package[].metric_values or a package's flat carrier), that metric's flat carrier (the whole nested object) MUST be omitted from per-buy totals and from totals in every window slice of that buy; the identity key is (scope, metric_id, qualifier)"
+      "multi_qualifier_totals": "When the buy's packages report a metric_id under more than one qualifier set (in by_package[].metric_values or a package's flat carrier), that metric's flat carrier (the whole nested object) MUST be omitted from per-buy totals and from totals in every window slice of that buy; a standard-scope row whose only qualifier is ivt_filtration unfiltered, reported beside the same package's flat carrier for that metric, does not count as a qualifier set; the identity key is (scope, metric_id, qualifier)"
     }
   },
   "type": "object",
@@ -171,7 +171,7 @@
               },
               {
                 "type": "object",
-                "description": "Aggregate metrics for this media buy across all packages. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from these totals rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key.",
+                "description": "Aggregate metrics for this media buy across all packages. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from these totals rather than combine rows; buyers read the package rows. A standard-scope row whose only qualifier is `ivt_filtration: unfiltered`, reported beside that package's flat carrier for the metric, does not count as a qualifier set here. One row is one (scope, metric_id, qualifier) key.",
                 "properties": {
                   "effective_rate": {
                     "type": "number",
@@ -290,7 +290,7 @@
                     },
                     "metric_values": {
                       "type": "array",
-                      "description": "Qualified standard delivery values for this package. Each entry is the delivered counterpart to a standard-scope package.committed_metrics or by_package[].missing_metrics row, using the same atomic key (scope, metric_id, qualifier). Sellers report one row per full qualifier set at package grain; when a metric appears here, its flat scalar counterpart on the package MUST be omitted to avoid two sources of truth. Vendor-scope values continue to use vendor_metric_values. Buyers reconcile rows directly and perform any compatible cross-package aggregation themselves.",
+                      "description": "Qualified standard delivery values for this package. Each entry is the delivered counterpart to a standard-scope package.committed_metrics or by_package[].missing_metrics row, using the same atomic key (scope, metric_id, qualifier). Sellers report one row per full qualifier set at package grain; when a metric appears here, its flat scalar counterpart on the package MUST be omitted to avoid two sources of truth. One exception: a package MAY report one standard-scope row per `metric_id` whose only qualifier is `ivt_filtration: unfiltered` beside the flat scalar for the same `metric_id`. Sending it states that the flat scalar is at least GIVT-filtered, so a seller whose flat scalar is unfiltered MUST NOT send it. The flat scalar stays and keeps the level its `measurement_window` implies; the row never replaces it as the billing metric's value and is not added into any `totals`. Buyers MUST NOT bill on it or add it to the flat scalar. The row needs no `committed_metrics` counterpart and follows `requested_metrics` like any other row; `always included` there refers to the flat scalar. When an `ivt` performance standard's rate is computed from these counts, the `unfiltered` row of the counted metric is its denominator. Any other combination of levels for one `metric_id` follows the general rule: every level goes here and the flat scalar is omitted, and for `impressions` those rows are then what is always included. Vendor-scope values continue to use vendor_metric_values. Buyers reconcile rows directly and perform any compatible cross-package aggregation themselves.",
                       "items": {
                         "$ref": "/schemas/core/package-delivery-metric-value.json"
                       }
@@ -982,7 +982,7 @@
                       "$ref": "/schemas/core/delivery-metrics.json"
                     }
                   ],
-                  "description": "Aggregate metrics for this window slice across all packages. Shape-aligned with reporting_webhook fire payloads at the same granularity. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from totals in every window slice of that buy rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key."
+                  "description": "Aggregate metrics for this window slice across all packages. Shape-aligned with reporting_webhook fire payloads at the same granularity. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from totals in every window slice of that buy rather than combine rows; buyers read the package rows. A standard-scope row whose only qualifier is `ivt_filtration: unfiltered`, reported beside that package's flat carrier for the metric, does not count as a qualifier set here. One row is one (scope, metric_id, qualifier) key."
                 },
                 "by_package": {
                   "type": "array",

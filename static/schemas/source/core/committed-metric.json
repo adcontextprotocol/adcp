@@ -21,7 +21,7 @@
         },
         "qualifier": {
           "type": "object",
-          "description": "Disambiguates metrics whose definition varies by qualifier. Today carries five keys — `viewability_standard` (MRC vs GroupM viewability), `completion_source` (seller- vs vendor-attested completion), `attribution_methodology` (how attribution was computed for outcome metrics), `attribution_window` (the time window over which outcomes were attributed), and `lift_dimension` (which dimension of brand_lift this row represents — awareness, consideration, etc.). Required when the underlying `metric_id` has multiple incompatible measurement paths AND the seller commits to a specific one. Symmetric on `missing_metrics`. Closed (`additionalProperties: false`), because consumers join on the key set; new keys ship in a major release. **Heterogeneous value types**: qualifier values can be either string enums (`viewability_standard`, `completion_source`, `attribution_methodology`, `lift_dimension`) or structured objects (`attribution_window` is a duration `{interval, unit}`). Consumers MUST dispatch on key name to know value shape; structured-value qualifiers join on canonical (key-sorted) deep equality so `{interval: 14, unit: 'days'}` and `{unit: 'days', interval: 14}` resolve to the same partition. Rate-style metrics (`new_to_brand_rate`, `engagement_rate`, etc.) inherit the methodology of their numerator — when a rate carries `attribution_methodology` qualifier, it applies to the underlying conversions/events being rated.",
+          "description": "Disambiguates metrics whose definition varies by qualifier. Carries six keys — `viewability_standard` (MRC vs GroupM viewability), `completion_source` (seller- vs vendor-attested completion), `attribution_methodology` (how attribution was computed for outcome metrics), `attribution_window` (the time window over which outcomes were attributed), `lift_dimension` (which dimension of brand_lift this row represents — awareness, consideration, etc.), and `ivt_filtration` (the invalid-traffic filtration level of the count). Required when the underlying `metric_id` has multiple incompatible measurement paths AND the seller commits to a specific one; `ivt_filtration` is not required by this sentence, see its own description. Symmetric on `missing_metrics`. Closed (`additionalProperties: false`), because consumers join on the key set; new keys ship in a major release. **Heterogeneous value types**: qualifier values can be either string enums (`viewability_standard`, `completion_source`, `attribution_methodology`, `lift_dimension`) or structured objects (`attribution_window` is a duration `{interval, unit}`). Consumers MUST dispatch on key name to know value shape; structured-value qualifiers join on canonical (key-sorted) deep equality so `{interval: 14, unit: 'days'}` and `{unit: 'days', interval: 14}` resolve to the same partition. Rate-style metrics (`new_to_brand_rate`, `engagement_rate`, etc.) inherit the methodology of their numerator — when a rate carries `attribution_methodology` qualifier, it applies to the underlying conversions/events being rated.",
           "properties": {
             "viewability_standard": {
               "$ref": "/schemas/enums/viewability-standard.json",
@@ -42,6 +42,11 @@
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
               "description": "Which dimension of `brand_lift` this row represents — awareness, consideration, favorability, purchase intent, or ad recall. MUST be set when `metric_id` is `brand_lift` and the seller commits to (or is reporting) a specific dimension. Brand-lift vendors (Kantar, Upwave, Cint, DoubleVerify) report each dimension separately with its own sample size and confidence interval; combining them into a single number is a category error. Two `brand_lift` rows under different `lift_dimension` are different surveyed outcomes and must not be summed."
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0",
+              "description": "Invalid-traffic filtration level this commitment is for. Set it when the seller commits to a level other than the one the package's `measurement_window` implies. Rules: `core/canonical-metric-qualifier.json`."
             }
           },
           "additionalProperties": false
@@ -96,6 +101,11 @@
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
               "description": "Brand-lift dimension for this vendor metric."
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0",
+              "description": "Invalid-traffic filtration level this vendor metric is committed at."
             }
           },
           "additionalProperties": false

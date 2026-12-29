@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/ivt-filtration.json",
+  "title": "IVT Filtration",
+  "x-added-in": "4.0.0",
+  "description": "Invalid-traffic (IVT) filtration level a reported count was taken at. The values follow the report headings of the MRC Invalid Traffic Detection and Filtration Standards Addendum (June 2020, section 6). Used as the `ivt_filtration` key of a metric qualifier; the rules are on `core/canonical-metric-qualifier.json`.",
+  "type": "string",
+  "enum": [
+    "unfiltered",
+    "givt_filtered",
+    "sivt_filtered"
+  ],
+  "enumDescriptions": {
+    "unfiltered": "Before any invalid-traffic filtering. Traffic blocked before it was counted is not included. MRC heading: \"Gross Metrics (Completely Unfiltered)\". Named `unfiltered` because AdCP uses gross for money.",
+    "givt_filtered": "General invalid traffic (GIVT) removed. Known sophisticated invalid traffic (SIVT) may also be removed. MRC heading: \"Net Metrics (Filtered for GIVT Requirements)\".",
+    "sivt_filtered": "GIVT removed, and an SIVT process that covers this metric applied. MRC heading: \"Total Net Metrics for the Campaign (Filtered for SIVT Requirements)\". A metric the SIVT process does not cover is `givt_filtered`."
+  }
+}

@@ -45,6 +45,7 @@ describe("metric qualifier parity across reporting surfaces", () => {
     "attribution_methodology",
     "attribution_window",
     "completion_source",
+    "ivt_filtration",
     "lift_dimension",
     "viewability_standard",
   ];
@@ -279,6 +280,107 @@ describe("metric qualifier parity across reporting surfaces", () => {
         value: 4.2,
       };
       assert.equal(validateAggregate(row), false);
+    });
+  });
+
+  describe("ivt_filtration", () => {
+    const row = (metric_id, level, value) => ({
+      scope: "standard",
+      metric_id,
+      qualifier: { ivt_filtration: level },
+      value,
+    });
+
+    it("references one enum from every copy of the key", () => {
+      const refs = [];
+      const walk = (node) => {
+        if (!node || typeof node !== "object") return;
+        if (node.properties?.ivt_filtration) {
+          refs.push(node.properties.ivt_filtration.$ref);
+        }
+        Object.values(node).forEach(walk);
+      };
+      for (const uri of [
+        "/schemas/core/canonical-metric-qualifier.json",
+        "/schemas/core/committed-metric.json",
+        "/schemas/core/delivery-metric-aggregate.json",
+        "/schemas/core/missing-metric.json",
+        "/schemas/core/performance-feedback-metric.json",
+        "/schemas/core/performance-feedback.json",
+        "/schemas/core/vendor-metric-value.json",
+        "/schemas/media-buy/package-request.json",
+      ]) {
+        walk(readSchema(uri));
+      }
+      assert.equal(refs.length, 14);
+      assert.deepEqual([...new Set(refs)], ["/schemas/enums/ivt-filtration.json"]);
+    });
+
+    it("accepts the three levels on a package row and rejects others", async () => {
+      const validate = await compile(
+        readSchema("/schemas/core/package-delivery-metric-value.json")
+      );
+      for (const level of ["unfiltered", "givt_filtered", "sivt_filtered"]) {
+        assert.equal(
+          validate(row("clicks", level, 18230)),
+          true,
+          JSON.stringify(validate.errors)
+        );
+      }
+      for (const level of ["gross", "post_givt", "", null]) {
+        assert.equal(validate(row("clicks", level, 18230)), false, String(level));
+      }
+      assert.equal(validate(row("spend", "unfiltered", 10)), false);
+    });
+
+    it("accepts unfiltered rows beside the flat values in both delivery payloads", async () => {
+      for (const uri of [
+        "/schemas/media-buy/get-media-buy-delivery-response.json",
+        "/schemas/media-buy/media-buy-delivery-webhook-result.json",
+      ]) {
+        const byPackage =
+          readSchema(uri).properties.media_buy_deliveries.items.properties.by_package.items;
+        const validate = await compile(byPackage);
+        const pkg = {
+          package_id: "pkg_001",
+          pricing_model: "cpm",
+          rate: 12,
+          currency: "USD",
+          impressions: 1204400,
+          clicks: 18230,
+          spend: 14452.8,
+          metric_values: [
+            row("impressions", "unfiltered", 1291000),
+            row("clicks", "unfiltered", 19870),
+          ],
+        };
+        assert.equal(validate(pkg), true, `${uri} ${JSON.stringify(validate.errors)}`);
+        pkg.metric_values[0].qualifier.ivt_filtration = "raw";
+        assert.equal(validate(pkg), false, uri);
+      }
+    });
+
+    it("states the flat-value exception wherever the omission rule is stated", () => {
+      for (const [uri, count] of [
+        ["/schemas/media-buy/get-media-buy-delivery-response.json", 4],
+        ["/schemas/media-buy/media-buy-delivery-webhook-result.json", 3],
+      ]) {
+        const rules = [];
+        const walk = (node) => {
+          if (typeof node === "string") {
+            if (/more than one qualifier set|one row per full qualifier set/.test(node)) {
+              rules.push(node);
+            }
+          } else if (node && typeof node === "object") {
+            Object.values(node).forEach(walk);
+          }
+        };
+        walk(readSchema(uri));
+        assert.equal(rules.length, count, uri);
+        for (const rule of rules) {
+          assert.match(rule, /only qualifier is `?ivt_filtration:? unfiltered/, uri);
+        }
+      }
     });
   });
 });

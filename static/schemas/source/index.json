@@ -1630,6 +1630,10 @@
           "$ref": "/schemas/enums/delivery-projection-basis.json",
           "description": "Class of method behind a delivery projection (trailing_daily_avg, trailing_hourly_avg, platform_model, seller_defined)"
         },
+        "ivt-filtration": {
+          "$ref": "/schemas/enums/ivt-filtration.json",
+          "description": "Invalid-traffic filtration level of a reported count (unfiltered, givt_filtered, sivt_filtered)"
+        },
         "impression-estimation-basis": {
           "$ref": "/schemas/enums/impression-estimation-basis.json",
           "description": "Methodology tier of a DOOH audience figure (currency_measured, seller_modeled, sensor_measured, hybrid)"
