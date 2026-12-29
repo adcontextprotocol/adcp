@@ -566,12 +566,12 @@ async function renderJoinCta(options = {}) {
     </div>
 
     <p class="join-cta-custom-packages">
-      Need more seats or a custom package? <a href="mailto:membership@agenticadvertising.org?subject=Custom%20Membership%20Package">Contact us</a>
+      Need more seats or a custom package? <a href="mailto:hello@agenticadvertising.org?subject=Custom%20Membership%20Package">Contact us</a>
     </p>
 
     ${showContactLine ? `
       <p class="join-cta-contact">
-        Questions? Contact us at <a href="mailto:membership@agenticadvertising.org">membership@agenticadvertising.org</a>
+        Questions? Contact us at <a href="mailto:hello@agenticadvertising.org">hello@agenticadvertising.org</a>
       </p>
     ` : ''}
   `;

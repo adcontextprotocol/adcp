@@ -1441,12 +1441,12 @@ describe('persisted outcome delivery guard', () => {
       const emitted = events.filter(event => event.type === 'text').map(event => event.text).join('');
       const final = events.find(event => event.type === 'done');
       expect(emitted).not.toContain("I'll flag");
-      expect(final?.type === 'done' && final.response.text).toContain('support@agenticadvertising.org');
+      expect(final?.type === 'done' && final.response.text).toContain('hello@agenticadvertising.org');
     } else {
       sdkState.nonStreamingResponses.push(reply);
       const response = await client.processMessage('Registration is broken.', undefined, undefined, { systemPrompt: 'system' }, options);
       expect(response.text).not.toContain("I'll flag");
-      expect(response.text).toContain('support@agenticadvertising.org');
+      expect(response.text).toContain('hello@agenticadvertising.org');
     }
   });
 

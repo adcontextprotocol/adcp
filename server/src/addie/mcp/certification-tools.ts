@@ -2291,7 +2291,7 @@ export function createCertificationToolHandlers(
           if (status.status === 'delta_available') {
             lines.push(`- **${def.label} update** — complete the ${def.delta_action_label} delta by ${formatUtcDate(status.delta_window_closes_at)} to keep the ${def.module_id} credential current without retaking the full module.`);
             lines.push(`  Remaining criteria: ${status.missing_criterion_ids.join(', ')}`);
-            lines.push('  If you believe you were targeted in error, email certification@agenticadvertising.org for review.');
+            lines.push('  If you believe you were targeted in error, email hello@agenticadvertising.org for review.');
             lines.push(`  To begin, say "start capstone ${def.module_id}".`);
           } else if (status.status === 'delta_completed') {
             lines.push(`- **${def.label} update** — completed.`);
@@ -2523,7 +2523,7 @@ export function createCertificationToolHandlers(
             if (active) {
               await certDb.cancelAttempt(active.id, `${delta.delta_action_label} delta window closed`);
             }
-            return `${delta.module_id} is complete, but the AdCP 3.1 canonical-formats delta window is no longer available. The current ${delta.module_id} module is required for renewal. Contact certification@agenticadvertising.org to reset this module for full recertification.`;
+            return `${delta.module_id} is complete, but the AdCP 3.1 canonical-formats delta window is no longer available. The current ${delta.module_id} module is required for renewal. Contact hello@agenticadvertising.org to reset this module for full recertification.`;
           }
           if (deltaStatus.active && deltaStatus.status === 'delta_completed') {
             return `The ${delta.delta_action_label} delta is already complete. Deadline: ${formatUtcDate(deltaStatus.delta_window_closes_at)}.`;

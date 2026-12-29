@@ -148,7 +148,7 @@ Sam's agent fetches `https://streamhaus.example/.well-known/adagents.json` — t
 This is the bilateral lock:
 
 - **`url` matches** the agent URL from step 1 and the endpoint Northwind's `brand.json` named in `agents[].url`. Same agent on both sides.
-- **`delegation_type: "delegated"`** declares the commercial relationship — Northwind is authorized to sell on StreamHaus's behalf — and matches the `relationship` Northwind claimed for the property in its `brand.json`. The enum is `direct | delegated | ad_network`; the publisher chooses which fits.
+- **`delegation_type: "delegated"`** declares the commercial relationship — Northwind makes the sales decisions and sells the inventory as StreamHaus's — and matches the `relationship` Northwind claimed for the property in its `brand.json`. The enum is `direct | delegated | ad_network`; the publisher chooses [which fits](/docs/governance/property/adagents#delegation_type).
 - **`signing_keys[]`** pins the keys Northwind may use for signed webhook deliveries about StreamHaus inventory. When Sam verifies a delivery webhook from step 1, the key must be published in Northwind's JWKS and match an entry in this pin by key thumbprint. The pin narrows Northwind's keys; it never adds one. StreamHaus, the publisher, attests in its own file which keys may sign for this path.
 
 Now Sam has the answer to "who is authorized to sell": **the agent he is talking to is named in the publisher's own authorization file, with a matching commercial relationship, and its delivery webhooks must be signed with a key the publisher pinned**. The chain is closed.
