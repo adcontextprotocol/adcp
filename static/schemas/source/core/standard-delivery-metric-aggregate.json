@@ -25,9 +25,16 @@
               "quartile_data",
               "time_based_views",
               "dooh_metrics",
+              "ooh_metrics",
               "print_metrics",
               "publication"
-            ]
+            ],
+            "x-derived-from": {
+              "enum": "/schemas/enums/available-metric.json",
+              "where": {
+                "scalar": false
+              }
+            }
           }
         }
       ]

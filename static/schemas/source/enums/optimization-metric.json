@@ -4,6 +4,13 @@
   "title": "Optimization Metric",
   "description": "Seller-native metric a legacy optimization goal can target, including unbound attention metrics.",
   "type": "string",
+  "x-subset-of": {
+    "enum": "/schemas/enums/available-metric.json",
+    "except": [
+      "attention_seconds",
+      "attention_score"
+    ]
+  },
   "enum": [
     "clicks",
     "views",

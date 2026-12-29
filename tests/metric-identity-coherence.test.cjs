@@ -45,25 +45,17 @@ const STRUCTURED_IDENTITIES = {
   viewed_seconds_histogram: ["viewability", "viewed_seconds_histogram", "array"],
 };
 
-const NON_SCALAR_AGGREGATE_IDENTITIES = [
-  "viewability",
-  ...Object.keys(STRUCTURED_IDENTITIES),
-  "quartile_data",
-  "time_based_views",
-  "dooh_metrics",
-  "print_metrics",
-  "publication",
-];
-
-// Package-grain survey/model-based estimates: reportable and committable,
-// but excluded from row sorting per sort-metric.json's description.
-const SORT_EXCLUDED_LIFT_METRICS = [
-  "incremental_sales_lift",
-  "brand_lift",
-  "foot_traffic",
-  "conversion_lift",
-  "brand_search_lift",
-];
+// available-metric.json states each metric's facts in enumMetadata:
+// `scalar: false` for container tokens and structured identities, and
+// `grain: "package"` for the survey/model-based lift estimates that are
+// reportable and committable but not row-grain sort keys.
+const AVAILABLE_METRIC_METADATA = readSchema("/schemas/enums/available-metric.json").enumMetadata;
+const metricsWhere = (key, value) =>
+  Object.entries(AVAILABLE_METRIC_METADATA)
+    .filter(([name, entry]) => !name.startsWith("$") && entry[key] === value)
+    .map(([name]) => name);
+const NON_SCALAR_AGGREGATE_IDENTITIES = metricsWhere("scalar", false);
+const SORT_EXCLUDED_LIFT_METRICS = metricsWhere("grain", "package");
 
 describe("metric identity coherence", () => {
   let deliveryMetrics;
@@ -101,6 +93,25 @@ describe("metric identity coherence", () => {
         continue;
       }
       assert.ok(sortMetrics.has(name), `${name} missing from sort-metric.json`);
+    }
+  });
+
+  it("marks exactly the non-numeric metrics scalar: false", () => {
+    for (const name of availableMetrics) {
+      const carrier = deliveryMetrics.properties[name];
+      const leaf = Object.hasOwn(LEAF_IDENTITIES, name);
+      const structured = Object.hasOwn(STRUCTURED_IDENTITIES, name);
+      const scalar = AVAILABLE_METRIC_METADATA[name]?.scalar !== false;
+      if (leaf) assert.ok(scalar, `${name} resolves to a nested number, so it is scalar`);
+      else if (structured) assert.ok(!scalar, `${name} is a structured identity, so it is not scalar`);
+      else if (carrier) {
+        const resolved = resolveSchema(carrier);
+        const types = Array.isArray(resolved.type) ? resolved.type : [resolved.type];
+        const numeric = types.includes("number") || types.includes("integer");
+        assert.equal(scalar, numeric, `${name}: scalar must match whether delivery-metrics carries a number`);
+      } else {
+        assert.ok(!scalar, `${name} has no numeric carrier in delivery-metrics, so it is not scalar`);
+      }
     }
   });
 
