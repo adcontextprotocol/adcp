@@ -121,7 +121,7 @@
     },
     "pagination": {
       "type": "object",
-      "description": "Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based [`PaginationResponse`](/schemas/v3/core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count`. 4.0 removes the 3.x `total` alias (#8383).",
+      "description": "Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based PaginationResponse (core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count`. 4.0 removes the 3.x `total` alias (#8383).",
       "properties": {
         "limit": {
           "type": "integer",
