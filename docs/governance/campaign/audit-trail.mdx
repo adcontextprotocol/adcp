@@ -318,11 +318,12 @@ Two outcomes do not move with the dial. A failed `approved_sellers` or `delegati
 
 The trade-off:
 
+{/* schema-keys: enums/governance-mode.json */}
 | Mode | Velocity | Safety | When to use |
 |---|---|---|---|
-| `enforce` | Slowest — checks block buys | Highest — violations cannot ship | Production for regulated brands; default for new operators |
-| `advisory` | Full velocity | Findings surface but don't block | Rolling out a new policy; observing behavior before tightening |
 | `audit` | Full velocity | Findings logged silently | Backstop telemetry; never the only governance posture |
+| `advisory` | Full velocity | Findings surface but don't block | Rolling out a new policy; observing behavior before tightening |
+| `enforce` | Slowest — checks block buys | Highest — violations cannot ship | Production for regulated brands; default for new operators |
 
 The agent's mode can change during a plan's lifetime. A different `mode` on two audit entries reflects a change to the governance agent's configuration, not a plan revision — the governance decisions in the audit trail tell the truth about how each historical buy was governed. A governance agent SHOULD record the mode in force on each check entry, as `entries[].mode` on `get_plan_audit_logs` responses. Outcome entries carry no mode. The mode also appears on the `check_governance` response.
 

@@ -222,11 +222,12 @@ When a seller does not run a local evaluation model, all records have `local_ver
 
 Governance agents receiving validation results where every `local_verdict` is `"unevaluated"` should treat this as **no local enforcement**. The validation still works — the verification agent evaluates the artifacts normally — but there is no drift comparison to perform. Buyers can check `content_standards.supports_local_evaluation` in [get_adcp_capabilities](/docs/protocol/get_adcp_capabilities#content_standards) to know whether `failures_only` will be useful before creating a buy.
 
+{/* schema-keys: content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enum */}
 | `local_verdict` | `failures_only` returns? | Drift comparison possible? |
 |-----------------|--------------------------|---------------------------|
 | `fail` | Yes | Yes |
-| `passed` | No | N/A (not in result set) |
 | `unevaluated` | No | No — omit `failures_only` to retrieve all collected artifacts |
+| `passed` | No | N/A (not in result set) |
 
 ## Non-Web Artifact Examples
 

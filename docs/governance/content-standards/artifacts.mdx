@@ -283,11 +283,12 @@ Fail closed on authorization or destination-check failures. Do not retry by swit
 
 ### Access methods at a glance
 
-| Method | Use Case |
+{/* schema-values: content-standards/artifact.json#/$defs/asset_access/oneOf */}
+| Method | Description |
 |--------|----------|
-| `signed_url` | Recommended default for one-off access. Ordinary HTTPS fetch; the complete URL is a time-limited secret. |
-| `service_account` | Credential-free workload identity for a pre-configured relationship. No keys or access secrets appear in the payload. |
-| `bearer_token` | Compatibility path for origins requiring an Authorization header. The token must be short-lived, asset-scoped, and handled as a secret. |
+| `bearer_token` | Short-lived bearer-token access for origins that cannot use signed URLs or pre-configured workload identity. The token is a live secret and must be scoped to the asset. Consumers MUST send it only to the HTTPS origin authorized for that asset and MUST NOT forward the Authorization header across redirects. |
+| `service_account` | Credential-free workload-identity access. The asset origin authorizes an identity already controlled by the component that performs the asset fetch, such as a GCP service account or AWS IAM role, through authenticated out-of-band onboarding. The consumer MUST use workload credentials only for the pre-authorized HTTPS origin and resource prefix; the payload's method, provider, and URL are not authorization. No provider key or access secret crosses the AdCP payload. |
+| `signed_url` | Recommended default for one-off access. The asset `url` is a time-limited bearer capability and requires no additional authentication. Producers SHOULD scope it to one asset and the shortest practical access window under their documented maximum TTL. Consumers MUST redact the complete URL from logs, traces, errors, metrics, analytics, model context, and durable storage, and MUST NOT forward it outside the intended recipient trust boundary. |
 
 See [Migrating secured asset access for AdCP 3.2](/docs/reference/migration/asset-access) for producer and consumer changes.
 

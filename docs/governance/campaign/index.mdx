@@ -207,11 +207,12 @@ This label belongs to governance rather than Content Standards: Content Standard
 
 Every governance check returns a structured status:
 
+{/* schema-values: enums/governance-decision.json */}
 | Status | Meaning | Caller action |
 |--------|---------|---------------|
-| `approved` | Passes all checks | Proceed |
-| `denied` | Violates a hard policy | Do not proceed; report to user |
-| `conditions` | Could pass with specific changes | Apply conditions, re-call `check_governance` |
+| `approved` | Proceed as planned — the action is governance-approved | Proceed |
+| `denied` | Do not proceed — the action is blocked by governance policy | Do not proceed; report to user |
+| `conditions` | Counterproposal only — apply the listed adjustments and re-call check_governance with consultation_context; this verdict does not authorize execution | Apply conditions, re-call `check_governance` |
 
 Finding severity levels indicate urgency:
 

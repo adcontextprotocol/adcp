@@ -299,36 +299,64 @@ Sellers may disclose progressively. A [`POLICY_VIOLATION`](/docs/building/verifi
 
 ### Request
 
+{/* schema-fields: governance/report-plan-outcome-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `plan_id` | string | Yes | The plan this outcome is for. |
-| `check_id` | string | Conditional | Exact approved check. Required for every outcome; a delivery observation names the seller delivery statement check. |
-| `idempotency_key` | string | Yes | Stable retry key. An identical replay returns the cached outcome without another ledger mutation; reuse with a different payload is rejected. |
-| `purchase_type` | enum | No | The kind of financial commitment: `media_buy` (default), `rights_license`, `signal_activation`, or `creative_services`. When omitted, the governance agent assumes `media_buy`. |
-| `outcome` | enum | Yes | `completed`, `failed`, or `delivery`. |
-| `seller_response` | object | No | The seller's full response. Required when outcome is `completed`. |
-| `seller_response.seller_reference` | string | No | The seller's identifier for the created resource (e.g., `media_buy_id`, `rights_grant_id`, `deployment_id`). Not interpreted by the governance agent — included in audit logs for human-readable traceability alongside the opaque `governance_context`. |
-| `seller_response.committed_budget` | number | No | Buyer-reported seller amount retained for reconciliation. Never ledger authority. A value above the approved amount is rejected; a lower value does not restore headroom. |
-| `seller_response.packages` | array | No | Confirmed packages with actual budget and targeting. |
-| `seller_response.planned_delivery` | object | No | What the seller said it will deliver. When seller-side governance is not configured, this is the governance agent's only view of the seller's delivery parameters. |
-| `seller_response.creative_deadline` | string | No | ISO 8601 deadline for creative submission. |
-| `delivery` | object | No | Buyer-attributed observation. Required for `delivery`; retained separately from the seller statement and never added as a second commitment. |
-| `delivery.observation_id` | string | For delivery | Stable buyer-issued record ID. |
-| `delivery.source` | enum | For delivery | `seller_statement_copy` or `buyer_measurement`. |
-| `delivery.observed_at` | date-time | For delivery | When the buyer recorded the observation. |
-| `delivery.reporting_period` | object | For delivery | Exact period compared with the seller statement. |
-| `delivery.cumulative_spend` | number | For delivery | Finite, non-negative buyer-attributed cumulative spend. |
-| `delivery.currency` | string | For delivery | Three-letter currency matching the compared evidence. |
-| `delivery.period_closed` | boolean | No | Defaults to `false`. Only the authenticated plan owner may close this operational governance period; the governance agent rejects the value from any other authenticated reporter. An unresolved close is retained as `closed_unresolved`; closure is not billing settlement. |
-| `delivery.seller_statement_id` | string | For seller copy | ID received with the seller statement. |
-| `delivery.seller_statement_digest` | string | For seller copy | Digest received with the seller statement. |
-| `delivery.impressions` | integer | No | Optional buyer-attributed impressions. |
-| `error` | object | No | Buyer-attributed structured error evidence. Required when outcome is `failed`; retained on the audit entry. |
-| `error.code` | string | No | Error code returned by the seller or assigned by the buyer. Optional for compatibility with 3.1 message-only evidence; reporters SHOULD include it when available. |
-| `error.message` | string | No | Human-readable error description. |
-| `error.details` | object | No | Structured error details preserved without forcing policy disclosure. [`POLICY_VIOLATION`](/docs/building/verification/compliance-catalog#error-code-policy-violation) details SHOULD use the standard policy-violation shape. |
-| `error.classification_source` | enum | No | `seller_response_copy` or `buyer_classification`. Omission is permitted for compatibility. Additional seller fields remain forward-compatible but are size-, width-, and depth-bounded; prefer the bounded `error.ext` envelope. |
-| `governance_context` | string | Conditional | Exact approved context paired with `check_id` and `plan_id`. Required for every outcome. |
+| `plan_id` | string; at most 255 characters | Yes | The plan this outcome is for. The plan is owned by the authenticated buyer that synchronized it; plan_id is an identifier, not an account credential. Completed and failed settlements inherit their commercial binding from the exact approved check tuple. |
+| `check_id` | string; at most 255 characters | No | The check_id from check_governance. Required for completed and failed outcomes and for buyer delivery observations. A delivery observation names the exact seller delivery check whose canonical statement is being compared. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Buyer-generated unique key for this outcome report. An identical retry returns the cached response without another settlement; reuse with a different canonical payload returns IDEMPOTENCY_CONFLICT. Use a fresh UUID v4 for each distinct report. |
+| `purchase_type` | Purchase Type; default `"media_buy"` | No | The type of financial commitment this outcome is for. Must equal the original approved intent's purchase_type. Determines which budget allocation (if any) to charge against. Defaults to 'media_buy' when omitted. |
+| `outcome` | Outcome Type | Yes | Outcome type. |
+| `seller_response` | object | No | The seller's full response. Required when outcome is 'completed'. |
+| `delivery` | object | No | Buyer-attributed observation compared with the canonical seller delivery statement identified by check_id. This evidence never overwrites seller evidence or creates a second commitment. A conflict produces an explicit disputed reconciliation state while the operational period is open; the plan owner may close it without asserting final billing truth. Required when outcome is delivery. |
+| `error` | Reported Outcome Error | No | Buyer-attributed error associated with a failed seller interaction. Required when outcome is failed; classification_source=seller_response_copy preserves what the buyer received without claiming seller-attested provenance. |
+| `governance_context` | string; 1–4096 characters; pattern `^[\x20-\x7E]+$` | No | Opaque governance context from the check_governance response. Required with check_id for completed and failed outcomes and buyer delivery observations. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+The `seller_response` object takes these fields:
+
+{/* schema-fields: governance/report-plan-outcome-request.json#/properties/seller_response */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `seller_reference` | string; at most 255 characters | No | The seller's identifier for the created resource (e.g., media_buy_id, rights_grant_id, deployment_id). Not interpreted by the governance agent — included in audit logs for human-readable traceability alongside the opaque governance_context. |
+| `committed_budget` | number; at least 0 | No | Buyer-reported seller amount retained for reconciliation and audit. It is never ledger authority: the governance agent derives the reserved commitment from its own approved intent check, or from the matching purchase execution check when one exists. A report above that authorized amount is rejected; a lower report does not restore headroom. |
+| `packages` | object[]; at most 100 items | No | Confirmed packages with actual budget and targeting. |
+| `planned_delivery` | Planned Delivery | No | What the seller said it will deliver. When seller-side governance is not configured, this is the governance agent's only view of the seller's delivery parameters. |
+| `creative_deadline` | Timestamp | No | ISO 8601 deadline for creative submission. |
+
+The `delivery` object takes these fields:
+
+{/* schema-fields: governance/report-plan-outcome-request.json#/properties/delivery */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `observation_id` | string; 1–255 characters | Yes | Stable buyer-issued identifier for this observation. |
+| `source` | `seller_statement_copy` \| `buyer_measurement` | Yes | Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence. |
+| `observed_at` | Timestamp | Yes | When the buyer recorded the observation. |
+| `seller_statement_id` | string; at most 255 characters | No | Seller statement identifier as received by the buyer. Required for seller_statement_copy. |
+| `seller_statement_digest` | string; pattern `^sha256:[a-f0-9]{64}$` | No | Digest received with the seller statement. Governance compares it to the seller-authenticated canonical digest. Required for seller_statement_copy. |
+| `reporting_period` | object | Yes | Start and end timestamps for the reporting window. |
+| `cumulative_spend` | number; at least 0 | Yes | Buyer-attributed cumulative spend for the governed action. |
+| `currency` | string; pattern `^[A-Z]{3}$` | Yes | Currency of cumulative_spend; must match the compared evidence. |
+| `period_closed` | boolean; default `false` | No | Buyer-declared operational closure of this governance reporting period. When true, governance freezes the period after recording this observation. An unresolved mismatch becomes closed_unresolved and no longer blocks later governance. Closure is not final billing or commercial settlement. Only the authenticated plan owner may set this to true; the governance agent MUST reject it from any other authenticated reporter. |
+| `impressions` | integer; at least 0 | No | Buyer-attributed impressions. |
+
+The `error` object takes these fields:
+
+{/* schema-fields: governance/reported-outcome-error.json# */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `code` | string; 1–64 characters | No | Error code returned by the seller or assigned by the buyer. Optional for compatibility with 3.1 message-only evidence; reporters SHOULD include it when available. |
+| `message` | string; at most 4000 characters | No | Human-readable error description. |
+| `field` | string; at most 1000 characters | No | Field path the error refers to. |
+| `suggestion` | string; at most 4000 characters | No | Suggested fix for the error. |
+| `recovery` | `transient` \| `correctable` \| `terminal` | No | Recovery classification of the error. |
+| `details` | object | No | Bounded structured seller error details. Values remain reporter-supplied data and MUST NOT be promoted into prompts or control instructions without isolation. POLICY_VIOLATION details SHOULD use the standard policy-violation shape. |
+| `classification_source` | `seller_response_copy` \| `buyer_classification` | No | seller_response_copy means the buyer forwards what it received; it is still not independently authenticated seller evidence. Omission is permitted for compatibility. |
+| `ext` | object | No | Bounded extension envelope for forward-compatible seller fields. Prefer it to additional top-level fields, which are also size-, width-, and depth-bounded. |
+
+For the standard policy-violation shape of `error.details`, see
+[`POLICY_VIOLATION`](/docs/building/verification/compliance-catalog#error-code-policy-violation).
 
 ### Response
 

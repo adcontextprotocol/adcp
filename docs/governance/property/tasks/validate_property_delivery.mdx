@@ -190,12 +190,13 @@ Governance agents can optionally return computed metrics in the `aggregate` fiel
 }
 ```
 
+{/* schema-fields: property/validate-property-delivery-response.json#/properties/aggregate */}
 | Field | Description |
 |-------|-------------|
-| `score` | Numeric score (scale is agent-defined, typically 0-100) |
-| `grade` | Letter grade or category (e.g., "A+", "B-", "Gold") |
-| `label` | Human-readable summary (e.g., "85% compliant") |
-| `methodology_url` | URL explaining how the aggregate was calculated |
+| `score` | Numeric score (0-100 scale typical, but agent-defined) |
+| `grade` | Letter grade or category (e.g., 'A+', 'B-', 'Gold', 'Compliant') |
+| `label` | Human-readable summary (e.g., '85% compliant', 'High quality') |
+| `methodology_url` | URL explaining how this aggregate was calculated |
 
 The `aggregate` field is optional and agent-specific. Consumers should not assume a particular format - always check `methodology_url` for interpretation.
 
@@ -334,11 +335,12 @@ When authorization is validated, each result includes an `authorization` field:
 
 ### Authorization Statuses
 
+{/* schema-values: property/authorization-result.json#/properties/status/enum */}
 | Status | Meaning | Included in authorization_rate? |
 |--------|---------|--------------------------------|
-| `authorized` | Sales agent is listed in publisher's adagents.json | Yes (numerator) |
-| `unauthorized` | Sales agent is NOT listed in publisher's adagents.json | Yes (denominator only) |
-| `unknown` | Could not fetch or parse adagents.json | No (excluded) |
+| `authorized` | The sales agent is listed in the publisher's adagents.json. | Yes (numerator) |
+| `unauthorized` | The sales agent is not listed in the publisher's adagents.json. | Yes (denominator only) |
+| `unknown` | The validator could not fetch or parse adagents.json. | No (excluded) |
 
 ### Authorization Violation Codes
 

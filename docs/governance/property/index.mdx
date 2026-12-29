@@ -77,12 +77,13 @@ The `property_features` array solves a key discovery problem: **how does a buyer
 
 Without `property_features`, buyers would need to query every possible governance agent to find out who has compliance, sustainability, or quality data. With `property_features`, publishers declare these relationships upfront:
 
+{/* schema-fields: adagents.json#/oneOf/1/properties/property_features/items */}
 | Field | Purpose |
 |-------|---------|
-| `url` | Governance agent's API endpoint |
-| `name` | Human-readable agent name |
-| `features` | Feature IDs this agent provides (e.g., `carbon_score`, `mfa_score`) |
-| `publisher_id` | Optional identifier for looking up this publisher at the agent |
+| `url` | The agent's API endpoint URL. Callers comparing this URL against a feature-provider registry MUST canonicalize both sides per the AdCP URL canonicalization rules, not byte-equality. See docs/reference/url-canonicalization. |
+| `name` | Human-readable name of the vendor/agent (e.g., 'Scope3', 'TAG', 'OneTrust') |
+| `features` | Feature IDs this agent provides (e.g., 'carbon_score', 'tag_certified_against_fraud'). Use get_adcp_capabilities on the agent for full definitions. |
+| `publisher_id` | Optional publisher identifier at this agent (for lookup) |
 
 **Example use cases:**
 - **Sustainability**: Publisher declares a carbon measurement vendor tracks their emissions

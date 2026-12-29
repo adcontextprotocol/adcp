@@ -119,21 +119,24 @@ The original gross commitment remains in trailing anti-fragmentation history eve
 
 ## Fields
 
-| Field | Report | Review | Description |
-|---|---:|---:|---|
-| `action` | Yes | Yes | `report` or `review`. |
-| `plan_id` | Yes | Yes | Plan containing the source outcome or adjustment. |
-| `outcome_id` | Yes | — | Positive completed governance outcome being adjusted. |
-| `adjustment_id` | — | Yes | Exact seller report being reviewed. |
-| `decision` | — | Yes | `accept` or `dispute`. |
-| `seller_reference` | Yes | — | Exact seller resource retained on the outcome. |
-| `seller_adjustment_id` | Yes | — | Stable seller-side source identifier. |
-| `adjustment_type` | Yes | — | `decommitment`, `refund`, `credit`, or `makegood`. |
-| `amount` | Yes | — | Finite positive amount in plan currency. Cumulative reports cannot exceed the source commitment. |
-| `evidence` | Yes | — | Immutable seller source ID, type, SHA-256 digest, and issue time. Rebinding an ID to different content is a conflict. |
-| `reason` | Yes | On dispute | Seller report reason or buyer dispute reason. |
-| `effective_at` | Yes | — | When the seller says the adjustment became effective. |
-| `idempotency_key` | Yes | Yes | Exact replay returns the immutable prior response with `replayed: true`. |
+{/* schema-fields: governance/report-plan-adjustment-request.json# scope=own */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `action` | `report` \| `review` | Yes | report is seller-authenticated and creates a non-authoritative record; review is plan-owner-authenticated and accepts or disputes it. |
+| `plan_id` | string; 1–255 characters | Yes | Plan containing the source outcome or adjustment. |
+| `outcome_id` | string; 1–255 characters | No | Positive completed outcome whose authoritative commitment is being adjusted. Required for report. |
+| `adjustment_id` | string; at most 255 characters | No | Adjustment to accept or dispute. Required for review. |
+| `decision` | `accept` \| `dispute` | No | Buyer review decision. Required for review. Acceptance is blocked while delivery evidence for the governed action is disputed in an open governance period; a historical closed_unresolved period is audit evidence, not a billing determination. |
+| `seller_reference` | string; 1–255 characters | No | Seller resource identifier. Must exactly match the reference retained on the source outcome. Required for report. |
+| `seller_adjustment_id` | string; 1–255 characters | No | Stable identifier of the adjustment in the authenticated seller's system. Required for report. |
+| `adjustment_type` | `decommitment` \| `refund` \| `credit` \| `makegood` | No | Commercial meaning. Verified decommitments restore headroom in every mode; verified refunds and credits restore it only in verified_net_cost mode; makegoods never restore cash headroom. Required for report. |
+| `amount` | object | No | Positive adjustment amount in the plan currency. Required for report. |
+| `reason` | string; 1–1000 characters | No | Human-readable reason retained in the audit trail: the seller's report reason or the buyer's dispute reason. Required for report, and for review when decision is dispute. |
+| `effective_at` | Timestamp | No | When the seller says the adjustment became effective. Required for report. |
+| `evidence` | object | No | Integrity-bound commercial source record supplied by the seller: its immutable ID, type, SHA-256 digest, and issue time. Its evidence_type must correspond to adjustment_type. Required for report. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Caller-generated retry key. Exact replays return the immutable original report or review with replayed: true; reuse with another payload is rejected. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Errors
 

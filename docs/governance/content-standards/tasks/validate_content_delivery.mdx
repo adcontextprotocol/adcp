@@ -69,15 +69,16 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
 }
 ```
 
+{/* schema-fields: content-standards/validate-content-delivery-request.json#/properties/records/items */}
 | Field | Required | Description |
 |-------|----------|-------------|
 | `record_id` | Yes | Unique identifier for this delivery record |
-| `artifact` | Yes | Content artifact where ad was delivered |
-| `media_buy_id` | No | Media buy this record belongs to (for multi-buy batches) |
+| `media_buy_id` | No | Media buy this record belongs to (when batching across multiple buys) |
 | `timestamp` | No | When the delivery occurred |
-| `country` | No | ISO 3166-1 alpha-2 country code for targeting context |
-| `channel` | No | Channel type (display, video, audio, social) |
-| `brand_context` | No | Brand/SKU information for policy evaluation (schema TBD) |
+| `artifact` | Yes | Artifact where ad was delivered |
+| `country` | No | ISO 3166-1 alpha-2 country code where delivery occurred |
+| `channel` | No | Channel type (e.g., display, video, audio, social) |
+| `brand_context` | No | Brand information for policy evaluation. Schema TBD - placeholder for brand identifiers. |
 
 ## Response
 

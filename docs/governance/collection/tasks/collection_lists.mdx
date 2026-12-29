@@ -83,16 +83,17 @@ When `base_collections` is omitted, the list applies filters against the governa
 
 Filters narrow the resolved list after base collection selection:
 
+{/* schema-fields: collection/collection-list-filters.json# */}
 | Filter | Type | Logic | Description |
 |--------|------|-------|-------------|
-| `content_ratings_exclude` | ContentRating[] | OR | Exclude collections with any of these ratings |
-| `content_ratings_include` | ContentRating[] | OR | Include only collections with these ratings |
-| `genres_exclude` | string[] | OR | Exclude collections tagged with any genre |
-| `genres_include` | string[] | OR | Include only collections with any genre |
-| `genre_taxonomy` | string | — | Taxonomy for genre filter values |
-| `kinds` | string[] | OR | Filter to collection kinds (series, publication, event_series, rotation, channel) |
-| `exclude_distribution_ids` | DistributionId[] | OR | Always exclude these specific collections |
-| `production_quality` | string[] | OR | Filter by production quality tier |
+| `content_ratings_exclude` | Content Rating[]; at least 1 item | OR | Exclude collections with any of these content ratings (OR logic). This is a metadata filter on the collection's declared content_rating field — it does not evaluate episode content. |
+| `content_ratings_include` | Content Rating[]; at least 1 item | OR | Include only collections with any of these content ratings (OR logic). Collections without a declared content_rating are excluded. |
+| `genres_exclude` | string[]; at least 1 item | OR | Exclude collections tagged with any of these genres (OR logic). Values are interpreted against genre_taxonomy when present. |
+| `genres_include` | string[]; at least 1 item | OR | Include only collections with any of these genres (OR logic). Collections without genre metadata are excluded. Values are interpreted against genre_taxonomy when present. |
+| `genre_taxonomy` | Genre Taxonomy | — | Taxonomy for genre filter values. When present, genres_include and genres_exclude values are interpreted as taxonomy IDs. |
+| `kinds` | Collection Kind[]; at least 1 item | OR | Filter to these collection kinds |
+| `exclude_distribution_ids` | object[]; at least 1 item | OR | Always exclude collections with these distribution identifiers |
+| `production_quality` | Production Quality[]; at least 1 item | OR | Filter by production quality tier |
 
 **Include vs. exclude**: include filters are allowlists, exclude filters are blocklists. When both are present for the same dimension, include is applied first, then exclude narrows further.
 

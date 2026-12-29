@@ -162,11 +162,12 @@ Those problems are about using a redirect to express **delegation** — a cross-
 
 When a network authorizes agents on behalf of managed publishers, the `delegation_type` field describes the commercial relationship:
 
-| `delegation_type` | Use when | Example |
-|-------------------|----------|---------|
-| `direct` | Publisher treats this as their own sales channel, even though the network operates it | A white-label sales agent branded as the publisher |
-| `delegated` | Publisher authorizes the network to sell on their behalf | A rep firm with explicit publisher agreements |
-| `ad_network` | Inventory is sold through the network's package, not as the publisher's endpoint | Mediavine-style managed network selling across its portfolio |
+{/* schema-values: adagents.json#/oneOf/1/properties/authorized_agents/items/oneOf/0/properties/delegation_type/enum */}
+| `delegation_type` | Use when |
+|-------------------|----------|
+| `direct` | The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher. |
+| `delegated` | The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements. |
+| `ad_network` | The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio. |
 
 Most managed networks will use `ad_network`. Use `delegated` when individual publishers maintain their own commercial identity but authorize the network to represent them. Use `direct` only when the network operates what publishers present as their own sales infrastructure.
 
