@@ -21,6 +21,7 @@ const {
   resolveBundleOrStoryboard,
   buildComplianceBundleResults,
 } = require('@adcp/sdk/testing');
+const { ADCP_VERSION, wireVersion } = require('@adcp/sdk');
 
 const mediaBuyScenariosPath = path.join(
   __dirname,
@@ -838,10 +839,14 @@ test('creative-library storyboards fail closed before tool execution', async () 
       gates: [
         { path: 'media_buy.creative_approval_mode', equals: 'auto_approve' },
         { path: 'creative.has_creative_library', equals: true },
+        { path: 'media_buy.accepts_create_without_creatives', equals: true },
       ],
       capabilities: {
         creative: { has_creative_library: true },
-        media_buy: { creative_approval_mode: 'auto_approve' },
+        media_buy: {
+          creative_approval_mode: 'auto_approve',
+          accepts_create_without_creatives: true,
+        },
       },
       otherGateFailure: {
         creative: { has_creative_library: true },
@@ -1661,7 +1666,7 @@ function signalErrorComplianceSelection(t, marketplace) {
     fs.cpSync(path.join(source, relative), path.join(cache, relative), { recursive: true });
   }
   fs.writeFileSync(path.join(cache, 'index.json'), JSON.stringify({
-    adcp_version: require('@adcp/sdk').ADCP_VERSION,
+    adcp_version: ADCP_VERSION,
     generated_at: '2026-10-29T00:00:00Z',
     universal: ['error-compliance-signals'],
     protocols: [{ id: 'signals', title: 'Signals', has_baseline: true, path: 'protocols/signals' }],
@@ -1690,7 +1695,12 @@ async function runSignalErrorEvidence(storyboard, {
   ];
   const capabilities = {
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: {
+      major_versions: [3],
+      // The cache is graded at the SDK's ADCP_VERSION. 4.0 requires this list.
+      supported_versions: [wireVersion.normalize(ADCP_VERSION)],
+      idempotency: { supported: false },
+    },
     supported_protocols: ['signals'],
     specialisms: [marketplace ? 'signal-marketplace' : 'signal-owned'],
   };
