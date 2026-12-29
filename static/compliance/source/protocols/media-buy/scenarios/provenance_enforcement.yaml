@@ -222,12 +222,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
           idempotency_key: "$generate:uuid_v4#provenance_enforcement_reject_no_provenance_sync"
@@ -292,12 +292,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
@@ -305,6 +305,8 @@ phases:
                 # so the require_digital_source_type policy gate fires.
                 declared_by:
                   role: "agency"
+                disclosure:
+                  required: false
           idempotency_key: "$generate:uuid_v4#provenance_enforcement_reject_no_dst_sync"
           context:
             correlation_id: "provenance_enforcement--reject_no_digital_source_type"
@@ -367,12 +369,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
@@ -455,12 +457,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
@@ -526,12 +528,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://test-assets.adcontextprotocol.org/acme-outdoor/hero.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:

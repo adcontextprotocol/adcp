@@ -54,7 +54,7 @@ request ID. Notification claims additionally require successful notification.
 Ancillary thread-flag or notification failures preserve the saved request
 receipt. Anonymous sessions cannot create escalation rows, even if they supply
 contact details. Guest registration complaints receive the public
-`support@agenticadvertising.org` route without soliciting unusable contact data.
+`hello@agenticadvertising.org` route without soliciting unusable contact data.
 
 ## Telemetry and evaluation observations
 

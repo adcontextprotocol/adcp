@@ -84,11 +84,11 @@ describe.skipIf(!testUrl)('training GCS reporting against disposable PostgreSQL'
       await client.query('BEGIN');
       await client.query(`DROP SCHEMA IF EXISTS ${TRAINING_REPORTING_SCHEMA} CASCADE`);
       await client.query(`CREATE SCHEMA ${TRAINING_REPORTING_SCHEMA}`);
-      for (const migration of ['620_training_gcs_reporting.sql', '621_training_gcs_reporting_obligation_tombstones.sql', '624_training_gcs_reporting_destination_contract.sql', '630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql']) {
+      for (const migration of ['620_training_gcs_reporting.sql', '621_training_gcs_reporting_obligation_tombstones.sql', '624_training_gcs_reporting_destination_contract.sql', '630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql', '649_training_gcs_webhook_post_count.sql']) {
         await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
       }
       // Replay the upgrades to verify they are safe when their columns, indexes and dropped constraints already exist.
-      for (const migration of ['630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql']) {
+      for (const migration of ['630_training_gcs_reporting_history_start.sql', '637_training_gcs_reporting_subscription_key.sql', '638_training_gcs_reporting_obligation_priority_indexes.sql', '644_training_gcs_reporting_revision_slice_history.sql', '649_training_gcs_webhook_post_count.sql']) {
         await client.query(await readFile(new URL(`../../src/db/migrations/${migration}`, import.meta.url), 'utf8'));
       }
       const legacy = await readFile(new URL('../../src/db/migrations/575_reporting_reliability_curriculum.sql', import.meta.url), 'utf8');
