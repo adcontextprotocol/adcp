@@ -77,18 +77,14 @@
       "items": { "$ref": "/schemas/enums/nl-postal-system.json" },
       "minItems": 1,
       "uniqueItems": true
-    },
-    "us_zip": { "type": "boolean", "deprecated": true },
-    "us_zip_plus_four": { "type": "boolean", "deprecated": true },
-    "gb_outward": { "type": "boolean", "deprecated": true },
-    "gb_full": { "type": "boolean", "deprecated": true },
-    "ca_fsa": { "type": "boolean", "deprecated": true },
-    "ca_full": { "type": "boolean", "deprecated": true },
-    "de_plz": { "type": "boolean", "deprecated": true },
-    "fr_code_postal": { "type": "boolean", "deprecated": true },
-    "au_postcode": { "type": "boolean", "deprecated": true },
-    "ch_plz": { "type": "boolean", "deprecated": true },
-    "at_plz": { "type": "boolean", "deprecated": true }
+    }
+  },
+  "patternProperties": {
+    "^[a-z]": {
+      "type": "boolean",
+      "deprecated": true,
+      "description": "Deprecated country-fused alias. propertyNames limits lowercase keys to legacy-postal-system values; country keys are uppercase."
+    }
   },
   "propertyNames": {
     "anyOf": [

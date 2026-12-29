@@ -39,7 +39,8 @@
  *
  * The values of an enum ID are its `enum`, or the values of its `anyOf` or
  * `oneOf` branches (an `enum`, a `const`, or a `$ref` to another enum), so a
- * list composed from named parts is read as their union.
+ * list composed from named parts is read as their union. A branch that is not
+ * a value list, such as a `pattern`, adds no values.
  *
  * Usage: lint-schema-vocabularies.cjs [--schemas-dir DIR] [--write]
  */
@@ -83,13 +84,17 @@ function listValues(ctx, node, document, seen = new Set()) {
   if (typeof node.const === 'string') return [node.const];
   for (const key of ['anyOf', 'oneOf']) {
     if (!Array.isArray(node[key])) continue;
+    // A branch that is not a value list (a pattern for a parameterized
+    // family, say) adds no enumerated values.
     const values = [];
+    let lists = 0;
     for (const branch of node[key]) {
       const branchValues = listValues(ctx, branch, document, seen);
-      if (branchValues === null) return null;
+      if (branchValues === null) continue;
+      lists += 1;
       for (const value of branchValues) if (!values.includes(value)) values.push(value);
     }
-    return values;
+    return lists ? values : null;
   }
   return null;
 }

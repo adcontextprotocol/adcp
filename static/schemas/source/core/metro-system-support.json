@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/metro-system-support.json",
+  "title": "Metro System Support",
+  "description": "Metro classification systems a seller supports. Keys are metro-system values; true means supported.",
+  "type": "object",
+  "propertyNames": {
+    "$ref": "/schemas/enums/metro-system.json"
+  },
+  "additionalProperties": {
+    "type": "boolean"
+  }
+}

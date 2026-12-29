@@ -160,7 +160,8 @@
                   "description": "Supplementary count of checks that went through internal human review. These checks are also counted in approved or denied."
                 }
               },
-              "additionalProperties": true
+              "additionalProperties": true,
+              "x-keys-from": "/schemas/enums/governance-decision.json"
             },
             "findings_count": {
               "type": "integer",

@@ -673,35 +673,14 @@
     },
     "status_summary": {
       "type": "object",
-      "description": "Breakdown of creatives by status",
-      "properties": {
-        "processing": {
-          "type": "integer",
-          "description": "Number of creatives being processed",
-          "minimum": 0
-        },
-        "approved": {
-          "type": "integer",
-          "description": "Number of approved creatives",
-          "minimum": 0
-        },
-        "pending_review": {
-          "type": "integer",
-          "description": "Number of creatives pending review",
-          "minimum": 0
-        },
-        "rejected": {
-          "type": "integer",
-          "description": "Number of rejected creatives",
-          "minimum": 0
-        },
-        "archived": {
-          "type": "integer",
-          "description": "Number of archived creatives",
-          "minimum": 0
-        }
+      "description": "Breakdown of creatives by status: the number of creatives in each creative-status value.",
+      "propertyNames": {
+        "$ref": "/schemas/enums/creative-status.json"
       },
-      "additionalProperties": true
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
     },
     "errors": {
       "type": "array",

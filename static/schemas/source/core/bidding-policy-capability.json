@@ -50,7 +50,16 @@
           "description": "Standalone policy modes accepted in this exact scope and allocation context. Combination-only components belong only in supported_combinations and need not appear here. `automatic` means the seller accepts and preserves an explicit `{automatic:true}` authored block; omission only invokes inheritance/default behavior.",
           "items": {
             "type": "string",
-            "enum": ["automatic", "bid_amount", "max_bid", "cost_per", "roas"]
+            "enum": [
+              "automatic",
+              "bid_amount",
+              "max_bid",
+              "cost_per",
+              "roas"
+            ],
+            "x-derived-from": {
+              "properties": "/schemas/core/bidding-policy.json"
+            }
           },
           "minItems": 1,
           "uniqueItems": true

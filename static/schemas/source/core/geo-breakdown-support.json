@@ -14,15 +14,14 @@
       "description": "Supports region/state-level geo breakdown (ISO 3166-2)"
     },
     "metro": {
-      "type": "object",
-      "description": "Metro area breakdown support. Keys are metro-system enum values; true means supported.",
-      "propertyNames": { "$ref": "/schemas/enums/metro-system.json" },
-      "additionalProperties": { "type": "boolean" }
+      "$ref": "/schemas/core/metro-system-support.json",
+      "description": "Metro area breakdown support. Keys are metro-system enum values; true means supported."
     },
     "postal_area": {
       "description": "Postal area breakdown support. Prefer the native country-keyed map where each ISO 3166-1 alpha-2 country lists supported country-local postal systems. Deprecated legacy country-fused postal-system boolean maps remain accepted for compatibility.",
       "$ref": "/schemas/core/postal-area-support.json"
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "x-keys-from": "/schemas/enums/geo-level.json"
 }

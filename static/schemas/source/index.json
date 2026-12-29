@@ -404,6 +404,10 @@
           "$ref": "/schemas/core/geo-breakdown-support.json",
           "description": "Geographic breakdown capability declaration for reporting"
         },
+        "metro-system-support": {
+          "$ref": "/schemas/core/metro-system-support.json",
+          "description": "Metro classification systems a seller supports, keyed by metro-system value"
+        },
         "spot-reporting-capability": {
           "$ref": "/schemas/core/spot-reporting-capability.json",
           "description": "Spot-level as-run reporting support and available spot-grain metrics"
@@ -3795,10 +3799,6 @@
           "$ref": "/schemas/enums/canonical-media-buy-action.json",
           "description": "Fine-grained action vocabulary for compact MediaBuy tools"
         },
-        "canonical-media-buy-action-mode": {
-          "$ref": "/schemas/enums/canonical-media-buy-action-mode.json",
-          "description": "Execution mode for routed compact-lifecycle actions"
-        },
         "creative-status": {
           "$ref": "/schemas/enums/creative-status.json",
           "description": "Status of a creative asset"
@@ -4191,6 +4191,10 @@
         "universal-macro": {
           "$ref": "/schemas/enums/universal-macro.json",
           "description": "Standardized macro placeholders for dynamic value substitution in creative tracking URLs"
+        },
+        "catalog-item-macro": {
+          "$ref": "/schemas/enums/catalog-item-macro.json",
+          "description": "Universal macro that resolves to a value of the catalog item being rendered"
         },
         "event-type": {
           "$ref": "/schemas/enums/event-type.json",

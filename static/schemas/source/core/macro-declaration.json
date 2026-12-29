@@ -187,7 +187,7 @@
       "if": {
         "properties": {
           "universal_semantic": {
-            "enum": ["CATALOG_ID", "SKU", "GTIN", "OFFERING_ID", "JOB_ID", "HOTEL_ID", "FLIGHT_ID", "VEHICLE_ID", "LISTING_ID", "STORE_ID", "PROGRAM_ID", "DESTINATION_ID", "ITEM_NAME", "ITEM_DESCRIPTION", "ITEM_TAGLINE", "ITEM_PRICE", "ITEM_PRICE_CURRENCY"]
+            "$ref": "/schemas/enums/catalog-item-macro.json"
           }
         },
         "required": ["universal_semantic"]

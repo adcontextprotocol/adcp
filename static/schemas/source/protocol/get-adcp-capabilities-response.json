@@ -2315,23 +2315,8 @@
                   ]
                 },
                 "geo_metros": {
-                  "type": "object",
-                  "description": "Metro area targeting. Properties indicate which classification systems are supported.",
-                  "properties": {
-                    "nielsen_dma": {
-                      "type": "boolean"
-                    },
-                    "uk_itl1": {
-                      "type": "boolean"
-                    },
-                    "uk_itl2": {
-                      "type": "boolean"
-                    },
-                    "eurostat_nuts2": {
-                      "type": "boolean"
-                    }
-                  },
-                  "additionalProperties": true
+                  "$ref": "/schemas/core/metro-system-support.json",
+                  "description": "Metro area targeting. Keys are metro-system values; true means the classification system is supported."
                 },
                 "geo_postal_areas": {
                   "description": "Postal area targeting. Prefer the native country-keyed map where each ISO 3166-1 alpha-2 country lists supported country-local postal systems. Deprecated legacy country-fused postal-system boolean aliases may be emitted alongside native country keys during migration.",
