@@ -101,7 +101,7 @@ A VAST or DAAST tag is a manifest of renditions — the player picks a `<MediaFi
 
 `dimension_semantics` on a [format declaration](https://adcontextprotocol.org/schemas/v3/core/product-format-declaration.json) (`required` or `player_hint`) says which this is:
 
-- **`player_hint`** — the stated width/height-shaped fields describe the player only. A creative, MediaFile reference, or `create_media_buy` request MUST NOT be rejected for differing from or omitting them. This is the **default for `video_vast` and `audio_vast`** when the field is absent, so sellers already on the 3.0/3.1 wire get correct behavior with no new field to set.
+- **`player_hint`** — the stated width/height-shaped fields describe the player only. A creative, MediaFile reference, or any purchase request (`create_media_buy`, `buy_products`) MUST NOT be rejected for differing from or omitting them. This is the **default for `video_vast` and `audio_vast`** when the field is absent, so sellers already on the 3.0/3.1 wire get correct behavior with no new field to set.
 - **`required`** — the stated fields are a hard creative requirement, same as every other dimension-bearing field on every other canonical. This is the **default for every other format_kind**, unchanged from pre-4.0 behavior.
 
 A seller whose player genuinely needs a rendition of a specific size states that on `media_file_requirements` (`min_width`/`max_width`/`min_height`/`max_height` there constrain the actual `<MediaFile>` renditions a resolved InLine creative must offer — see [`/schemas/core/vast-media-file-requirements.json`](https://adcontextprotocol.org/schemas/v3/core/vast-media-file-requirements.json)), not on the tag-level player size.
