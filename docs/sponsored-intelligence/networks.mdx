@@ -107,6 +107,7 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
   },
   "brands": [{
     "id": "ai_network",
+    "names": [{ "en_US": "Example AI Network" }],
     "properties": [
       { "type": "website", "identifier": "ai-network.example.com", "primary": true },
       { "type": "website", "identifier": "assistant-alpha.example.com", "relationship": "delegated" },
@@ -122,17 +123,17 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
 }
 ```
 
-For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. `owned` is a brand.json-only relationship for first-party inventory:
+For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. The three values say who makes the sales decisions: what is offered, at what price, and whether to accept a buy. `owned` is a brand.json-only relationship for first-party inventory:
 
 {/* schema-values: brand.json#/definitions/property/properties/relationship/enum */}
 | Relationship | Meaning |
-|---|---|---|
+|---|---|
 | `owned` | The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory. |
-| `direct` | The brand is the direct sales path for this property, even if a third party operates the software, for example a publisher's in-house ad team using a vendor's tech. |
-| `delegated` | The brand manages monetization for this property and is in charge of its ad sales, for example a monetization partner running ad sales for a food blog. |
-| `ad_network` | The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP. |
+| `direct` | The owner of the inventory makes the sales decisions, even if this brand runs the software or the endpoint, for example a platform that hosts a publisher's sales agent, or an SSP where the publisher sets its own terms. It does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. |
+| `delegated` | This brand makes the sales decisions for the owner, and sells the inventory as the owner's, for example a rep firm that sells the publisher by name. |
+| `ad_network` | This brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners, for example a managed network that sells packages across its portfolio. |
 
-The distinction between `delegated` and `ad_network` matters: a delegated relationship means the operator is in charge of the property's monetization (exclusive or near-exclusive access). An ad_network relationship means the operator is one of potentially many paths to the inventory.
+The distinction between `delegated` and `ad_network` is how the inventory is sold. In the example above, the network sells Assistant Alpha and Assistant Beta by name, so they are `delegated`. It sells Search Gamma only inside its own packages, so that is `ad_network`. Neither label says whether the network is the only path to the inventory; the publisher states that with `exclusive` in its `adagents.json`. See [the full definitions](/docs/governance/property/adagents#delegation_type), including how to label an SSP.
 
 ### Bilateral verification with adagents.json
 
@@ -149,17 +150,31 @@ Both sides must agree. The network declares the relationship in `brand.json`, an
 
 Each publisher in the network authorizes the network's agent in their [`adagents.json`](/docs/governance/property/adagents):
 
+{/* schema-example: #/examples/27 */}
 ```json
 {
-  "version": "1.0",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "properties": [
     {
-      "domain": "assistant-alpha.example.com",
-      "agents": [{
-        "agent_url": "https://ads.ai-network.example.com",
-        "relationship": "direct",
-        "supported_protocols": ["media_buy", "creative"]
-      }]
+      "property_id": "assistant_alpha",
+      "property_type": "ai_assistant",
+      "name": "Assistant Alpha",
+      "publisher_domain": "assistant-alpha.example.com",
+      "identifiers": [
+        {
+          "type": "domain",
+          "value": "assistant-alpha.example.com"
+        }
+      ]
+    }
+  ],
+  "authorized_agents": [
+    {
+      "url": "https://ads.ai-network.example.com",
+      "authorized_for": "Assistant Alpha inventory, sold by name",
+      "authorization_type": "property_ids",
+      "property_ids": ["assistant_alpha"],
+      "delegation_type": "delegated"
     }
   ]
 }

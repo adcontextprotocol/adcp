@@ -298,11 +298,11 @@
                       "ad_network"
                     ],
                     "enumDescriptions": {
-                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
-                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
-                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                      "direct": "The owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. For example, a white-label sales agent branded as the publisher, where the publisher sets the products and prices.",
+                      "delegated": "Another company makes the sales decisions for the owner, and sells the inventory as the owner's. For example, a rep firm that sells the publisher by name.",
+                      "ad_network": "Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. For example, a managed network that sells packages across its portfolio."
                     },
-                    "description": "Commercial relationship for this inventory path."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -387,11 +387,11 @@
                       "ad_network"
                     ],
                     "enumDescriptions": {
-                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
-                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
-                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                      "direct": "The owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. For example, a white-label sales agent branded as the publisher, where the publisher sets the products and prices.",
+                      "delegated": "Another company makes the sales decisions for the owner, and sells the inventory as the owner's. For example, a rep firm that sells the publisher by name.",
+                      "ad_network": "Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. For example, a managed network that sells packages across its portfolio."
                     },
-                    "description": "Commercial relationship for this inventory path."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -476,11 +476,11 @@
                       "ad_network"
                     ],
                     "enumDescriptions": {
-                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
-                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
-                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                      "direct": "The owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. For example, a white-label sales agent branded as the publisher, where the publisher sets the products and prices.",
+                      "delegated": "Another company makes the sales decisions for the owner, and sells the inventory as the owner's. For example, a rep firm that sells the publisher by name.",
+                      "ad_network": "Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. For example, a managed network that sells packages across its portfolio."
                     },
-                    "description": "Commercial relationship for this inventory path."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -565,11 +565,11 @@
                       "ad_network"
                     ],
                     "enumDescriptions": {
-                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
-                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
-                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                      "direct": "The owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. For example, a white-label sales agent branded as the publisher, where the publisher sets the products and prices.",
+                      "delegated": "Another company makes the sales decisions for the owner, and sells the inventory as the owner's. For example, a rep firm that sells the publisher by name.",
+                      "ad_network": "Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. For example, a managed network that sells packages across its portfolio."
                     },
-                    "description": "Commercial relationship for this inventory path."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -2150,6 +2150,33 @@
         }
       ],
       "last_updated": "2026-03-01T00:00:00Z"
+    },
+    {
+      "properties": [
+        {
+          "property_id": "assistant_alpha",
+          "property_type": "ai_assistant",
+          "name": "Assistant Alpha",
+          "publisher_domain": "assistant-alpha.example.com",
+          "identifiers": [
+            {
+              "type": "domain",
+              "value": "assistant-alpha.example.com"
+            }
+          ]
+        }
+      ],
+      "authorized_agents": [
+        {
+          "url": "https://ads.ai-network.example.com",
+          "authorized_for": "Assistant Alpha inventory, sold by name",
+          "authorization_type": "property_ids",
+          "property_ids": [
+            "assistant_alpha"
+          ],
+          "delegation_type": "delegated"
+        }
+      ]
     }
   ]
 }

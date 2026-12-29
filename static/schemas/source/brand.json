@@ -399,12 +399,12 @@
           "enum": ["owned", "direct", "delegated", "ad_network"],
           "enumDescriptions": {
             "owned": "The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory.",
-            "direct": "The brand is the direct sales path for this property, even if a third party operates the software, for example a publisher's in-house ad team using a vendor's tech.",
-            "delegated": "The brand manages monetization for this property and is in charge of its ad sales, for example a monetization partner running ad sales for a food blog.",
-            "ad_network": "The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP."
+            "direct": "The owner of the inventory makes the sales decisions, even if this brand runs the software or the endpoint, for example a platform that hosts a publisher's sales agent, or an SSP where the publisher sets its own terms. It does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it.",
+            "delegated": "This brand makes the sales decisions for the owner, and sells the inventory as the owner's, for example a rep firm that sells the publisher by name.",
+            "ad_network": "This brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners, for example a managed network that sells packages across its portfolio."
           },
           "default": "owned",
-          "description": "How this brand relates to the property. For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
+          "description": "How this brand relates to the property. The values other than owned say who makes the sales decisions for the inventory: what is offered, at what price, and whether to accept a buy. They have the same definitions as delegation_type in adagents.json. The owner is the property's publisher or, when the publisher's entry is narrowed to a channel or show that another company owns, that company. For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
         }
       },
       "required": ["type", "identifier"],
@@ -2262,9 +2262,9 @@
           "keller_type": "master",
           "properties": [
             {"type": "website", "identifier": "mediavine.com", "primary": true},
-            {"type": "website", "identifier": "thehollywoodgossip.com", "relationship": "delegated"},
-            {"type": "website", "identifier": "foodfanatic.com", "relationship": "delegated"},
-            {"type": "website", "identifier": "thebiglead.com", "relationship": "delegated"}
+            {"type": "website", "identifier": "thehollywoodgossip.com", "relationship": "ad_network"},
+            {"type": "website", "identifier": "foodfanatic.com", "relationship": "ad_network"},
+            {"type": "website", "identifier": "thebiglead.com", "relationship": "ad_network"}
           ],
           "agents": [
             {
