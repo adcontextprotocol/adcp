@@ -46,7 +46,7 @@ export function requestAccountTool() {
     REQUEST_ACCOUNT_SCHEMA,
     handleRequestAccount,
     {
-      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       enforceIdempotency: true,
       payloadErrorsAsSuccess: true,
       gatesOwnRelease: true,
