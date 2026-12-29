@@ -222,12 +222,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-true.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
@@ -314,12 +314,12 @@ phases:
                 headline:
                   - asset_type: "text"
                     content: "Outdoor gear, photographed live"
-                image:
+                image_main:
                   - asset_type: "image"
                     url: "https://adcontextprotocol.org/test-assets/acme-outdoor/ai-generated-false.jpg"
                     width: 300
                     height: 250
-                click_url:
+                landing_page_url:
                   - asset_type: "url"
                     url: "https://acmeoutdoor.example/spring"
               provenance:

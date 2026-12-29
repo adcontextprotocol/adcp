@@ -138,4 +138,4 @@ fly releases rollback <version> --app adcp-docs
 ## Support
 
 - Issues: https://github.com/adcontextprotocol/adcp/issues
-- Email: support@adcontextprotocol.org
+- Email: hello@agenticadvertising.org

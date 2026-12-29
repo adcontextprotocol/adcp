@@ -12,7 +12,7 @@
         "$ref": "/schemas/core/agent-notification-config-state.json"
       },
       "maxItems": 16,
-      "description": "Current agent-level webhook subscribers. authentication.credentials is always omitted because it is write-only."
+      "description": "Current agent-level webhook subscribers. Write-only credentials are never echoed."
     },
     "reporting_destinations": {
       "type": "array",
