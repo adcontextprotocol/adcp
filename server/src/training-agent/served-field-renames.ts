@@ -322,11 +322,12 @@ export function servesNamesBefore4_0(servedVersion: string | undefined): boolean
 }
 
 /**
- * Writes an own data property, so a payload key such as `__proto__` stays a
- * plain key instead of reaching the prototype setter.
+ * Copies a payload member. A key that reaches the prototype (`__proto__`,
+ * `constructor`, `prototype`) is not an AdCP field, so it is not copied.
  */
 function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
-  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+  target[key] = value;
 }
 
 /** `record` with each 4.0 key in `renames` spelled the 3.x way. */
