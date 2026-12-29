@@ -305,7 +305,7 @@
     },
     "mode": {
       "$ref": "/schemas/enums/governance-mode.json",
-      "description": "Governance enforcement mode active when this check was evaluated. Allows counterparties, regulators, and auditors to distinguish whether a finding blocked execution (enforce) or was logged silently (audit)."
+      "description": "Governance enforcement mode active when this check was evaluated, recorded from the governance agent's runtime configuration at check time, not from a plan field. Allows counterparties, regulators, and auditors to distinguish whether a finding blocked execution (enforce) or was logged silently (audit)."
     },
     "runtime_attestation_evaluations": {
       "type": "array",

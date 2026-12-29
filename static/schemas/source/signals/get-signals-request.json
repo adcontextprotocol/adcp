@@ -44,7 +44,7 @@
         "wholesale"
       ],
       "default": "brief",
-      "description": "Declares caller intent for this request. 'brief' (default): semantic discovery — signal_spec, signal_refs, or legacy signal_ids is required and the agent performs inference/RAG. 'wholesale': raw wholesale signals feed enumeration — signal_spec, signal_refs, and signal_ids MUST NOT be provided and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries when present. Sellers receiving requests from pre-v3.1 clients without discovery_mode MUST default to 'brief'. Timing semantics: 'wholesale' is a wholesale signals feed read — agents SHOULD respond synchronously and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field, not via a task-handoff envelope. Agents that do not implement wholesale enumeration MAY return INVALID_REQUEST for wholesale calls; callers SHOULD probe via get_adcp_capabilities (signals.discovery_modes) first."
+      "description": "Declares caller intent for this request. 'brief' (default): semantic discovery — signal_spec, signal_refs, or legacy signal_ids is required and the agent performs inference/RAG. 'wholesale': raw wholesale signals feed enumeration — signal_spec, signal_refs, and signal_ids MUST NOT be provided and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries when present. Clients on 3.1 or later SHOULD send it. Sellers receiving requests from pre-v3.1 clients without discovery_mode MUST default to 'brief'. Timing semantics: 'wholesale' is a wholesale signals feed read — agents SHOULD respond synchronously and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field, not via a task-handoff envelope. Agents that do not implement wholesale enumeration MAY return INVALID_REQUEST for wholesale calls; callers SHOULD probe via get_adcp_capabilities (signals.discovery_modes) first."
     },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
@@ -52,11 +52,11 @@
     },
     "signal_spec": {
       "type": "string",
-      "description": "Natural language description of the desired signals. When used alone, enables semantic discovery. When combined with signal_refs, provides context for the agent but signal_ref matches are returned first. MUST NOT be provided when discovery_mode is 'wholesale'."
+      "description": "Natural language description of the desired signals. When used alone, enables semantic discovery. When combined with signal_refs, provides context for the agent but signal_ref matches are returned first. Required in brief mode unless signal_refs or signal_ids is present. MUST NOT be provided when discovery_mode is 'wholesale'."
     },
     "signal_refs": {
       "type": "array",
-      "description": "Specific signals to look up by reference. Returns exact matches for the requested SignalRef values. When combined with signal_spec, these signals anchor the starting set and signal_spec guides adjustments. MUST NOT be provided when discovery_mode is 'wholesale'.",
+      "description": "Specific signals to look up by reference. Returns exact matches for the requested SignalRef values. When combined with signal_spec, these signals anchor the starting set and signal_spec guides adjustments. Required in brief mode unless signal_spec or signal_ids is present. MUST NOT be provided when discovery_mode is 'wholesale'.",
       "items": {
         "$ref": "/schemas/core/signal-ref.json"
       },
@@ -89,7 +89,8 @@
       "minItems": 1
     },
     "filters": {
-      "$ref": "/schemas/core/signal-filters.json"
+      "$ref": "/schemas/core/signal-filters.json",
+      "description": "Filters to refine results. In wholesale mode, filters constrain the enumerated signals feed; for example, filters.data_providers returns only those providers' signals."
     },
     "fields": {
       "type": "array",
@@ -139,7 +140,7 @@
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-request.json",
-      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. The top-level max_results that 3.x accepted is removed in 4.0."
+      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. The top-level max_results that 3.x accepted is removed in 4.0. Required when discovery_mode is wholesale, because signals feeds may be large."
     },
     "push_notification_config": {
       "$ref": "/schemas/core/push-notification-config.json",

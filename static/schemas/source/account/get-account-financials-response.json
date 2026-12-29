@@ -124,7 +124,7 @@
         },
         "invoices": {
           "type": "array",
-          "description": "Recent invoices. Sellers may limit the number returned.",
+          "description": "Recent invoices. Sellers may limit the number returned, except that a seller listing invoice in account.change_feed.resource_types MUST return every invoice with a retained change record.",
           "items": {
             "type": "object",
             "properties": {

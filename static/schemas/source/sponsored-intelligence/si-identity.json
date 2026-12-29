@@ -12,7 +12,7 @@
     },
     "consent_timestamp": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When consent was granted (ISO 8601)"
+      "description": "When consent was granted (ISO 8601). Required when consent_granted is true."
     },
     "consent_scope": {
       "type": "array",
@@ -21,7 +21,7 @@
         "type": "string",
         "enum": ["name", "email", "shipping_address", "phone", "locale"]
       },
-      "description": "What data was consented to share"
+      "description": "Fields the user agreed to share. Required when consent_granted is true."
     },
     "privacy_policy_acknowledged": {
       "type": "object",
@@ -42,7 +42,7 @@
     },
     "user": {
       "type": "object",
-      "description": "User data (only present if consent_granted is true)",
+      "description": "User data. Required when consent_granted is true; absent otherwise.",
       "properties": {
         "email": {
           "type": "string",
@@ -82,7 +82,7 @@
     "anonymous_session_id": {
       "type": "string",
       "maxLength": 255,
-      "description": "Session ID for anonymous users (when consent_granted is false)",
+      "description": "Session ID for anonymous users. Required when consent_granted is false.",
       "x-entity": "si_session"
     }
   },

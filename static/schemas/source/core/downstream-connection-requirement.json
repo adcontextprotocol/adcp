@@ -12,7 +12,12 @@
     "connection_type": {
       "type": "string",
       "enum": ["advertiser_account", "advertiser_identity", "post_authorization"],
-      "description": "Kind of downstream connection required. `advertiser_account` is the platform account used to buy/manage ads. `advertiser_identity` is the identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the source posts. `post_authorization` is a post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity."
+      "enumDescriptions": {
+        "advertiser_account": "Platform account used to buy, manage, or report on ads.",
+        "advertiser_identity": "Identity the ads run as: the creator, page, channel, organization, or profile, usually the one that owns the source posts. Named publisher_identity before 4.0.",
+        "post_authorization": "Post-scoped grant when the platform authorizes individual posts instead of, or in addition to, the owning identity."
+      },
+      "description": "Kind of downstream connection required."
     },
     "required_for": {
       "type": "array",

@@ -50,7 +50,7 @@
               },
               "brand": {
                 "$ref": "/schemas/core/brand-ref.json",
-                "description": "Current canonical brand reference for the account."
+                "description": "Current canonical brand reference for the account. Present on provisioning-mode results."
               },
               "operator": {
                 "type": "string",
@@ -130,7 +130,7 @@
               },
               "setup": {
                 "type": "object",
-                "description": "Setup information for pending accounts. Provides the agent (or human) with next steps to complete account activation.",
+                "description": "Setup information for pending accounts, present when status is pending_approval. Provides the agent (or human) with next steps to complete account activation.",
                 "properties": {
                   "url": {
                     "type": "string",
@@ -165,7 +165,7 @@
               },
               "rate_card": {
                 "type": "string",
-                "description": "Rate card applied to this account"
+                "description": "Seller-assigned identifier of the rate card applied to this account, when applicable"
               },
               "payment_terms": {
                 "$ref": "/schemas/enums/payment-terms.json",
@@ -173,6 +173,7 @@
               },
               "credit_limit": {
                 "type": "object",
+                "description": "Maximum outstanding balance allowed on this account",
                 "properties": {
                   "amount": {
                     "type": "number",

@@ -525,21 +525,21 @@
         "position_delivered": {
           "type": "string",
           "maxLength": 255,
-          "description": "Position in which the insertion actually ran (e.g., 'right_hand', 'outside_back_cover'). Unconstrained free-form text until a shared print position vocabulary exists; compare against the position the buyer booked."
+          "description": "Position in which the insertion actually ran (e.g., 'right_hand', 'outside_back_cover'). Unconstrained free-form text until a shared print position vocabulary exists. The booked position has no typed field; compare against the position in the insertion order."
         },
         "circulation_delivered": {
           "type": "number",
           "minimum": 0,
-          "description": "Circulation of the issue this row covers, in copies. Absent a per-issue figure, sellers omit this field and buyers rely on the circulation declared on the product (`delivery_measurement`, typically `notes`); audited circulation (e.g., IVW, AAM) is commonly a quarterly figure, so sellers need not remeasure it per issue."
+          "description": "Circulation of the issue this row covers, in copies. Seller-defined (print run, paid, or audited circulation); state which in the product's delivery_measurement.notes. Absent a per-issue figure, sellers omit this field and buyers rely on the circulation declared on the product (`delivery_measurement`, typically `notes`); audited circulation (e.g., IVW, AAM) is commonly a quarterly figure, so sellers need not remeasure it per issue."
         },
         "circulation_basis": {
           "type": "string",
           "enum": ["audited", "seller_modeled"],
-          "description": "Methodology tier of circulation_delivered: audited (a third-party circulation audit figure, with the auditor named in the row-level measurement_source) or seller_modeled (the seller's own count or estimate). Tier, not provider, mirroring ooh_metrics.estimation_basis."
+          "description": "Methodology tier of circulation_delivered: audited (a third-party circulation audit figure, with the auditor named in the row-level measurement_source as a lowercase slug such as ivw) or seller_modeled (the seller's own count or estimate). Tier, not provider, mirroring ooh_metrics.estimation_basis."
         },
         "evidence": {
           "$ref": "/schemas/core/placement-evidence.json",
-          "description": "Tearsheet or equivalent proof of insertion for this installment. Capture time and notes ride the artifact."
+          "description": "Tearsheet or equivalent proof of insertion for this installment, such as the URL of the scanned tearsheet page. Capture time and notes ride the artifact."
         }
       },
       "additionalProperties": true

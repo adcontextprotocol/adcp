@@ -76,7 +76,7 @@
     },
     "params": {
       "type": "object",
-      "description": "Parameters for the direct canonical selector in `format_kind`. Shape follows the selected canonical's parameter vocabulary: dimensions (`width`, `height`, `sizes`), duration (`duration_ms_exact`, `duration_ms_range`), codecs, asset-source and slot narrowing, or other canonical-specific constraints. Requires `format_kind`. For fixed-size image selectors, `width` and `height` MUST co-occur; a selector containing only one dimension is schema-invalid. New buyers omit `params` when selecting by `format_option_refs`; older multi-route requests are accepted only when every route selects the same product option set.",
+      "description": "Parameters for the direct canonical selector in `format_kind`. Shape follows the selected canonical's parameter vocabulary: dimensions (`width`, `height`, `sizes`), duration (`duration_ms_exact`, `duration_ms_range`), codecs, asset-source and slot narrowing, or other canonical-specific constraints. Requires `format_kind`. For fixed-size image selectors, `width` and `height` MUST co-occur; a selector containing only one dimension is schema-invalid. New buyers omit `params` when selecting by `format_option_refs`; older multi-route requests are accepted only when every route selects the same product option set. Sellers reject an under-specified direct selector, such as `{format_kind: \"image\"}` for a product that fixes both dimensions, with UNSUPPORTED_FEATURE.",
       "additionalProperties": true
     },
     "budget": {
@@ -122,7 +122,7 @@
     },
     "start_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
+      "description": "Flight start date/time for this package in ISO 8601 format. When omitted, the package inherits the media buy's start_time. Must fall within the media buy's date range. Does not accept \"asap\". A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field."
     },
     "end_time": {
       "$ref": "/schemas/core/timestamp.json",
@@ -135,14 +135,14 @@
     },
     "catalogs": {
       "type": "array",
-      "description": "Catalogs this package promotes. Each catalog MUST have a distinct type (e.g., one product catalog, one store catalog). This constraint is enforced at the application level — sellers MUST reject requests containing multiple catalogs of the same type with a validation_error. Makes the package catalog-driven: one budget envelope, platform optimizes across items.",
+      "description": "Catalogs this package promotes. Each catalog MUST have a distinct type (e.g., one product catalog, one store catalog). This constraint is enforced at the application level — sellers MUST reject requests containing multiple catalogs of the same type with a validation_error. Makes the package catalog-driven: one budget envelope, platform optimizes across items. Each entry is a catalog body, a reference, or a filtered selection. Compact purchase accepts previously synchronized catalog IDs only, so an inline body needs a separate, non-atomic sync_catalogs call first.",
       "items": {
         "$ref": "/schemas/core/catalog.json"
       }
     },
     "optimization_goals": {
       "type": "array",
-      "description": "Optimization targets for this package. The seller optimizes delivery toward these goals in priority order. Common pattern: event goals (purchase, install) as primary targets at priority 1; metric goals (clicks, views) as secondary proxy signals at priority 2+.",
+      "description": "Optimization targets for this package. The seller optimizes delivery toward these goals in priority order. Common pattern: event goals (purchase, install) as primary targets at priority 1; metric goals (clicks, views) as secondary proxy signals at priority 2+. Currency controls belong in `bidding`; legacy target.cost_per and target.per_ad_spend remain accepted only for migration.",
       "items": {
         "$ref": "/schemas/core/optimization-goal.json"
       },
@@ -150,7 +150,7 @@
     },
     "targeting_overlay": {
       "$ref": "/schemas/core/targeting-input.json",
-      "description": "Optional package-specific targeting input with three states per dimension. Omission inherits targeting already bound to the configured product, a non-null value replaces that dimension, and null explicitly suppresses the configured/product default for that dimension. Null cannot remove inherent product scope: sellers reject a clear the product cannot execute rather than silently retaining the default. Non-null fields MUST be declared in the product's overlay_support unless they were already accepted during discovery. The one fixed-inventory restatement exception is placement_selection equal to the product's complete, explicitly enumerated mode: included placement set: that set is an inherent exact match across discovery, create, and update and does not require overlay_support.placement_selection; partial selection still requires a selectable product. Opaque property_list and collection_list(s) references have no equivalent exception because their membership can change independently and cannot be proven equal from the product wire representation. Package readback echoes the complete effective targeting without null dimensions. A supported value with no current inventory returns PRODUCT_UNAVAILABLE rather than a silent substitute or reprice."
+      "description": "Optional package-specific targeting input with three states per dimension. Omission inherits targeting already bound to the configured product, a non-null value replaces that dimension, and null explicitly suppresses the configured/product default for that dimension. Null cannot remove inherent product scope: sellers reject a clear the product cannot execute rather than silently retaining the default. Non-null additions must compile exactly or be rejected. Non-null fields MUST be declared in the product's overlay_support unless they were already accepted during discovery. The one fixed-inventory restatement exception is placement_selection equal to the product's complete, explicitly enumerated mode: included placement set: that set is an inherent exact match across discovery, create, and update and does not require overlay_support.placement_selection; partial selection still requires a selectable product. A collection_selection that exactly restates the product's complete collections bundle is the same kind of exception, gated by collection_targeting_allowed (which has no overlay_support key). Opaque property_list and collection_list(s) references have no equivalent exception because their membership can change independently and cannot be proven equal from the product wire representation. Package readback echoes the complete effective targeting without null dimensions. A supported value with no current inventory returns PRODUCT_UNAVAILABLE rather than a silent substitute or reprice. A nested frequency_cap owns an independent package counter that shares no state with other packages or a root frequency_cap. For demographics, check the product's demographic_targeting declaration first. Creative assignment placement refs only route creatives; they do not target."
     },
     "audience_evidence_requirements": {
       "$ref": "/schemas/core/audience-evidence-requirements.json",
@@ -271,7 +271,7 @@
     },
     "creative_assignments": {
       "type": "array",
-      "description": "Assign existing library creatives to this package with optional rotation, grouping, weights, and placement targeting. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before creating the package. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review.",
+      "description": "Assign existing library creatives to this package with optional rotation, grouping, weights, and placement targeting. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before creating the package. Every reference and route is validated as part of the atomic create; one invalid entry fails the whole request. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review. Assignment-scoped landing_page_url and trackers are set through sync_creatives assign; this request carries neither.",
       "x-adcp-validation": {
         "verifier_constraints": {
           "package_rotation_policy": {
@@ -292,7 +292,7 @@
     },
     "creatives": {
       "type": "array",
-      "description": "Upload creative assets inline and assign to this package. Native localization is not accepted on this path; use sync_creatives before assigning the library creative. When the seller also advertises creative.has_creative_library: true, these creatives enter the seller's creative library and can be reused by creative_id while retained; inline-only sellers may store them as package-scoped assets. Use creative_assignments instead for existing library creatives.",
+      "description": "Upload creative assets inline and assign to this package. Requires media_buy.features.inline_creative_management: true. Pre-commit validation failure blocks the entire create; later review rejection does not roll it back. Native localization is not accepted on this path; use sync_creatives before assigning the library creative. When the seller also advertises creative.has_creative_library: true, creative_id must not already exist in the library, and these creatives enter the seller's creative library and can be reused by creative_id while retained; inline-only sellers may store them as package-scoped assets. Use creative_assignments instead for existing library creatives.",
       "items": {
         "allOf": [
           { "$ref": "/schemas/core/creative-asset.json" },

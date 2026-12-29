@@ -161,7 +161,7 @@
   "properties": {
     "governance_context": {
       "type": "string",
-      "description": "Opaque intent authorization when this creative execution incurs vendor cost.",
+      "description": "Opaque intent authorization from check_governance, sent when this creative execution incurs vendor cost.",
       "minLength": 1,
       "maxLength": 4096,
       "pattern": "^[\\x20-\\x7E]+$"
@@ -180,7 +180,7 @@
     },
     "representation_destination": {
       "$ref": "/schemas/core/representation-destination.json",
-      "description": "Seller-owned product and effective format context for representation resolution. Required only with creative_representation_set and meaningful only when this endpoint is the destination sales agent."
+      "description": "Seller-owned product and effective format context for representation resolution. Required only with creative_representation_set and meaningful only when this endpoint is the destination sales agent. Names the destination seller's product_id, exact effective format_option, and optional placement scope. The receiving endpoint must own that product and verify the supplied option against its current product and execution capabilities. Derived fields on the option, such as macro_resolution_capabilities, must equal the current product's values or be omitted."
     },
     "representation_selection_strategy": {
       "$ref": "/schemas/enums/representation-selection-strategy.json",
@@ -299,7 +299,7 @@
       "type": "integer",
       "minimum": 1,
       "default": 1,
-      "description": "Caps how many ALTERNATIVES to produce per creative (different voices, themes, best-of-N, etc.). Default 1 preserves single-output behavior. Each variant is a real, independently-billed build (you pay for all produced); the buyer keeps one or many. When variant_axis.values[] is provided, its length is authoritative over max_variants. Resolutions/quality tiers are NOT variants — request them as additional target formats."
+      "description": "Caps how many ALTERNATIVES to produce per creative (different voices, themes, best-of-N, etc.). Default 1 preserves single-output behavior. Each variant is a real, independently-billed build (you pay for all produced); the buyer keeps one or many. When variant_axis.values[] is provided, its length is authoritative over max_variants. Resolutions/quality tiers are NOT variants — request them as additional target formats. Supported only when the agent advertises `creative.multiplicity.supports_variants`; values above `max_variants_limit` are clamped."
     },
     "variant_axis": {
       "type": "object",
@@ -332,7 +332,7 @@
       "type": "string",
       "enum": ["keep_all", "keep_one", "keep_some"],
       "default": "keep_all",
-      "description": "Advisory hint for how the buyer intends to use the variants. `keep_one` (best-of-N) and `keep_some` signal the agent to set `recommended`/`rank` on returned variants. Advisory only — it does not change what is returned or billed; every produced variant is returned and charged. Keeping is a client act of trafficking the chosen build_variant_id(s)."
+      "description": "Advisory hint for how the buyer intends to use the variants. `keep_one` (best-of-N) and `keep_some` signal the agent to set `recommended`/`rank` on returned variants. Advisory only — it does not change what is returned or billed; every produced variant is returned and charged. Keeping is a client act of trafficking the chosen build_variant_id(s). The response echoes keep_mode_applied to confirm the hint was received."
     },
     "selection_strategy": {
       "$ref": "/schemas/enums/creative-selection-strategy.json",

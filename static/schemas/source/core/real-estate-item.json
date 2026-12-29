@@ -67,7 +67,7 @@
     },
     "area": {
       "type": "object",
-      "description": "Property size.",
+      "description": "Property size, as a value and a unit (sqft or sqm).",
       "properties": {
         "value": {
           "type": "number",

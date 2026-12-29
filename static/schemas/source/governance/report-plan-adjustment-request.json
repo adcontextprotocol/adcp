@@ -52,14 +52,14 @@
       "type": "string",
       "maxLength": 255,
       "minLength": 1,
-      "description": "Plan containing the source outcome.",
+      "description": "Plan containing the source outcome or adjustment.",
       "x-entity": "governance_plan"
     },
     "outcome_id": {
       "type": "string",
       "maxLength": 255,
       "minLength": 1,
-      "description": "Completed outcome whose authoritative commitment is being adjusted.",
+      "description": "Positive completed outcome whose authoritative commitment is being adjusted. Required for report.",
       "x-entity": "governance_outcome"
     },
     "adjustment_id": {
@@ -71,29 +71,29 @@
     "decision": {
       "type": "string",
       "enum": ["accept", "dispute"],
-      "description": "Buyer review decision. Acceptance is blocked while delivery evidence for the governed action is disputed in an open governance period; a historical closed_unresolved period is audit evidence, not a billing determination."
+      "description": "Buyer review decision. Required for review. Acceptance is blocked while delivery evidence for the governed action is disputed in an open governance period; a historical closed_unresolved period is audit evidence, not a billing determination."
     },
     "seller_reference": {
       "type": "string",
       "minLength": 1,
       "maxLength": 255,
-      "description": "Seller resource identifier. Must exactly match the reference retained on the source outcome."
+      "description": "Seller resource identifier. Must exactly match the reference retained on the source outcome. Required for report."
     },
     "seller_adjustment_id": {
       "type": "string",
       "minLength": 1,
       "maxLength": 255,
-      "description": "Stable identifier of the adjustment in the authenticated seller's system.",
+      "description": "Stable identifier of the adjustment in the authenticated seller's system. Required for report.",
       "x-entity": "seller_adjustment"
     },
     "adjustment_type": {
       "type": "string",
       "enum": ["decommitment", "refund", "credit", "makegood"],
-      "description": "Commercial meaning. Verified decommitments restore headroom in every mode; verified refunds and credits restore it only in verified_net_cost mode; makegoods never restore cash headroom."
+      "description": "Commercial meaning. Verified decommitments restore headroom in every mode; verified refunds and credits restore it only in verified_net_cost mode; makegoods never restore cash headroom. Required for report."
     },
     "amount": {
       "type": "object",
-      "description": "Positive adjustment amount in the plan currency.",
+      "description": "Positive adjustment amount in the plan currency. Required for report.",
       "properties": {
         "amount": {
           "type": "number",
@@ -113,15 +113,15 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 1000,
-      "description": "Human-readable reason retained in the audit trail."
+      "description": "Human-readable reason retained in the audit trail: the seller's report reason or the buyer's dispute reason. Required for report, and for review when decision is dispute."
     },
     "effective_at": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When the seller's adjustment became effective."
+      "description": "When the seller says the adjustment became effective. Required for report."
     },
     "evidence": {
       "type": "object",
-      "description": "Integrity-bound commercial source record supplied by the seller. Its evidence_type must correspond to adjustment_type.",
+      "description": "Integrity-bound commercial source record supplied by the seller: its immutable ID, type, SHA-256 digest, and issue time. Its evidence_type must correspond to adjustment_type. Required for report.",
       "properties": {
         "evidence_id": {
           "type": "string",
@@ -145,7 +145,7 @@
       "minLength": 16,
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$",
-      "description": "Caller-generated retry key. Exact replays return the original report or review; reuse with another payload is rejected."
+      "description": "Caller-generated retry key. Exact replays return the immutable original report or review with replayed: true; reuse with another payload is rejected."
     },
     "context": { "$ref": "/schemas/core/context.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }

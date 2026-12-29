@@ -260,7 +260,7 @@
     },
     "proposed_commitment": {
       "type": "object",
-      "description": "Task-neutral monetary amount the intent would authorize. For update_media_buy and control_media_buy this is the buyer-computed positive incremental commitment, not the post-update total. For accept_proposal it is derived from the supplied proposal commercial_terms; for buy_products it is derived from the purchase payload. Amount 0 explicitly represents a verified no-cost action. The governance agent persists this value as authoritative check state.",
+      "description": "Task-neutral monetary amount the intent would authorize. For update_media_buy and control_media_buy this is the buyer-computed positive incremental commitment, not the post-update total. For accept_proposal it is derived from the supplied proposal commercial_terms; for buy_products it is derived from the purchase payload. Amount 0 explicitly represents a verified no-cost action. The governance agent persists this value as authoritative check state. Required on intent checks for the commitment tools this schema's conditional rule names.",
       "properties": {
         "amount": { "type": "number", "minimum": 0 },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
@@ -270,7 +270,7 @@
     },
     "execution_commitment": {
       "type": "object",
-      "description": "Seller-computed positive incremental commitment for a MediaBuy execution check. The seller MUST derive this atomically from its authoritative proposal or current revision and the requested operation, and the governance agent MUST reject it when it exceeds the prior intent ceiling or uses another currency.",
+      "description": "Seller-computed positive incremental commitment for a MediaBuy execution check. The seller MUST derive this atomically from its authoritative proposal or current revision and the requested operation, and the governance agent MUST reject it when it exceeds the prior intent ceiling or uses another currency. Sent on update_media_buy execution checks; a rejected value requires a fresh intent check.",
       "properties": {
         "amount": { "type": "number", "minimum": 0 },
         "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
@@ -291,11 +291,11 @@
     },
     "proposal": {
       "$ref": "/schemas/core/canonical-proposal.json",
-      "description": "Exact committed proposal being authorized for accept_proposal. The governance agent verifies proposal.terms_digest against commercial_terms as received and binds that digest into its decision state; the downstream payload carries the same digest without repeating the terms. A governance agent that cannot interpret every member of commercial_terms, including ext, denies the check (see commercial-terms.json)."
+      "description": "Exact committed proposal being authorized for accept_proposal. The governance agent verifies proposal.terms_digest against commercial_terms as received and binds that digest into its decision state; the downstream payload carries the same digest without repeating the terms. A governance agent that cannot interpret every member of commercial_terms, including ext, denies the check (see commercial-terms.json). Required when tool is accept_proposal."
     },
     "governance_context": {
       "type": "string",
-      "description": "Opaque authorization context from a prior approved check_governance response. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile.",
+      "description": "Opaque authorization context from a prior approved check_governance response. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile. Required with planned_delivery or delivery_metrics.",
       "minLength": 1,
       "maxLength": 4096,
       "pattern": "^[\\x20-\\x7E]+$"
@@ -314,32 +314,32 @@
     },
     "planned_delivery": {
       "$ref": "/schemas/core/planned-delivery.json",
-      "description": "What the seller will actually deliver. Present on execution checks."
+      "description": "What the seller will actually deliver. Present on execution checks. On an update, total_budget stays the post-update delivery total; the positive delta goes in execution_commitment."
     },
     "delivery_metrics": {
       "type": "object",
-      "description": "Seller-attributed canonical delivery statement. MUST be present for 'delivery' phase. The authenticated seller binds one immutable statement_id and digest to a monotonically increasing sequence; the buyer can later submit the copy it received or an independent observation through report_plan_outcome.",
+      "description": "Seller-attributed canonical delivery statement. MUST be present for 'delivery' phase. The authenticated seller binds one immutable statement_id and digest to a monotonically increasing sequence; the buyer can later submit the copy it received or an independent observation through report_plan_outcome. It describes an existing commitment and is never charged again.",
       "properties": {
         "statement_id": {
           "type": "string",
           "minLength": 1,
           "maxLength": 255,
-          "description": "Stable seller-issued identifier for this immutable delivery statement.",
+          "description": "Stable seller-issued identifier for this immutable delivery statement. Required in the delivery phase.",
           "x-entity": "governance_delivery_statement"
         },
         "statement_digest": {
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}$",
-          "description": "SHA-256 digest of RFC 8785 JCS over {seller_reference, delivery_metrics}, excluding statement_digest itself. The authenticated submission binds the seller to this digest."
+          "description": "SHA-256 digest of RFC 8785 JCS over {seller_reference, delivery_metrics}, excluding statement_digest itself. The authenticated submission binds the seller to this digest. Required in the delivery phase."
         },
         "sequence": {
           "type": "integer",
           "minimum": 1,
-          "description": "Monotonically increasing sequence for this governed action. A statement ID or sequence cannot be reused with different content."
+          "description": "Monotonically increasing sequence for this governed action. A statement ID or sequence cannot be reused with different content. Required in the delivery phase."
         },
         "issued_at": {
           "$ref": "/schemas/core/timestamp.json",
-          "description": "When the seller issued the canonical statement."
+          "description": "When the seller issued the canonical statement. Required in the delivery phase."
         },
         "reporting_period": {
           "type": "object",
@@ -366,12 +366,12 @@
         "cumulative_spend": {
           "type": "number",
           "minimum": 0,
-          "description": "Total spend since the governed action started."
+          "description": "Total spend since the governed action started. Required in the delivery phase."
         },
         "currency": {
           "type": "string",
           "pattern": "^[A-Z]{3}$",
-          "description": "Currency of spend fields; must match the plan and planned delivery."
+          "description": "Currency of spend fields; must match the plan and planned delivery. Required in the delivery phase."
         },
         "impressions": {
           "type": "integer",

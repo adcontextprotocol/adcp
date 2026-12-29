@@ -18,8 +18,13 @@
     "supply_mode": {
       "type": "string",
       "enum": ["components", "rendered_canvases", "layered_source"],
+      "enumDescriptions": {
+        "components": "Default. Buyer supplies component slots (logo, headline, imagery with focal_point, video, landing_page_url), the same shape as any other canonical; no state_canvases or layered_source assets are allowed. The seller assembles every state × breakpoint deterministically from them.",
+        "rendered_canvases": "Buyer supplies exactly one state_canvases image per declared state × breakpoint pair, matching the declared dimensions. The seller validates the canvas matrix mechanically and reviews it for brand fit, with no production step.",
+        "layered_source": "Buyer ships design source (layered design files, plus optional font_files); seller production applies it to the template and derives the states, within production_window_business_days. Transitional, for sellers without executable templates."
+      },
       "default": "components",
-      "description": "Which end of the template contract the buyer feeds. `components`: buyer supplies component slots; seller renders states (no `state_canvases`/`layered_source` assets allowed). `rendered_canvases`: buyer supplies exactly one `state_canvases` image per declared state × breakpoint pair. `layered_source`: buyer ships design source (+ optional `font_files`); seller production derives states (`production_window_business_days` applies) — transitional for sellers without executable templates."
+      "description": "Which end of the template contract the buyer feeds."
     },
     "slots": {
       "default": [

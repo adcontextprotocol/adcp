@@ -6,8 +6,8 @@
   "type": "string",
   "enum": ["operator", "agent", "advertiser"],
   "enumDescriptions": {
-    "operator": "Seller invoices the operator — agency or brand buying direct",
+    "operator": "Seller invoices the operator — agency or brand buying direct — when the operator buys on its own terms",
     "agent": "Agent consolidates billing across brands and is invoiced by the seller. When a platform provisions accounts on a seller's own agent for that agent's customer, see Provisioning on a seller's own agent in the sync_accounts reference",
-    "advertiser": "Seller invoices the advertiser directly, even when a different operator places orders on their behalf"
+    "advertiser": "Seller invoices the advertiser directly, even when a different operator places orders on their behalf. Common on social platforms and in DACH B2B workflows."
   }
 }

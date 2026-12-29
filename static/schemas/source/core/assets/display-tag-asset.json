@@ -56,6 +56,7 @@
   "oneOf": [
     {
       "title": "Tag URL",
+      "description": "One ad-request URL in `url`, equivalent to a `url` asset with `url_type: \"ad_request\"`.",
       "type": "object",
       "properties": {
         "asset_type": { "type": "string", "const": "display_tag" },
@@ -79,6 +80,7 @@
     },
     {
       "title": "Inline markup",
+      "description": "Byte-preserved third-party markup in `markup`, with its `markup_type`.",
       "type": "object",
       "properties": {
         "asset_type": { "type": "string", "const": "display_tag" },
@@ -109,6 +111,7 @@
     },
     {
       "title": "Paired redirect",
+      "description": "An `ad_request_url` and a `clickthrough_url` that travel together.",
       "type": "object",
       "properties": {
         "asset_type": { "type": "string", "const": "display_tag" },

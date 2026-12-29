@@ -77,7 +77,7 @@
       "properties": {
         "target_lufs": {
           "type": "number",
-          "description": "Target integrated loudness in LUFS/LKFS (typical: -23 for EBU R128, -24 for ATSC A/85). Negative values."
+          "description": "Target integrated loudness in LUFS/LKFS, measured per ITU-R BS.1770 (typical: -23 for EBU R128, -24 for ATSC A/85). Negative values."
         },
         "tolerance_db": {
           "type": "number",

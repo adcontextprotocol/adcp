@@ -46,7 +46,7 @@
         },
         "expires_at": {
           "$ref": "/schemas/core/timestamp.json",
-          "description": "When this handoff data expires. Hosts should initiate checkout before this time."
+          "description": "When this handoff data expires. Hosts SHOULD initiate checkout before this time."
         }
       },
       "additionalProperties": true
@@ -57,6 +57,7 @@
       "properties": {
         "action": {
           "type": "string",
+          "description": "What the host might do next",
           "enum": [
             "save_for_later",
             "set_reminder",

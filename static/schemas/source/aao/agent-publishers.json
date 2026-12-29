@@ -54,7 +54,7 @@
         },
         "discovery_method": {
           "type": "string",
-          "description": "How the directory discovered this authorization. `direct`: agent listed in publisher's own /.well-known/adagents.json. `authoritative_location`: publisher's /.well-known/adagents.json declared `authoritative_location` pointing to a manager file that lists the agent. `adagents_authoritative`: discovered via the manager file (publisher-declared in the manager's own properties[]). `ads_txt_managerdomain`: discovered via the publisher's ads.txt `MANAGERDOMAIN=` directive pointing to the manager file. The last three paths converge on the same manager file but have different trust profiles — the `managerdomain` path is the weakest because the manager file's `publisher_domain` anchor (the `managerdomain` fallback safety rule) is the only positive cross-check.",
+          "description": "How the directory discovered this authorization. The last three paths converge on the same manager file but have different trust profiles.",
           "enum": [
             "direct",
             "authoritative_location",
@@ -90,12 +90,16 @@
         },
         "signing_keys_pinned": {
           "type": "boolean",
-          "description": "Whether the publisher's adagents.json pins `signing_keys[]` for this agent: true only when every in-window `authorized_agents[]` entry that matches the agent carries `signing_keys`. One matching entry without them leaves the agent unpinned. This is a scope-agnostic summary: verifiers compute the pin per message from the entries that match the agent and authorize the message's scope, so a pin can apply where this reads false (docs/governance/property/adagents.mdx#agent-url-matching). When true, the agent's sell-side signatures about this publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. Operators should treat true as a signal that their published JWKS and the publisher's pin must stay in step."
+          "description": "Whether the publisher's adagents.json pins `signing_keys[]` for this agent: true only when every in-window `authorized_agents[]` entry that matches the agent carries `signing_keys`. One matching entry without them, such as an unpinned origin-only entry next to a pinned full-URL entry, leaves the agent unpinned. Entries outside their effective_from / effective_until window are ignored. This is a scope-agnostic summary: verifiers compute the pin per message from the entries that match the agent and authorize the message's scope, so a pin can apply where this reads false (docs/governance/property/adagents.mdx#agent-url-matching). When true, the agent's sell-side signatures about this publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. Operators should treat true as a signal that their published JWKS and the publisher's pin must stay in step."
         },
         "status": {
           "type": "string",
-          "description": "Lifecycle state for this publisher → agent edge. v1: `authorized` (selector resolves to ≥ 1 property under this publisher) and `revoked` (this publisher_domain newly appears in a parent file's `revoked_publisher_domains[]`; emitted as a tombstone on the next sync after revocation lands, then dropped). Future states (`unbound`, `pending`) deferred — the directory does not have the crawler state to emit them honestly.",
-          "enum": ["authorized", "revoked"]
+          "description": "Lifecycle state for this publisher → agent edge. Future states (`unbound`, `pending`) are deferred: the directory does not have the crawler state to emit them honestly.",
+          "enum": ["authorized", "revoked"],
+          "enumDescriptions": {
+            "authorized": "Selector resolves to at least one property under this publisher_domain. The normal case.",
+            "revoked": "Publisher previously authorized the agent and now lists this publisher_domain in `revoked_publisher_domains[]` of an authoritative file. Emitted as a tombstone on the first sync after revocation lands, then dropped. Lets operators propagate revocations without polling each publisher's cache TTL."
+          }
         },
         "last_verified_at": {
           "$ref": "/schemas/core/timestamp.json",

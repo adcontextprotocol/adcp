@@ -69,7 +69,7 @@
           "maxLength": 64,
           "description": "ISO 8601 duration matched exactly against the offering's schedule.period_duration."
         },
-        "required_finality": { "$ref": "/schemas/enums/reporting-finality.json" },
+        "required_finality": { "$ref": "/schemas/enums/reporting-finality.json", "description": "Finality the offering must list in its supported_finality." },
         "alignment": {
           "type": "string",
           "enum": ["utc", "account_timezone", "source_timezone", "billing_cycle"],
@@ -81,7 +81,7 @@
           "minItems": 1,
           "maxItems": 16,
           "uniqueItems": true,
-          "description": "Breakdown in the standard vocabulary. With match exact (the default when present) the offering's dimensions must equal this set; with finest or all they must include it. Omit to match any breakdown."
+          "description": "Breakdown in the standard vocabulary, which is extensible: an unknown value matches no offering. With match exact (the default when present) the offering's dimensions must equal this set; with finest or all they must include it. Omit to match any breakdown."
         },
         "match": {
           "type": "string",

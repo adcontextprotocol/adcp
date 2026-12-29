@@ -88,7 +88,7 @@
     },
     "has_served": {
       "type": "boolean",
-      "description": "When true, return only creatives that have served at least one impression. When false, return only creatives that have never served."
+      "description": "When true, return only creatives that have served at least one impression. When false, return only creatives that have never served. Sales-agent-specific — standalone creative agents SHOULD ignore this filter."
     },
     "indicator_types": {
       "type": "array",

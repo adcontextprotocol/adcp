@@ -37,7 +37,7 @@
     },
     {
       "type": "object",
-      "description": "Data-provider-scoped signal. The signal_id resolves through the data provider's published adagents.json signals[] and can be authorization-verified there.",
+      "description": "Data-provider-scoped signal, identified by data_provider_domain plus signal_id. The signal_id resolves through the data provider's published adagents.json signals[] and can be authorization-verified there.",
       "properties": {
         "scope": {
           "type": "string",
@@ -68,7 +68,7 @@
     },
     {
       "type": "object",
-      "description": "Signal-source-scoped signal. Use this for source-native signals that are not published in upstream adagents.json signals[]. The buyer trusts the issuing signal source for this identity; use scope 'data_provider' instead when the signal is published in adagents.json signals[], even if the publisher is also the seller or signal source.",
+      "description": "Signal-source-scoped signal, identified by signal_source_url plus signal_id. Use this for source-native signals that are not published in upstream adagents.json signals[]. The buyer trusts the issuing signal source for this identity; use scope 'data_provider' instead when the signal is published in adagents.json signals[], even if the publisher is also the seller or signal source.",
       "properties": {
         "scope": {
           "type": "string",

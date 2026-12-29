@@ -72,11 +72,11 @@
       "properties": {
         "domain": {
           "$ref": "#/definitions/domain",
-          "description": "Domain where the child's canonical brand.json lives"
+          "description": "Domain where the child's canonical brand.json lives. MUST be unique within brand_refs[]."
         },
         "brand_id": {
           "$ref": "#/definitions/brand_id",
-          "description": "Stable brand identifier within the house portfolio. Required so the cross-array uniqueness invariant (brand_id MUST NOT appear in both brands[] and brand_refs[]) is enforceable."
+          "description": "Stable brand identifier within the house portfolio. MUST be unique within brand_refs[]. Required so the cross-array uniqueness invariant (brand_id MUST NOT appear in both brands[] and brand_refs[]) is enforceable."
         },
         "managed_by": {
           "$ref": "#/definitions/domain",
@@ -154,7 +154,7 @@
         "endorsed": "Independent identity, endorsed and backed by the parent, for example Summit \"by Acme\".",
         "independent": "Operates separately from the house, for example Nova Brands under Acme Corp."
       },
-      "description": "Brand architecture type from Keller's theory. master: primary brand of house. sub_brand: carries parent name (Nike SB). endorsed: independent identity backed by parent (Air Jordan 'by Nike'). independent: operates separately (Converse under Nike, Inc.)"
+      "description": "Brand architecture type from Keller's theory."
     },
     "logo": {
       "type": "object",
@@ -177,7 +177,12 @@
         "background": {
           "type": "string",
           "enum": ["dark-bg", "light-bg", "transparent-bg"],
-          "description": "Background compatibility. dark-bg: use on dark backgrounds, light-bg: use on light backgrounds, transparent-bg: has transparent background"
+          "enumDescriptions": {
+            "dark-bg": "Drawn for dark backgrounds, typically in white or a light color.",
+            "light-bg": "Drawn for light backgrounds, typically in a dark or saturated color.",
+            "transparent-bg": "Has a transparent background and works on any background."
+          },
+          "description": "Background compatibility."
         },
         "variant": {
           "type": "string",
@@ -206,6 +211,7 @@
       "additionalProperties": true
     },
     "hex_color": {
+      "title": "Hex Color",
       "type": "string",
       "pattern": "^#[0-9A-Fa-f]{6}$",
       "description": "A single hex color value"
@@ -398,7 +404,7 @@
             "ad_network": "The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP."
           },
           "default": "owned",
-          "description": "How this brand relates to the property. 'owned': the brand owns and operates this property (default) and has no adagents.json delegation_type counterpart. 'direct': the brand is the direct sales path for this property, even if a third party operates the software (e.g., a publisher's in-house ad team using a vendor's tech). 'delegated': the brand manages monetization for this property — they are in charge of ad sales (e.g., Mediavine managing a food blog). 'ad_network': the brand sells this property's inventory as part of a network or exchange — they are a path to the inventory, not the path (e.g., PubMatic as an SSP). For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
+          "description": "How this brand relates to the property. For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
         }
       },
       "required": ["type", "identifier"],
@@ -1072,7 +1078,7 @@
         },
         "subtle": {
           "type": "string",
-          "description": "Subtle shadow for slight lift (e.g., '0 1px 2px rgba(0,0,0,0.05)')"
+          "description": "Subtle shadow for slight lift on interactive elements (e.g., '0 1px 2px rgba(0,0,0,0.05)')"
         },
         "card": {
           "type": "string",
@@ -1247,10 +1253,10 @@
           "type": "string",
           "description": "Colorway name (e.g., 'primary', 'inverted', 'subtle')"
         },
-        "foreground": { "$ref": "#/definitions/hex_color" },
-        "background": { "$ref": "#/definitions/hex_color" },
-        "accent": { "$ref": "#/definitions/hex_color" },
-        "border": { "$ref": "#/definitions/hex_color" },
+        "foreground": { "$ref": "#/definitions/hex_color", "description": "Text and foreground color" },
+        "background": { "$ref": "#/definitions/hex_color", "description": "Background color" },
+        "accent": { "$ref": "#/definitions/hex_color", "description": "Accent color" },
+        "border": { "$ref": "#/definitions/hex_color", "description": "Border color" },
         "cta_foreground": { "$ref": "#/definitions/hex_color", "description": "CTA text/icon color, if different from foreground" },
         "cta_background": { "$ref": "#/definitions/hex_color", "description": "CTA button/container color, if different from accent" },
         "channels": {
@@ -1584,7 +1590,7 @@
         "type": {
           "type": "string",
           "enum": ["icon_set", "illustration_system", "image_library", "video_library", "template_library"],
-          "description": "Type of asset library"
+          "description": "Type of asset library. Recommended."
         },
         "url": {
           "type": "string",

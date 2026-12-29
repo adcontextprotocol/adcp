@@ -8,7 +8,12 @@
     "status": {
       "type": "string",
       "enum": ["authorized", "unauthorized", "unknown"],
-      "description": "Authorization status: authorized (agent in adagents.json), unauthorized (agent not in adagents.json), unknown (could not fetch or parse adagents.json)"
+      "enumDescriptions": {
+        "authorized": "The sales agent is listed in the publisher's adagents.json.",
+        "unauthorized": "The sales agent is not listed in the publisher's adagents.json.",
+        "unknown": "The validator could not fetch or parse adagents.json."
+      },
+      "description": "Authorization status of the sales agent for this publisher."
     },
     "publisher_domain": {
       "type": "string",

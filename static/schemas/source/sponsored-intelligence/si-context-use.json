@@ -11,8 +11,8 @@
     "reasoning_context"
   ],
   "enumDescriptions": {
-    "presentation_only": "The sponsored context is intended to be rendered or offered as a distinct labeled unit, not used as comparison candidates or folded into host model reasoning.",
-    "comparison_set": "The sponsored context is intended to form or influence a candidate set used for comparison, ranking, or selection; individual candidates may or may not be rendered.",
+    "presentation_only": "The sponsored context is intended to be rendered or offered as a distinct labeled unit, such as a sponsored card, answer block, or brand-agent handoff, not used as comparison candidates or folded into host model reasoning.",
+    "comparison_set": "The sponsored context is intended to form or influence a candidate set used for comparison, ranking, or selection; individual candidates may or may not be rendered. This applies naturally to matching_products: the returned products may shape comparison even when not every item is rendered.",
     "reasoning_context": "The sponsored context is intended to be available to the host model or orchestration layer as context for answer generation, planning, ranking, or other reasoning."
   }
 }

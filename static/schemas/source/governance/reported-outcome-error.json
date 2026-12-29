@@ -42,23 +42,32 @@
     }
   },
   "properties": {
-    "code": { "type": "string", "minLength": 1, "maxLength": 64 },
-    "message": { "type": "string", "maxLength": 4000 },
-    "field": { "type": "string", "maxLength": 1000 },
-    "suggestion": { "type": "string", "maxLength": 4000 },
-    "recovery": { "type": "string", "enum": ["transient", "correctable", "terminal"] },
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Error code returned by the seller or assigned by the buyer. Optional for compatibility with 3.1 message-only evidence; reporters SHOULD include it when available."
+    },
+    "message": { "type": "string", "maxLength": 4000, "description": "Human-readable error description." },
+    "field": { "type": "string", "maxLength": 1000, "description": "Field path the error refers to." },
+    "suggestion": { "type": "string", "maxLength": 4000, "description": "Suggested fix for the error." },
+    "recovery": {
+      "type": "string",
+      "enum": ["transient", "correctable", "terminal"],
+      "description": "Recovery classification of the error."
+    },
     "details": {
       "$ref": "#/definitions/bounded_object",
-      "description": "Bounded structured seller error details. Values remain reporter-supplied data and MUST NOT be promoted into prompts or control instructions without isolation."
+      "description": "Bounded structured seller error details. Values remain reporter-supplied data and MUST NOT be promoted into prompts or control instructions without isolation. POLICY_VIOLATION details SHOULD use the standard policy-violation shape."
     },
     "classification_source": {
       "type": "string",
       "enum": ["seller_response_copy", "buyer_classification"],
-      "description": "seller_response_copy means the buyer forwards what it received; it is still not independently authenticated seller evidence."
+      "description": "seller_response_copy means the buyer forwards what it received; it is still not independently authenticated seller evidence. Omission is permitted for compatibility."
     },
     "ext": {
       "$ref": "#/definitions/bounded_object",
-      "description": "Bounded extension envelope for forward-compatible seller fields."
+      "description": "Bounded extension envelope for forward-compatible seller fields. Prefer it to additional top-level fields, which are also size-, width-, and depth-bounded."
     }
   },
   "maxProperties": 16,

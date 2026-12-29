@@ -37,7 +37,7 @@
         "action": {
           "type": "string",
           "maxLength": 255,
-          "description": "The action that was triggered"
+          "description": "The action that was triggered: the action identifier from the UI element Required whenever action_response is sent."
         },
         "payload": {
           "type": "object",

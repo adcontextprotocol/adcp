@@ -57,7 +57,7 @@
                     },
                     "credentials": {
                       "type": "string",
-                      "description": "Authentication credential (e.g., Bearer token).",
+                      "description": "Authentication credential (e.g., Bearer token), at least 32 characters.",
                       "minLength": 32
                     }
                   },

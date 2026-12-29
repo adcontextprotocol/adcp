@@ -32,11 +32,11 @@
             "subsidiary_brand_id": {
               "type": "string",
               "pattern": "^[a-z0-9_]+$",
-              "description": "Stable brand identifier the leaf uses for itself. Optional but recommended."
+              "description": "Stable brand identifier the leaf uses for itself. Optional but recommended: it helps the agent disambiguate when multiple brands share a domain."
             },
             "observed_at": {
               "$ref": "/schemas/core/timestamp.json",
-              "description": "When the caller observed the leaf's claim."
+              "description": "When the caller observed the leaf's claim. Helps the agent age claims and prioritize fresh ones in its internal queue."
             }
           },
           "required": ["subsidiary_domain"],
@@ -67,7 +67,8 @@
               "description": "Optional context — what the claimant published or said. Helps the agent disambiguate competing claims."
             },
             "observed_at": {
-              "$ref": "/schemas/core/timestamp.json"
+              "$ref": "/schemas/core/timestamp.json",
+              "description": "When the caller observed the parent claim."
             }
           },
           "required": ["parent_domain"],
@@ -95,12 +96,19 @@
                 "type": {
                   "$ref": "/schemas/enums/property-type.json"
                 },
-                "identifier": { "type": "string" },
+                "identifier": {
+                  "type": "string",
+                  "description": "Property identifier: the domain for a website or podcast, the bundle ID for an app."
+                },
                 "store": {
                   "type": "string",
-                  "enum": ["apple", "google", "amazon", "roku", "fire_tv", "samsung", "lg", "vizio", "other"]
+                  "enum": ["apple", "google", "amazon", "roku", "fire_tv", "samsung", "lg", "vizio", "other"],
+                  "description": "App store. Required when the property is an app."
                 },
-                "region": { "type": "string" }
+                "region": {
+                  "type": "string",
+                  "description": "The one region the caller cares about: an ISO 3166-1 alpha-2 code, or global. The response's details.regions carries the full applicable set."
+                }
               },
               "required": ["type", "identifier"],
               "additionalProperties": true
@@ -108,7 +116,7 @@
             "use_case": {
               "type": "string",
               "maxLength": 100,
-              "description": "Optional caller-declared use case. The agent MAY scope its answer."
+              "description": "Optional caller-declared use case, as free text such as advertising. The agent MAY scope its answer."
             }
           },
           "required": ["property"],

@@ -333,12 +333,12 @@
                 },
                 "budget": {
                   "type": "number",
-                  "description": "Hard lifetime package spend cap denominated in media_buy.currency. In seller-optimized mode this is not a current allocation.",
+                  "description": "Hard lifetime package spend cap denominated in media_buy.currency. In seller-optimized mode this is not a current allocation and may be absent.",
                   "minimum": 0
                 },
                 "min_spend_target": {
                   "type": "number",
-                  "description": "Accepted soft lifetime spend target for this package under seller-optimized allocation.",
+                  "description": "Accepted soft lifetime spend target for this package under seller-optimized allocation, denominated in media_buy.currency.",
                   "minimum": 0
                 },
                 "daily_budget_cap": {
@@ -395,7 +395,7 @@
                 },
                 "pacing": {
                   "$ref": "/schemas/enums/pacing.json",
-                  "description": "Package-level pacing preference. Under seller-optimized allocation this is subordinate to the media-buy aggregate pacing."
+                  "description": "Package-level pacing preference. Under seller-optimized allocation this is subordinate to the media-buy aggregate pacing and cannot cause aggregate delivery to exceed that strategy."
                 },
                 "targeting_overlay": {
                   "$ref": "/schemas/core/targeting.json",
@@ -403,7 +403,7 @@
                 },
                 "targeting_resolution": {
                   "$ref": "/schemas/core/package-targeting-resolution.json",
-                  "description": "Execution details for accepted package targeting. Sellers MUST include targeting_resolution.demographics whenever demographic targeting was requested or applied; its applied predicate and execution fields report the effective booked state."
+                  "description": "Execution details for accepted package targeting. Sellers MUST include targeting_resolution.demographics whenever demographic targeting was requested or applied; its applied predicate and execution fields report the effective booked state. Other targeting dimensions can be added to the same envelope."
                 },
                 "start_time": {
                   "$ref": "/schemas/core/timestamp.json",

@@ -48,7 +48,7 @@
     },
     "cadence": {
       "$ref": "/schemas/enums/collection-cadence.json",
-      "description": "How frequently the collection releases new installments"
+      "description": "How frequently the collection releases new installments. Continuously programmed channel collections typically omit it."
     },
     "season": {
       "type": "string",

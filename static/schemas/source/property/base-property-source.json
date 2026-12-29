@@ -10,7 +10,7 @@
     {
       "type": "object",
       "title": "Publisher Tags Source",
-      "description": "Select properties from a publisher by tag membership",
+      "description": "Select all properties within the publisher_domain that match the tags.",
       "properties": {
         "selection_type": {
           "type": "string",
@@ -37,7 +37,7 @@
     {
       "type": "object",
       "title": "Publisher Property IDs Source",
-      "description": "Select specific properties from a publisher by ID",
+      "description": "Select specific properties within the publisher_domain by property_ids.",
       "properties": {
         "selection_type": {
           "type": "string",
@@ -64,7 +64,7 @@
     {
       "type": "object",
       "title": "Direct Identifiers Source",
-      "description": "Select properties by direct identifiers (domains, app IDs, etc.) without publisher context",
+      "description": "Select properties by direct identifiers (domains, app IDs, etc.) without publisher context.",
       "properties": {
         "selection_type": {
           "type": "string",

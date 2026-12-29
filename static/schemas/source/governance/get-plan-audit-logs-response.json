@@ -35,6 +35,11 @@
               "suspended",
               "completed"
             ],
+            "enumDescriptions": {
+              "active": "Accepting validation requests and outcome reports.",
+              "suspended": "Paused pending human review of a critical escalation.",
+              "completed": "Plan finished; read-only."
+            },
             "description": "Plan lifecycle status."
           },
           "budget": {

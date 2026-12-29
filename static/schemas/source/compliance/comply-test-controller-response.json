@@ -43,7 +43,7 @@
           "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "x-added-in": "3.3.0",
-          "description": "The instant on the caller's sandbox clock at which the change applied: the simulated_now of the call that made it. Account-timezone periods cut over at the first old-timezone boundary at or after this instant. A repeat at the same simulated_now returns the same value. Absent when the call named the account's current timezone and changed nothing."
+          "description": "The instant on the caller's sandbox clock at which the change applied: the simulated_now of the call that made it, as revoke_grant returns unauthorized_at. Account-timezone periods cut over at the first old-timezone boundary at or after this instant. A repeat at the same simulated_now returns the same value. Absent when the call named the account's current timezone and changed nothing."
         },
         "timezone_cutovers": {
           "type": "array",

@@ -103,7 +103,7 @@
     },
     "creative_manifest": {
       "$ref": "/schemas/core/creative-manifest.json",
-      "description": "Complete creative manifest with all required assets for the format. In single mode, provide exactly one of creative_manifest or creative_id. Also accepted per item in batch mode."
+      "description": "Complete creative manifest with all required assets for the format. In single mode, provide exactly one of creative_manifest or creative_id. Also accepted per item in batch mode. An inline manifest carries its canonical format identity in format_kind."
     },
     "target_capability_id": {
       "type": "string",
@@ -261,7 +261,7 @@
     },
     "creative_id": {
       "type": "string",
-      "description": "Creative-library identifier. In single mode, previews the stored canonical creative without requiring the caller to reconstruct its manifest. Also available as context in variant mode.",
+      "description": "Creative-library identifier. In single mode, previews the stored canonical creative without requiring the caller to reconstruct its manifest; provide exactly one of creative_id or creative_manifest. In batch mode, set it per item. In variant mode, it disambiguates the legacy agent plus creative identifier scope.",
       "x-entity": "creative"
     },
     "allow_async": {

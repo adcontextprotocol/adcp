@@ -64,6 +64,7 @@
         },
         "oneOf": [
           {
+            "description": "Direction for the selection as a whole.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -81,6 +82,7 @@
             "not": { "required": ["package"] }
           },
           {
+            "description": "Action on a specific product.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -95,8 +97,13 @@
               "action": {
                 "type": "string",
                 "enum": ["include", "omit", "more_like_this"],
+                "enumDescriptions": {
+                  "include": "Return this product with updated pricing and data. The default.",
+                  "omit": "Exclude this product from the response.",
+                  "more_like_this": "Find additional products similar to this one. The original product is also returned."
+                },
                 "default": "include",
-                "description": "'include' (default): return this product with updated pricing and data. 'omit': exclude this product from the response. 'more_like_this': find additional products similar to this one (the original is also returned). Optional — when omitted, the seller treats the entry as action: 'include'."
+                "description": "Optional; when omitted, the seller treats the entry as action: 'include'."
               },
               "ask": {
                 "type": "string",
@@ -109,6 +116,7 @@
             "additionalProperties": true
           },
           {
+            "description": "Action on a specific proposal.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -124,7 +132,7 @@
                 "type": "string",
                 "enum": ["include", "omit", "finalize"],
                 "default": "include",
-                "description": "'include' (default): return this proposal with updated allocations and pricing. 'omit': exclude this proposal from the response. 'finalize': request firm pricing and inventory hold. New callers use refine_proposals with action revise for a draft successor or action finalize for a committed held successor; terminal feedback is available through decline_proposals.\n\nLegacy finalize is exclusive within the parent `refine[]` array: see the array-level description for the finalize-exclusivity rule (mixing finalize with non-finalize entries is rejected) and multi-finalize atomicity contract."
+                "description": "'include' (default): return this proposal with updated allocations and pricing. 'omit': exclude this proposal from the response. 'finalize': request firm pricing and inventory hold, which transitions a draft proposal to committed. New callers use refine_proposals with action revise for a draft successor or action finalize for a committed held successor; terminal feedback is available through decline_proposals.\n\nLegacy finalize is exclusive within the parent `refine[]` array: see the array-level description for the finalize-exclusivity rule (mixing finalize with non-finalize entries is rejected) and multi-finalize atomicity contract."
               },
               "ask": {
                 "type": "string",

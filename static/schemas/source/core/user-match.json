@@ -7,7 +7,7 @@
   "properties": {
     "uids": {
       "type": "array",
-      "description": "Universal ID values for user matching",
+      "description": "Universal ID values for deterministic user matching",
       "items": {
         "type": "object",
         "properties": {
@@ -27,17 +27,17 @@
     },
     "hashed_email": {
       "type": "string",
-      "description": "SHA-256 hash of lowercase, trimmed email address. Buyer must normalize before hashing: lowercase, trim whitespace. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous.",
+      "description": "SHA-256 hash of lowercase, trimmed email address, for deterministic matching. Buyer must normalize before hashing: lowercase, trim whitespace. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous.",
       "pattern": "^[a-f0-9]{64}$"
     },
     "hashed_phone": {
       "type": "string",
-      "description": "SHA-256 hash of E.164-formatted phone number (e.g. +12065551234). Buyer must normalize to E.164 before hashing. Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous.",
+      "description": "SHA-256 hash of E.164-formatted phone number (e.g. +12065551234), for deterministic matching. Buyer must normalize to E.164 before hashing. Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous.",
       "pattern": "^[a-f0-9]{64}$"
     },
     "click_id": {
       "type": "string",
-      "description": "Platform click identifier (fbclid, gclid, ttclid, ScCid, etc.)"
+      "description": "Platform click identifier (fbclid, gclid, ttclid, ScCid, etc.) for deterministic matching"
     },
     "click_id_type": {
       "type": "string",
@@ -45,11 +45,11 @@
     },
     "client_ip": {
       "type": "string",
-      "description": "Client IP address for probabilistic matching"
+      "description": "Client IP address for probabilistic matching; send it with client_user_agent"
     },
     "client_user_agent": {
       "type": "string",
-      "description": "Client user agent string for probabilistic matching"
+      "description": "Client user agent string for probabilistic matching; send it with client_ip"
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

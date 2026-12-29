@@ -9,7 +9,11 @@
       "title": "Capability Reporting Delivery Method",
       "x-adcp-model-context-inline": true,
       "type": "string",
-      "enum": ["webhook", "offline"]
+      "enum": ["webhook", "offline"],
+      "enumDescriptions": {
+        "webhook": "Seller pushes reports to a buyer-provided URL.",
+        "offline": "Seller pushes batch files to a cloud storage bucket."
+      }
     },
     "BudgetCappingTimezoneBasis": {
       "title": "Budget Capping Timezone Basis",
@@ -1019,11 +1023,13 @@
           "properties": {
             "supported": {
               "type": "boolean",
-              "const": true
+              "const": true,
+              "description": "Always true when the block is present."
             },
             "sync_task": {
               "type": "string",
-              "const": "sync_principal"
+              "const": "sync_principal",
+              "description": "Task through which each authenticated caller submits its desired connection configuration."
             },
             "read_task": {
               "type": "string",
@@ -1050,13 +1056,13 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 64,
-              "description": "Maximum caller-scoped destination bindings when reporting_destinations is supported. The task schema has a portable maximum of 64; sellers may advertise a lower operational limit."
+              "description": "Maximum caller-scoped destination bindings. Required when supported_sections includes reporting_destinations. The task schema has a portable maximum of 64; sellers may advertise a lower operational limit."
             },
             "reporting_destination_offerings": {
               "type": "array",
               "minItems": 1,
               "maxItems": 3,
-              "description": "Objective per-pattern delivery offering, so buyers can select a compatible destination without submit-and-reject probing. A destination whose pattern, transport, access mode, format set, or verification-profile set falls outside this offering fails the sync request atomically with UNSUPPORTED_FEATURE; provider-side setup outcomes for in-offering destinations are expressed only through destination states.",
+              "description": "Objective per-pattern delivery offering, so buyers can select a compatible destination without submit-and-reject probing. Required when supported_sections includes reporting_destinations. A destination whose pattern, transport, access mode, format set, or verification-profile set falls outside this offering fails the sync request atomically with UNSUPPORTED_FEATURE; provider-side setup outcomes for in-offering destinations are expressed only through destination states.",
               "items": {
                 "type": "object",
                 "properties": {
@@ -1113,7 +1119,7 @@
               "type": "integer",
               "minimum": 1,
               "maximum": 86400,
-              "description": "Advertised upper bound, in seconds, between a committed destination suspension or revocation — or a subscriber deactivation — and the halt of new deliveries and fires."
+              "description": "Advertised upper bound, in seconds, between a committed destination suspension or revocation — or a subscriber deactivation — and the halt of new deliveries and fires to every generation of that destination. Required when supported_sections includes reporting_destinations."
             },
             "caller_event_types": {
               "type": "array",
@@ -1138,7 +1144,7 @@
               },
               "minItems": 1,
               "uniqueItems": true,
-              "description": "Notification types this seller can emit against caller-level subscribers, so buyers select from the offering instead of probing by rejection. Account-anchored entries fire with fire-time authorization scoping. When absent, only capabilities.changed is assumed. A caller-level subscriber requesting a type outside this set fails the sync request with UNSUPPORTED_FEATURE.",
+              "description": "Notification types this seller can emit against caller-level subscribers, so buyers select from the offering instead of probing by rejection. Account-anchored entries fire with fire-time authorization scoping: when account.status_changed is listed, one subscriber with all_authorized_accounts: true receives suspension, payment_required, and other status transitions for every authorized account. When absent, only capabilities.changed is assumed. A caller-level subscriber requesting a type outside this set fails the sync request with UNSUPPORTED_FEATURE.",
               "maxItems": 64
             },
             "optimistic_concurrency": {
@@ -1185,7 +1191,7 @@
             },
             "cache_ttl_seconds": {
               "type": "integer",
-              "description": "Maximum time a buyer or registry SHOULD reuse this capability response before refreshing when it has no fresher invalidation signal. Sellers that emit `capabilities.changed` webhooks SHOULD still set a bounded TTL so consumers can recover from missed notifications. This is a cache hint, not an authorization lifetime.",
+              "description": "Maximum time a buyer or registry SHOULD reuse this capability response before refreshing when it has no fresher invalidation signal. Required when `notifications.supported: true`: sellers that emit `capabilities.changed` webhooks still set a bounded TTL so consumers can recover from missed notifications. This is a cache hint, not an authorization lifetime.",
               "minimum": 60,
               "maximum": 604800
             },
@@ -1466,7 +1472,7 @@
       "properties": {
         "require_operator_auth": {
           "type": "boolean",
-          "description": "Whether the seller requires operator-level credentials. This declares who must authenticate; it does not by itself declare whether OAuth is used, whether list_accounts is exposed, or which sync_accounts modes are supported. When true, operators authenticate independently with the seller and account-scoped calls use seller/storefront-assigned account_id values because the seller or upstream platform owns the canonical account namespace. If a credential may access more than one account, the seller MUST expose list_accounts and buyers MUST resolve an explicit account_id before the first account-scoped request. If a credential is bound to exactly one account, the seller SHOULD expose list_accounts returning that singleton; a seller MAY omit list_accounts only when it provides the same explicit account_id through another declared path or out-of-band onboarding. When false (default, buyer-declared accounts), the seller trusts the agent's identity claims; the buyer opens accounts with brand + operator and the account attributes, and account-scoped calls use the returned account_id. operator_unit.id is owned by the operator and is distinct from the seller's account_id. The seller normally provisions through sync_accounts, but MAY lazily provision on the first provisioning task (one that commits spend or creates account-owned resources, such as create_media_buy) when billing and other required settings are unambiguous from capabilities or onboarding defaults. Discovery and negotiation tasks MUST NOT provision; on them, a natural key that is not yet provisioned returns ACCOUNT_NOT_FOUND unless a lazy-provisioning seller answers for the account it would create. See /docs/accounts/overview#account-references-before-provisioning. A lazy-provisioning seller MUST keep accepting the natural key and MUST expose list_accounts for recovery; if buyer input is needed before use, the seller MUST expose sync_accounts.",
+          "description": "Whether the seller requires operator-level credentials: it declares who holds the credential the seller authorizes, the buyer agent (false) or each operator separately (true). With false, no operator authenticates, including the operator named in a natural key. This declares who must authenticate; it does not by itself declare whether OAuth is used, whether list_accounts is exposed, or which sync_accounts modes are supported. When true, operators authenticate independently with the seller and account-scoped calls use seller/storefront-assigned account_id values because the seller or upstream platform owns the canonical account namespace. If a credential may access more than one account, the seller MUST expose list_accounts and buyers MUST resolve an explicit account_id before the first account-scoped request. If a credential is bound to exactly one account, the seller SHOULD expose list_accounts returning that singleton; a seller MAY omit list_accounts only when it provides the same explicit account_id through another declared path or out-of-band onboarding. When false (default, buyer-declared accounts), the seller trusts the agent's identity claims; the buyer opens accounts with brand + operator and the account attributes, and account-scoped calls use the returned account_id. operator_unit.id is owned by the operator and is distinct from the seller's account_id. The seller normally provisions through sync_accounts, SHOULD expose list_accounts so account IDs can be recovered after a cold start, and during 3.x keeps accepting a natural key that matches exactly one account. It MAY lazily provision on the first provisioning task (one that commits spend or creates account-owned resources, such as create_media_buy) when billing and other required settings are unambiguous from capabilities or onboarding defaults. Discovery and negotiation tasks MUST NOT provision; on them, a natural key that is not yet provisioned returns ACCOUNT_NOT_FOUND unless a lazy-provisioning seller answers for the account it would create. See /docs/accounts/overview#account-references-before-provisioning. A lazy-provisioning seller MUST keep accepting the natural key and MUST expose list_accounts for recovery; if buyer input is needed before use, the seller MUST expose sync_accounts.",
           "default": false
         },
         "retains_bank_details": {
@@ -1756,7 +1762,7 @@
         },
         "sandbox": {
           "type": "boolean",
-          "description": "Whether this seller supports sandbox accounts for testing. Buyer-declared accounts use sandbox: true in sync_accounts or, for an unambiguous lazy-provisioning seller, in the natural-key account reference. Sellers with account_id namespaces expose sandbox accounts as pre-existing test accounts through list_accounts or supply them out-of-band. Requests using a sandbox account perform no real platform calls or spend.",
+          "description": "Whether this seller supports sandbox accounts for testing. Default false; strongly recommended for production sales agents. Buyer-declared accounts use sandbox: true in sync_accounts or, for an unambiguous lazy-provisioning seller, in the natural-key account reference. Sellers with account_id namespaces expose sandbox accounts as pre-existing test accounts through list_accounts or supply them out-of-band. Requests using a sandbox account perform no real platform calls or spend.",
           "default": false
         },
         "agent_onboarding": {
@@ -2037,8 +2043,12 @@
         },
         "creative_approval_mode": {
           "type": "string",
-          "description": "Tenant-wide applicability signal for media-buy creative approval behavior. This is not a notification or new approval workflow. `auto_approve` means human review does not block serving eligibility after creatives are assigned and automated validation passes. `require_human` means one or more products/accounts may require manual review before creatives become eligible to serve; buyers and compliance runners MUST treat this as a worst-case ceiling across this seller's portfolio unless a future product-level override says otherwise. Compliance runners use this mainly to decide whether auto-approval-dependent storyboards apply. When absent, approval behavior is legacy-unspecified; runners SHOULD NOT treat omission as an affirmative auto-approval claim. `ai_assisted` is intentionally not part of the enum until a behavioral contract is defined.",
-          "enum": ["auto_approve", "require_human"]
+          "description": "Tenant-wide applicability signal for media-buy creative approval behavior. This is not a notification or new approval workflow. For `require_human`, buyers and compliance runners MUST treat this as a worst-case ceiling across this seller's portfolio unless a future product-level override says otherwise. Compliance runners use this mainly to decide whether auto-approval-dependent storyboards apply. When absent, approval behavior is legacy-unspecified; runners SHOULD NOT treat omission as an affirmative auto-approval claim. `ai_assisted` is intentionally not part of the enum until a behavioral contract is defined.",
+          "enum": ["auto_approve", "require_human"],
+          "enumDescriptions": {
+            "auto_approve": "Human review does not block serving eligibility after creatives are assigned and automated validation passes. Auto-approval-dependent storyboards can run.",
+            "require_human": "One or more products or accounts may require manual review before creatives become eligible to serve. A tenant-wide worst-case ceiling until a product-level override exists."
+          }
         },
         "supported_indicator_types": {
           "type": "array",
@@ -2182,7 +2192,7 @@
             "package_flight_dates": {
               "type": "boolean",
               "default": true,
-              "description": "Whether this seller accepts start_time and end_time on individual packages of a create_media_buy or update_media_buy. When false, a request that sets them on a package is refused with UNSUPPORTED_FEATURE and the field naming the package date; the buyer sets the flight on the media buy and omits package dates.",
+              "description": "Whether this seller accepts start_time and end_time on individual packages of a create_media_buy or update_media_buy. Default true. When false, a request that sets them on a package is refused with UNSUPPORTED_FEATURE and the field naming the package date; the buyer sets the flight on the media buy and omits package dates.",
               "x-added-in": "4.0.0"
             },
             "trusted_match": {
@@ -2254,8 +2264,13 @@
                 "vast_validation": {
                   "type": "string",
                   "enum": ["structural", "document", "wrapper"],
+                  "enumDescriptions": {
+                    "structural": "Default. Checks manifest shape and format requirements only and never inspects the VAST document.",
+                    "document": "Everything in structural, plus parsing the VAST document; can return VAST_PARSE_FAILED or VAST_VERSION_MISMATCH.",
+                    "wrapper": "Everything in document, plus resolving the wrapper chain; can return VAST_WRAPPER_DEPTH_EXCEEDED."
+                  },
                   "default": "structural",
-                  "description": "Level of VAST asset validation the seller performs at sync_creatives (including dry_run): 'structural' checks manifest shape and format requirements only and never inspects the VAST document; 'document' additionally parses the VAST document and can return VAST_PARSE_FAILED / VAST_VERSION_MISMATCH; 'wrapper' additionally resolves the wrapper chain and can return VAST_WRAPPER_DEPTH_EXCEEDED. Absent means 'structural'. See the VAST Validation section of the video channel documentation for the normative checks at each level."
+                  "description": "Level of VAST asset validation the seller performs at sync_creatives (including dry_run). Absent means 'structural'. See the VAST Validation section of the video channel documentation for the normative checks at each level."
                 }
               }
             },
@@ -2632,7 +2647,7 @@
             "supported_metrics": {
               "x-added-in": "3.3.0",
               "type": "array",
-              "description": "(vendor, metric_id) pairs this seller can optimize toward on at least one of its products. Seller-level rollup of product-level vendor_metric_optimization.supported_metrics[] declarations (core/product.json); each entry has the product-level shape, and its supported_targets, when present, are the target kinds at least one product supports for the pair. Pairs are matched on vendor.domain and vendor.brand_id, as at the product level, and sellers MUST list each pair once, with supported_targets unioned across products; the object-level supported_targets covers the union of the per-pair values. Buyers SHOULD check this list before sending a vendor_metric goal, including an outcome_target vendor_metric goal, rather than learning an unsupported pair from an INVALID_REQUEST rejection. Product-level declarations remain authoritative for a specific package. Sellers MUST keep this in sync with their product catalog — if no product supports a pair, it must not appear here. Omitting this field means the seller declares no specific guarantees about which pairs it supports; buyers should fall back to per-product inspection of vendor_metric_optimization.supported_metrics.",
+              "description": "(vendor, metric_id) pairs this seller can optimize toward on at least one of its products. Seller-level rollup of product-level vendor_metric_optimization.supported_metrics[] declarations (core/product.json); each entry has the product-level shape, and its supported_targets, when present, are the target kinds at least one product supports for the pair. Pairs are matched on vendor.domain and vendor.brand_id, as at the product level, and sellers MUST list each pair once, with supported_targets unioned across products; the object-level supported_targets covers the union of the per-pair values. Buyers SHOULD check this list before sending a vendor_metric goal, including an outcome_target vendor_metric goal, rather than learning an unsupported pair from an INVALID_REQUEST rejection. Product-level declarations remain authoritative for a specific package. The rollup is a planning hint, not a guarantee for a specific package or proposal: a listed pair still needs the product-level declaration, the `reporting_capabilities.vendor_metrics` declaration and committed reporting on the product that carries it, and the vendor catalog check. Sellers MUST keep this in sync with their product catalog — if no product supports a pair, it must not appear here. Omitting this field means the seller declares no specific guarantees about which pairs it supports; buyers should fall back to per-product inspection of vendor_metric_optimization.supported_metrics.",
               "items": {
                 "$ref": "/schemas/core/vendor-metric-optimization-supported-metric.json"
               },
@@ -2883,7 +2898,7 @@
           "properties": {
             "publisher_domains": {
               "type": "array",
-              "description": "Publisher domains this seller is authorized to represent. Buyers should fetch each publisher's adagents.json for property definitions.\n\n**Non-exhaustive routing hint.** Unlike the sibling `primary_channels` and `primary_countries` allowlists, this list is NOT exhaustive and a buyer MUST NOT treat a publisher's absence from it as evidence that the seller is unauthorized for that publisher, whether or not it is marked complete. Each publisher's own adagents.json remains the authority; resolve it for the publisher named on a product rather than denying anything this list omits. When the list is truncated, the seller MUST set `publisher_domains_complete: false`.\n\n**Counterparty-asserted, therefore bounded.** Authorization flows from each publisher's `/.well-known/adagents.json`, which any domain owner publishes unilaterally and without the named agent's consent. A seller that mirrors \"every publisher whose adagents.json names me\" is reflecting third-party-controlled content into a document whose size gates signing-key discovery under the deprecated RFC 9421 profile. Sellers MUST NOT mirror this list unbounded: select the publishers you actually represent, keep the served array within the per-field byte budget in security.mdx §Response Size Bounds, truncate rather than exceed it, and never serve a truncated list as complete. The structural bounds (at most 100 unique entries, each at most 253 characters) are graded by the conformance storyboard in 3.x and become schema constraints in 4.0, so a 3.2 document already above them stays schema-valid and is reported rather than rejected. They are a coarse ceiling, deliberately looser than the byte budget: the count binds a legitimate list, the byte budget binds an adversarial one, and 100 maximum-length entries exceed the budget.",
+              "description": "Publisher domains this seller is authorized to represent. Buyers should fetch each publisher's adagents.json for property definitions.\n\n**Non-exhaustive routing hint.** Unlike the sibling `primary_channels` and `primary_countries` allowlists, this list is NOT exhaustive and a buyer MUST NOT treat a publisher's absence from it as evidence that the seller is unauthorized for that publisher, whether or not it is marked complete. Each publisher's own adagents.json remains the authority; resolve it for the publisher named on a product rather than denying anything this list omits. When the list is truncated, the seller MUST set `publisher_domains_complete: false`.\n\n**Counterparty-asserted, therefore bounded.** Authorization flows from each publisher's `/.well-known/adagents.json`, which any domain owner publishes unilaterally and without the named agent's consent. A seller that mirrors \"every publisher whose adagents.json names me\" is reflecting third-party-controlled content into a document whose size gates signing-key discovery under the deprecated RFC 9421 profile. Sellers MUST NOT mirror this list unbounded: select the publishers you actually represent, keep the served array within the per-field byte budget in security.mdx §Response Size Bounds, truncate rather than exceed it, and never serve a truncated list as complete. From 3.3 the per-field byte budget caps it at 8,192 bytes as served. The structural bounds (at most 100 unique entries, each at most 253 characters) are graded by the conformance storyboard in 3.x and become schema constraints in 4.0, so a 3.2 document already above them stays schema-valid and is reported rather than rejected. They are a coarse ceiling, deliberately looser than the byte budget: the count binds a legitimate list, the byte budget binds an adversarial one, and 100 maximum-length entries exceed the budget.",
               "items": {
                 "type": "string",
                 "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
@@ -2977,7 +2992,7 @@
       "properties": {
         "anonymous_discovery": {
           "type": "boolean",
-          "description": "Whether this agent accepts get_signals discovery without caller credentials in brief or wholesale mode. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means get_signals requires an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied.",
+          "description": "Whether this agent accepts get_signals discovery without caller credentials in brief or wholesale mode. true means an anonymous discovery request can produce a successful response, but the response may be a public subset and may differ from results for an authenticated principal or selected account. false means get_signals requires an authenticated principal. Absence means unspecified legacy behavior, so callers probe and handle AUTH_MISSING. A valid authenticated request is never rejected merely because credentials were supplied. Presented credentials are always validated; invalid credentials never downgrade to anonymous access.",
           "x-added-in": "3.2.0"
         },
         "data_provider_domains": {
@@ -3109,7 +3124,7 @@
             "properties": {
               "feature_id": {
                 "type": "string",
-                "description": "Unique identifier for this feature (e.g., 'consent_quality', 'coppa_certified', 'carbon_score')",
+                "description": "Unique identifier for this feature (e.g., 'consent_quality', 'coppa_certified', 'carbon_score'). Features mapped to Policy Registry entries use the registry:{policy_id} prefix.",
                 "x-max-length-4.0": 128
               },
               "type": {
@@ -3344,7 +3359,7 @@
         },
         "supports_revisions": {
           "type": "boolean",
-          "description": "When true, this agent accepts buyer-assigned revision_id on sync_creatives, enforces immutable revision content, echoes accepted revision identity, returns it from list_creatives, and attributes delivered executions to it. Revision support does not imply revision history, rollback, or staged activation.",
+          "description": "When true, this agent accepts buyer-assigned revision_id on sync_creatives, enforces immutable revision content, echoes accepted revision identity, returns it from list_creatives, and attributes delivered executions to it. Requires has_creative_library: true. Revision support does not imply revision history, rollback, or staged activation.",
           "default": false
         },
         "assignment_operations": {
@@ -3391,7 +3406,7 @@
         },
         "supports_assignment_trackers": {
           "type": "boolean",
-          "description": "When true, this agent accepts trackers on creative assignments in sync_creatives, fires them in addition to the creative's own trackers or rejects the assignment, enforces shared format tracker-slot limits where the format declares tracker slots, and returns the assignment-scoped tracker list in list_creatives and get_media_buys readback. Requires has_creative_library: true. When false or absent, the agent MUST reject the field with UNSUPPORTED_FEATURE and buyers MUST NOT send it.",
+          "description": "When true, this agent accepts trackers on creative assignments in sync_creatives, fires them in addition to the creative's own trackers or rejects the assignment, enforces shared format tracker-slot limits where the format declares tracker slots, and returns the assignment-scoped tracker list in list_creatives and get_media_buys readback. Requires has_creative_library: true. When false or absent, the agent MUST reject the field with UNSUPPORTED_FEATURE and buyers MUST NOT send it. Independent of landing-page override support.",
           "default": false,
           "x-added-in": "3.3.0"
         },
@@ -3440,7 +3455,7 @@
         },
         "supports_transformers": {
           "type": "boolean",
-          "description": "When true, this agent exposes account-scoped creative transformers via list_transformers (the creative analog of media-buy products) and accepts transformer_id + config on build_creative. Buyers SHOULD call list_transformers to discover available transformers, their typed config params (and account-scoped enumerable option values via expand_params), and pricing. When false or absent, the agent does not offer the transformer surface.",
+          "description": "When true, this agent exposes account-scoped creative transformers via list_transformers (the creative analog of media-buy products) and accepts transformer_id + config on build_creative. Buyers SHOULD call list_transformers to discover available transformers, their typed config params (and account-scoped enumerable option values via expand_params), and pricing. When false or absent, the agent does not offer the transformer surface: list_transformers is unavailable and build_creative ignores transformer_id and config.",
           "default": false
         },
         "supports_refinement": {
@@ -3603,7 +3618,7 @@
         },
         "localization": {
           "type": "object",
-          "description": "Materialized creative-localization support for sync_creatives/list_creatives, including source-only monolingual topology. Presence opts the agent into exact locale-variant round-trip, strict RFC 4647 Lookup, optional buyer-declared language-family fallback rules, explicit final default/unmatched behavior, creative-wide review, transactional replacement, seller product-format locale-policy enforcement, and delivery attribution. This is a coarse structural capability, not a promise that every locale/format/account combination is accepted; sellers publish accepted ranges on product format declarations and validate each write before mutation. Omit this object when localization is unsupported.",
+          "description": "Materialized creative-localization support for sync_creatives/list_creatives, including source-only monolingual topology, and therefore requires has_creative_library: true. It does not request or advertise translation generation. Presence opts the agent into exact locale-variant round-trip, strict RFC 4647 Lookup, optional buyer-declared language-family fallback rules, explicit final default/unmatched behavior, creative-wide review, transactional replacement, seller product-format locale-policy enforcement, and delivery attribution. This is a coarse structural capability, not a promise that every locale/format/account combination is accepted; sellers publish accepted ranges on product format declarations and validate each write before mutation. Omit this object when localization is unsupported.",
           "properties": {
             "max_target_variants": {
               "type": "integer",
@@ -3961,7 +3976,7 @@
       "properties": {
         "supported": {
           "type": "boolean",
-          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, receivers MUST NOT expect a Signature header. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `wholesale_feed_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
+          "description": "Whether this agent signs outbound webhooks with the AdCP RFC 9421 webhook profile. When false or absent, receivers MUST NOT expect a Signature header. false means the seller emits webhooks but does not sign them, and buyers MUST fail onboarding; a seller that emits no webhooks SHOULD omit the whole block rather than send false. When the seller advertises mutating-webhook emission (i.e., `media_buy.reporting_delivery_methods` includes `webhook`, `media_buy.content_standards.supports_webhook_delivery` is true, `media_buy.relationship_notifications.supported` is true, `wholesale_feed_webhooks.supported` is true, `adcp.capability_changes.notifications.supported` is true, or `account.notifications.supported` is true), this MUST be `true` — emitting state-changing webhooks unsigned is a downgrade vector that lets an on-path attacker forge delivery callbacks. See `x-adcp-validation`.",
           "x-adcp-validation": {
             "verifier_constraints": {
               "must_equal_when": {
@@ -4000,11 +4015,11 @@
         "profile": {
           "type": "string",
           "enum": ["adcp/webhook-signing/v1"],
-          "description": "Identifier of the webhook-signing profile version the agent emits. Value MUST match the `tag=` parameter emitted in the RFC 9421 `Signature-Input` header (see docs/building/by-layer/L3/webhooks.mdx) so receivers can statically validate the declared profile against the on-wire tag. Closed enum; future profile revisions will extend this enum in a follow-up schema bump."
+          "description": "Identifier of the webhook-signing profile version the agent emits. Required when supported is true. Value MUST match the `tag=` parameter emitted in the RFC 9421 `Signature-Input` header (see docs/building/by-layer/L3/webhooks.mdx) so receivers can statically validate the declared profile against the on-wire tag. Closed enum; future profile revisions will extend this enum in a follow-up schema bump."
         },
         "algorithms": {
           "type": "array",
-          "description": "Signature algorithms this agent uses on outbound webhooks. 3.0 profile permits 'ed25519' and 'ecdsa-p256-sha256' only; other values are reserved for future profile versions and MUST NOT be emitted under adcp/webhook-signing/v1.",
+          "description": "Signature algorithms this agent uses on outbound webhooks. Required when supported is true. 3.0 profile permits 'ed25519' and 'ecdsa-p256-sha256' only; other values are reserved for future profile versions and MUST NOT be emitted under adcp/webhook-signing/v1. Buyers MUST be prepared to verify any listed algorithm and MUST reject onboarding with a user-actionable error when one is outside that set.",
           "items": {
             "type": "string",
             "enum": ["ed25519", "ecdsa-p256-sha256"]
@@ -4014,7 +4029,7 @@
         },
         "delivery_retry_horizon_seconds": {
           "type": "integer",
-          "description": "Maximum elapsed time from the first delivery attempt during which this agent may retry the same webhook delivery. The publisher retains the immutable delivery-key-to-RFC-8785-JCS-payload binding and sufficient delivery state for at least this interval, and MUST NOT retry that key afterward. Receivers retain the matching payload binding and terminal publication proof for at least max(86400, this value) seconds in AdCP 3.x. Retries do not extend the horizon. A webhook-emitting AdCP 3.2 agent MUST populate this additive field; it remains schema-optional so existing 3.x capability documents stay valid. Minimum 86400 (24h), maximum 604800 (7d).",
+          "description": "Maximum elapsed time from the first delivery attempt during which this agent may retry the same webhook delivery. The publisher retains the immutable delivery-key-to-RFC-8785-JCS-payload binding and sufficient delivery state for at least this interval, and MUST NOT retry that key afterward. Receivers retain the matching payload binding and terminal publication proof for at least max(86400, this value) seconds in AdCP 3.x. Retries do not extend the horizon. A webhook-emitting AdCP 3.2 agent MUST populate this additive field; it remains schema-optional so existing 3.x capability documents stay valid. Minimum 86400 (24h), maximum 604800 (7d). The field sits under webhook_signing because every conformant 3.2 webhook emitter declares the signing profile; a future non-RFC 9421 delivery profile will need a transport-neutral capability location.",
           "minimum": 86400,
           "maximum": 604800
         },
@@ -4272,7 +4287,7 @@
               },
               "description": {
                 "type": "string",
-                "description": "Human-readable description of what this metric measures and any relevant methodology notes. Surfaced in buyer-agent UX when explaining the metric to humans.",
+                "description": "Human-readable description of what this metric measures and any relevant methodology notes. Surfaced in buyer-agent UX when explaining the metric to humans. Classification facets are not declared at the metric level: catalogs are normalized from this field plus the structured fields.",
                 "maxLength": 1024
               },
               "methodology_url": {

@@ -297,7 +297,12 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "enumDescriptions": {
+                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
+                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
+                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                    },
+                    "description": "Commercial relationship for this inventory path."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -381,7 +386,12 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "enumDescriptions": {
+                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
+                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
+                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                    },
+                    "description": "Commercial relationship for this inventory path."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -465,7 +475,12 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "enumDescriptions": {
+                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
+                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
+                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                    },
+                    "description": "Commercial relationship for this inventory path."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -549,7 +564,12 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "enumDescriptions": {
+                      "direct": "The publisher treats this as a direct way to buy from them, even if a third party operates the software, for example a white-label sales agent branded as the publisher.",
+                      "delegated": "The agent is authorized to sell on the publisher's behalf, for example a rep firm with explicit publisher agreements.",
+                      "ad_network": "The inventory is sold as part of a network/package context rather than as the publisher's direct endpoint, for example a managed network selling across its portfolio."
+                    },
+                    "description": "Commercial relationship for this inventory path."
                   },
                   "exclusive": {
                     "type": "boolean",

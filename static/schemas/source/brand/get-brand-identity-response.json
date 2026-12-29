@@ -139,7 +139,7 @@
         },
         "colors": {
           "type": "object",
-          "description": "Brand color palette. Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form that 3.x and brand.json accept (#8477).",
+          "description": "Brand color palette. Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form that 3.x and brand.json accept (#8477); brand.json keeps it until 5.0.",
           "properties": {
             "primary": {
               "type": "array",

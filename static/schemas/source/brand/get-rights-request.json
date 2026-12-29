@@ -13,7 +13,7 @@
   "properties": {
     "query": {
       "type": "string",
-      "description": "Natural language description of desired rights. The agent interprets intent, budget signals, and compatibility from this text.",
+      "description": "Natural language description of desired rights; include budget, geography, and use case. The agent interprets intent, budget signals, and compatibility from this text.",
       "maxLength": 2000
     },
     "uses": {
