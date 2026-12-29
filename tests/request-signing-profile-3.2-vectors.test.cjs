@@ -59,12 +59,10 @@ const generated = profileAll.filter(entry => !HAND_AUTHORED.has(entry.id));
 const NO_SIGNATURE_INPUT = new Set([
   '001-no-signature-header',
   '019-signature-without-signature-input',
-  '027-webhook-registration-authentication-unsigned',
   '028-unsigned-protocol-method-required',
 ]);
 const UNSIGNED = new Set([
   '001-no-signature-header',
-  '027-webhook-registration-authentication-unsigned',
   '028-unsigned-protocol-method-required',
 ]);
 // 011's Signature-Input is unparseable, so no signature base exists and the placeholder stays.
@@ -158,7 +156,6 @@ function jwksFor(vector) {
 // Operation the SDK resolves for vectors that are not create_media_buy; 028 is a JSON-RPC protocol method.
 const SDK_OPERATION = {
   'negative/011-malformed-header': 'sync_creatives',
-  'negative/027-webhook-registration-authentication-unsigned': 'update_media_buy',
   'negative/028-unsigned-protocol-method-required': undefined,
 };
 

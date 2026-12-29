@@ -1770,10 +1770,6 @@
           "$ref": "/schemas/enums/content-id-type.json",
           "description": "Identifier type for matching conversion event content_ids to catalog items (sku, gtin, or vertical-specific IDs)"
         },
-        "auth-scheme": {
-          "$ref": "/schemas/enums/auth-scheme.json",
-          "description": "Authentication schemes for push notifications"
-        },
         "webhook-signing-profile": {
           "$ref": "/schemas/enums/webhook-signing-profile.json",
           "description": "Webhook-signing profiles a seller can sign deliveries with"
