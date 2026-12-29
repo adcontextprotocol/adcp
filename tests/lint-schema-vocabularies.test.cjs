@@ -95,6 +95,11 @@ function validTree() {
       'x-keys-from': '/schemas/enums/color.json',
       properties: { red: {}, green: {}, blue: {}, total: {} },
     },
+    'registries/color-registry.json': {
+      $id: '/schemas/registries/color-registry.json',
+      'x-keys-from': { enum: '/schemas/enums/color.json', map: 'colors' },
+      colors: { red: { hex: '#f00' }, green: { hex: '#0f0' }, blue: { hex: '#00f' } },
+    },
     'media-buy/get-widgets-request.json': { $id: '/schemas/media-buy/get-widgets-request.json', type: 'object' },
     'media-buy/get-widgets-response.json': { $id: '/schemas/media-buy/get-widgets-response.json', type: 'object' },
     'enums/task-type.json': enumFile('task-type', { 'x-derived-from': { tools: true }, enum: ['get_widgets'] }),
@@ -153,6 +158,10 @@ const CASES = [
     (tr) => { tr['core/pick.json'].properties.one['x-subset-of'] = '/schemas/enums/missing.json'; }],
   ['a keyed object missing a key', 'keys-drift', 'core/counts.json#',
     (tr) => { delete tr['core/counts.json'].properties.green; }],
+  ['a registry missing a key', 'keys-drift', 'registries/color-registry.json#',
+    (tr) => { delete tr['registries/color-registry.json'].colors.blue; }],
+  ['a registry with an extra key', 'keys-drift', 'registries/color-registry.json#',
+    (tr) => { tr['registries/color-registry.json'].colors.purple = { hex: '#808' }; }],
 ];
 
 for (const [name, rule, site, mutate] of CASES) {

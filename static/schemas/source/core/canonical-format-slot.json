@@ -15,7 +15,7 @@
     },
     "asset_type": {
       "$ref": "/schemas/enums/canonical-slot-asset-type.json",
-      "description": "Discriminator selecting the asset schema this slot accepts. SDK codegen uses this to type the slot value. `display_tag` is the atomic third-party display representation (URL, inline markup, or paired redirect). `published_post` is an existing-post reference asset. `pixel_tracker` / `vast_tracker` / `daast_tracker` are renderer-fired tracker primitives. `object` is a last-resort fallback."
+      "description": "Discriminator selecting the asset schema this slot accepts. SDK codegen uses this to type the slot value. `display_tag` is the atomic third-party display representation (URL, inline markup, or paired redirect). `published_post` is an existing-post reference asset. `pixel_tracker` / `vast_tracker` / `daast_tracker` are renderer-fired tracker primitives."
     },
     "required": {
       "type": "boolean",
@@ -91,8 +91,13 @@
   "additionalProperties": true,
   "allOf": [
     {
-      "$comment": "max_chars is valid only for text-shaped asset types; max_size_kb is valid only for binary asset types. A slot MUST NOT carry both; the type-appropriate one is enforced via if/then.",
+      "$comment": "max_chars is valid only for text-shaped asset types and max_size_kb only for binary asset types, so a slot carries at most one of them, and neither on an asset type with no per-slot size semantics.",
       "if": {
+        "required": [
+          "max_chars"
+        ]
+      },
+      "then": {
         "properties": {
           "asset_type": {
             "enum": [
@@ -101,21 +106,16 @@
               "brief"
             ]
           }
-        },
-        "required": [
-          "asset_type"
-        ]
-      },
-      "then": {
-        "not": {
-          "required": [
-            "max_size_kb"
-          ]
         }
       }
     },
     {
       "if": {
+        "required": [
+          "max_size_kb"
+        ]
+      },
+      "then": {
         "properties": {
           "asset_type": {
             "enum": [
@@ -125,16 +125,6 @@
               "zip"
             ]
           }
-        },
-        "required": [
-          "asset_type"
-        ]
-      },
-      "then": {
-        "not": {
-          "required": [
-            "max_chars"
-          ]
         }
       }
     },
@@ -216,52 +206,6 @@
         "required": [
           "pixel_ratios"
         ]
-      }
-    },
-    {
-      "$comment": "Non-size asset types (url, catalog, published_post, html, css, javascript, webhook, daast, vast, card, object, pixel_tracker, vast_tracker, daast_tracker) reject both — there's no defined per-slot size semantics on those.",
-      "if": {
-        "properties": {
-          "asset_type": {
-            "enum": [
-              "url",
-              "catalog",
-              "published_post",
-              "html",
-              "css",
-              "javascript",
-              "webhook",
-              "daast",
-              "vast",
-              "display_tag",
-              "card",
-              "video_brief",
-              "object",
-              "pixel_tracker",
-              "vast_tracker",
-              "daast_tracker"
-            ]
-          }
-        },
-        "required": [
-          "asset_type"
-        ]
-      },
-      "then": {
-        "not": {
-          "anyOf": [
-            {
-              "required": [
-                "max_chars"
-              ]
-            },
-            {
-              "required": [
-                "max_size_kb"
-              ]
-            }
-          ]
-        }
       }
     }
   ]

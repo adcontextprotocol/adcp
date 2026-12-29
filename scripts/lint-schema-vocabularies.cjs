@@ -33,6 +33,9 @@
  *
  *   x-keys-from     The object declares a property for every value of the
  *                   enum ID. Other properties are allowed (a `total`, say).
+ *                   { "enum": ID, "map": KEY } instead checks a data map:
+ *                   the keys of the node's KEY member are exactly the
+ *                   values of ID (a registry keyed by those values).
  *
  * The values of an enum ID are its `enum`, or the values of its `anyOf` or
  * `oneOf` branches (an `enum`, a `const`, or a `$ref` to another enum), so a
@@ -226,12 +229,20 @@ function lint(schemasDir) {
       }
 
       if ('x-keys-from' in node) {
-        const target = enumValues(ctx, node['x-keys-from']);
+        const spec = typeof node['x-keys-from'] === 'string' ? { enum: node['x-keys-from'] } : node['x-keys-from'];
+        const target = isSchema(spec) && typeof spec.enum === 'string' ? enumValues(ctx, spec.enum) : { error: 'x-keys-from names no enum' };
         if (target.error) report('keys-source', target.error);
-        else {
+        else if (typeof spec.map === 'string') {
+          const keys = isSchema(node[spec.map]) ? Object.keys(node[spec.map]) : [];
+          const missing = target.values.filter((value) => !keys.includes(value));
+          const extra = keys.filter((key) => !target.values.includes(key));
+          if (missing.length || extra.length) {
+            report('keys-drift', `${spec.map} keys must be the ${spec.enum} values (missing: ${missing.join(', ') || 'none'}; extra: ${extra.join(', ') || 'none'})`);
+          }
+        } else {
           const declared = isSchema(node.properties) ? Object.keys(node.properties) : [];
           const missing = target.values.filter((value) => !declared.includes(value));
-          if (missing.length) report('keys-drift', `no property for ${node['x-keys-from']} values: ${missing.join(', ')}`);
+          if (missing.length) report('keys-drift', `no property for ${spec.enum} values: ${missing.join(', ')}`);
         }
       }
     }

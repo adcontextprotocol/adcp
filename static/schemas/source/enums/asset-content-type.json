@@ -4,6 +4,7 @@
   "title": "Asset Content Type",
   "description": "Types of content that can be used as creative assets. Describes what KIND of content an asset contains (image, video, code, etc.), not where it displays.",
   "type": "string",
+  "x-subset-of": "/schemas/enums/canonical-slot-asset-type.json",
   "enum": [
     "image",
     "video",
