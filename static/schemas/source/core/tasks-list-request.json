@@ -57,7 +57,7 @@
     },
     {
       "filters": {
-        "protocol": "media-buy",
+        "protocol": "media_buy",
         "statuses": [
           "input-required",
           "failed"

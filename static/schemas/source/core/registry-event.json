@@ -442,7 +442,7 @@
           "additionalProperties": true
     },
     "badgeRole": {
-      "$ref": "/schemas/enums/adcp-protocol.json"
+      "$ref": "/schemas/enums/verification-badge-role.json"
     },
     "stringArray": {
       "type": "array",
@@ -540,8 +540,15 @@
         "agent_url": { "type": "string", "format": "uri" },
         "name": { "type": "string" },
         "type": {
-          "type": "string",
-          "enum": ["sales", "creative", "signals", "governance", "measurement", "unknown"]
+          "description": "Agent type: a brand.json agent type, or unknown when the registry cannot classify the agent.",
+          "anyOf": [
+            {
+              "$ref": "/schemas/enums/brand-agent-type.json"
+            },
+            {
+              "const": "unknown"
+            }
+          ]
         },
         "channels": { "$ref": "#/$defs/stringArray" },
         "property_types": { "$ref": "#/$defs/stringArray" },

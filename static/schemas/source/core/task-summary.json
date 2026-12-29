@@ -14,7 +14,7 @@
       "description": "Type of AdCP operation"
     },
     "domain": {
-      "$ref": "/schemas/enums/task-domain.json",
+      "$ref": "/schemas/enums/adcp-protocol.json",
       "description": "AdCP domain this task belongs to"
     },
     "status": {

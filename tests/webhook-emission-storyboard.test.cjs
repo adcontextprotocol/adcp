@@ -461,7 +461,7 @@ async function runWebhookRun(buy, capabilities = {}) {
               operation_id,
               task_id: `synthesized-task-${buys.length}`,
               task_type: 'create_media_buy',
-              protocol: 'media-buy',
+              protocol: 'media_buy',
               status: 'completed',
               timestamp: new Date().toISOString(),
               result: { media_buy_id: 'webhook-buy', confirmed_at: null, revision: 1, packages: [{ package_id: 'webhook-package' }] },

@@ -133,7 +133,7 @@ async function runTests() {
   const taskResultEnvelope = {
     task_id: 'task_get_products_rejected',
     task_type: 'get_products',
-    protocol: 'media-buy',
+    protocol: 'media_buy',
     status: 'completed',
     created_at: '2026-08-05T00:00:00Z',
     updated_at: '2026-08-05T00:00:01Z',
@@ -175,7 +175,7 @@ async function runTests() {
     operation_id: 'op_get_products_rejected',
     task_id: taskResultEnvelope.task_id,
     task_type: 'get_products',
-    protocol: 'media-buy',
+    protocol: 'media_buy',
     status: 'completed',
     timestamp: '2026-08-05T00:00:01Z',
     result: productsRejected

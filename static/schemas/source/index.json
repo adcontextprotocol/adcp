@@ -4025,7 +4025,7 @@
         },
         "adcp-protocol": {
           "$ref": "/schemas/enums/adcp-protocol.json",
-          "description": "AdCP protocol domains (media-buy, signals, governance, creative, brand)"
+          "description": "AdCP protocol (media_buy, signals, governance, sponsored_intelligence, creative, brand, measurement), named in capabilities, task records, task filters and push notifications"
         },
         "verification-badge-role": {
           "$ref": "/schemas/enums/verification-badge-role.json",
@@ -4468,10 +4468,6 @@
           "$ref": "/schemas/enums/task-sort-field.json",
           "description": "Field that a task list is sorted by."
         },
-        "task-domain": {
-          "$ref": "/schemas/enums/task-domain.json",
-          "description": "AdCP domain that a task belongs to."
-        },
         "media-buy-action-task": {
           "$ref": "/schemas/enums/media-buy-action-task.json",
           "description": "Task that performs a resolved media buy action."
@@ -4563,10 +4559,6 @@
         "agent-protocol": {
           "$ref": "/schemas/enums/agent-protocol.json",
           "description": "Agent protocol that an endpoint or integration speaks: mcp or a2a."
-        },
-        "supported-protocol": {
-          "$ref": "/schemas/enums/supported-protocol.json",
-          "description": "AdCP protocol named in get_adcp_capabilities supported_protocols and the request's protocols filter (snake_case)."
         },
         "error-recovery": {
           "$ref": "/schemas/enums/error-recovery.json",

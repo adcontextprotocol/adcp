@@ -9,6 +9,7 @@ import {
   TOOL_TO_PROTOCOL,
   TOOL_TO_TASK_TYPE,
 } from '../../src/training-agent/webhooks.js';
+import { servedProtocol } from '../../src/training-agent/protocol-spelling.js';
 import {
   flushDirtySessions,
   runWithSessionContext,
@@ -31,14 +32,27 @@ describe('training-agent completion webhook contract', () => {
       build_creative: 'build_creative',
       update_rights: 'update_rights',
     });
+    const protocols = JSON.parse(readFileSync(
+      join(process.cwd(), 'static/schemas/source/enums/adcp-protocol.json'),
+      'utf8',
+    )) as { enum: string[] };
+    expect(Object.values(TOOL_TO_PROTOCOL).every(protocol => protocols.enum.includes(protocol))).toBe(true);
     expect(TOOL_TO_PROTOCOL).toMatchObject({
-      get_products: 'media-buy',
-      request_proposals: 'media-buy',
-      refine_proposals: 'media-buy',
-      decline_proposals: 'media-buy',
+      get_products: 'media_buy',
+      request_proposals: 'media_buy',
+      refine_proposals: 'media_buy',
+      decline_proposals: 'media_buy',
       build_creative: 'creative',
       update_rights: 'brand',
     });
+  });
+
+  it('serves the 4.0 protocol spelling only to 4.x callers', () => {
+    expect(servedProtocol('media_buy', '4.0')).toBe('media_buy');
+    expect(servedProtocol('sponsored_intelligence', '4.0-beta.1')).toBe('sponsored_intelligence');
+    expect(servedProtocol('media_buy', '3.3')).toBe('media-buy');
+    expect(servedProtocol('media_buy', undefined)).toBe('media-buy');
+    expect(servedProtocol('signals', '4.0')).toBe('signals');
   });
 
   it('accepts update_rights callbacks now that its task type is routable', async () => {

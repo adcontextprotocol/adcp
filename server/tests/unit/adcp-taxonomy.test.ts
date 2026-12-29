@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  ADCP_PROTOCOLS,
   ADCP_SPECIALISMS,
   isStableSpecialism,
   getSpecialismStatus,
@@ -22,11 +21,6 @@ function loadJsonEnum(relPath: string): string[] {
 }
 
 describe('adcp-taxonomy enum sync', () => {
-  it('ADCP_PROTOCOLS matches enums/adcp-protocol.json', () => {
-    const canonical = loadJsonEnum('static/schemas/source/enums/adcp-protocol.json');
-    expect([...ADCP_PROTOCOLS].sort()).toEqual([...canonical].sort());
-  });
-
   it('ADCP_SPECIALISMS matches enums/specialism.json', () => {
     const canonical = loadJsonEnum('static/schemas/source/enums/specialism.json');
     expect([...ADCP_SPECIALISMS].sort()).toEqual([...canonical].sort());

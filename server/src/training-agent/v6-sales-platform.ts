@@ -11,6 +11,7 @@
  * bodies that throw `AdcpError` directly) is a follow-up.
  */
 
+import { servedProtocol } from './protocol-spelling.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { canonicalize } from '@adcp/sdk';
 import { dispatchTrainingGcsReporting } from './gcs-reporting-tools.js';
@@ -210,6 +211,7 @@ export async function validateAsyncGetProductsPushConfig(
 }
 
 async function emitAsyncGetProductsTerminalWebhook(opts: {
+  servedAdcpVersion?: string;
   accountId: string;
   taskId: string;
   pushConfig?: AsyncGetProductsPushConfig;
@@ -224,7 +226,7 @@ async function emitAsyncGetProductsTerminalWebhook(opts: {
     operation_id: opts.pushConfig.operationId,
     task_id: opts.taskId,
     task_type: 'get_products',
-    protocol: 'media-buy',
+    protocol: servedProtocol('media_buy', opts.servedAdcpVersion),
     status: opts.status,
     timestamp: new Date().toISOString(),
     ...(opts.pushConfig.token !== undefined && { token: opts.pushConfig.token }),
@@ -249,6 +251,7 @@ async function emitAsyncGetProductsTerminalWebhook(opts: {
 }
 
 export async function settleAsyncGetProductsTask(opts: {
+  servedAdcpVersion?: string;
   accountId: string;
   taskId: string;
   taskRef: TaskRegistryScope;
@@ -1243,6 +1246,7 @@ export function legacyGetProductsHandler(
           taskRegistry,
           completionScope,
           pushConfig,
+          ...(servedAdcpVersion && { servedAdcpVersion }),
           ...(ctx.emitWebhook && { emitWebhook: ctx.emitWebhook }),
         });
         taskRegistry._registerBackground(taskId, taskRef, completion);

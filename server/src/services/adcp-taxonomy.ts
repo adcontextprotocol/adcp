@@ -1,9 +1,10 @@
 /**
  * Single source of truth for AdCP protocol and specialism taxonomy.
  *
- * Keeps badge system types in sync with enums/adcp-protocol.json and
- * enums/specialism.json. A test enforces that these lists match the JSON
- * at runtime (see adcp-taxonomy.test.ts).
+ * Keeps badge system types in sync with enums/specialism.json. A test
+ * enforces that the list matches the JSON at runtime (see
+ * adcp-taxonomy.test.ts). Protocol names are read from
+ * enums/adcp-protocol.json where needed, not restated here.
  *
  * Per-specialism status (stable vs preview) is read from the compliance
  * catalog at static/compliance/source/specialisms/{id}/index.yaml so that
@@ -70,26 +71,6 @@ export const ADCP_VERSION_RE = /^[1-9][0-9]*\.[0-9]+$/;
 export function isValidAdcpVersionShape(value: unknown): value is string {
   return typeof value === 'string' && ADCP_VERSION_RE.test(value);
 }
-
-/** AdCP protocol enum — must match enums/adcp-protocol.json. */
-export type AdcpProtocol =
-  | 'media-buy'
-  | 'signals'
-  | 'governance'
-  | 'creative'
-  | 'brand'
-  | 'sponsored-intelligence'
-  | 'measurement';
-
-export const ADCP_PROTOCOLS: readonly AdcpProtocol[] = [
-  'media-buy',
-  'signals',
-  'governance',
-  'creative',
-  'brand',
-  'sponsored-intelligence',
-  'measurement',
-];
 
 /** AdCP specialism enum — must match enums/specialism.json. */
 export type AdcpSpecialism =

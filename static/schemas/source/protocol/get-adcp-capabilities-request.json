@@ -15,7 +15,7 @@
       "type": "array",
       "description": "Specific protocols to query capabilities for. Values match `supported_protocols` on the response. If omitted, returns capabilities for all supported protocols.",
       "items": {
-        "$ref": "/schemas/enums/supported-protocol.json"
+        "$ref": "/schemas/enums/adcp-protocol.json"
       },
       "minItems": 1
     },

@@ -135,7 +135,7 @@ test('capabilities trusted_match.surfaces uses $ref to property-type.json', () =
   );
 });
 
-test('registry-event badgeRole uses $ref to adcp-protocol.json', () => {
+test('registry-event badgeRole uses $ref to verification-badge-role.json', () => {
   const regFile = path.resolve(
     __dirname,
     '..',
@@ -149,8 +149,8 @@ test('registry-event badgeRole uses $ref to adcp-protocol.json', () => {
   const badgeRole = doc.$defs.badgeRole;
   assert.ok(badgeRole.$ref, 'badgeRole should use $ref, not inline enum');
   assert.ok(
-    badgeRole.$ref.includes('adcp-protocol'),
-    'badgeRole should reference adcp-protocol.json',
+    badgeRole.$ref.includes('verification-badge-role'),
+    'badgeRole should reference verification-badge-role.json',
   );
 });
 

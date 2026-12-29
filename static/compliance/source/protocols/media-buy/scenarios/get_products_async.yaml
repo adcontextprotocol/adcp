@@ -279,7 +279,7 @@ phases:
         comply_scenario: get_products_async
         stateful: true
         expected: |
-          Return the submitted get_products task with media-buy domain and
+          Return the submitted get_products task with media_buy domain and
           has_webhook=true because the original request registered a webhook.
         sample_request:
           account:
@@ -319,8 +319,8 @@ phases:
             description: "Task type identifies get_products"
           - check: field_value
             path: "tasks[0].domain"
-            value: "media-buy"
-            description: "Task is classified under the media-buy domain"
+            value: "media_buy"
+            description: "Task is classified under the media_buy protocol"
           - check: field_value
             path: "tasks[0].status"
             value: "submitted"
@@ -507,8 +507,8 @@ phases:
             description: "Task type remains get_products"
           - check: field_value
             path: "protocol"
-            value: "media-buy"
-            description: "Task protocol is media-buy"
+            value: "media_buy"
+            description: "Task protocol is media_buy"
           - check: field_value
             path: "status"
             value: "completed"
@@ -535,7 +535,7 @@ phases:
             operation_id: "op_get_products_async_terminal"
             task_id: "task_async_products_acme_q3"
             task_type: "get_products"
-            protocol: "media-buy"
+            protocol: "media_buy"
             status: "completed"
             result.products.0.product_id: "async_curated_trail_display"
             result.products.0.pricing_options.0.pricing_option_id: "async_curated_trail_cpm"

@@ -457,7 +457,11 @@ function lintStoryboardIdempotency(sourceDir, schemasDir) {
 
 function verifyEnumParity(specialisms, protocols) {
   const fsSpecialisms = new Set(specialisms.map(s => s.id));
-  const fsProtocols = new Set(protocols.map(d => d.id));
+  // Compliance directories and specialism `protocol` fields name a protocol
+  // in kebab-case (protocols/media-buy/); the enum value is its snake_case
+  // wire spelling (media_buy). Map the name instead of keeping a second list.
+  const toEnumValue = id => id.replace(/-/g, '_');
+  const fsProtocols = new Set(protocols.map(d => toEnumValue(d.id)));
 
   const specialismEnum = JSON.parse(fs.readFileSync(SPECIALISM_ENUM, 'utf8'));
   const protocolEnum = JSON.parse(fs.readFileSync(PROTOCOL_ENUM, 'utf8'));
@@ -492,7 +496,7 @@ function verifyEnumParity(specialisms, protocols) {
   }
 
   const unknownProtocolRefs = specialisms
-    .filter(s => !enumProtocols.has(s.protocol))
+    .filter(s => !enumProtocols.has(toEnumValue(s.protocol)))
     .map(s => `${s.id} → ${s.protocol}`);
   if (unknownProtocolRefs.length) {
     throw new Error(
