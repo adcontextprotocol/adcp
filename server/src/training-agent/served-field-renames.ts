@@ -124,6 +124,8 @@ export const SDK_RESPONSE_FIELDS_RENAMED_IN_4_0: Readonly<Record<string, Renamed
   list_creatives: QUERY_SUMMARY_RESPONSE,
   get_task_status: TASK_PROGRESS_RESPONSE,
   tasks_get: TASK_PROGRESS_RESPONSE,
+  // The inventory tenants build their creative catalogue at 3.3.
+  list_creative_formats: { nested: { formats: FORMAT_FIELDS_RENAMED_IN_4_0 } },
 });
 
 // ── Media buy (#8902) ────────────────────────────────────────────
@@ -319,11 +321,19 @@ export function servesNamesBefore4_0(servedVersion: string | undefined): boolean
   return servesReleaseBefore(servedVersion, 4, 0);
 }
 
+/**
+ * Writes an own data property, so a payload key such as `__proto__` stays a
+ * plain key instead of reaching the prototype setter.
+ */
+function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
+  Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
 /** `record` with each 4.0 key in `renames` spelled the 3.x way. */
 export function renameKeys<T extends Record<string, unknown>>(record: T, renames: Readonly<Record<string, string>>): T {
-  if (!Object.keys(renames).some(key => key in record)) return record;
+  if (!Object.keys(renames).some(key => Object.hasOwn(record, key))) return record;
   const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) out[renames[key] ?? key] = value;
+  for (const [key, value] of Object.entries(record)) setOwn(out, Object.hasOwn(renames, key) ? renames[key] : key, value);
   return out as T;
 }
 
@@ -393,12 +403,11 @@ export function namesIn4_0<T>(value: T, shape: RenamedFields): T {
 /** `record` with each 3.x key in `renames` spelled the 4.0 way; a 4.0 key already present wins. */
 export function keysIn4_0<T extends Record<string, unknown>>(record: T, renames: Readonly<Record<string, string>>): T {
   const previousNames = invert(renames);
-  if (!Object.keys(previousNames).some(key => key in record)) return record;
+  if (!Object.keys(previousNames).some(key => Object.hasOwn(record, key))) return record;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(record)) {
-    const current = previousNames[key];
-    if (current === undefined) out[key] = value;
-    else if (!(current in record)) out[current] = value;
+    if (!Object.hasOwn(previousNames, key)) setOwn(out, key, value);
+    else if (!Object.hasOwn(record, previousNames[key])) setOwn(out, previousNames[key], value);
   }
   return out as T;
 }

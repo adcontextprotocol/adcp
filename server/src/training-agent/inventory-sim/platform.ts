@@ -1344,8 +1344,9 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       listCreativeFormats: async (req: any, ctx: Ctx) => {
         const principal = principalOf(ctx);
-        // The inventory tenants serve 3.x shapes, so the catalogue keeps its
-        // 3.x field names (accepts_parameters, max_length; #8902).
+        // The catalogue is built at 3.3; the tenant response enhancer gives it
+        // the served release's field names (accepts_params, max_chars at
+        // 4.0; #8902).
         const training: TrainingContext = {
           mode: 'open',
           principal: principal ?? 'anonymous',

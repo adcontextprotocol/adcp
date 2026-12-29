@@ -184,3 +184,17 @@ describe('undeclared members in commercial terms', () => {
     expect(undeclaredMembers({ ...purchase, context: { trace_id: 't1' } }, PURCHASE)).toEqual([]);
   });
 });
+
+describe('served-field renames keep payload keys as own keys (#8902)', () => {
+  it('renames a payload carrying __proto__ without touching any prototype', async () => {
+    const { keysIn4_0, renameKeys } = await import('../../src/training-agent/served-field-renames.js');
+    const payload = JSON.parse('{"__proto__": {"polluted": true}, "last_updated": "2026-01-01T00:00:00Z"}');
+    const current = keysIn4_0(payload, { updated_at: 'last_updated' });
+    expect(Object.hasOwn(current, '__proto__')).toBe(true);
+    expect(current.updated_at).toBe('2026-01-01T00:00:00Z');
+    const previous = renameKeys(current, { updated_at: 'last_updated' });
+    expect(Object.hasOwn(previous, '__proto__')).toBe(true);
+    expect(Object.getPrototypeOf(current)).toBe(Object.prototype);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+});
