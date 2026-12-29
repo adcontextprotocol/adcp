@@ -1,0 +1,23 @@
+title: Generate a compact view's property exclusions from the full object
+changes:
+  - location: core/canonical-product.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - format_ids
+    direction: loosen
+    side: response
+    note: >-
+      The canonical product's exclusions are now generated from core/product.json.
+      4.0 removed format_ids from the product (removed_schema_sites in
+      v4-compatibility.yaml), so the generated list no longer names it; a canonical
+      product carrying format_ids is an unknown extension field, as on any other open
+      object.
+    witness:
+      root: /schemas/core/canonical-product.json
+      instance:
+        product_id: sports_ctv_q2
+        name: Sports CTV Q2
+        format_ids:
+          - agent_url: https://creative.adcontextprotocol.org
+            id: video_standard_30s

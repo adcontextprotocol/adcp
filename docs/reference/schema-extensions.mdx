@@ -163,6 +163,32 @@ Adding `x-adcp-hoist` to a previously-inlined source schema is wire-compatible (
 
 - Introduced in [#4557](https://github.com/adcontextprotocol/adcp/issues/4557). Successor to [#3145](https://github.com/adcontextprotocol/adcp/issues/3145) phase 2.
 
+## `x-adcp-excludes-properties-of`
+
+Names the schema whose undeclared properties an object rejects. The object's `not` is generated from that schema: it rejects every property the named schema declares and the object does not. A compact view uses it to reject the full object's other fields, and each branch of an either/or union uses it to reject the other branch's key.
+
+```jsonc
+{
+  "$id": "/schemas/core/canonical-product.json",
+  "properties": { "product_id": { "type": "string" } },
+  "x-adcp-excludes-properties-of": "/schemas/core/product.json",
+  "not": { "anyOf": [{ "required": ["is_custom"] }, { "required": ["trusted_match"] }] }
+}
+```
+
+### Rules
+
+- The value is the `$id` of a whole document (`/schemas/<path>`), with no fragment.
+- A schema's properties are the keys of its `properties`, followed through `$ref`, `allOf`, `anyOf`, `oneOf`, `then`, and `else`. `if` and `not` are conditions and don't count.
+- The excluded names are the named schema's properties minus the object's own, in code point order. One name is written as `{ "required": [name] }`, and more names as an `anyOf` of those. When no name is excluded, the object has no `not`.
+- `scripts/lint-schema-excluded-properties.cjs` fails when an object's `not` differs from the names its source gives, and `--write` regenerates the `not` in place.
+
+A rejection list that no other schema defines, such as the request-body identity fields a principal request rejects, has no source to name. It stays a hand-written `not`, written once in its own document when several schemas share it.
+
+### Conformance
+
+- Validators MUST ignore `x-adcp-excludes-properties-of` per draft-07 §6. The generated `not` beside it is the contract.
+
 ## Future extensions
 
 New `x-adcp-*` keywords are added in minor releases. Consumers MUST tolerate unknown `x-` keywords without erroring. The convention reserves the `x-adcp-` namespace; vendor-specific or deployment-specific annotations SHOULD use a vendor-specific prefix (e.g., `x-yourorg-`) to avoid collision.

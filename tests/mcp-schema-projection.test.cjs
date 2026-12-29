@@ -1449,9 +1449,9 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
     cache_scope: 'public',
     products: [{
       ...projectedProductBase,
-      format_ids: [{ agent_url: 'https://legacy-creative.example', id: 'display_300x250' }],
+      is_custom: true,
     }],
-  }), false, 'projected list_products output accepted a legacy-only creative declaration');
+  }), false, 'projected list_products output accepted a legacy-only product field');
 
   const seen = new Set();
   const paritySchemas = new Map();

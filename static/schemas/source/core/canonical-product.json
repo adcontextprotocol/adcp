@@ -256,6 +256,7 @@
       }
     }
   ],
+  "x-adcp-excludes-properties-of": "/schemas/core/product.json",
   "not": {
     "anyOf": [
       { "required": ["audience_activation"] },
@@ -263,7 +264,6 @@
       { "required": ["data_provider_signals"] },
       { "required": ["delivery_measurement"] },
       { "required": ["enforced_policies"] },
-      { "required": ["format_ids"] },
       { "required": ["included_signals"] },
       { "required": ["is_custom"] },
       { "required": ["material_submission"] },

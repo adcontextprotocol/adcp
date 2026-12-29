@@ -3312,7 +3312,8 @@ async function runTests() {
 
   log('product signal targeting invariants:', 'info');
   // 4.0 removes the product's format_ids (#7629); legacyFormatIds stays only to
-  // prove the canonical product cards reject it.
+  // prove that a canonical product treats it as an unknown field and that
+  // canonical placements still reject it.
   const legacyFormatIds = [{ agent_url: 'https://creative.example.com', id: 'video_30s' }];
   const productBase = {
     product_id: 'signal_targeting_product',
@@ -5366,15 +5367,13 @@ async function runTests() {
     },
     'split product tools reject deprecated coarse MediaBuy actions'
   );
-  await testSchemaRejection(
-    '/schemas/core/canonical-product.json',
-    (({ format_options: _canonical, ...legacyOnly }) => ({ ...legacyOnly, format_ids: legacyFormatIds }))(productBase),
-    'split product tools reject legacy-only product format IDs'
-  );
-  await testSchemaRejection(
+  // The canonical product rejects the product fields it leaves out, generated
+  // from core/product.json; 4.0 removed format_ids from the product, so it is
+  // an unknown field here, as on any open object.
+  await testSchemaValidation(
     '/schemas/core/canonical-product.json',
     { ...canonicalProductBase, format_ids: legacyFormatIds },
-    'split product tools reject dual-emitted legacy product format IDs'
+    'split product tools accept format_ids as an unknown field after 4.0 removed it from the product'
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',

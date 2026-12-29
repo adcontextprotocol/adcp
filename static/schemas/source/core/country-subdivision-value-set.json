@@ -19,6 +19,7 @@
   "required": [
     "values"
   ],
+  "x-adcp-excludes-properties-of": "/schemas/core/geo-region-all-values-selector.json",
   "not": {
     "required": [
       "all_values"
