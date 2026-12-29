@@ -131,11 +131,12 @@ Each unit length is its own format option, and a product may offer any subset. O
 
 Broadcast traffic systems ingest a mezzanine file, not a web-playable MP4. A `video_hosted` option narrows to that file with `containers`, `video_codecs`, and `audio_codecs`.
 
+{/* schema-fields: formats/canonical/video_hosted.json# fields=containers,video_codecs,audio_codecs */}
 | Field | Broadcast values |
 |-------|------------------|
-| `containers` | `mxf` (SMPTE Material Exchange Format) |
 | `video_codecs` | `mpeg2` (MPEG-2 video, typically 4:2:2 in broadcast delivery, the video essence of XDCAM HD422), `avc_intra` (AVC-Intra), `xavc` (XAVC) |
 | `audio_codecs` | `pcm` |
+| `containers` | `mxf` (SMPTE Material Exchange Format) |
 
 The codec slugs name codec families, not recording formats or profiles. `avc_intra` and `xavc` are H.264-based but distinct from `h264`: a product that accepts `h264` does not thereby accept them. Wrapper (`containers`) and bitrate bounds are declared separately; chroma subsampling, profile, and scan type are not machine-declarable on `video_hosted` yet, so a seller states them in the product description or its delivery spec sheet. Other mezzanine codecs (for example DNxHD) are not yet in the enum, and `captions` only states whether captions are required.
 

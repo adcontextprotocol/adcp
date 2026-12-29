@@ -118,25 +118,43 @@ Typically 2-10 seconds. The agent may perform compatibility checks against the b
 
 ### Response
 
+{/* schema-fields: brand/get-rights-response.json#/oneOf/0 */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `rights` | object[] | Matching rights with pricing, ranked by relevance |
-| `rights[].rights_id` | string | Identifier for this offering — referenced in [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights) |
-| `rights[].brand_id` | string | Brand identifier |
-| `rights[].name` | string | Display name |
-| `rights[].match_score` | number | Relevance score (0-1) |
-| `rights[].match_reasons` | string[] | Why this result matches |
-| `rights[].available_uses` | string[] | Rights uses available |
-| `rights[].countries` | string[] | Countries where available |
-| `rights[].excluded_countries` | string[] | Countries excluded from availability |
-| `rights[].exclusivity_status` | object | Current exclusivity availability (`available`, `existing_exclusives`) |
-| `rights[].pricing_options` | object[] | Pricing options (see below) |
-| `rights[].description` | string | Description of the rights subject |
-| `rights[].right_type` | string | Type of rights (`talent`, `music`, `stock_media`, etc.) |
-| `rights[].content_restrictions` | string[] | Content restrictions or approval requirements |
-| `rights[].preview_assets` | object[] | Preview-only assets for evaluation |
-| `excluded` | object[] | Filtered results with reasons (only when `include_excluded: true`) |
-| `excluded[].suggestions` | string[] | Actionable alternatives if the exclusion is fixable. Absent if the exclusion is final. |
+| `rights` | object[]; at most 100 items | Matching rights with pricing options, ranked by relevance |
+| `excluded` | object[]; at most 100 items | Results that matched but were filtered out, with reasons. Present only when the request set include_excluded to true. |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `rights[]` entry:
+
+{/* schema-fields: brand/get-rights-response.json#/oneOf/0/properties/rights/items */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `rights_id` | string; at most 255 characters | Identifier for this rights offering. Referenced in acquire_rights. |
+| `brand_id` | string; at most 255 characters | Brand identifier from the agent's roster |
+| `name` | string; at most 255 characters | Display name of the rights subject |
+| `description` | string; at most 2000 characters | Description of the rights subject |
+| `right_type` | Right Type | Categories of intellectual property rights that can be licensed through the brand protocol. |
+| `match_score` | number; 0–1 | Relevance score from 0 to 1 |
+| `match_reasons` | string[]; at most 100 items | Human-readable reasons for the match |
+| `available_uses` | Right Use[]; at most 32 items | Rights uses available for licensing |
+| `countries` | string[]; at most 256 items | Countries where rights are available (ISO 3166-1 alpha-2). When both countries and excluded_countries are present, the effective set is countries minus excluded_countries. If neither is present, all countries are available. |
+| `excluded_countries` | string[]; at most 256 items | Countries excluded from availability |
+| `exclusivity_status` | object | Current exclusivity availability |
+| `pricing_options` | Rights Pricing Option[]; 1–100 items | Available pricing options for these rights |
+| `content_restrictions` | string[]; at most 100 items | Content restrictions or approval requirements |
+| `preview_assets` | object[]; at most 100 items | Preview-only assets for evaluation |
+
+Each `excluded[]` entry:
+
+{/* schema-fields: brand/get-rights-response.json#/oneOf/0/properties/excluded/items */}
+| Field | Type | Description |
+|-------|------|-------------|
+| `brand_id` | string; at most 255 characters | Brand identifier of the excluded result |
+| `name` | string; at most 255 characters | Display name of the excluded result |
+| `reason` | string; at most 2000 characters | Why this result was excluded. May be sanitized to protect confidential brand rules. |
+| `suggestions` | string[]; at most 100 items | Actionable alternatives if the exclusion is fixable (e.g., 'Available in BE and DE markets'). Absent if the exclusion is final. |
 
 ### Rights pricing options
 
@@ -172,6 +190,7 @@ The rights protocol supports music licensing alongside talent rights. Music sync
 
 AdCP's rights model draws from the [DDEX](https://ddex.net/) Party Information Exchange (PIE) pattern — each `get_rights` response is a stateless snapshot of current availability rather than a delta against previous state. Key mappings for implementers familiar with DDEX:
 
+{/* schema-none: maps AdCP concepts to DDEX equivalents */}
 | AdCP concept | DDEX equivalent | Notes |
 |---|---|---|
 | `rights_id` | ISRC / ISWC | AdCP uses agent-scoped IDs; include standard identifiers in `ext` |

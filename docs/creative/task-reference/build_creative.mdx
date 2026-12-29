@@ -65,12 +65,13 @@ Creative agents advertise canonical outputs through `get_adcp_capabilities.creat
 
 When the creative agent charges and `account` is provided, the response includes pricing fields:
 
+{/* schema-fields: media-buy/build-creative-response.json#/oneOf/0 fields=pricing_option_id,vendor_cost,currency,consumption */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `pricing_option_id` | string | Which rate card pricing option was applied |
-| `vendor_cost` | number | Cost incurred for this build. May be 0 for CPM-priced creatives where cost accrues at serve time. |
-| `currency` | string | ISO 4217 currency code |
-| `consumption` | object | Structured consumption details — `tokens`, `images_generated`, `renders`, `duration_seconds`. See [`creative-consumption.json`](https://adcontextprotocol.org/schemas/v3/core/creative-consumption.json). Informational for cost verification; `vendor_cost` is the billing source of truth. |
+| `pricing_option_id` | string | Which rate card pricing option was applied for this build. Present when the creative agent charges for its services. Pass this in report_usage to identify which pricing option was applied. |
+| `vendor_cost` | number; at least 0 | Cost incurred for this build, denominated in currency. May be 0 for CPM-priced creatives where cost accrues at serve time rather than build time. |
+| `currency` | string; pattern `^[A-Z]{3}$` | ISO 4217 currency code for vendor_cost. |
+| `consumption` | Creative Consumption | Structured consumption details for this build. Informational — lets the buyer verify that vendor_cost is consistent with the rate card. vendor_cost is the billing source of truth. |
 
 For async builds, poll the schema-declared `task_id` when the operation becomes pollable. Pricing fields appear on the final completed response only.
 
@@ -747,6 +748,7 @@ A `creative_manifest.rights[]` entry may carry an advisory `channels[]` and/or `
 
 The effective set of permitted channels for one rights entry:
 
+{/* schema-none: truth table for combinations of channels and excluded_channels */}
 | `channels` / `excluded_channels` | Permitted channels |
 |---|---|
 | both absent | every channel (no restriction) |

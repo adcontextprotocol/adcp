@@ -12,11 +12,14 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 ## Request
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `session_id` | string | Yes | Session ID to terminate |
-| `reason` | string | Yes | Why the session is ending |
-| `termination_context` | object | No | Additional context for the termination |
+| `session_id` | string; at most 255 characters | Yes | Session identifier to terminate |
+| `reason` | `handoff_transaction` \| `handoff_complete` \| `user_exit` \| `session_timeout` \| `host_terminated` | Yes | Reason for termination |
+| `termination_context` | object | No | Context for the termination |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Termination Reasons
 
@@ -42,13 +45,17 @@ Fields depend on the reason:
 
 ## Response
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_id` | string | Confirms which session was terminated |
-| `terminated` | boolean | Always `true` on success |
-| `session_status` | string | Resulting session state: `complete` for `handoff_transaction` and `handoff_complete`, `terminated` for `user_exit`, `session_timeout` and `host_terminated` |
-| `acp_handoff` | object | Present for transaction handoffs |
-| `follow_up` | object | Optional actions for future engagement |
+| `session_id` | string; at most 255 characters | Terminated session identifier |
+| `terminated` | boolean | Whether session was successfully terminated |
+| `session_status` | SI Session Status | Resulting session state. 'complete' for handoff_transaction/handoff_complete, 'terminated' for user_exit/session_timeout/host_terminated. |
+| `acp_handoff` | object | ACP checkout handoff data. Present when reason is handoff_transaction. |
+| `follow_up` | object | Suggested follow-up actions |
+| `errors` | Error[]; at most 100 items | Errors during session termination |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### ACP Handoff Object
 

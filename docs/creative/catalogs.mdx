@@ -212,10 +212,10 @@ interface Catalog {
 {/* schema-fields: core/catalog.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `catalog_id` | string | No | Buyer's identifier for this catalog. Required when syncing via sync_catalogs. When used in creatives, references a previously synced catalog on the account. |
+| `catalog_id` | string | No | Buyer's identifier for this catalog. Required when syncing via sync_catalogs, where it matches existing catalogs for upsert. When used in creatives, references a previously synced catalog on the account. |
 | `name` | string | No | Human-readable name for this catalog (e.g., 'Summer Products 2025', 'Amsterdam Store Locations'). |
 | `type` | Catalog Type | Yes | Catalog type. Structural types: 'offering' (AdCP Offering objects), 'product' (ecommerce entries), 'inventory' (stock per location), 'store' (physical locations), 'promotion' (deals and pricing). Vertical types: 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination', 'app' — each with an industry-specific item schema. |
-| `url` | string (uri) | No | URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. |
+| `url` | string (uri) | No | URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. Mutually exclusive with items. |
 | `feed_format` | Feed Format | No | Format of the external feed at url. Required when url points to a non-AdCP feed (e.g., Google Merchant Center XML, Meta Product Catalog). Omit for offering-type catalogs where the feed is native AdCP JSON. |
 | `update_frequency` | Update Frequency | No | How often the platform should re-fetch the feed from url. Only applicable when url is provided. Platforms may use this as a hint for polling schedules. |
 | `items` | object[]; at least 1 item | No | Inline catalog data. The item schema depends on the catalog type: Offering objects for 'offering', StoreItem for 'store', HotelItem for 'hotel', FlightItem for 'flight', JobItem for 'job', VehicleItem for 'vehicle', RealEstateItem for 'real_estate', EducationItem for 'education', DestinationItem for 'destination', AppItem for 'app', or freeform objects for 'product', 'inventory', and 'promotion'. Mutually exclusive with url — provide one or the other, not both. Implementations should validate items against the type-specific schema. |
@@ -460,6 +460,7 @@ External feeds rarely match the AdCP catalog item schema exactly. Field names di
 
 Each mapping entry is one of:
 
+{/* schema-none: field-mapping patterns; each row combines several fields */}
 | Pattern | What it does |
 |---------|-------------|
 | `feed_field` + `catalog_field` | Renames a feed field to its schema equivalent (dot notation for nested fields) |
@@ -702,11 +703,13 @@ interface OfferingAssetGroup {
 }
 ```
 
+{/* schema-fields: core/offering-asset-group.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `asset_group_id` | string | Yes | Matches format-level vocabulary (e.g., `headlines`, `descriptions`, `images_landscape`) |
-| `asset_type` | AssetContentType | Yes | Content type of all items in this group |
-| `items` | Asset[] | Yes | The assets; each item must match the declared `asset_type` |
+| `asset_group_id` | string | Yes | Identifies the creative role this group fills. Values are defined by each canonical format declaration's offering_asset_constraints — not protocol constants. Discover creative-agent declarations via get_adcp_capabilities creative.supported_formats[] and sales-product declarations via Product.format_options[] (e.g., 'headlines', 'images', or 'videos'). |
+| `asset_type` | Asset Content Type | Yes | The content type of all items in this group. |
+| `items` | (Text Asset \| Image Asset \| Video Asset \| Audio Asset \| URL Asset \| HTML Asset \| Markdown Asset \| VAST Asset \| DAAST Asset \| CSS Asset \| JavaScript Asset \| Zip Asset \| Webhook Asset)[]; at least 1 item | Yes | The assets in this group. Each item carries an `asset_type` discriminator that selects the matching asset schema. Note: the group-level `asset_type` declares the expected type; individual items must also self-tag so validators can narrow errors. Intentionally excludes `brief-asset` and `catalog-asset` — those are campaign-input metadata types, not delivery-ready creative assets suitable for a pooled offering group. See core/assets/asset-union.json for the full asset-variant union. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### OfferingAssetConstraint
 

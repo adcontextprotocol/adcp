@@ -329,14 +329,16 @@ Use this when a brand has its own domain and wants self-publish authority for it
 
 **Top-level fields specific to this variant:**
 
+{/* schema-fields: brand.json#/oneOf/4/allOf/0 */}
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `id` | string | Yes | Brand identifier (lowercase alphanumeric with underscores) |
-| `names` | array | Yes | Localized names |
-| `house_domain` | string (domain) | No | Pointer to the corporate house this brand belongs to. The brand is treated as standalone if omitted. Single-hop — a brand cannot itself declare `brand_refs[]`. |
-| `$schema`, `version`, `last_updated` | string | No | Document metadata |
+| `$schema` | string | No | Document metadata: JSON Schema identifier for this brand.json file. |
+| `version` | string | No | Document metadata: version of this brand.json document. |
+| `default_language` | Language Tag | No | BCP 47 language tag for legacy plain-string and plain-array content in this document. Readers assume en when omitted. |
+| `house_domain` | string | No | Optional pointer to the corporate house this brand belongs to. The named house's brand_refs[] MUST reciprocate for mutual-assertion trust. Single-hop only — a brand cannot itself declare brand_refs[]. Omit for standalone brands (no house). |
+| `last_updated` | Timestamp | No | An instant in UTC: an RFC 3339 date-time with an uppercase T and Z, fractional seconds allowed, numeric offsets not. |
 
-**All other brand-identity fields apply** (`logos`, `colors`, `fonts`, `tone`, `tagline`, `visual_guidelines`, `keller_type`, `parent_brand`, `properties[]`, `industries[]`, `target_audience`, `description`, `agents[]`, `contact`, `trademarks[]`, `data_subject_contestation`, etc. — see [Brand definition](#brand-definition) for the full field list). The document MUST NOT carry house-only fields (`house`, `brands`, `brand_refs`, `authorized_operators`) or redirect fields (`authoritative_location`, `house` as string, `region`, `note`, `redirect_reason`, `redirect_effective_at`).
+**All brand-identity fields apply**, with `id` and `names` required; see [Brand definition](#brand-definition) for the full field list. The document MUST NOT carry house-only fields (`house`, `brands`, `brand_refs`, `authorized_operators`) or redirect fields (`authoritative_location`, `house` as string, `region`, `note`, `redirect_reason`, `redirect_effective_at`).
 
 ## Mutual-assertion trust model
 
@@ -457,12 +459,16 @@ These cases belong in governance / corporate-structure specs, not brand.json. `b
 
 The house object represents the corporate entity:
 
+{/* schema-fields: brand.json#/definitions/house */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `domain` | string | Yes | House's primary domain |
-| `name` | string | Yes | Display name |
-| `names` | array | No | Localized names |
-| `architecture` | enum | No | `branded_house`, `house_of_brands`, or `hybrid` |
+| `domain` | string | Yes | The house's domain where brand.json is hosted |
+| `name` | string; at least 1 character | Yes | Primary display name of the house |
+| `names` | object[] | No | Localized house names including legal name, stock symbol, etc. |
+| `architecture` | `branded_house` \| `house_of_brands` \| `hybrid` | No | Brand architecture model: branded_house (Google), house_of_brands (P&G), hybrid (Nike) |
+| `agents` | object[] | No | House-level agents that apply to all brands unless overridden at the brand level |
+| `data_subject_contestation` | Data Subject Contestation | No | House-level fallback contestation contact. Governance agents resolve in order: brand.data_subject_contestation → house.data_subject_contestation → missing (critical finding when human review required). |
+| `identity_relying_parties` | Identity Relying Party[] | No | Verified-identity relying parties this house/entity operates, so a buyer can verify that a forwarded TMP identity attestation's relying_party_id genuinely belongs to this entity (provenance) rather than being replayed under another owner. For network-as-RP, the network publishes its own relying_party_id here. See specs/tmp-verified-identity-attestation.md. |
 
 ## Brand definition
 
@@ -511,24 +517,39 @@ Localized tone arrays are selected as a whole. Readers MUST NOT localize element
 
 Each brand in the `brands` array:
 
+{/* schema-fields: brand.json#/definitions/brand */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `id` | string | Yes | Brand identifier (lowercase alphanumeric with underscores) |
-| `names` | array | Yes | Localized names (see below) |
-| `keller_type` | enum | No | `master`, `sub_brand`, `endorsed`, `independent` |
-| `parent_brand` | string | No | Parent brand's id |
-| `properties` | array | No | Digital properties associated with this brand |
-| `agents` | array | No | Agents acting for this brand, each `{ type, url, id }` plus optional `jwks_uri`, `description`, `countries`. Agent keys here serve the RFC 9421 signing profile, deprecated in 3.3; agents on the Web Bot Auth profile publish keys at their own origin and are listed in [trust.json](/docs/reference/trust-json). Rights agents (`type: "rights"`) add `available_uses` and `right_types`. |
-| `brand_agent` | object | No | Deprecated: use an `agents[]` entry with `type: "brand"`. |
-| `rights_agent` | object | No | Deprecated: use an `agents[]` entry with `type: "rights"`. |
-| `logos` | array | No | Brand logo assets |
-| `colors` | object | No | Brand color palette |
-| `fonts` | object | No | Brand typography |
-| `tone` | object | No | Brand voice and messaging guidelines. `voice` is a localized scalar; `attributes`, `dos`, and `donts` localize as complete arrays. |
-| `prohibited_terms` | array of strings | No | Words or phrases the brand never uses in copy. See [Prohibited terms](#prohibited-terms). |
-| `tagline` | string | No | Brand tagline or slogan |
+| `id` | string | Yes | Brand identifier within the house. House chooses this ID. |
+| `url` | string (uri) | No | Primary brand URL for context and asset discovery |
+| `identity_relying_parties` | Identity Relying Party[] | No | Verified-identity relying parties scoped to this brand/property, for attestation provenance in TMP Identity Match. Use when a brand or property runs its own relying_party_id (per-property pseudonyms); entity-wide relying parties live on the house object. See specs/tmp-verified-identity-attestation.md. |
+| `names` | object[]; at least 1 item | Yes | Localized brand names. Multiple entries per language allowed for aliases. |
+| `keller_type` | `master` \| `sub_brand` \| `endorsed` \| `independent` | No | Brand architecture type from Keller's theory. |
+| `parent_brand` | string | No | Parent brand ID for sub-brands and endorsed brands |
+| `description` | string | No | Brand description |
+| `industries` | string[]; at least 1 item | No | Brand industries (e.g., ['automotive'] or ['pharmaceutical', 'cpg'] for a consumer health company). Describes what the company does — not what regulatory regimes apply (use policy_categories for that). |
+| `target_audience` | string | No | Primary target audience |
+| `logos` | object[] | No | Brand logo assets |
+| `colors` | object | No | Brand color palette. Each role accepts a single hex color or an array of hex colors for brands with multiple values per role. Beyond the core five roles, brands can provide additional color roles for finer granularity — heading, body, label, border, divider, surface_1, surface_2, etc. |
+| `fonts` | object | No | Brand typography. Each key is a role name (e.g., 'primary', 'secondary') referenced by type_scale entries. Values are either a CSS font-family string or a structured object with font files for reliable resolution. |
+| `tone` | string \| object | No | Brand voice and messaging tone guidelines |
+| `prohibited_terms` | string[]; at most 100 items | No | Words or phrases the brand never uses in copy, across all formats and sellers (e.g., 'binge', a competitor's name). Plain strings that apply regardless of copy language; case-insensitive whole-term matching is the receiver's choice, and enforcement is advisory. For a text slot the effective list is the union of this list and the slot's `text-asset-requirements.prohibited_terms`; neither weakens the other. Distinct from a creative brief's `compliance.prohibited_claims`, which restricts statements judged by meaning. Not overridable per call through `brand_kit_override`. Added in 3.3. |
+| `tagline` | string \| object[] | No | Brand tagline or slogan. Accepts a plain string or a localized array matching the names pattern. |
+| `assets` | object[] | No | Brand asset library |
+| `properties` | object[] | No | Digital properties associated with this brand — owned, managed, or represented |
+| `product_catalog` | object | No | Product catalog for e-commerce brands |
+| `privacy_policy_url` | string (uri) | No | URL to the brand's privacy policy |
+| `data_subject_contestation` | Data Subject Contestation | No | Contact point where a data subject can request human intervention, express their view, or contest an automated decision — satisfying GDPR Article 22(3) and EU AI Act Article 26(11) transparency obligations. This is a contact reference (URL, email, or both), not a machine-callable API. AdCP surfaces the pointer; the deployer runs the contestation workflow. |
+| `disclaimers` | object[] | No | Legal disclaimers for creatives |
+| `trademarks` | object[] | No | Brand-level registered trademarks. Use for marks the brand owns or controls (e.g., a sub-brand's own marks distinct from the corporate parent). House-level trademarks live on the house object; resolution between the two is union — both lists are valid claims. |
+| `voice_synthesis` | object | No | TTS voice synthesis configuration for AI-generated audio |
+| `avatar` | object | No | Visual avatar configuration |
 | `visual_guidelines` | object | No | Structured visual rules for generative creative systems |
-| `trademarks` | array | No | Registered trademarks owned or licensed by this brand (`registry`, `number`, `mark`, optional `status`, `license_type`, `countries`). See [Trademarks](#trademarks). |
+| `agents` | object[] | No | Agents authorized to act on behalf of this brand. Consumers resolving an agent by URL use the matching brand-level entry; do not infer a type-wide override of unrelated house-level entries when multiple same-type entries exist. Agent keys here serve the RFC 9421 signing profile, deprecated in 3.3; agents on the Web Bot Auth profile publish keys at their own origin and are listed in trust.json. |
+| `brand_agent` | object | No | Deprecated: use agents array with type 'brand' instead. Brand agent that provides dynamic brand data via MCP. |
+| `rights_agent` | object | No | Deprecated: use agents array with type 'rights' instead. Rights licensing agent for this brand. |
+| `contact` | object | No | Brand-level contact information |
+| `collections` | object[] | No | Collections this person or brand is associated with. Enables bidirectional linking: a collection's talent references this brand via brand_ref (or the older brand_url), and brand.json links back to collections. A brand agent can serve the same links through get_brand_identity. The links are the brand's own claims, and seller_agent_url is a routing hint, not authorization evidence: which agent may sell the collection is answered only by the publisher's adagents.json. |
 
 ### Names Array
 
@@ -608,6 +629,7 @@ The `colors` object has five standard roles (`primary`, `secondary`, `accent`, `
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/colors fields=heading,body,label,border,divider,surface_1,surface_2 */}
 | Role | Purpose |
 |------|---------|
 | `heading` | Heading text color (when different from body text) |
@@ -1304,14 +1326,17 @@ Registered trademarks may appear at the **house level** (corporate marks — e.g
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/trademark */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `registry` | string | Yes | Trademark registry (e.g., `USPTO`, `EUIPO`, `JPO`, `CNIPA`) |
+| `registry` | string | Yes | Trademark registry (e.g., 'USPTO', 'EUIPO', 'JPO', 'CNIPA') |
 | `number` | string | Yes | Registration number as issued by the registry |
 | `mark` | string | Yes | The registered mark as published |
-| `status` | enum | No | `active`, `pending`, `abandoned`, `cancelled`, `expired`. Omit for active marks if status tracking is not maintained. |
-| `license_type` | enum | No | `owned` (default), `licensed_in`, `licensed_out` |
-| `countries` | array | No | ISO 3166-1 alpha-2 country codes where this registration applies. Omit for global or where the registry's jurisdiction is implicit. |
+| `status` | `active` \| `pending` \| `abandoned` \| `cancelled` \| `expired` | No | Registration status. Omit for active marks if status tracking is not maintained. |
+| `license_type` | `owned` \| `licensed_in` \| `licensed_out` | No | Whether the publisher owns the mark, licenses it from another entity, or licenses it to others. 'owned' is the default if omitted. |
+| `licensor_domain` | string | No | Domain of the entity that licenses this mark to the publisher. Meaningful when license_type=licensed_in; omit otherwise. |
+| `countries` | string[] | No | ISO 3166-1 alpha-2 country codes where this registration applies. Omit for global or where the registry's jurisdiction is implicit. |
+| `nice_classes` | integer[] | No | Nice Classification class numbers (1-45) covered by this registration. Disambiguates marks across industries (e.g., Delta-airline vs Delta-faucet). Omit if scope is implicit from registry. |
 
 Holdcos with cross-jurisdiction conflicts (USPTO `CONVERSE` vs EUIPO `CONVERSE` under different owners) should publish each registration as a separate entry and use `countries` to scope where the mark applies.
 

@@ -37,30 +37,26 @@ Implemented by any agent that hosts a creative library — creative agents (ad s
      Update to correct version alias after the next release. */}
 **Schema**: [`creative/list-creatives-request.json`](https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json)
 
-### Core parameters
-
+{/* schema-fields: creative/list-creatives-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `filters` | object | No | Filter criteria — see [filtering options](#filtering-options) below |
+| `filters` | Creative Filters | No | Filter criteria for querying creatives from a creative library. By default, archived creatives are excluded from results. To include archived creatives, explicitly filter by status='archived' or include 'archived' in the statuses array. |
 | `sort` | object | No | Sorting parameters |
-| `pagination` | object | No | Pagination controls |
-
-### Data inclusion options
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `include_assignments` | boolean | No | Include package assignment information (default: true) |
-| `assignment_projection` | string | No | `all` (default) returns active assignments; `matching` returns only assignments matching `filters.indicator_types` and requires that filter. |
-| `assignment_limit` | integer | No | Maximum nested assignment rows per creative (default: 50, maximum: 200). |
-| `include_snapshot` | boolean | No | Include a lightweight delivery snapshot — lifetime impressions and last-served date (default: false). For detailed analytics, use [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery). |
-| `include_items` | boolean | No | Include items for multi-asset formats like carousels and native ads (default: false) |
-| `include_variables` | boolean | No | Include dynamic content variable definitions (default: false) |
-| `include_pricing` | boolean | No | Include `pricing_options` on each creative (default: false). Requires `account`. |
-| `include_purged` | boolean | No | Include soft-purged creative tombstones (default: false). See [Purged tombstones](#purged-tombstones). |
-| `include_webhook_activity` | boolean | No | Include recent webhook fires per creative (default: false). See [Webhook activity](#webhook-activity). |
-| `webhook_activity_limit` | integer | No | Maximum `webhook_activity[]` records per creative when `include_webhook_activity: true` (default: 50, range 1–200). |
-| `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference for pricing. When provided with `include_pricing`, the agent returns `pricing_options` from this account's rate card on each creative. |
-| `fields` | array | No | Specific optional fields to return (omit for all fields). Every row still includes the released base envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one of `format_id` or `format_kind`. Optional selections include `"assignments"`, `"assets"`, `"pricing_options"`, the experimental `"staged_update"` (which also returns `status`), and `"rights"` / `"rights_attestation_evaluations"`; selecting rights evaluations automatically includes `rights`. |
+| `pagination` | Pagination Request | No | Standard cursor-based pagination parameters for list operations |
+| `include_assignments` | boolean; default `true` | No | Include package assignment information in response |
+| `assignment_projection` | `all` \| `matching`; default `"all"` | No | Controls nested assigned_packages projection when assignments are included. all returns up to assignment_limit active assignments per creative. matching returns only assignments matching filters.indicator_types and requires that filter. Use matching for compact indicator discovery; get_media_buys remains the complete authoritative repair path when assignments_truncated is true. |
+| `assignment_limit` | integer; 1–200; default `50` | No | Maximum assigned_packages rows returned per creative. Sellers MUST set assignments.assignments_truncated when additional qualifying rows exist. |
+| `include_snapshot` | boolean; default `false` | No | Include a lightweight delivery snapshot per creative (lifetime impressions and last-served date). For detailed performance analytics, use get_creative_delivery. |
+| `include_items` | boolean; default `false` | No | Include items for multi-asset formats like carousels and native ads |
+| `include_variables` | boolean; default `false` | No | Include dynamic content variable definitions (DCO slots) for each creative |
+| `include_pricing` | boolean; default `false` | No | Include pricing_options on each creative. Requires account to be provided. When false or omitted, pricing is not computed. |
+| `include_purged` | boolean; default `false` | No | Include soft-purged creative tombstones in the result set. When true, creatives destroyed via `creative.purged` with `purge_kind: soft` surface as tombstone records carrying a `purge` block (`purge.kind: soft`, `purge.at`, and `purge.reason_code`) — within the seller's webhook activity retention window (30 days from `purge.at`, MUST match `webhook-activity-record` retention). Hard-purged creatives MUST NOT appear regardless of this flag. When false or omitted, the result set excludes all purged creatives — same default as today. |
+| `include_webhook_activity` | boolean; default `false` | No | Include recent webhook activity per creative. When true, each returned creative carries a `webhook_activity[]` array of the most recent fires scoped to that creative — `creative.status_changed`, `creative.staged_update_changed`, `creative.purged`, `creative.assignment_changed`, and assignment-level `indicators.changed` deliveries. Adoption of the `webhook_activity[]` pattern per `snapshot-and-log.mdx § Webhook activity log pattern`. Retention is 30 days from `completed_at` (MUST). Three-state presence applies: omitted = seller does not surface; `[]` = persists but no recent fires; non-empty = actual records. |
+| `webhook_activity_limit` | integer; 1–200; default `50` | No | Maximum number of `webhook_activity[]` records to return per creative. Only meaningful when `include_webhook_activity: true`. Sellers MUST respect the cap; structural enforcement is provided by the response schema's `maxItems: 200` on the array. |
+| `account` | Account Reference | No | Account reference for pricing and access. When provided with include_pricing, the agent returns pricing_options from this account's rate card on each creative. |
+| `fields` | string, one of 22 values in the schema[]; at least 1 item | No | Specific fields to include in response (omit for all fields). Every returned creative still carries the fields the response requires. The 'concept' value returns both concept_id and concept_name. `format_id` is a deprecated 3.x compatibility projection; new integrations request `format_kind` and `format_option_ref`. Selecting localization automatically includes creative_id, status, assets, the selected format identity, and localization_unavailable when applicable. Selecting rights_attestation_evaluations automatically includes rights so each seller-produced result can be reconciled with the exact retained constraint and reference. staged_update is experimental (creative.live_updates); selecting it automatically includes status so the serving state and the staged update are read together. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Filtering options
 

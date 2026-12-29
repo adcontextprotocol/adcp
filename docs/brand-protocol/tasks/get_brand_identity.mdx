@@ -208,11 +208,14 @@ If a request includes `fields` that require authorization the caller does not ha
 
 ### Request
 
+{/* schema-fields: brand/get-brand-identity-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `brand_id` | string | Yes | Brand identifier from the agent's brand.json brands array |
-| `fields` | string[] | No | Optional sections to include (e.g., `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`). Omit for all authorized sections. Core fields (`brand_id`, `house`, `names`) are always returned and do not need to be requested. |
-| `use_case` | string | No | Intended use case (e.g., "endorsement", "voice_synthesis", "likeness"). Agent tailors content within the returned sections — a "likeness" use case returns action photos, a "voice_synthesis" use case returns voice configs. Does not override `fields`. |
+| `brand_id` | string | Yes | Brand identifier from brand.json brands array |
+| `fields` | string, one of 14 values in the schema[]; at least 1 item | No | Optional identity sections to include in the response. When omitted, all sections the caller is authorized to see are returned. Core fields (brand_id, house, names) are always returned and do not need to be requested. The collections value is experimental (brand.collection_links). |
+| `use_case` | string | No | Intended use case, so the agent can tailor the response. A 'voice_synthesis' use case returns voice configs; a 'likeness' use case returns high-res photos and appearance guidelines. The agent tailors content within the returned sections; use_case does not override fields. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Valid `fields` values: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental), `prohibited_terms`
 

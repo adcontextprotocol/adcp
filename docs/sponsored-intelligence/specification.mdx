@@ -136,11 +136,12 @@ This enables hosts to show rich previews before session initiation.
 
 Offering responses and session responses MAY include `sponsored_context` when the returned offering, matching products, message, or UI elements are sponsored context entering the host boundary. The declaration separates three facts:
 
+{/* schema-fields: sponsored-intelligence/si-sponsored-context.json# fields=paying_principal,context_use,disclosure_obligation */}
 | Field | Purpose |
 |-------|---------|
-| `paying_principal` | Economic accountability: the brand that funded or sponsored the context, with optional seller account/operator context |
-| `context_use` | Declared host-side use mode: `presentation_only`, `comparison_set`, or `reasoning_context` |
-| `disclosure_obligation` | Disclosure the host must either accept and satisfy or reject before using the context |
+| `paying_principal` | Economic accountability fact: the brand that funded or sponsored this context, with optional account/operator context. This identifies who paid for the sponsored context; it is distinct from the host's later receipt and use commitment. |
+| `context_use` | Declared host-side use mode for this sponsored context. |
+| `disclosure_obligation` | Disclosure obligation the receiving host must either accept and satisfy or reject before using this sponsored context. This is a declared obligation and audit input, not a protocol-level legal determination. |
 
 Sponsored context accountability has four handoff points:
 

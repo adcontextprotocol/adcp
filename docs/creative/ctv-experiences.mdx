@@ -72,13 +72,15 @@ New format options should set `creative_type` directly and drop `linear_required
 
 ## Menu profile on native_in_feed
 
-`native_in_feed` is the only canonical whose CTV profile lives on an otherwise web/app-native canonical, because IAB signals Menu as OpenRTB Native and the largest platforms (Fire TV, Samsung, Google TV) render menu heroes as video-capable tiles. Three parameters carry the profile, valid only alongside `ctv_ad_experience: "menu"`:
+`native_in_feed` is the only canonical whose CTV profile lives on an otherwise web/app-native canonical, because IAB signals Menu as OpenRTB Native and the largest platforms (Fire TV, Samsung, Google TV) render menu heroes as video-capable tiles. These parameters and the `video` slot carry the profile, valid only alongside `ctv_ad_experience: "menu"`:
 
-| Parameter | Values | Maps to |
+{/* schema-fields: formats/canonical/native_in_feed.json# fields=menu_placement,focus_behavior */}
+| Parameter | Type | Description |
 |---|---|---|
-| `menu_placement` | `tile`, `headline_banner` | OpenRTB Native `plcmttype` 1 (tile/feed) and 3 (headline banner) |
-| `focus_behavior` | `none`, `autoplay_muted`, `autoplay_sound` | AdCOM `playbackmethod` on the video the remote focus triggers |
-| `video` slot | optional VAST document | Native 1.2's `vasttag` asset — the same slot IAB Native uses to carry embedded video, not a separate video canonical |
+| `menu_placement` | `tile` \| `headline_banner` | Menu surface variant, mapping to OpenRTB Native `plcmttype` 1 (tile/feed) and 3 (headline banner). Valid only with `ctv_ad_experience: "menu"`. |
+| `focus_behavior` | `none` \| `autoplay_muted` \| `autoplay_sound` | What happens when the viewer's remote focus lands on the unit. `autoplay_*` requires a `video` asset; playback method maps to AdCOM playbackmethod on OpenRTB bridges. Valid only with `ctv_ad_experience: "menu"`. |
+
+The optional `video` slot carries a VAST document: Native 1.2's `vasttag` asset, the same slot IAB Native uses to carry embedded video, not a separate video canonical.
 
 A menu hero remains `native_in_feed` rather than `video_hosted` or `video_vast` because the platform assembles the full tile (background image, logo, copy, and the focus-triggered video) as one asset bundle — the video rides inside that bundle rather than being the unit itself.
 

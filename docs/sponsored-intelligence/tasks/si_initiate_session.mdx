@@ -139,12 +139,18 @@ Declares what the host platform can render:
 
 ## Response
 
+{/* schema-fields: sponsored-intelligence/si-initiate-session-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_id` | string | Unique identifier for this session |
+| `session_id` | string; at most 255 characters | Unique session identifier for subsequent messages |
 | `response` | object | Brand agent's initial response |
-| `negotiated_capabilities` | object | Intersection of brand and host capabilities |
-| `sponsored_context` | object | Sponsored-context declaration for sponsored context in the initial response |
+| `negotiated_capabilities` | SI Capabilities | Intersection of brand and host capabilities for this session |
+| `sponsored_context` | SI Sponsored Context | Declaration for sponsored context carried by the initial brand-agent response. Hosts MUST either honor the declared context_use and disclosure_obligation or reject the context before presenting, comparing, or otherwise using it. |
+| `session_status` | SI Session Status | Current session lifecycle state. Returned in initiation, message, and termination responses. |
+| `session_ttl_seconds` | integer; at least 1 | Session inactivity timeout in seconds. After this duration without a message, the brand agent may terminate the session. Hosts SHOULD warn users before timeout when possible. |
+| `errors` | Error[]; at most 100 items | Errors during session initiation |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Response Object
 

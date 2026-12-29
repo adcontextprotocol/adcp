@@ -141,26 +141,34 @@ Seconds for most updates. Pricing changes may require rights holder approval and
 
 ### Request
 
+{/* schema-fields: brand/update-rights-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `rights_id` | string | Yes | Rights grant identifier from [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights) |
-| `account` | account-ref | Conditional | Account context. Pass when the brand agent has a governance agent bound to this brand+operator via [`sync_governance`](/docs/accounts/tasks/sync_governance) — `update_rights` is a [modification-phase governance trigger](/docs/governance/campaign/specification#spend-commit-invocation), and the brand agent uses `account` to resolve the bound agent when computing the incremental commit delta. When both an inline `governance_context` token and a bound agent are present, the inline token wins. |
-| `end_date` | date | No | New end date (must be >= current end date) |
-| `impression_cap` | integer | No | New impression cap (must be >= impressions already delivered) |
-| `pricing_option_id` | string | No | Switch to a different pricing option from the original [`get_rights`](/docs/brand-protocol/tasks/get_rights) offering |
-| `paused` | boolean | No | Pause (`true`) or resume (`false`) the grant |
-| `idempotency_key` | string | No | Client-generated key for safe retries |
+| `governance_context` | string; 1–4096 characters; pattern `^[\x20-\x7E]+$` | No | Opaque intent authorization for a commitment-increasing rights update. |
+| `rights_id` | string; at most 255 characters | Yes | Rights grant identifier from acquire_rights response |
+| `account` | Account Reference | No | Account context for this update. Used by the brand agent to resolve any governance agent previously bound for this brand+operator pair via sync_governance — update_rights is a modification-phase governance trigger (per `/docs/governance/campaign/specification#spend-commit-invocation`) and the brand agent consults the bound agent when computing the incremental commit delta. When both an inline governance_context token (on the protocol envelope) and a bound governance agent are present, the inline token wins. Pass the seller-assigned account_id from sync_accounts or list_accounts. During 3.x, a natural key (brand, operator, optional sandbox) that matches exactly one account also resolves. The estimated_impressions / commit-delta projection rule for governance-aware updates is tracked separately and not yet normative on this task. |
+| `end_date` | Calendar Date | No | New end date for the rights grant (must be >= current end_date). Extending the grant may re-issue generation credentials with updated expiration. |
+| `impression_cap` | integer; at least 1 | No | New impression cap for the grant. Must be >= impressions already delivered. |
+| `pricing_option_id` | string; at most 255 characters | No | Switch to a different pricing option from the original get_rights offering. The new option must be compatible with the existing grant's uses and countries. |
+| `paused` | boolean | No | Pause or resume the rights grant. When paused, generation credentials are suspended and creative delivery should stop. When resumed, credentials are re-activated. |
+| `push_notification_config` | Push Notification Config | No | Webhook for async update notifications if the update requires approval |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated idempotency key for safe retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Response
 
+{/* schema-fields: brand/update-rights-response.json#/oneOf/0 */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `rights_id` | string | The updated rights grant identifier |
-| `terms` | object | Updated contractual terms (same shape as `acquire_rights` acquired response) |
-| `generation_credentials` | array | Re-issued credentials with updated expiration and caps |
-| `rights_constraint` | object | Updated digest-pinned constraint and replacement attestation references for re-embedding in creatives |
-| `paused` | boolean | Whether the grant is currently paused (included when pause state changes) |
-| `effective_at` | datetime\|null | When changes take effect (`null` if pending approval) |
+| `rights_id` | string; at most 255 characters | Rights grant identifier |
+| `terms` | Rights Terms | Updated contractual terms (same shape as acquire_rights acquired response) |
+| `generation_credentials` | Generation Credential[] | Re-issued credentials reflecting updated terms (new expiration dates, adjusted caps) |
+| `rights_constraint` | Rights Constraint | Updated digest-pinned rights constraint, with replacement attestation references, for re-embedding in creative manifests |
+| `paused` | boolean | Whether the grant is currently paused. Included when the update changes pause state. |
+| `effective_at` | Timestamp \| null | When changes take effect (null if pending approval from rights holder) |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Re-issued credentials
 

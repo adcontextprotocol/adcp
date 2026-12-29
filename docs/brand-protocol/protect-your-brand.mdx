@@ -96,13 +96,15 @@ Publish `trust.json` at `https://{your-registrable-domain}/.well-known/trust.jso
 
 **Agents you've hired** go in `grants`. Each grant names an organization by its registrable domain and sets its limits:
 
+{/* schema-fields: trust/v1/trust.json#/definitions/grant fields=agents,scopes,countries,valid_from,valid_until,profiles */}
 | Field | What it limits | If you leave it out |
 |---|---|---|
-| `scopes` | Activities: `adcp:media_buying`, `adcp:creative_generation`, `adcp:measurement`, and others | Required |
-| `profiles.adcp.brands` | Which of your brands | Every brand you own |
-| `countries` | Markets | Global |
-| `valid_from`, `valid_until` | The time window | No start or end date |
 | `agents` | Specific agent origins the grantee runs | Any of the grantee's agents |
+| `scopes` | Activities: `adcp:media_buying`, `adcp:creative_generation`, `adcp:measurement`, and others | Required |
+| `countries` | Markets | Global |
+| `valid_from` | The start of the time window | No start date |
+| `valid_until` | The end of the time window | No end date |
+| `profiles` | Which of your brands, in `profiles.adcp.brands` | Every brand you own |
 
 At `https://nova-brands.example/.well-known/trust.json`:
 

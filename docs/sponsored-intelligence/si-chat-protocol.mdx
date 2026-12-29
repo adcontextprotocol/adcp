@@ -65,6 +65,7 @@ This separation is intentional. Platforms can use their own selection algorithms
 
 SI doesn't define attribution semantics, but it provides the correlation IDs that attribution systems need:
 
+{/* schema-none: attribution IDs drawn from both the initiate request and its response */}
 | Field | Scope | Purpose |
 |-------|-------|---------|
 | `session_id` | Returned at initiate | Links all messages in a conversation; can serve as click_id equivalent |
