@@ -402,6 +402,27 @@ test('nested-path rows count as their parent property in an unbound field table'
   assert.match(result.output, /page\.mdx:1: the table restates the properties of demo\/account\.json#/);
 });
 
+test('a field an allOf entry requires for given values shows the condition in the Required column', (t) => {
+  const marker = '{/* schema-fields: demo/order.json# */}';
+  const dir = fieldFixture(t, fieldTable(marker, '| Field | Required |', '|---|---|', []));
+  const order = {
+    $id: '/schemas/demo/order.json',
+    type: 'object',
+    required: ['kind'],
+    properties: { kind: { type: 'string' }, note: { type: 'string' }, total: { type: 'number' } },
+    allOf: [
+      { if: { properties: { kind: { enum: ['buy', 'renew'] } }, required: ['kind'] }, then: { required: ['total'] } },
+      { if: { properties: { kind: { const: 'refund' } } }, then: { required: ['total'] } },
+      { if: { required: ['note'] }, then: { required: ['total'] } },
+    ],
+  };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'order.json'), JSON.stringify(order, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `total` \| When `kind` is `buy`, `renew`, or `refund` \|/);
+  assert.match(page(dir), /\| `note` \| No \|/);
+  assert.match(page(dir), /\| `kind` \| Yes \|/);
+});
+
 test('a metadata option renders an enumMetadata entry as a column', (t) => {
   const marker = '{/* schema-keys: demo/action.json metadata=fields */}';
   const action = { $id: '/schemas/demo/action.json', type: 'string', enum: ['pause', 'resume'], enumMetadata: { pause: { fields: ['paused'] } } };

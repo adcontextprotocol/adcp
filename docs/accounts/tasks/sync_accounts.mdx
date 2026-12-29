@@ -248,7 +248,7 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 | `rate_card` | string | No | Seller-assigned identifier of the rate card applied to this account, when applicable |
 | `payment_terms` | Payment Terms | No | Payment terms agreed for this account. When the account is active, these are the binding terms for all invoices on this account. |
 | `credit_limit` | object | No | Maximum outstanding balance allowed on this account |
-| `errors` | Error[]; at least 1 item | No | Per-account errors. Required and non-empty when action is 'failed'; absent otherwise. |
+| `errors` | Error[]; at least 1 item | When `action` is `failed` | Per-account errors. Required and non-empty when action is 'failed'; absent otherwise. |
 | `warnings` | string[] | No | Non-fatal warnings about this account |
 | `sandbox` | boolean | No | Whether this is a sandbox account, echoed from the request. Only present for buyer-declared accounts. |
 | `notification_configs` | Notification Config[]; at most 16 items | No | Applied notification subscribers for this account after declarative replacement and activation-proof checks. Present on `created`, `updated`, and `unchanged` results when the buyer included `notification_configs` in the request or any persisted entries exist on the account. Entries are keyed by account-scoped `subscriber_id`; re-sending an existing `subscriber_id` replaces that subscriber's config rather than creating a duplicate. Only configs that the seller has persisted are echoed. Write-only credentials are never echoed. |

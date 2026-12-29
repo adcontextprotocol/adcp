@@ -52,7 +52,9 @@
  * declaration order; with the option `scope=own`, only the properties the
  * schema declares itself, without those a `$ref` brings in. A column headed Type, Required, or Description (also
  * Meaning, Purpose, Notes, Details) is generated from the property schema;
- * any other column is the page's own, kept per row.
+ * any other column is the page's own, kept per row. A Required cell is Yes,
+ * No, or, for a field an `allOf` entry requires when one property holds given
+ * values, "When `tool` is `a` or `b`".
  *
  * Usage:
  *   node scripts/docs-schema-examples.cjs           # rewrite bound blocks and tables
@@ -502,9 +504,48 @@ function declaredFields(node, file, fields = new Map(), seen = new Set(), own = 
     }
     if (!fields.has(name)) fields.set(name, { schema, file, required: false });
   }
-  for (const part of node.allOf ?? []) declaredFields(part, file, fields, seen, own);
+  for (const part of node.allOf ?? []) {
+    declaredFields(part, file, fields, seen, own);
+    const condition = valueCondition(part);
+    if (!condition) continue;
+    for (const name of part.then.required) {
+      const field = fields.get(name);
+      if (!field) continue;
+      field.conditions ??= new Map();
+      const values = field.conditions.get(condition.name) ?? [];
+      field.conditions.set(condition.name, [...values, ...condition.values.filter((value) => !values.includes(value))]);
+    }
+  }
   for (const name of node.required ?? []) if (fields.has(name)) fields.get(name).required = true;
   return fields;
+}
+
+/**
+ * The condition of an `if`/`then` entry that requires fields when one property
+ * holds given string values: `{ name, values }`. Null for any other shape.
+ */
+function valueCondition(part) {
+  if (!part?.if || !Array.isArray(part.then?.required) || Object.keys(part.then).length !== 1) return null;
+  if (Object.keys(part.if).some((key) => key !== 'properties' && key !== 'required')) return null;
+  const tests = Object.entries(part.if.properties ?? {});
+  if (tests.length !== 1) return null;
+  const [name, test] = tests[0];
+  const values = test?.const !== undefined ? [test.const] : test?.enum;
+  if (!Array.isArray(values) || values.some((value) => typeof value !== 'string') || Object.keys(test).length !== 1) return null;
+  return { name, values };
+}
+
+/** A Required cell: Yes, No, or the value conditions that require the field. */
+function requiredCell(field) {
+  if (field.required) return 'Yes';
+  if (!field.conditions) return 'No';
+  const clauses = [...field.conditions].map(([name, values]) => {
+    const listed = values.map((value) => `\`${value}\``);
+    const last = listed.pop();
+    const alternatives = listed.length > 0 ? `${listed.join(', ')}${listed.length > 1 ? ',' : ''} or ${last}` : last;
+    return `\`${name}\` is ${alternatives}`;
+  });
+  return `When ${clauses.join('; or when ')}`;
 }
 
 /** A property's own description, or that of the schema it references. */
@@ -763,7 +804,7 @@ function renderFields(lines, table, findings, at) {
     const parts = columns.map((column, i) => {
       if (column === 'name') return `\`${name}\``;
       if (column === 'type') return cellText(fieldType(field.schema, field.file));
-      if (column === 'required') return field.required ? 'Yes' : 'No';
+      if (column === 'required') return requiredCell(field);
       if (column === 'description') return cellText(withStatus(fieldDescription(field.schema, field.file), field.schema));
       return own[i] ?? '';
     });

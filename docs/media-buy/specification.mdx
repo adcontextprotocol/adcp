@@ -586,7 +586,7 @@ in `experimental_features`.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `uid_type` | UID Type | Yes | Identifier type. Match keys draw from uid-type only; supported_identifier_types, the PII-derived identifiers that sync_audiences accepts, is not a match-key source. |
-| `vendor` | Brand Reference | No | Graph or resolution vendor that produces this key at the declared scopes. Required when uid_type is other, when scopes include households, and when a maid or publisher_first_party key lists individuals: those scopes always come from a graph, so the graph is named. |
+| `vendor` | Brand Reference | When `uid_type` is `other` | Graph or resolution vendor that produces this key at the declared scopes. Required when uid_type is other, when scopes include households, and when a maid or publisher_first_party key lists individuals: those scopes always come from a graph, so the graph is named. |
 | `scopes` | Reach Unit[]; 1–5 items | Yes | Entity granularities (reach-unit values) this key resolves at; list each when there are several. custom is not comparable across parties and is excluded. |
 | `uses` | Match Key Use[]; at least 1 item | Yes | Purposes this key supports at the declared scopes. |
 | `property_types` | Property Type[]; at least 1 item | No | Seller-wide declarations only: property types on which this key resolves. Omit to mean every property type the seller sells. Product-level keys inherit the product's property types. |

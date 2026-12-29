@@ -91,10 +91,10 @@ The `host_receipt` object takes these fields:
 | Field | Required | Description |
 |-------|----------|-------------|
 | `status` | Yes | Whether the host accepted the declared sponsored context for use. |
-| `accepted_context_use` | No | Use mode the host accepted. Required when host_receipt.status is accepted, and then MUST match the declaration's context_use; a host that cannot honor the declared use mode rejects the sponsored context instead of down-scoping it. |
+| `accepted_context_use` | When `status` is `accepted` | Use mode the host accepted. Required when host_receipt.status is accepted, and then MUST match the declaration's context_use; a host that cannot honor the declared use mode rejects the sponsored context instead of down-scoping it. |
 | `received_at` | Yes | When the host received the sponsored context. |
 | `host_surface` | No | Host-defined surface or placement where the context was accepted, such as an assistant session, search result page, or comparison module. |
-| `disclosure_commitment` | No | How the host committed to handle the declared disclosure obligation. Required when host_receipt.status is accepted. |
+| `disclosure_commitment` | When `status` is `accepted` | How the host committed to handle the declared disclosure obligation. Required when host_receipt.status is accepted. |
 | `rejection_reason` | No | Optional explanation when status is rejected, for example unsupported context_use or inability to satisfy the disclosure obligation. |
 
 An accepted receipt cannot down-scope the use mode or decline a required disclosure. A host that cannot honor either condition rejects the sponsored context instead. Rejected receipts must omit `accepted_context_use` and `disclosure_commitment`.
