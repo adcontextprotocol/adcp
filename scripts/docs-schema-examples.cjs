@@ -56,7 +56,8 @@
  * Meaning, Purpose, Notes, Details) is generated from the property schema;
  * any other column is the page's own, kept per row. A Required cell is Yes,
  * No, or, for a field an `allOf` entry requires when one property holds given
- * values, "When `tool` is `a` or `b`".
+ * values, "When `tool` is `a` or `b`", including an `allOf` entry on an
+ * enclosing schema that reaches the object through `properties`.
  *
  * Usage:
  *   node scripts/docs-schema-examples.cjs           # rewrite bound blocks and tables
@@ -545,10 +546,7 @@ function declaredFields(node, file, fields = new Map(), seen = new Set(), own = 
     if (!condition) continue;
     for (const name of part.then.required) {
       const field = fields.get(name);
-      if (!field) continue;
-      field.conditions ??= new Map();
-      const values = field.conditions.get(condition.name) ?? [];
-      field.conditions.set(condition.name, [...values, ...condition.values.filter((value) => !values.includes(value))]);
+      if (field) addCondition(field, condition);
     }
   }
   for (const name of node.required ?? []) if (fields.has(name)) fields.get(name).required = true;
@@ -561,13 +559,53 @@ function declaredFields(node, file, fields = new Map(), seen = new Set(), own = 
  */
 function valueCondition(part) {
   if (!part?.if || !Array.isArray(part.then?.required) || Object.keys(part.then).length !== 1) return null;
-  if (Object.keys(part.if).some((key) => key !== 'properties' && key !== 'required')) return null;
-  const tests = Object.entries(part.if.properties ?? {});
+  return ifCondition(part.if);
+}
+
+/** The `{ name, values }` an `if` tests: one property holding given string values. */
+function ifCondition(node) {
+  if (!node || typeof node !== 'object' || Object.keys(node).some((key) => key !== 'properties' && key !== 'required')) return null;
+  const tests = Object.entries(node.properties ?? {});
   if (tests.length !== 1) return null;
   const [name, test] = tests[0];
   const values = test?.const !== undefined ? [test.const] : test?.enum;
   if (!Array.isArray(values) || values.some((value) => typeof value !== 'string') || Object.keys(test).length !== 1) return null;
   return { name, values };
+}
+
+function addCondition(field, condition) {
+  field.conditions ??= new Map();
+  const values = field.conditions.get(condition.name) ?? [];
+  field.conditions.set(condition.name, [...values, ...condition.values.filter((value) => !values.includes(value))]);
+}
+
+/**
+ * Value conditions an ancestor declares for the table's object: an `allOf`
+ * entry on an enclosing schema whose `then` reaches this object through
+ * `properties` and requires some of its fields, such as a request that
+ * requires `params.creative_id` when `scenario` is `force_creative_status`.
+ */
+function addAncestorConditions(fields, source) {
+  const [relative, fragment = ''] = source.split('#');
+  const file = path.resolve(SCHEMAS_DIR, relative);
+  const segments = fragment.split('/').filter(Boolean).map((segment) => segment.replace(/~1/g, '/').replace(/~0/g, '~'));
+  let node = loadSchema(file);
+  for (let i = 0; i < segments.length && node && typeof node === 'object'; i++) {
+    const rest = segments.slice(i);
+    if (rest.length % 2 === 0 && rest.every((segment, j) => j % 2 === 1 || segment === 'properties')) {
+      for (const part of node.allOf ?? []) {
+        const condition = part?.if ? ifCondition(part.if) : null;
+        if (!condition) continue;
+        let target = part.then;
+        for (let j = 1; j < rest.length && target; j += 2) target = target.properties?.[rest[j]];
+        for (const name of target?.required ?? []) {
+          const field = fields.get(name);
+          if (field && !field.required) addCondition(field, condition);
+        }
+      }
+    }
+    node = node[segments[i]];
+  }
 }
 
 /** A Required cell: Yes, No, or the value conditions that require the field. */
@@ -809,6 +847,7 @@ function renderFields(lines, table, findings, at) {
     findings.push(`${at}: ${fields}`);
     return null;
   }
+  addAncestorConditions(fields, table.marker.source);
   if (table.marker.options.fields) {
     // A deliberate subset: the named properties, in schema order, each checked against the object.
     const names = table.marker.options.fields.split(',').filter(Boolean);
@@ -953,6 +992,9 @@ function main() {
         continue;
       }
       if (table.marker?.mode === 'none') {
+        if (!/\bsource\b/.test(table.marker.source)) {
+          findings.push(`${at}: a schema-none reason names the table's own source ("source: RFC 7517") or says it has none ("no list source")`);
+        }
         const tops = lines.slice(table.body, table.end).map(rowKey).filter((key) => key !== null).map((key) => key.split(/[.[]/)[0]);
         if (!restatedList(tops, valueSets) && !restatedList(tops, fieldSets) && !partialFieldList(tops, fieldSets)) {
           findings.push(`${at}: schema-none marker on a table that matches no schema list; remove it`);

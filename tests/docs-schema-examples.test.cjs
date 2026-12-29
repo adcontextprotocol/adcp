@@ -434,12 +434,42 @@ test('an unbound table that lists part of an object\'s properties fails', (t) =>
 
 test('a schema-none marker passes a coincident table and fails on a table that matches no schema list', (t) => {
   const rows = ['| `account_id` | a |', '| `tags` | b |', '| `notes` | c |'];
-  const coincident = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol */}', '| Field | Description |', '|---|---|', rows));
+  const coincident = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol; source: RFC 7517 */}', '| Field | Description |', '|---|---|', rows));
   assert.equal(run(coincident, '--check').status, 0);
-  const unrelated = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol */}', '| Field | Description |', '|---|---|', ['| `alpha` | a |', '| `beta` | b |']));
+  const unrelated = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol; source: RFC 7517 */}', '| Field | Description |', '|---|---|', ['| `alpha` | a |', '| `beta` | b |']));
   const result = run(unrelated, '--check');
   assert.equal(result.status, 1);
   assert.match(result.output, /page\.mdx:2: schema-none marker on a table that matches no schema list; remove it/);
+});
+
+test('a schema-none reason that names no source fails', (t) => {
+  const rows = ['| `account_id` | a |', '| `tags` | b |', '| `notes` | c |'];
+  const dir = fieldFixture(t, fieldTable('{/* schema-none: shares names */}', '| Field | Description |', '|---|---|', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: a schema-none reason names the table's own source/);
+});
+
+test('the Required column reads value conditions an enclosing schema declares for the object', (t) => {
+  const marker = '{/* schema-fields: demo/command.json#/properties/params */}';
+  const dir = fieldFixture(t, fieldTable(marker, '| Field | Required |', '|---|---|', []));
+  const command = {
+    $id: '/schemas/demo/command.json',
+    type: 'object',
+    required: ['scenario'],
+    properties: {
+      scenario: { type: 'string' },
+      params: { type: 'object', properties: { target_id: { type: 'string' }, note: { type: 'string' } } },
+    },
+    allOf: [
+      { if: { properties: { scenario: { const: 'pause' } } }, then: { required: ['params'], properties: { params: { required: ['target_id'] } } } },
+      { if: { properties: { scenario: { const: 'resume' } } }, then: { properties: { params: { required: ['target_id'] } } } },
+    ],
+  };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'command.json'), JSON.stringify(command, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `target_id` \| When `scenario` is `pause` or `resume` \|/);
+  assert.match(page(dir), /\| `note` \| No \|/);
 });
 
 test('fields= renders a deliberate subset in schema order and rejects a name the object lacks', (t) => {
