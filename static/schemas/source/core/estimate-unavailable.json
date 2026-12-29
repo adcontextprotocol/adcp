@@ -28,9 +28,15 @@
     "pricing_currency": {
       "type": "string",
       "pattern": "^[A-Z]{3}$",
-      "description": "ISO 4217 currency the proposal's products are priced in, so the buyer can ask again in it. Meaningful only with reason: currency_mismatch."
+      "description": "ISO 4217 currency the proposal's products are priced in, so the buyer can ask again in it. Only valid with reason: currency_mismatch; absent otherwise."
     }
   },
   "required": ["fields", "reason"],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "if": { "not": { "properties": { "reason": { "const": "currency_mismatch" } } } },
+      "then": { "not": { "required": ["pricing_currency"] } }
+    }
+  ]
 }
