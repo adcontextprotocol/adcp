@@ -299,7 +299,7 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. 'direct': the owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. 'delegated': another company makes the sales decisions for the owner, and sells the inventory as the owner's. 'ad_network': another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -385,7 +385,7 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. 'direct': the owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. 'delegated': another company makes the sales decisions for the owner, and sells the inventory as the owner's. 'ad_network': another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -471,7 +471,7 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. 'direct': the owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. 'delegated': another company makes the sales decisions for the owner, and sells the inventory as the owner's. 'ad_network': another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
@@ -557,7 +557,7 @@
                       "delegated",
                       "ad_network"
                     ],
-                    "description": "Commercial relationship for this inventory path. 'direct' means the publisher treats this as a direct way to buy from them, even if a third party operates the software. 'delegated' means the agent is authorized to sell on the publisher's behalf. 'ad_network' means the inventory is sold as part of a network/package context rather than as the publisher's direct endpoint."
+                    "description": "Who makes the sales decisions for the inventory this entry covers: what is offered, at what price, and whether to accept a buy. The owner is the publisher or, when the entry is narrowed to a channel or show that another company owns, that company. When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share. 'direct': the owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. 'delegated': another company makes the sales decisions for the owner, and sells the inventory as the owner's. 'ad_network': another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. The label belongs to this entry and not to the company, and it says nothing about exclusivity (see 'exclusive'), contract, payment, responsibility or reporting."
                   },
                   "exclusive": {
                     "type": "boolean",
