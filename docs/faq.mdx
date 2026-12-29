@@ -186,7 +186,7 @@ The supply-path-optimization concerns that drove SPO disclosure in programmatic 
 </Accordion>
 
 <Accordion title="How does adagents.json relate to ads.txt and sellers.json?">
-`adagents.json` extends the authorization model for agentic buying while preserving the ads.txt/sellers.json relationship semantics. A publisher's `adagents.json` with `delegation_type` carries the same signal as an ads.txt `DIRECT` or `RESELLER` row, and `brand.json` properties with a `relationship` field carry the same signal as a sellers.json entry.
+`adagents.json` extends the authorization model for agentic buying and keeps the two-sided pattern of ads.txt and sellers.json. `delegation_type` in a publisher's `adagents.json` is close to `DIRECT` and `RESELLER` in ads.txt, but it answers a different question: ads.txt says who controls the account on the selling system, and `delegation_type` says who makes the sales decisions. The two can differ. A publisher that holds its own account with a network that sets the prices and sells the inventory inside its own offer is `DIRECT` in ads.txt and `ad_network` in `adagents.json`. `brand.json` properties with a `relationship` field play the role of a sellers.json entry.
 
 The full crosswalk is in [Why adagents.json instead of ads.txt](/docs/governance/property/adagents#why-adagents-json-instead-of-ads-txt).
 </Accordion>

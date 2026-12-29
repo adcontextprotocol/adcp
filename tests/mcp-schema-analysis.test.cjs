@@ -71,9 +71,12 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // every input that carries a brand reference (+7 instances, +1 unique, +1 repeated).
   // core/time-of-day.json, the shared clock time of a daypart window, is
   // reached by 5 inputs (+5 instances, +1 unique, +1 repeated).
-  assert.equal(report.definition_instances, 753);
-  assert.equal(report.unique_definitions, 200);
-  assert.equal(report.repeated_definitions, 141);
+  // 4.0 removes the legacy webhook authentication block and
+  // enums/auth-scheme.json (#8662), which every webhook registration reached
+  // (-8 instances, -1 unique, -1 repeated; main ccaa8aa6ef).
+  assert.equal(report.definition_instances, 745);
+  assert.equal(report.unique_definitions, 199);
+  assert.equal(report.repeated_definitions, 140);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -200,7 +203,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 200);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
