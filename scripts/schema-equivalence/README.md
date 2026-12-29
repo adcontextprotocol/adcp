@@ -362,8 +362,10 @@ Each entry has the following fields:
 The check passes only when the manifest and the differences match exactly. A
 difference that no entry covers fails, and an entry that covers no difference
 fails. For a site where only one keyword changed and its effect is monotone
-(a bound, an enum subset, `required`), the tool also checks the declared
-direction, except for `none`: context can mask a change that is monotone on
+(a bound, an enum subset, `required`, a branch added to or removed from an
+`anyOf`), the tool also checks the declared direction; under an odd number of
+`not` keywords the direction reverses, so a branch removed from a negated
+`anyOf` loosens. It skips the check for `none`: context can mask a change that is monotone on
 its own (an enum added beside a `const`), and the witness search checks that
 claim.
 

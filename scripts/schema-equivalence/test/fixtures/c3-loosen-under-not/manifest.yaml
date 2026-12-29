@@ -1,0 +1,8 @@
+changes:
+  - location: a-request.json#/not
+    keyword: anyOf
+    old:
+      required:
+        - legacy_ref
+    direction: loosen
+    side: request

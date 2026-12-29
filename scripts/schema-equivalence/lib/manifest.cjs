@@ -101,11 +101,34 @@ function setRelation(oldList, newList) {
   return 'other';
 }
 
+// Keywords whose values are maps from a name to a schema: the segment after
+// one of them is a name, not a keyword.
+const NAME_MAPS = new Set(['properties', 'patternProperties', 'definitions', '$defs', 'dependencies']);
+
+/** True when the pointer sits under an odd number of `not` keywords. */
+function underNegation(pointer) {
+  const segments = (pointer || '').split('/');
+  let negations = 0;
+  for (let i = 1; i < segments.length; i++) {
+    if (segments[i] === 'not' && !NAME_MAPS.has(segments[i - 1])) negations++;
+  }
+  return negations % 2 === 1;
+}
+
+const FLIPPED = { tighten: 'loosen', loosen: 'tighten' };
+
 /**
  * The direction a difference provably has, or null when this function cannot
- * tell. Only keyword changes whose effect is monotone are classified.
+ * tell. Only keyword changes whose effect is monotone are classified. Under
+ * an odd number of `not`s the change reverses: a branch removed from a negated
+ * anyOf admits what it matched, so it loosens.
  */
 function inferDirection(e) {
+  const direction = inferUnnegatedDirection(e);
+  return underNegation(e.pointer) ? (FLIPPED[direction] || direction) : direction;
+}
+
+function inferUnnegatedDirection(e) {
   const has = (f) => Object.prototype.hasOwnProperty.call(e, f);
   const k = e.keyword;
   if (UPPER_BOUNDS.has(k) || LOWER_BOUNDS.has(k)) {
