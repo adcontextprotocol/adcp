@@ -12269,6 +12269,338 @@
       "expected_error": {"code": "COVERAGE_INPUT_INCOMPLETE", "detail": "missing_account_timezone", "wire_valid": true}
     },
     {
+      "id": "future-schedule-missing-previous-timezone",
+      "name": "a future account schedule still needs previous_timezone",
+      "origin": "adcp",
+      "rule": "A schedule just beyond the enumeration horizon still requires the old account zone for an applicable cutover (adcp#9557, reduced seed 2080001148).",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
+        "static/schemas/source/core/reporting-subscription-coverage.json#/properties/timezone_cutovers"
+      ],
+      "input": {
+        "subscription_id": "sub",
+        "versions": [
+          {
+            "subscription_version": 3,
+            "accepted_at": "2025-03-20T05:15:00.001Z",
+            "configuration": {
+              "subscription_id": "sub",
+              "subscription_version": 3,
+              "active": true,
+              "scope": {
+                "account_ids": [
+                  "acct_1"
+                ]
+              },
+              "selector": {
+                "feed_purpose": "analytics",
+                "period_duration": "PT6H",
+                "required_finality": "official",
+                "dimensions": [
+                  "package"
+                ]
+              },
+              "reconciliation_mode": "delivery_only"
+            }
+          }
+        ],
+        "account": {
+          "account_id": "acct_1",
+          "timezone": "Asia/Kathmandu",
+          "grants": [
+            {
+              "authorized_at": "2025-02-23T00:30:00Z"
+            }
+          ]
+        },
+        "buys": [
+          {
+            "media_buy_id": "mb_2",
+            "confirmed_at": "2025-02-21T17:30:00Z",
+            "start_time": "2025-02-23T19:30:00Z",
+            "end_time": "2025-02-23T20:30:00Z",
+            "packages": [
+              {
+                "package_id": "pkg_1",
+                "reporting_delivery_offering_ids": [
+                  "off_a_account_pt6h"
+                ]
+              }
+            ]
+          }
+        ],
+        "offerings": [
+          {
+            "offering_id": "off_a_account_pt6h",
+            "feed_purpose": "analytics",
+            "report_definition_id": "rd_off_a_account_pt6h",
+            "report_definition_uri": "https://seller.example/report-definitions/off_a_account_pt6h.json",
+            "report_definition_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "reporting_profile": {
+              "id": "adcp.delivery.v1",
+              "version": "1.0.0",
+              "schema_uri": "https://seller.example/schemas/delivery.json",
+              "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+              "schema_ref_policy": "local_fragment_only",
+              "grain": "daily",
+              "primary_keys": [
+                "account_id",
+                "package_id"
+              ]
+            },
+            "schedule": {
+              "period_duration": "PT6H",
+              "alignment": "account_timezone",
+              "delivery_sla": "PT6H"
+            },
+            "supported_finality": [
+              "official"
+            ],
+            "reconciliation_mode": "delivery_only",
+            "standard_dimensions": [
+              "package"
+            ]
+          }
+        ],
+        "now": "2025-03-15T05:15:00.000Z",
+        "coverage": {
+          "timezone_cutovers": [
+            {
+              "effective_at": "2025-03-01T17:15:00Z",
+              "timezone": "Asia/Kathmandu"
+            }
+          ]
+        }
+      },
+      "expected_error": {
+        "code": "COVERAGE_INPUT_INCOMPLETE",
+        "detail": "missing_previous_timezone",
+        "wire_valid": true
+      }
+    },
+    {
+      "id": "future-schedule-with-previous-timezone",
+      "name": "a complete future account schedule adds no periods or zones",
+      "origin": "adcp",
+      "rule": "Supplying the previous zone resolves the schedule but does not extend the enumeration horizon.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
+        "static/schemas/source/core/reporting-subscription-coverage.json#/properties/timezone_cutovers"
+      ],
+      "timezones": [],
+      "input": {
+        "subscription_id": "sub",
+        "versions": [
+          {
+            "subscription_version": 3,
+            "accepted_at": "2025-03-20T05:15:00.001Z",
+            "configuration": {
+              "subscription_id": "sub",
+              "subscription_version": 3,
+              "active": true,
+              "scope": {
+                "account_ids": [
+                  "acct_1"
+                ]
+              },
+              "selector": {
+                "feed_purpose": "analytics",
+                "period_duration": "PT6H",
+                "required_finality": "official",
+                "dimensions": [
+                  "package"
+                ]
+              },
+              "reconciliation_mode": "delivery_only"
+            }
+          }
+        ],
+        "account": {
+          "account_id": "acct_1",
+          "timezone": "Asia/Kathmandu",
+          "grants": [
+            {
+              "authorized_at": "2025-02-23T00:30:00Z"
+            }
+          ]
+        },
+        "buys": [
+          {
+            "media_buy_id": "mb_2",
+            "confirmed_at": "2025-02-21T17:30:00Z",
+            "start_time": "2025-02-23T19:30:00Z",
+            "end_time": "2025-02-23T20:30:00Z",
+            "packages": [
+              {
+                "package_id": "pkg_1",
+                "reporting_delivery_offering_ids": [
+                  "off_a_account_pt6h"
+                ]
+              }
+            ]
+          }
+        ],
+        "offerings": [
+          {
+            "offering_id": "off_a_account_pt6h",
+            "feed_purpose": "analytics",
+            "report_definition_id": "rd_off_a_account_pt6h",
+            "report_definition_uri": "https://seller.example/report-definitions/off_a_account_pt6h.json",
+            "report_definition_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "reporting_profile": {
+              "id": "adcp.delivery.v1",
+              "version": "1.0.0",
+              "schema_uri": "https://seller.example/schemas/delivery.json",
+              "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+              "schema_ref_policy": "local_fragment_only",
+              "grain": "daily",
+              "primary_keys": [
+                "account_id",
+                "package_id"
+              ]
+            },
+            "schedule": {
+              "period_duration": "PT6H",
+              "alignment": "account_timezone",
+              "delivery_sla": "PT6H"
+            },
+            "supported_finality": [
+              "official"
+            ],
+            "reconciliation_mode": "delivery_only",
+            "standard_dimensions": [
+              "package"
+            ]
+          }
+        ],
+        "now": "2025-03-15T05:15:00.000Z",
+        "coverage": {
+          "timezone_cutovers": [
+            {
+              "effective_at": "2025-03-01T17:15:00Z",
+              "timezone": "Asia/Kathmandu",
+              "previous_timezone": "Etc/UTC"
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "expected_obligations": []
+    },
+    {
+      "id": "future-schedule-with-period-timezone",
+      "name": "a future period_timezone override needs no account history",
+      "origin": "adcp",
+      "rule": "An explicit period_timezone replaces the account zone, so a missing previous_timezone does not prevent schedule resolution.",
+      "spec_refs": [
+        "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
+        "static/schemas/source/core/reporting-subscription-coverage.json#/properties/timezone_cutovers",
+        "static/schemas/source/core/reporting-subscription.json#/properties/selector/properties/period_timezone"
+      ],
+      "timezones": [],
+      "input": {
+        "subscription_id": "sub",
+        "versions": [
+          {
+            "subscription_version": 3,
+            "accepted_at": "2025-03-20T05:15:00.001Z",
+            "configuration": {
+              "subscription_id": "sub",
+              "subscription_version": 3,
+              "active": true,
+              "scope": {
+                "account_ids": [
+                  "acct_1"
+                ]
+              },
+              "selector": {
+                "feed_purpose": "analytics",
+                "period_duration": "PT6H",
+                "required_finality": "official",
+                "dimensions": [
+                  "package"
+                ],
+                "period_timezone": "Asia/Tokyo"
+              },
+              "reconciliation_mode": "delivery_only"
+            }
+          }
+        ],
+        "account": {
+          "account_id": "acct_1",
+          "timezone": "Asia/Kathmandu",
+          "grants": [
+            {
+              "authorized_at": "2025-02-23T00:30:00Z"
+            }
+          ]
+        },
+        "buys": [
+          {
+            "media_buy_id": "mb_2",
+            "confirmed_at": "2025-02-21T17:30:00Z",
+            "start_time": "2025-02-23T19:30:00Z",
+            "end_time": "2025-02-23T20:30:00Z",
+            "packages": [
+              {
+                "package_id": "pkg_1",
+                "reporting_delivery_offering_ids": [
+                  "off_a_account_pt6h"
+                ]
+              }
+            ]
+          }
+        ],
+        "offerings": [
+          {
+            "offering_id": "off_a_account_pt6h",
+            "feed_purpose": "analytics",
+            "report_definition_id": "rd_off_a_account_pt6h",
+            "report_definition_uri": "https://seller.example/report-definitions/off_a_account_pt6h.json",
+            "report_definition_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "reporting_profile": {
+              "id": "adcp.delivery.v1",
+              "version": "1.0.0",
+              "schema_uri": "https://seller.example/schemas/delivery.json",
+              "schema_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+              "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+              "schema_ref_policy": "local_fragment_only",
+              "grain": "daily",
+              "primary_keys": [
+                "account_id",
+                "package_id"
+              ]
+            },
+            "schedule": {
+              "period_duration": "PT6H",
+              "alignment": "account_timezone",
+              "delivery_sla": "PT6H"
+            },
+            "supported_finality": [
+              "official"
+            ],
+            "reconciliation_mode": "delivery_only",
+            "standard_dimensions": [
+              "package"
+            ]
+          }
+        ],
+        "now": "2025-03-15T05:15:00.000Z",
+        "coverage": {
+          "timezone_cutovers": [
+            {
+              "effective_at": "2025-03-01T17:15:00Z",
+              "timezone": "Asia/Kathmandu"
+            }
+          ]
+        }
+      },
+      "expected": [],
+      "expected_obligations": []
+    },
+    {
       "id": "a-timezone-cutover-without-previous-timezone-is-refused",
       "name": "a timezone cutover without previous_timezone is refused",
       "origin": "adcp-client#3505",
