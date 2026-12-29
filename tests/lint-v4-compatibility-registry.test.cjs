@@ -376,8 +376,8 @@ const GADGET_VECTORS = {
   'v4-renames/8902/core-part.4.0.json': [{ min: 1 }],
 };
 
-function runRenames({ renames = [gadgetRename(), partRename], schemas = GADGET_4_0, vectors = GADGET_VECTORS, renameBaseline = '3.3.9' } = {}) {
-  return run({ renames, schemas, vectors, renameBaseline, renameBaselineSchemas: GADGET_3_3 });
+function runRenames({ renames = [gadgetRename(), partRename], schemas = GADGET_4_0, vectors = GADGET_VECTORS, renameBaseline = '3.3.9', baseline = GADGET_3_3 } = {}) {
+  return run({ renames, schemas, vectors, renameBaseline, renameBaselineSchemas: baseline });
 }
 
 function assertOnly(errors, rule) {
@@ -431,9 +431,50 @@ test('rename_site_4_0_invalid: the 4.0 site does not declare the new name', () =
   assertOnly(runRenames({ schemas }), 'rename_site_4_0_invalid');
 });
 
+// Value respellings of the color enum, used by the many-to-one cases.
+const colorRename = (overrides = {}) => ({
+  issue: 8885,
+  change: 'rename',
+  site_3_3: 'enums/color.json#',
+  site_4_0: 'enums/color.json#',
+  values: { 'dark-red': 'DARK_RED' },
+  vector: 'v4-renames/8885/color',
+  ...overrides,
+});
+const COLOR_VECTORS = {
+  'v4-renames/8885/color.3.3.json': ['dark-red'],
+  'v4-renames/8885/color.4.0.json': ['DARK_RED'],
+  'v4-renames/8885/swatch.3.3.json': ['dark-red'],
+  'v4-renames/8885/swatch.4.0.json': ['DARK_RED'],
+};
+// A 3.3 bundle whose swatch carries its own copy of the color enum.
+const SWATCH_3_3 = {
+  ...GADGET_3_3,
+  'core/swatch.json': { type: 'object', properties: { color: { type: 'string', enum: ['dark-red', 'blue'] } } },
+};
+const swatchRename = colorRename({ site_3_3: 'core/swatch.json#/properties/color', vector: 'v4-renames/8885/swatch' });
+
+test('renames: several 3.3 sites may map to one 4.0 site', () => {
+  assert.deepEqual(runRenames({ renames: [colorRename(), swatchRename], vectors: COLOR_VECTORS, baseline: SWATCH_3_3 }), []);
+});
+
 test('rename_duplicate: one old name at one site in two entries', () => {
   const again = { ...partRename, vector: 'v4-renames/8902/core-part' };
-  assert.deepEqual(runRenames({ renames: [gadgetRename(), partRename, again] }).map(e => e.split(':')[0]), ['rename_duplicate', 'rename_duplicate']);
+  assertOnly(runRenames({ renames: [gadgetRename(), partRename, again] }), 'rename_duplicate');
+});
+
+test('rename_duplicate: two entries give one old name different new names', () => {
+  const schemas = { ...GADGET_4_0, 'enums/shade.json': { type: 'string', enum: ['CRIMSON'] } };
+  const vectors = { ...COLOR_VECTORS, 'v4-renames/8885/shade.3.3.json': ['dark-red'], 'v4-renames/8885/shade.4.0.json': ['CRIMSON'] };
+  const crimson = colorRename({ site_4_0: 'enums/shade.json#', values: { 'dark-red': 'CRIMSON' }, vector: 'v4-renames/8885/shade' });
+  assertOnly(runRenames({ renames: [colorRename(), crimson], schemas, vectors }), 'rename_duplicate');
+});
+
+test('rename_duplicate: two old names at one 3.3 site get one new name', () => {
+  const schemas = { ...GADGET_4_0, 'enums/color.json': { type: 'string', enum: ['DARK_RED'] } };
+  const vectors = { ...COLOR_VECTORS, 'v4-renames/8885/blue.3.3.json': ['blue'], 'v4-renames/8885/blue.4.0.json': ['DARK_RED'] };
+  const blue = colorRename({ values: { blue: 'DARK_RED' }, vector: 'v4-renames/8885/blue' });
+  assertOnly(runRenames({ renames: [colorRename(), blue], schemas, vectors }), 'rename_duplicate');
 });
 
 test('rename_vector_missing: the 4.0 vector file is absent', () => {
