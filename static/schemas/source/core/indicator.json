@@ -9,8 +9,7 @@
       "$ref": "/schemas/enums/indicator-type.json"
     },
     "detected_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller first detected the current uninterrupted occurrence of this indicator. Keep this value stable while the condition remains present. If the condition clears and is later detected again, use the new detection time. Optional because some upstream platforms expose current assessments without an original detection timestamp."
     },
     "scope": {

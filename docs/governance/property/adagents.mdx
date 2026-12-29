@@ -12,26 +12,38 @@ The `adagents.json` file provides a standardized way for publishers to declare t
 
 ```json
 {
-  "version": "1.0",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "properties": [
     {
-      "domain": "publisher.example.com",
-      "agents": [
-        { "agent_url": "https://ads.publisher.example.com", "relationship": "direct" }
+      "property_id": "publisher_main_site",
+      "property_type": "website",
+      "name": "Publisher Example",
+      "identifiers": [
+        { "type": "domain", "value": "publisher.example.com" }
       ]
+    }
+  ],
+  "authorized_agents": [
+    {
+      "url": "https://ads.publisher.example.com",
+      "authorized_for": "All publisher.example.com inventory",
+      "authorization_type": "property_ids",
+      "property_ids": ["publisher_main_site"],
+      "delegation_type": "direct"
     }
   ],
   "signals": [
     {
-      "catalog_url": "https://signals.publisher.example.com/catalog.json",
-      "relationship": "direct",
-      "description": "First-party audience signals from publisher.example.com"
+      "id": "sports_enthusiasts",
+      "name": "Sports Enthusiasts",
+      "description": "First-party audience signal from publisher.example.com",
+      "value_type": "binary"
     }
   ]
 }
 ```
 
-This combined model is common for publishers with first-party data — the same domain authorizes sales agents (via `properties`) and declares published signal definitions (via `signals`). The two namespaces are independent: authorization for property sales does not grant signal access, and signal registration does not imply property authorization.
+This combined model is common for publishers with first-party data — the same domain declares its properties (via `properties`), authorizes sales agents for them (via `authorized_agents`), and declares published signal definitions (via `signals`). The two namespaces are independent: authorization for property sales does not grant signal access, and signal registration does not imply property authorization.
 
 See [Signal data providers](/docs/signals/data-providers) for the signals-side documentation.
 
@@ -285,7 +297,7 @@ These internal mappings can produce public `placements[]` entries, but the mappi
   - **`url`** *(required)*: The authorized agent's URL. An origin-only URL (`https://agent.example.com`) authorizes the agent at that origin, whatever its path. A URL with a path (`https://platform.example/tenants/acme/mcp`) authorizes that agent URL only. See [Agent URL matching](#agent-url-matching)
   - **`authorized_for`** *(required)*: Human-readable authorization description
   - **`authorization_type`** *(required)*: Discriminator naming which selector field carries the scope. One of `property_ids`, `property_tags`, `inline_properties`, `publisher_properties` (for properties) or `signal_ids`, `signal_tags` (for signal providers). The corresponding selector field must be present and non-empty — see [Authorization Patterns](#authorization-patterns) below.
-  - **`delegation_type`** *(optional)*: Commercial relationship for this path: `direct`, `delegated`, or `ad_network`
+  - **`delegation_type`** *(optional)*: Who makes the sales decisions for this path: `direct`, `delegated`, or `ad_network`. See [definitions](#delegation_type)
   - **`collections`** *(optional)*: Additional collection selectors that narrow authorization to specific content programs
   - **`placement_ids`** *(optional)*: Placement IDs from the top-level `placements` array that narrow authorization to specific placements
   - **`placement_tags`** *(optional)*: Publisher-defined placement tags that narrow authorization to governed placement groups
@@ -728,9 +740,62 @@ The four property-side `authorization_type` patterns above answer **which invent
 
 ### `delegation_type`
 
-- **`direct`**: The publisher treats this endpoint as a direct way to buy from them, even if a third party operates the software behind the scenes
-- **`delegated`**: The agent is authorized to sell on the publisher's behalf
-- **`ad_network`**: The inventory is sold through a network/package sales path rather than as the publisher's direct endpoint
+`delegation_type` says **who makes the sales decisions** for the inventory that the entry covers. Those decisions are what is offered, at what price, and whether to accept a buy. It does not matter who runs the software.
+
+| Label | Definition |
+|---|---|
+| `direct` | The owner makes the sales decisions. Another company may run the software or the endpoint. An agent that applies rules set by the owner counts as the owner. |
+| `delegated` | Another company makes the sales decisions for the owner, and sells the inventory as the owner's. |
+| `ad_network` | Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. |
+
+"Owner" means the publisher. When the entry is narrowed to a channel or show that another company owns, it means that company, as in [owner-sold channel carriage](#owner-sold-channel-carriage). When the publisher sells its own share of the avails on that channel or show, the publisher is the owner of that share.
+
+To choose a label, take the first answer that fits:
+
+1. Does the owner make the sales decisions? Use `direct`.
+2. Does the buyer get the inventory as part of the other company's combined offer? Use `ad_network`.
+3. Otherwise, use `delegated`.
+
+| Sales path | Label |
+|---|---|
+| A white-label agent that a network runs, branded as the publisher | `direct`, when the publisher makes the sales decisions |
+| A platform that hosts the publisher's agent and only connects the two sides | `direct` |
+| A provider that runs the owner's sales endpoint | `direct`, or `delegated` when the provider also makes the sales decisions |
+| A rep firm or sales house that sells the publisher by name | `delegated` |
+| A network that sells packages across its portfolio | `ad_network` |
+| An SSP or exchange that offers many publishers | `direct`, when the owner makes the sales decisions in its own account there, or `ad_network`, when the SSP sells the inventory inside its own offer |
+| A network's own sales team, for premium placements | `delegated`, or `ad_network` when it sells them as a package |
+
+**What the label does not say.** It does not say whether the path is exclusive, who runs the software, with whom the buyer contracts, who is paid, who is responsible, or who reports. [`exclusive`](#exclusive) covers the first, and a buyer should not infer the others from the label. In particular, `direct` does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it.
+
+**The label belongs to the entry, not to the company.** A network that sells one publisher's premium placements by name, and the rest inside a package, has two entries with two labels:
+
+```json
+[
+  {
+    "url": "https://sales.network.example.com",
+    "authorized_for": "Homepage takeover, sold by publisher name",
+    "authorization_type": "property_ids",
+    "property_ids": ["publisher_web"],
+    "placement_ids": ["homepage_takeover"],
+    "delegation_type": "delegated"
+  },
+  {
+    "url": "https://sales.network.example.com",
+    "authorized_for": "Article display, sold inside network packages",
+    "authorization_type": "property_ids",
+    "property_ids": ["publisher_web"],
+    "placement_ids": ["article_display"],
+    "delegation_type": "ad_network"
+  }
+]
+```
+
+A `brand.json` property has no placement scope, so the network can list that property once for each `relationship` it sells under. A buyer can find the publisher's entry that covers the inventory, then look for a `brand.json` entry for the property with the same label, in any order. The other label describes a different path and is not a mismatch.
+
+A `trust.json` acknowledgement covers every entry for the agent URL, so leave `delegation_type` out of it when those entries carry different labels.
+
+These definitions replaced older text that used a different test in `brand.json`. See [which files need a new label](/docs/reference/migration/v4-compatibility#sales-path-labels-in-published-files).
 
 ### `collections`
 
@@ -801,9 +866,10 @@ manifest-of-record under the ads.txt `managerdomain` fallback.
 
 When several parties hold sales rights on the same host property, the host uses
 one collection-narrowed `authorized_agents[]` entry per sales path. A technology
-provider does not become a rights-holder merely by operating the path. Software
-behind the owner's endpoint can remain `direct`; when the provider operates the
-sales endpoint on the owner's behalf, the host names that endpoint and marks
+provider does not become a rights-holder merely by operating the path. The path
+stays `direct` while the owner makes the sales decisions, whether the provider
+supplies software behind the owner's endpoint or runs the endpoint that the
+host names. When the provider also makes the sales decisions, the host marks
 the path `delegated`.
 Internal revenue shares, buyback rights, and backfill priority are not discovery
 or authorization fields. Sellers apply those terms when constructing and

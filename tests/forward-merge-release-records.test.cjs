@@ -97,7 +97,7 @@ test('refuses to register a version whose compliance bundle is missing', () => {
   );
 });
 
-for (const line of ['3.0', '3.1', '3.2']) {
+for (const line of ['3.0', '3.1', '3.2', '3.3']) {
   test(`forward-merge-${line}.yml resolves release records with the shared script`, () => {
     const source = fs.readFileSync(path.join(repoRoot, `.github/workflows/forward-merge-${line}.yml`), 'utf8');
     const changelogCase = source.slice(source.indexOf('CHANGELOG.md)'), source.indexOf(';;', source.indexOf('CHANGELOG.md)')));

@@ -194,6 +194,26 @@ function retainedTrainingSchemaVersions(repoRoot) {
   return versions;
 }
 
+// Other exact-version schema trees the runtime resolves through
+// resolveRetainedSchemaRoot(): the frozen AdCP 3.3 creative sandbox and, when
+// one is configured, the training agent's hosted preview. Imported from the
+// same TypeScript constants the server reads.
+function runtimeSandboxSchemaVersions(repoRoot) {
+  const { require: requireTypeScript } = require("tsx/cjs/api");
+  const agentRoot = join(repoRoot, "server", "src", "training-agent");
+  const catalogPath = join(agentRoot, "creative33", "catalog.ts");
+  const previewPath = join(agentRoot, "candidate-version.ts");
+  const { CREATIVE33_SCHEMA_VERSION: creative33 } = requireTypeScript(catalogPath, __filename);
+  const previewModule = requireTypeScript(previewPath, __filename);
+  if (!Object.hasOwn(previewModule, "TRAINING_AGENT_HOSTED_PREVIEW")) {
+    throw new Error(`${previewPath} must export TRAINING_AGENT_HOSTED_PREVIEW`);
+  }
+  const preview = previewModule.TRAINING_AGENT_HOSTED_PREVIEW;
+  const versions = new Set([assertVersion(creative33, catalogPath)]);
+  if (preview !== undefined) versions.add(assertVersion(preview?.bundle, previewPath));
+  return versions;
+}
+
 function publishedComplianceVersions(repoRoot) {
   const manifestPath = join(
     repoRoot,
@@ -247,23 +267,56 @@ function schemaDiscoveryAliasTargets(repoRoot) {
   return targets;
 }
 
+// The GA release a prerelease leads to (3.3.0 for 3.3.0-rc.2), or undefined
+// for a GA version.
+function gaReleaseOf(version) {
+  const parsed = semver.parse(version);
+  if (!parsed || parsed.prerelease.length === 0) return undefined;
+  return `${parsed.major}.${parsed.minor}.${parsed.patch}`;
+}
+
+// A prerelease is superseded once its GA (same major.minor.patch) is in the
+// hosted publication manifest. A prerelease line whose GA has not shipped yet
+// (a future 4.0.0-beta.N before 4.0.0) is never superseded.
+function isSupersededPrerelease(version, published) {
+  const ga = gaReleaseOf(version);
+  return ga !== undefined && published.has(ga);
+}
+
+// Superseded prereleases that no runtime anchor names. Their schema and
+// compliance trees stay immutable in Git and published on the artifact CDN
+// (R2); only the Fly image stops carrying them, and hosted grading refuses
+// them by name (server/src/services/hosted-compliance-version.ts).
+function supersededRuntimeVersions(candidates, published, anchors) {
+  return new Set([...candidates].filter((version) =>
+    isSupersededPrerelease(version, published) && !anchors.has(version)));
+}
+
 function runtimeArtifactManifest(repoRoot = resolve(__dirname, "..")) {
   const published = publishedComplianceVersions(repoRoot);
   const docs = docsSnapshotVersions(repoRoot);
   const schemaAliases = schemaDiscoveryAliasTargets(repoRoot);
   const trainingSchemas = retainedTrainingSchemaVersions(repoRoot);
+  const sandboxSchemas = runtimeSandboxSchemaVersions(repoRoot);
+  // Every tree the runtime reads by exact version, whatever its release
+  // state: docs snapshots, schema discovery alias targets, the training
+  // agent's retained bundles, the creative 3.3 sandbox and any hosted preview.
+  // A superseded prerelease named here keeps both its schema and its
+  // compliance tree and stays hosted.
+  const anchors = new Set([...docs, ...schemaAliases, ...trainingSchemas, ...sandboxSchemas]);
+  const superseded = supersededRuntimeVersions(published, published, anchors);
+  const hosted = new Set([...published].filter((version) => !superseded.has(version)));
 
   return {
     published,
+    hosted,
+    superseded,
     docs,
     schemaAliases,
     trainingSchemas,
-    schemaVersions: new Set([
-      ...published,
-      ...docs,
-      ...schemaAliases,
-      ...trainingSchemas,
-    ]),
+    sandboxSchemas,
+    anchors,
+    schemaVersions: new Set([...hosted, ...anchors]),
   };
 }
 
@@ -281,10 +334,23 @@ function verifyRequiredArtifacts(repoRoot, manifest = runtimeArtifactManifest(re
   for (const version of manifest.schemaVersions) {
     requireArtifact(schemaRoot, version, "index.json");
   }
-  for (const version of manifest.published) {
+  for (const version of manifest.hosted) {
     requireArtifact(complianceRoot, version, "index.json");
     // hostedComplianceOptions() requires the same-version schema bundle.
     requireArtifact(schemaRoot, version, "index.json");
+  }
+  // Only a prerelease whose own GA stays hosted may leave the image: every GA
+  // release and every prerelease line without a GA stays hosted.
+  for (const version of manifest.superseded) {
+    const ga = gaReleaseOf(version);
+    if (!ga || !manifest.hosted.has(ga) || manifest.anchors.has(version)) {
+      throw new Error(`Refusing to drop ${version}: it is not a superseded prerelease`);
+    }
+  }
+  for (const version of manifest.published) {
+    if (manifest.hosted.has(version) === manifest.superseded.has(version)) {
+      throw new Error(`Published release ${version} must be either hosted or superseded`);
+    }
   }
   for (const version of manifest.docs) {
     if (!existsSync(join(docsRoot, version))) {
@@ -317,6 +383,22 @@ function pruneVersionDirectories(rootPath, keep) {
   return removed;
 }
 
+// Compliance trees are otherwise retained wholesale. Remove only superseded
+// prereleases that no runtime anchor names, published or not.
+function pruneSupersededComplianceDirectories(rootPath, manifest) {
+  const removed = [...supersededRuntimeVersions(
+    versionDirectories(rootPath), manifest.published, manifest.anchors,
+  )].sort(semver.compare);
+  for (const version of removed) rmSync(join(rootPath, version), { recursive: true });
+  return removed;
+}
+
+function versionDirectories(rootPath) {
+  return readdirSync(rootPath, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && semver.valid(entry.name) !== null)
+    .map((entry) => entry.name);
+}
+
 function rewriteSchemaDiscovery(repoRoot, keep) {
   const indexPath = join(repoRoot, "dist", "schemas", "index.json");
   const index = readJson(indexPath);
@@ -329,17 +411,20 @@ function rewriteSchemaDiscovery(repoRoot, keep) {
 
 function verifyPrunedTree(repoRoot, manifest) {
   verifyRequiredArtifacts(repoRoot, manifest);
-  const actual = new Set(
-    readdirSync(join(repoRoot, "dist", "schemas"), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && semver.valid(entry.name) !== null)
-      .map((entry) => entry.name),
-  );
+  const actual = new Set(versionDirectories(join(repoRoot, "dist", "schemas")));
   const unexpected = [...actual].filter((version) => !manifest.schemaVersions.has(version));
   const missing = [...manifest.schemaVersions].filter((version) => !actual.has(version));
   if (unexpected.length || missing.length) {
     throw new Error(
       `Runtime schema closure mismatch; missing=${missing.join(",") || "none"} unexpected=${unexpected.join(",") || "none"}`,
     );
+  }
+
+  const leftover = [...supersededRuntimeVersions(
+    versionDirectories(join(repoRoot, "dist", "compliance")), manifest.published, manifest.anchors,
+  )];
+  if (leftover.length) {
+    throw new Error(`Runtime compliance closure retains superseded prereleases: ${leftover.join(",")}`);
   }
 
   const schemaIndex = readJson(join(repoRoot, "dist", "schemas", "index.json"));
@@ -371,6 +456,10 @@ function pruneRuntimeArtifacts(repoRoot = resolve(__dirname, ".."), verifiedProt
     join(repoRoot, "dist", "schemas"),
     manifest.schemaVersions,
   );
+  const complianceRemoved = pruneSupersededComplianceDirectories(
+    join(repoRoot, "dist", "compliance"),
+    manifest,
+  );
   rewriteSchemaDiscovery(repoRoot, manifest.schemaVersions);
   verifyPrunedTree(repoRoot, manifest);
   if (protocolFiles.length) {
@@ -378,7 +467,7 @@ function pruneRuntimeArtifacts(repoRoot = resolve(__dirname, ".."), verifiedProt
       `${JSON.stringify({ schema_version: 1, files: protocolFiles }, null, 2)}\n`);
     for (const name of verifiedProtocolFiles) rmSync(join(repoRoot, "dist", "protocol", name));
   }
-  return { manifest, schemasRemoved, protocolFilesOffloaded: verifiedProtocolFiles };
+  return { manifest, schemasRemoved, complianceRemoved, protocolFilesOffloaded: verifiedProtocolFiles };
 }
 
 async function run() {
@@ -391,8 +480,11 @@ async function run() {
   const result = pruneRuntimeArtifacts(repoRoot, verified);
   console.log(
     `Runtime artifact closure retained ${result.manifest.schemaVersions.size} schema releases; ` +
-      `pruned ${result.schemasRemoved.length}; offloaded ${verified.length} CDN-verified protocol archives. ` +
-      "Compliance, docs, latest.tgz, archives not yet in R2 and all sidecars were left intact.",
+      `pruned ${result.schemasRemoved.length}; dropped superseded prereleases ` +
+      `${[...result.manifest.superseded].sort(semver.compare).join(", ") || "none"} ` +
+      `(compliance trees removed: ${result.complianceRemoved.join(", ") || "none"}); ` +
+      `offloaded ${verified.length} CDN-verified protocol archives. ` +
+      "Other compliance trees, docs, latest.tgz, archives not yet in R2 and all sidecars were left intact.",
   );
 }
 
@@ -405,9 +497,11 @@ if (require.main === module) {
 
 module.exports = {
   docsSnapshotVersions,
+  isSupersededPrerelease,
   pruneRuntimeArtifacts,
   retainedTrainingSchemaVersions,
   runtimeArtifactManifest,
+  runtimeSandboxSchemaVersions,
   verifyPrunedTree,
   verifyRequiredArtifacts,
   protocolOffloadCandidates,

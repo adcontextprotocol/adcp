@@ -2213,21 +2213,53 @@
       container.innerHTML = html;
     }
 
+    // Authorized publishers come from AgenticAdvertising.org's directory
+    // index (built from publishers' adagents.json crawls), the same source
+    // the registry agents page reads. Asking the agent live made this section
+    // depend on the agent's uptime and gateway: an HTML error page from the
+    // gateway is not JSON, and the live route's `properties` shape never
+    // matched the `publishers` this code read, so it showed "none" even when
+    // the agent answered.
+    async function fetchIndexedPublishers(url) {
+      const response = await fetch(`/v1/agents/${encodeURIComponent(url)}/publishers?status=authorized&limit=1000`);
+
+      // 404: the directory has never indexed this agent. That is an empty
+      // answer, not a failure.
+      if (response.status === 404) {
+        return { publishers: [], truncated: false };
+      }
+
+      // Never JSON.parse a body that is not JSON (an HTML error page from a
+      // proxy, say); report the status instead of a parser error.
+      const contentType = response.headers.get('content-type') || '';
+      let data = null;
+      if (contentType.includes('application/json')) {
+        try {
+          data = await response.json();
+        } catch {
+          data = null;
+        }
+      }
+
+      if (!response.ok || !data || !Array.isArray(data.publishers)) {
+        throw new Error(`Publisher directory unavailable (${response.status})`);
+      }
+
+      return {
+        publishers: data.publishers.filter(pub => pub && typeof pub.publisher_domain === 'string'),
+        truncated: Boolean(data.next_cursor),
+      };
+    }
+
     async function loadAgentPublishers(url) {
       const container = document.getElementById('agent-publishers-container');
       if (!container) return;
 
       try {
-        const response = await fetch(`/api/public/agent-publishers?url=${encodeURIComponent(url)}`);
+        const { publishers, truncated } = await fetchIndexedPublishers(url);
 
-        if (!response.ok) {
-          throw new Error('Failed to fetch publishers');
-        }
-
-        const data = await response.json();
-
-        if (data.success && data.publishers && data.publishers.length > 0) {
-          renderPublisherCards(data.publishers, data.total_properties);
+        if (publishers.length > 0) {
+          renderPublisherCards(publishers, truncated);
         } else {
           container.innerHTML = `
             <p style="color: #666; text-align: center; padding: 1rem;">
@@ -2245,29 +2277,25 @@
       }
     }
 
-    function renderPublisherCards(publishers, totalProperties) {
+    function renderPublisherCards(publishers, truncated) {
       const container = document.getElementById('agent-publishers-container');
       if (!container) return;
 
+      const more = publishers.length - 8;
       const html = `
         <div class="publisher-cards-grid">
           ${publishers.slice(0, 8).map(pub => `
             <div class="publisher-card">
-              <div class="publisher-card-domain">${escapeHtml(pub.domain)}</div>
+              <div class="publisher-card-domain">${escapeHtml(pub.publisher_domain)}</div>
               <div class="publisher-card-stats">
-                ${pub.property_count > 0 ? `<span class="publisher-card-stat">${pub.property_count} properties</span>` : ''}
+                ${Number(pub.properties_authorized) > 0 ? `<span class="publisher-card-stat">${escapeHtml(String(Number(pub.properties_authorized)))} properties</span>` : ''}
               </div>
-              ${pub.property_types && pub.property_types.length > 0 ? `
-                <div class="publisher-card-types">
-                  ${pub.property_types.map(t => `<span class="publisher-type-badge">${escapeHtml(t)}</span>`).join('')}
-                </div>
-              ` : ''}
             </div>
           `).join('')}
         </div>
-        ${publishers.length > 8 ? `
+        ${more > 0 ? `
           <div style="text-align: center; padding: 1rem; color: #666; font-size: 0.9rem;">
-            + ${publishers.length - 8} more publishers
+            + ${more}${truncated ? '+' : ''} more publishers
           </div>
         ` : ''}
       `;

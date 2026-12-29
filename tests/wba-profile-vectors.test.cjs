@@ -105,13 +105,15 @@ describe('Web Bot Auth profile test keys', () => {
 });
 
 describe('Web Bot Auth profile schema fields', () => {
-  it('signing_profile has no default, so filling in defaults never adds it next to authentication', () => {
+  it('signing_profile has no default, so filling in defaults never adds it next to a 3.x authentication block', () => {
     for (const name of ['push-notification-config', 'notification-config', 'agent-notification-config']) {
       const schema = JSON.parse(fs.readFileSync(path.join(__dirname, `../static/schemas/source/core/${name}.json`), 'utf8'));
       const field = schema.properties.signing_profile;
       assert.equal(field.$ref, '/schemas/enums/webhook-signing-profile.json', name);
       assert.ok(!('default' in field), `${name}.signing_profile declares a default`);
-      assert.ok(schema.properties.authentication, `${name} has no authentication field`);
+      // 4.0 removes the legacy authentication block (#8662); a dual-line
+      // seller still receives it from 3.x callers, so the no-default rule stays.
+      assert.equal(schema.properties.authentication, undefined, `${name} still declares authentication`);
     }
   });
 });

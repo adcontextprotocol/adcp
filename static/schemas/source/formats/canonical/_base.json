@@ -207,7 +207,7 @@
       "items": {
         "$ref": "/schemas/core/downstream-connection-requirement.json"
       },
-      "description": "Downstream platform connections or grants required to use this format declaration. These are in addition to the single AdCP caller credential. Use this when a platform product requires multiple downstream grants, such as an advertiser account connection plus a publisher identity or post authorization for published-post references."
+      "description": "Downstream platform connections or grants required to use this format declaration. These are in addition to the single AdCP caller credential. Use this when a platform product requires multiple downstream grants, such as an advertiser account connection plus an advertiser identity or post authorization for published-post references."
     },
     "reference_mutability": {
       "type": "string",

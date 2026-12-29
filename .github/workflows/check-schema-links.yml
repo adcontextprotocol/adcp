@@ -20,9 +20,12 @@ jobs:
       - name: Check for stale schema version references
         id: stale-check
         run: |
-          # Get current major version from package.json (e.g., 3.0.0-rc.2 -> 3)
-          CURRENT_MAJOR=$(node -p "require('./package.json').version.split('.')[0]")
-          echo "Current major version: $CURRENT_MAJOR"
+          # The stable major docs should link to. During the prereleases of a
+          # new major (X.0.0-beta.N, X.0.0-rc.N) the previous major is still the
+          # current stable release, so its links are not stale until X.0.0 GA.
+          # 4.0.0-beta.0 -> 3, 4.0.0 -> 4, 4.1.0-beta.1 -> 4, 3.3.4 -> 3.
+          CURRENT_MAJOR=$(node -p "const v=require('./package.json').version; const [M,m,p]=v.split('-')[0].split('.').map(Number); (v.includes('-') && m===0 && p===0) ? M-1 : M")
+          echo "Current stable major version: $CURRENT_MAJOR (package.json $(node -p "require('./package.json').version"))"
 
           STALE_FOUND=""
           for v in $(seq 1 $((CURRENT_MAJOR - 1))); do
@@ -101,7 +104,8 @@ jobs:
             # the current major release yet. Once released, docs must switch to
             # the stable major alias.
             if [ "$VERSION" = "latest" ]; then
-              CURRENT_MAJOR=$(node -p "require('./package.json').version.split('.')[0]")
+              # Stable major: the previous major during X.0.0 prereleases (see the stale check above).
+              CURRENT_MAJOR=$(node -p "const v=require('./package.json').version; const [M,m,p]=v.split('-')[0].split('.').map(Number); (v.includes('-') && m===0 && p===0) ? M-1 : M")
               # Consult the published alias instead of choosing the newest
               # directory. Prerelease directories do not move /schemas/vN/.
               CURRENT_RELEASE=$(node -e 'const index = require("./dist/schemas/index.json"); process.stdout.write(index.aliases?.[`v${process.argv[1]}`] || index.latest_by_major?.[process.argv[1]] || "")' "$CURRENT_MAJOR")

@@ -21,8 +21,11 @@ RUN NODE_OPTIONS=--max-old-space-size=4096 npm run build
 RUN node scripts/deduplicate-runtime-artifacts.cjs
 
 # Historical releases remain immutable in git and in the public R2 artifact
-# CDN. Fly retains every compliance bundle, configured docs snapshot and required
-# schema bundle. Versioned protocol tarball bodies are offloaded only after byte
+# CDN. Fly retains every hosted compliance bundle, configured docs snapshot and
+# required schema bundle. A superseded prerelease (its GA is published and no
+# docs snapshot, schema alias or training bundle names it) leaves the image;
+# hosted grading refuses it by name and points at the GA line and the CDN copy.
+# Versioned protocol tarball bodies are offloaded only after byte
 # verification against the CDN; a required release's archive that R2 does not
 # list yet stays local, and every sidecar plus a discovery inventory stays local.
 # Prune only the builder copy, never Git records.
@@ -46,11 +49,14 @@ RUN if [ "$SKIP_PRECLONE_REPOS" = "true" ]; then \
 
 WORKDIR /repos
 
-# Copy package.json to bust Docker layer cache on every deploy.
+# Bust the Docker layer cache for the clone step on every deploy.
 # Without this, the clone script layer is cached indefinitely because its
 # content never changes, causing search_repos to serve stale repo content.
-COPY package.json /tmp/_cachebust
-RUN rm /tmp/_cachebust
+# Deployment builds pass a unique value (commit SHA plus run ID) via
+# --build-arg REPOS_CACHE_BUST=...; this RUN must stay before the clone step.
+# Builds that omit it keep the static default and may reuse cached clones.
+ARG REPOS_CACHE_BUST=static
+RUN echo "$REPOS_CACHE_BUST" > /tmp/_cachebust && rm /tmp/_cachebust
 
 COPY <<'CLONE' /repos/clone.sh
 #!/bin/sh

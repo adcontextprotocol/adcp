@@ -50,18 +50,21 @@
     },
     "plan_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "description": "Plan containing the source outcome.",
       "x-entity": "governance_plan"
     },
     "outcome_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "description": "Completed outcome whose authoritative commitment is being adjusted.",
       "x-entity": "governance_outcome"
     },
     "adjustment_id": {
       "type": "string",
+      "maxLength": 255,
       "description": "Adjustment to accept or dispute. Required for review.",
       "x-entity": "governance_adjustment"
     },
@@ -113,8 +116,7 @@
       "description": "Human-readable reason retained in the audit trail."
     },
     "effective_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When the seller's adjustment became effective."
     },
     "evidence": {
@@ -133,7 +135,7 @@
           "enum": ["decommitment_agreement", "refund_settlement", "credit_note", "makegood_agreement"]
         },
         "digest": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" },
-        "issued_at": { "type": "string", "format": "date-time" }
+        "issued_at": { "$ref": "/schemas/core/timestamp.json" }
       },
       "required": ["evidence_id", "evidence_type", "digest", "issued_at"],
       "additionalProperties": true

@@ -1,4 +1,4 @@
-import { responseProviderModel } from './response-provider-policy.js';
+import { selectResponseModel } from './response-provider-policy.js';
 import { responseClient } from './response-client.js';
 /**
  * Email Conversation Handler for Addie
@@ -219,7 +219,9 @@ export async function handleEmailConversation(
       .substring(0, 16)}`;
 
     const claudeClient = await getChatClaudeClient();
-    const response = await responseClient(claudeClient, 'email').processMessage(
+    // One model per email thread for every turn (sticky canary bucketing).
+    const responseSelection = selectResponseModel(thread.thread_id);
+    const response = await responseClient(claudeClient, 'email', undefined, responseSelection).processMessage(
       prepared.messageToProcess,
       contextMessages,
       requestTools,
@@ -235,7 +237,7 @@ export async function handleEmailConversation(
             threadId: thread.thread_id,
             toolName,
             parameters,
-            requestedModel: responseProviderModel(),
+            requestedModel: responseSelection.model,
           });
         },
         costScope: { userId: emailScopeKey, tier: 'anonymous' },
@@ -279,7 +281,7 @@ export async function handleEmailConversation(
       tool_calls: response.tool_executions.length > 0
         ? response.tool_executions.map(storedToolCall)
         : undefined,
-      model: responseProviderModel(),
+      model: responseSelection.model,
       model_execution: response.model_execution,
       latency_ms: Date.now() - startTime,
       tokens_input: response.usage?.input_tokens,

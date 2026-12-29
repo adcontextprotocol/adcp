@@ -166,7 +166,7 @@ export async function finalizePortrait(
     return { imageBuffer: badgedBuffer, promptUsed: meta.promptUsed };
   }
   try {
-    const signed = signC2PA(badgedBuffer, {
+    const signed = await signC2PA(badgedBuffer, {
       claimGenerator: 'AAO Portrait Generator',
       title: 'AAO Member Portrait',
       softwareAgent: { name: GEMINI_IMAGE_MODEL, version: GEMINI_IMAGE_VERSION },

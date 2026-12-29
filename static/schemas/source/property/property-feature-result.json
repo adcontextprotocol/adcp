@@ -33,8 +33,7 @@
       "description": "Whether this property is covered by this governance agent: covered (has data), not_covered (not measured), pending (measurement in progress)"
     },
     "last_evaluated": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "When features were last evaluated for this property"
     },
     "ext": {

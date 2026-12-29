@@ -4,7 +4,7 @@
   "title": "AdCP Schema Registry",
   "version": "1.0.0",
   "description": "Registry of all AdCP JSON schemas for validation and discovery",
-  "adcp_version": "3.3.0-rc.3",
+  "adcp_version": "4.0.0-beta.1",
   "versioning": {
     "note": "AdCP uses path-based versioning. The schema URL path (/schemas/) indicates the version. Individual request/response schemas do NOT include adcp_version fields. Compatibility follows semantic versioning rules."
   },
@@ -803,7 +803,15 @@
         },
         "start-timing": {
           "$ref": "/schemas/core/start-timing.json",
-          "description": "Campaign start timing: 'asap' or ISO 8601 date-time"
+          "description": "Campaign start timing: 'asap' or a UTC timestamp"
+        },
+        "timestamp": {
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "An instant: an RFC 3339 date-time in UTC with a Z offset"
+        },
+        "calendar-date": {
+          "$ref": "/schemas/core/calendar-date.json",
+          "description": "Calendar date in YYYY-MM-DD form, without a timezone."
         },
         "pricing-option": {
           "$ref": "/schemas/core/pricing-option.json",
@@ -1762,10 +1770,6 @@
           "$ref": "/schemas/enums/content-id-type.json",
           "description": "Identifier type for matching conversion event content_ids to catalog items (sku, gtin, or vertical-specific IDs)"
         },
-        "auth-scheme": {
-          "$ref": "/schemas/enums/auth-scheme.json",
-          "description": "Authentication schemes for push notifications"
-        },
         "webhook-signing-profile": {
           "$ref": "/schemas/enums/webhook-signing-profile.json",
           "description": "Webhook-signing profiles a seller can sign deliveries with"
@@ -1841,7 +1845,7 @@
         },
         "audience-source": {
           "$ref": "/schemas/enums/audience-source.json",
-          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, unknown)"
+          "description": "Origin of an audience segment in delivery reporting (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
         },
         "wcag-level": {
           "$ref": "/schemas/enums/wcag-level.json",
@@ -2099,10 +2103,6 @@
         "product-purchase-input": {
           "$ref": "/schemas/media-buy/product-purchase-input.json",
           "description": "Request-only canonical direct product selection with targeting inheritance and null-clear semantics"
-        },
-        "compatibility-purchase-coordinator-input": {
-          "$ref": "/schemas/media-buy/legacy-purchase-continuation-input.json",
-          "description": "SDK-local fail-closed input for redeeming a deprecated products-only compatibility continuation"
         },
         "commercial-terms": {
           "$ref": "/schemas/media-buy/commercial-terms.json",
@@ -3198,5 +3198,5 @@
       "code": "// Use everit-org/json-schema or similar library"
     }
   ],
-  "published_version": "3.3.0-rc.3"
+  "published_version": "4.0.0-beta.1"
 }

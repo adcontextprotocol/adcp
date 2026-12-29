@@ -77,12 +77,11 @@
           ],
           "description": "Post-update media-buy-authored bidding policy when affected by the update, preserving explicit automatic mode, scope-specific goal binding, and media-buy-currency denomination. Omitted when the authored media-buy block was cleared."
         },
-        "implementation_date": {
-          "type": [
-            "string",
-            "null"
+        "effective_at": {
+          "anyOf": [
+            { "$ref": "/schemas/core/timestamp.json" },
+            { "type": "null" }
           ],
-          "format": "date-time",
           "description": "ISO 8601 timestamp when changes take effect (null if pending approval)"
         },
         "invoice_recipient": {
@@ -94,15 +93,6 @@
           "description": "Array of full Package objects showing complete post-update state for each modified package. This includes every active package whose budget was proportionally changed by a fixed-mode total_budget update. This is a state snapshot, not a sparse delta: sellers MUST NOT return package_id-only stubs. Campaign-level updates that do not modify packages may return an empty array.",
           "items": {
             "$ref": "/schemas/core/package.json"
-          }
-        },
-        "valid_actions": {
-          "type": "array",
-          "deprecated": true,
-          "x-removed-in": "4.0.0",
-          "description": "Flat-vocabulary actions the buyer can perform after this update. Saves a round-trip to get_media_buys. Deprecated in favor of `available_actions[]`, which carries mode, optional SLA, and in 3.2 an optional change_term_id. Sellers SHOULD populate both during the 3.x deprecation window; consumers MUST prefer `available_actions[]` when both are present. Removed in 4.0.",
-          "items": {
-            "$ref": "/schemas/enums/media-buy-valid-action.json"
           }
         },
         "available_actions": {

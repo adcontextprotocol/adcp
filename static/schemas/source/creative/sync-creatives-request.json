@@ -174,7 +174,7 @@
       "minItems": 1,
       "maxItems": 100,
       "x-adcp-validation": {
-        "unique_item_properties": ["creative_id"],
+        "unique_items": [{ "key": ["creative_id"] }],
         "spec": "docs/creative/task-reference/sync_creatives.mdx#request-parameters"
       }
     },
@@ -208,13 +208,13 @@
           },
           "weight": {
             "type": "number",
-            "description": "Relative delivery weight (0-100). When multiple creatives are assigned to the same package, weights determine impression distribution proportionally. When omitted, the creative receives equal rotation with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery).",
+            "description": "Relative delivery weight (0-100). When multiple creatives are assigned to the same package, weights determine impression distribution proportionally. When omitted, the creative receives equal rotation with other unweighted creatives. A weight of 0 means the creative is assigned but paused (receives no delivery). The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call.",
             "minimum": 0,
             "maximum": 100
           },
           "placement_ids": {
             "type": "array",
-            "description": "Restrict this creative to specific placements within the package. When omitted, the creative is eligible for all placements.",
+            "description": "Restrict this creative to specific placements within the package. When omitted on a new assignment, the creative is eligible for all placements. To change the routing of an existing assignment, use an assignment_operations assign.",
             "items": {
               "type": "string"
             },
@@ -275,6 +275,7 @@
               "package_id": { "type": "string", "minLength": 1, "x-entity": "package" },
               "trackers": {
                 "type": "array",
+                "maxItems": 100,
                 "items": { "$ref": "/schemas/core/assignment-tracker.json" },
                 "minItems": 1,
                 "description": "Additional measurement trackers for this creative on this package only, fired alongside the creative's own trackers without changing the library creative, its revision, or its approval. Requires creative.supports_assignment_trackers: true; buyers MUST NOT send this field otherwise and unsupported agents MUST reject it with UNSUPPORTED_FEATURE. The seller MUST fire every accepted tracker at its declared event or reject the assignment through existing assignment errors; trackers MUST NOT be silently dropped. Creative and assignment trackers together count against the effective format's tracker-slot limits, including canonical params.slots[].max and legacy repeatable-group max_count. Each assignment tracker consumes one compatible tracker-slot occurrence without moving creative assets (impression_tracker takes impression, click_tracker takes click, viewability_tracker takes viewable_* and audible_video_complete, any other pixel_tracker slot takes any event); reject if no allocation satisfies each slot's event and count constraints. These limits apply only when the effective format declares at least one tracker slot: a format that declares none makes no slot-limit claim, and the seller still fires every accepted tracker or rejects the assignment. Each accepted occurrence fires once per logical event; identical URLs are not deduplicated. A supplied list replaces the prior assignment tracker list. Omission on an additive upsert preserves existing assignment trackers. To clear them, atomically unassign then assign without this field, retaining any other authored assignment settings. Empty arrays and null are not accepted.",
@@ -285,12 +286,13 @@
                 "description": "Override the creative's click-through destination for this creative on this package only, without changing the library creative. The override applies to every click-through destination for this assignment, including per-state destinations; partial application MUST be rejected. AdCP macros follow the same rules as the creative's own click-through without declarations, retaining existing 3.x compatibility behavior. Declarations on the original creative assets do not transfer to this URL. Requires creative.supports_assignment_landing_page: true; buyers MUST NOT send this field otherwise and sellers without the capability MUST reject it with UNSUPPORTED_FEATURE. The seller MUST serve the override or reject the assignment through existing assignment errors, including when an embedded HTML, JavaScript, or VAST click cannot be overridden. Creative approval remains valid; destination review applies to the assignment. Omission on an additive upsert preserves an existing override. To restore inheritance, atomically unassign then assign without this field; null is not accepted.",
                 "x-added-in": "3.3.0"
               },
-              "weight": { "type": "number", "minimum": 0, "maximum": 100 },
+              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Relative delivery weight. Omission on an additive upsert preserves the existing assignment's weight. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
               "placement_ids": {
                 "type": "array",
                 "items": { "type": "string", "minLength": 1 },
                 "minItems": 1,
-                "uniqueItems": true
+                "uniqueItems": true,
+                "description": "Placement routing by legacy id. Omission on an additive upsert preserves existing routing, placement_refs included. A supplied list replaces that routing entirely."
               },
               "installment_refs": {
                 "x-status": "experimental",
@@ -339,7 +341,7 @@
               "creative_id": { "type": "string", "minLength": 1, "description": "Replacement creative ID.", "x-entity": "creative" },
               "replaces_creative_id": { "type": "string", "minLength": 1, "description": "Currently assigned creative ID to remove atomically. Its authored assignment settings transfer to creative_id.", "x-entity": "creative" },
               "package_id": { "type": "string", "minLength": 1, "x-entity": "package" },
-              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Delivery weight for the replacement. Omitted: the replaced assignment's weight transfers." },
+              "weight": { "type": "number", "minimum": 0, "maximum": 100, "description": "Delivery weight for the replacement. Omitted: the replaced assignment's weight transfers. The percentage convention on creative-assignment.json weight applies to the package's resulting set of assignments, not to one call." },
               "placement_ids": {
                 "type": "array",
                 "description": "Placement routing for the replacement. Supplied: replaces the transferred routing entirely, including any placement_refs. Omitted: the replaced assignment's placement_ids and placement_refs transfer.",
@@ -383,7 +385,7 @@
               "operation": { "const": "merge" },
               "creative_id": { "type": "string", "minLength": 1, "description": "Buyer's creative that takes over the assignment. It need not already be assigned to package_id.", "x-entity": "creative" },
               "package_id": { "type": "string", "minLength": 1, "x-entity": "package" },
-              "merged_creative_id": { "type": "string", "minLength": 1, "description": "Seller-created creative (one that entered the library outside sync_creatives, under a seller-assigned creative_id) currently assigned to package_id that the seller verifies is the same creative as creative_id.", "x-entity": "creative" }
+              "merged_creative_id": { "type": "string", "maxLength": 255, "minLength": 1, "description": "Seller-created creative (one that entered the library outside sync_creatives, under a seller-assigned creative_id) currently assigned to package_id that the seller verifies is the same creative as creative_id.", "x-entity": "creative" }
             },
             "required": ["operation", "creative_id", "package_id", "merged_creative_id"],
             "additionalProperties": true,
@@ -466,116 +468,107 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "Full sync with hosted video creative",
-      "data": {
-        "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
-        "account": {
-          "account_id": "acct_acmecorp"
-        },
-        "creatives": [
-          {
-            "creative_id": "hero_video_30s",
-            "name": "Brand Hero Video 30s",
-            "format_kind": "video_hosted",
-            "assets": {
-              "video": {
-                "asset_type": "video",
-                "url": "https://cdn.example.com/hero-video.mp4",
-                "width": 1920,
-                "height": 1080,
-                "duration_ms": 30000
-              }
-            },
-            "tags": [
-              "q1_2026",
-              "video"
-            ]
-          }
-        ],
-        "assignments": [
-          {
-            "creative_id": "hero_video_30s",
-            "package_id": "pkg_ctv_001"
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
+      "account": {
+        "account_id": "acct_acmecorp"
+      },
+      "creatives": [
+        {
+          "creative_id": "hero_video_30s",
+          "name": "Brand Hero Video 30s",
+          "format_kind": "video_hosted",
+          "assets": {
+            "video": [{
+              "asset_type": "video",
+              "url": "https://cdn.example.com/hero-video.mp4",
+              "width": 1920,
+              "height": 1080,
+              "duration_ms": 30000
+            }]
           },
-          {
-            "creative_id": "hero_video_30s",
-            "package_id": "pkg_ctv_002"
-          }
-        ]
-      }
+          "tags": [
+            "q1_2026",
+            "video"
+          ]
+        }
+      ],
+      "assignments": [
+        {
+          "creative_id": "hero_video_30s",
+          "package_id": "pkg_ctv_001"
+        },
+        {
+          "creative_id": "hero_video_30s",
+          "package_id": "pkg_ctv_002"
+        }
+      ]
     },
     {
-      "description": "Generative creative with approval",
-      "data": {
-        "idempotency_key": "5f8b1f3a-1234-4a5b-9cde-1234567890ab",
-        "account": {
-          "account_id": "acct_acmecorp"
-        },
-        "creatives": [
-          {
-            "creative_id": "holiday_hero",
-            "name": "Holiday Campaign Hero",
-            "format_kind": "image",
-            "assets": {
-              "product_catalog": {
-                "asset_type": "catalog",
-                "type": "product",
-                "catalog_id": "winter-products"
-              },
-              "generation_prompt": {
-                "asset_type": "text",
-                "content": "Create a warm, festive holiday campaign featuring winter products"
-              }
-            },
-            "tags": [
-              "holiday",
-              "q4_2026"
-            ]
-          }
-        ]
-      }
+      "idempotency_key": "5f8b1f3a-1234-4a5b-9cde-1234567890ab",
+      "account": {
+        "account_id": "acct_acmecorp"
+      },
+      "creatives": [
+        {
+          "creative_id": "holiday_hero",
+          "name": "Holiday Campaign Hero",
+          "format_kind": "image",
+          "assets": {
+            "product_catalog": [{
+              "asset_type": "catalog",
+              "type": "product",
+              "catalog_id": "winter-products"
+            }],
+            "generation_prompt": [{
+              "asset_type": "text",
+              "content": "Create a warm, festive holiday campaign featuring winter products"
+            }]
+          },
+          "tags": [
+            "holiday",
+            "q4_2026"
+          ]
+        }
+      ]
     },
     {
-      "description": "Scoped update using creative_ids filter",
-      "data": {
-        "idempotency_key": "6a9c2f4b-5678-49ab-8def-fedcba987654",
-        "account": {
-          "account_id": "acct_acmecorp"
-        },
-        "creative_ids": [
-          "hero_video_30s",
-          "banner_300x250"
-        ],
-        "creatives": [
-          {
-            "creative_id": "hero_video_30s",
-            "name": "Brand Hero Video 30s - Updated",
-            "format_kind": "video_hosted",
-            "assets": {
-              "video": {
-                "asset_type": "video",
-                "url": "https://cdn.example.com/updated-hero.mp4",
-                "width": 1920,
-                "height": 1080,
-                "duration_ms": 30000
-              }
-            }
-          },
-          {
-            "creative_id": "banner_300x250",
-            "name": "Display Banner 300x250 - Updated",
-            "format_kind": "image",
-            "assets": {
-              "image": {
-                "asset_type": "image",
-                "url": "https://cdn.example.com/updated-banner.png",
-                "width": 300,
-                "height": 250
-              }
-            }
+      "idempotency_key": "6a9c2f4b-5678-49ab-8def-fedcba987654",
+      "account": {
+        "account_id": "acct_acmecorp"
+      },
+      "creative_ids": [
+        "hero_video_30s",
+        "banner_300x250"
+      ],
+      "creatives": [
+        {
+          "creative_id": "hero_video_30s",
+          "name": "Brand Hero Video 30s - Updated",
+          "format_kind": "video_hosted",
+          "assets": {
+            "video": [{
+              "asset_type": "video",
+              "url": "https://cdn.example.com/updated-hero.mp4",
+              "width": 1920,
+              "height": 1080,
+              "duration_ms": 30000
+            }]
           }
-        ]
-      }
+        },
+        {
+          "creative_id": "banner_300x250",
+          "name": "Display Banner 300x250 - Updated",
+          "format_kind": "image",
+          "assets": {
+            "image": [{
+              "asset_type": "image",
+              "url": "https://cdn.example.com/updated-banner.png",
+              "width": 300,
+              "height": 250
+            }]
+          }
+        }
+      ]
     }
   ]
 }

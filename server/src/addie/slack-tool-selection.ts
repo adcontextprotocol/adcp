@@ -78,6 +78,13 @@ export interface SlackToolSetSelectionInput {
   hasActiveCertification?: boolean;
   /** Server-trusted SI retrieval or active-session context. */
   sponsoredIntelligenceContextKind?: SponsoredIntelligenceContextKind | null;
+  /**
+   * Server-classified (`requiresSourceGrounding`): the message asks about a
+   * repository, a build/deploy/hosting pipeline, or a named person. Those
+   * facts exist only in a lookup, so the read-only knowledge domain (docs and
+   * indexed repositories) is kept on the response whatever the router chose.
+   */
+  requiresSourceGrounding?: boolean;
 }
 
 export function hasActiveCertificationProgress(
@@ -132,7 +139,7 @@ export function selectSlackToolSets(input: SlackToolSetSelectionInput): string[]
   // public-repository lookup. The response model is instructed to verify
   // questions about Addie's own capabilities, so an empty or overly narrow
   // router plan must not make those tools disappear from DMs or mentions.
-  if (input.source === 'dm' || input.source === 'mention') {
+  if (input.source === 'dm' || input.source === 'mention' || input.requiresSourceGrounding) {
     appendUnique(selected, ['knowledge']);
   }
 
@@ -145,6 +152,29 @@ export function selectSlackToolSets(input: SlackToolSetSelectionInput): string[]
   }
 
   return selected;
+}
+
+/**
+ * Tool sets for an active channel-thread reply (Addie already participates
+ * in the thread). That handler responds whatever the router decides, so an
+ * ignore/react plan or an empty respond plan must not become a tool-less
+ * answer. With Gemini there is no provider web search to fall back on, so a
+ * tool-less turn has no lookup at all and can only recall. Those plans get
+ * the same read-only fallback the bounded selector uses.
+ */
+export function selectActiveThreadToolSets(
+  input: Omit<SlackToolSetSelectionInput, 'routerSelectedSets' | 'routerAvailable' | 'source'> & {
+    plan: ExecutionPlan;
+  },
+): string[] {
+  const { plan, ...rest } = input;
+  const usableRespondPlan = plan.action === 'respond' && plan.tool_sets.length > 0;
+  return selectSlackToolSets({
+    ...rest,
+    source: 'channel',
+    routerAvailable: usableRespondPlan,
+    routerSelectedSets: usableRespondPlan ? plan.tool_sets : [...SAFE_KNOWLEDGE_FALLBACK_TOOL_SETS],
+  });
 }
 
 /**
@@ -166,6 +196,8 @@ export interface BoundedRoutedToolSetSelectionInput {
   sponsoredIntelligenceContextKind?: SponsoredIntelligenceContextKind | null;
   /** Exact definition-and-handler availability at the delivery boundary. */
   isToolAvailable?: (toolName: string) => boolean;
+  /** See `SlackToolSetSelectionInput.requiresSourceGrounding`. */
+  requiresSourceGrounding?: boolean;
 }
 
 export interface BoundedRoutedToolSetSelection {
@@ -222,16 +254,21 @@ export function selectBoundedRoutedToolSets(
     sponsoredIntelligenceContextKind: useSafeFallback
       ? null
       : input.sponsoredIntelligenceContextKind,
+    requiresSourceGrounding: input.requiresSourceGrounding,
   });
   // The legacy Slack selector retains its direct-message knowledge overlay
   // for non-bounded callers. A trusted bounded response plan, however, is
   // already an explicit capability decision: do not attach knowledge unless
   // the router selected it. This keeps the web, Tavus, and bounded Slack
   // response surfaces provider-neutral and within their domain budget.
+  // Source-bound questions are the exception: without docs and repository
+  // lookup the response can only recall, and recall is how repository and
+  // people facts get invented.
   if (
     !useSafeFallback
     && (input.source === 'dm' || input.source === 'mention')
     && !trustedActiveCertificationKind
+    && !input.requiresSourceGrounding
     && !respondPlan?.tool_sets.includes('knowledge')
   ) {
     selectedToolSets = selectedToolSets.filter((name) => name !== 'knowledge');

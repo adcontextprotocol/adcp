@@ -5,8 +5,7 @@
   "description": "A currently available MediaBuy action with the compact-lifecycle task an SDK calls to exercise it. Deprecated coarse action values are absent. In AdCP 3.3, update_creative_start_policy is an operational package control with an explicit eligible package scope, independent of commercial change terms.",
   "x-adcp-validation": {
     "verifier_constraints": {
-      "change_term_link": "When change_term_id is present, it resolves to the accepted proposal change term governing this action. The projected sla agrees with processing_sla. Issue reporting is an operational capability, not a negotiated change right.",
-      "legacy_alias_agreement": "When both change_term_id and deprecated terms_ref are emitted as proposal-term links, their values are identical."
+      "change_term_link": "When change_term_id is present, it resolves to the accepted proposal change term governing this action. The projected sla agrees with processing_sla. Issue reporting is an operational capability, not a negotiated change right."
     }
   },
   "type": "object",
@@ -20,8 +19,7 @@
         "action": { "type": "string", "enum": ["report_media_buy_issue"] },
         "mode": { "type": "string", "const": "seller_managed" },
         "sla": { "$ref": "/schemas/core/escalation-sla.json" },
-        "change_term_id": false,
-        "terms_ref": false
+        "change_term_id": false
       }
     },
     {
@@ -29,7 +27,7 @@
         { "$ref": "/schemas/core/canonical-media-buy-action-fields.json" },
         {
           "if": { "properties": { "action": { "type": "string", "const": "update_creative_start_policy" } }, "required": ["action"] },
-          "then": { "required": ["applicable_package_ids"], "properties": { "change_term_id": false, "terms_ref": false } }
+          "then": { "required": ["applicable_package_ids"], "properties": { "change_term_id": false } }
         }
       ],
       "required": ["task"],

@@ -44,7 +44,7 @@ describe('escalation persisted receipts', () => {
 
   it('rejects anonymous writes even when the caller supplies contact details', async () => {
     await expect(handler(null)({ ...request, user_email: 'dayo@example.com' }))
-      .rejects.toThrow('support@agenticadvertising.org');
+      .rejects.toThrow('hello@agenticadvertising.org');
     expect(mocks.createEscalation).not.toHaveBeenCalled();
     expect(mocks.sendChannelMessage).not.toHaveBeenCalled();
   });
@@ -81,8 +81,8 @@ describe('escalation persisted receipts', () => {
     expect(mocks.createEscalation).toHaveBeenCalledTimes(1);
   });
 
-  it.each(['unconfigured', 'settings failure', 'delivery failure', 'delivery rejected'])
-    ('does not invent a notification when %s', async (scenario) => {
+  it.each(['unconfigured', 'settings failure', 'delivery failure', 'delivery rejected'])(
+    'does not invent a notification when %s', async (scenario) => {
       if (scenario === 'unconfigured') mocks.getEscalationChannel.mockResolvedValue({ channel_id: null });
       if (scenario === 'settings failure') mocks.getEscalationChannel.mockRejectedValue(new Error('settings failed'));
       if (scenario === 'delivery failure') mocks.sendChannelMessage.mockRejectedValue(new Error('delivery failed'));
@@ -90,7 +90,7 @@ describe('escalation persisted receipts', () => {
 
       const result = JSON.parse(await handler()(request));
       expect(result).toMatchObject({ success: true, escalation_id: 42, notification_sent: false });
-      expect(result.message).toContain('support@agenticadvertising.org');
+      expect(result.message).toContain('hello@agenticadvertising.org');
       expect(result.message).not.toContain('has been notified');
       expect(mocks.markNotificationSent).not.toHaveBeenCalled();
     });

@@ -9,7 +9,6 @@ const { ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schema
 ensureBuiltSchemas();
 
 const ROOT = path.join(__dirname, '..');
-const SCHEMA_BASE_DIR = path.join(ROOT, 'static/schemas/source');
 
 function readSchema(relativePath) {
   return readBuiltSchema(`/schemas/${relativePath}`);
@@ -46,7 +45,7 @@ const LEGACY_PRODUCT = {
   name: 'Pinnacle Creator upcoming video slot',
   description: 'Integrated sponsorship in the next scheduled video from a Pinnacle Creator channel.',
   publisher_properties: [{ publisher_domain: 'availnet.example', selection_type: 'all' }],
-  format_ids: [{ agent_url: 'https://creatives.adcontextprotocol.org', id: 'video_30s' }],
+  format_options: [{ format_kind: 'video_hosted', params: { duration_ms_exact: 30000 } }],
   delivery_type: 'guaranteed',
   pricing_options: [
     { pricing_option_id: 'flat_usd', pricing_model: 'flat_rate', currency: 'USD', fixed_price: 12000 },
@@ -221,7 +220,7 @@ test('hold_policy surfaces are experimental 3.3 additions', () => {
   }
 
   const placedAt = readSchema('core/canonical-proposal.json').properties.hold_placed_at;
-  assert.equal(placedAt.format, 'date-time');
+  assert.equal(placedAt.$ref, '/schemas/core/timestamp.json');
   assert.equal(placedAt['x-status'], 'experimental');
   assert.equal(placedAt['x-added-in'], '3.3.0');
   assert.match(placedAt.description, /media_buy\.hold_policy/);

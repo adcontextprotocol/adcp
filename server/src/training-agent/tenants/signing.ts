@@ -29,7 +29,11 @@ interface TenantMaterial {
   publicJwk: AdcpJsonWebKey;
 }
 
+const DEFAULT_KID_PREFIX = 'training-';
+
 const materials: Map<string, TenantMaterial> = new Map();
+/** The kid prefix each cached tenant's material was created with. */
+const materialPrefixes: Map<string, string> = new Map();
 
 type AdcpKeyPurpose = 'request-signing';
 
@@ -41,11 +45,11 @@ interface EphemeralEd25519 {
 }
 
 /** Generate an ephemeral Ed25519 keypair for a tenant + purpose. */
-function generateEphemeralEd25519(tenantId: string, purpose: AdcpKeyPurpose, kidSuffix: string): EphemeralEd25519 {
+function generateEphemeralEd25519(tenantId: string, purpose: AdcpKeyPurpose, kidSuffix: string, kidPrefix: string): EphemeralEd25519 {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
   const privateJwk = privateKey.export({ format: 'jwk' }) as Record<string, unknown>;
   const publicJwk = publicKey.export({ format: 'jwk' }) as Record<string, unknown>;
-  const kid = `training-${tenantId}-${kidSuffix}${randomBytes(4).toString('hex')}`;
+  const kid = `${kidPrefix}${tenantId}-${kidSuffix}${randomBytes(4).toString('hex')}`;
   const brandJwk: AdcpJsonWebKey = {
     ...publicJwk,
     kid,
@@ -61,8 +65,8 @@ function generateEphemeralEd25519(tenantId: string, purpose: AdcpKeyPurpose, kid
   return { kid, privateJwk, publicJwk, brandJwk };
 }
 
-function generateEphemeralKey(tenantId: string): TenantMaterial {
-  const e = generateEphemeralEd25519(tenantId, 'request-signing', '');
+function generateEphemeralKey(tenantId: string, kidPrefix: string): TenantMaterial {
+  const e = generateEphemeralEd25519(tenantId, 'request-signing', '', kidPrefix);
   return {
     signingKey: {
       keyId: e.kid,
@@ -74,14 +78,22 @@ function generateEphemeralKey(tenantId: string): TenantMaterial {
 }
 
 /**
- * Get-or-create signing material for a tenant. Memoizes per process.
+ * Get-or-create signing material for a tenant. Memoizes per process. The kid
+ * is `<kidPrefix><tenantId>-<random>`; the prefix defaults to `training-`.
  */
-export function getTenantSigningMaterial(tenantId: string): TenantMaterial {
+export function getTenantSigningMaterial(tenantId: string, kidPrefix?: string): TenantMaterial {
+  const prefix = kidPrefix ?? DEFAULT_KID_PREFIX;
   let m = materials.get(tenantId);
-  if (!m) {
-    m = generateEphemeralKey(tenantId);
-    materials.set(tenantId, m);
+  if (m) {
+    const cachedPrefix = materialPrefixes.get(tenantId);
+    if (cachedPrefix !== prefix) {
+      throw new Error(`Signing material for tenant ${tenantId} was created with kid prefix '${cachedPrefix}', not '${prefix}'`);
+    }
+    return m;
   }
+  m = generateEphemeralKey(tenantId, prefix);
+  materials.set(tenantId, m);
+  materialPrefixes.set(tenantId, prefix);
   return m;
 }
 
@@ -110,4 +122,5 @@ export function getAggregatedPublicJwks(): { keys: AdcpJsonWebKey[] } {
 /** Reset state — tests only. */
 export function resetTenantSigning(): void {
   materials.clear();
+  materialPrefixes.clear();
 }

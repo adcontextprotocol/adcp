@@ -45,9 +45,9 @@ const replace = { operation: 'replace', ...assignment, replaces_creative_id: 'ju
 const listCreatives = row => ({
   status: 'completed', query_summary: { total_matching: 1, returned: 1 }, pagination: { has_more: false },
   creatives: [{ creative_id: 'juniper_offer_brief', name: 'Offer brief', format_kind: 'image', status: 'approved',
-    created_date: '2026-11-13T12:00:00Z', updated_date: '2026-11-13T12:00:00Z',
+    created_at: '2026-11-13T12:00:00Z', updated_at: '2026-11-13T12:00:00Z',
     assignments: { assignment_count: 1, returned_assignment_count: 1, assignments_truncated: false,
-      assigned_packages: [{ package_id: 'pkg_juniper_vale', assigned_date: '2026-11-13T12:00:00Z', ...row }] } }]
+      assigned_packages: [{ package_id: 'pkg_juniper_vale', assigned_at: '2026-11-13T12:00:00Z', ...row }] } }]
 });
 const getMediaBuys = row => ({
   status: 'completed', media_buys: [{ media_buy_id: 'mb_juniper', status: 'active', currency: 'USD',
@@ -178,7 +178,7 @@ test('the capability gate: buyers send it only to sellers listing the feature, w
   const capabilities = await compile('protocol/get-adcp-capabilities-response.json');
   assert.equal(capabilities({
     status: 'completed',
-    adcp: { major_versions: [3], idempotency: { supported: false } },
+    adcp: { supported_versions: ['4.0'], idempotency: { supported: false } },
     supported_protocols: ['media_buy'],
     experimental_features: [FEATURE]
   }), true, JSON.stringify(capabilities.errors));

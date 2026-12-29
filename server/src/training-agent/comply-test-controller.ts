@@ -34,6 +34,7 @@ import type {
   AccountRef,
   BrandRef,
   ComplyDeliveryAccumulator,
+  ComplyDatedDeliverySimulation,
   ComplyBudgetSimulation,
   SeededProductAvailability,
 } from './types.js';
@@ -44,6 +45,7 @@ import {
   supportsGetProductsRejected,
   supportsReliableReporting,
   supportsSalesFixedRate,
+  TERMINAL_MEDIA_BUY_STATUSES,
   TRAINING_AGENT_CURRENT_ADCP_VERSION,
 } from './types.js';
 import {
@@ -293,8 +295,6 @@ const MEDIA_BUY_TRANSITIONS: Record<string, string[]> = {
   canceled: [],
 };
 
-const MEDIA_BUY_TERMINAL = new Set(['completed', 'rejected', 'canceled']);
-
 const SI_SESSION_TRANSITIONS: Record<string, string[]> = {
   active: ['pending_handoff', 'complete', 'terminated'],
   pending_handoff: ['complete', 'terminated'],
@@ -349,6 +349,31 @@ export function getDeliverySimulationForPeriod(
   if (cumulative.propertyDelivery) filtered.propertyDelivery = cumulative.propertyDelivery;
   if (cumulative.installmentPropertyDelivery) filtered.installmentPropertyDelivery = cumulative.installmentPropertyDelivery;
   return filtered;
+}
+
+/**
+ * The dated batches behind a delivery read, each with the creatives every
+ * package had assigned when it was delivered (adcp#8897). A period read covers
+ * the batches dated inside it; a lifetime read covers every batch, but only
+ * when no undated simulation added to the totals. Returns undefined when the
+ * batches can't account for the read, and the caller keeps its fallback.
+ */
+export function getDeliveryCreativeBatches(
+  session: SessionState,
+  mediaBuyId: string,
+  period?: { start: Date; end: Date; reportingTimezone: string },
+): ComplyDatedDeliverySimulation[] | undefined {
+  const cumulative = getDeliverySimulation(session, mediaBuyId);
+  if (!cumulative?.datedSimulations?.length) return undefined;
+  if (!period && cumulative.hasUndatedSimulation) return undefined;
+  const dated = cumulative.datedSimulations;
+  const batches = period
+    ? dated.filter(simulation => {
+      const timestamp = reportingDayStart(simulation.deliveryDate, period.reportingTimezone).getTime();
+      return timestamp >= period.start.getTime() && timestamp < period.end.getTime();
+    })
+    : dated;
+  return batches.every(batch => batch.creativeAssignmentsByPackage !== undefined) ? batches : undefined;
 }
 
 /** Get budget simulation data for an entity (used by get_account_financials). */
@@ -754,7 +779,7 @@ function propagateAudienceImpairment(
 
 function validateTransition(
   transitions: Record<string, string[]>,
-  terminalSet: Set<string>,
+  terminalSet: ReadonlySet<string>,
   currentStatus: string,
   targetStatus: string,
   entityType: string,
@@ -1137,7 +1162,7 @@ function createStore(
       if (!mb) {
         const priorTerminalState = session.complyExtensions.forcedMediaBuyTerminalStates.get(mediaBuyId);
         if (priorTerminalState) {
-          validateTransition(mediaBuyTransitions, MEDIA_BUY_TERMINAL, priorTerminalState, status, 'media buy');
+          validateTransition(mediaBuyTransitions, TERMINAL_MEDIA_BUY_STATUSES, priorTerminalState, status, 'media buy');
         }
         throw new TestControllerError('NOT_FOUND', `Media buy ${mediaBuyId} not found`, null);
       }
@@ -1152,7 +1177,7 @@ function createStore(
         return { success: true, previous_state: prev, current_state: status, message: `Media buy ${mediaBuyId} is already ${status}` };
       }
 
-      validateTransition(mediaBuyTransitions, MEDIA_BUY_TERMINAL, prev, status, 'media buy');
+      validateTransition(mediaBuyTransitions, TERMINAL_MEDIA_BUY_STATUSES, prev, status, 'media buy');
 
       if (status === 'rejected' && !rejectionReason) {
         throw new TestControllerError('INVALID_PARAMS', 'rejection_reason is required when status = rejected', prev);
@@ -1160,7 +1185,7 @@ function createStore(
 
       const now = new Date().toISOString();
       mb.status = status;
-      if (MEDIA_BUY_TERMINAL.has(status)) {
+      if (TERMINAL_MEDIA_BUY_STATUSES.has(status)) {
         enforceMapCap(session.complyExtensions.forcedMediaBuyTerminalStates, mediaBuyId, 'media buy terminal states');
         session.complyExtensions.forcedMediaBuyTerminalStates.set(mediaBuyId, status);
       } else {
@@ -1240,7 +1265,7 @@ function createStore(
         throw new TestControllerError('NOT_FOUND', `Media buy ${mediaBuyId} not found`, null);
       }
 
-      if (MEDIA_BUY_TERMINAL.has(mb.status)) {
+      if (TERMINAL_MEDIA_BUY_STATUSES.has(mb.status)) {
         throw new TestControllerError('INVALID_STATE', `Cannot simulate delivery for media buy in ${mb.status} state`, mb.status);
       }
 
@@ -1338,7 +1363,12 @@ function createStore(
         cumulative.datedSimulations.push({
           deliveryDate,
           metrics: deliverySimulationSnapshot(typedParams, reportedSpend?.currency || mb.currency),
+          creativeAssignmentsByPackage: Object.fromEntries(
+            mb.packages.map(pkg => [pkg.packageId, [...pkg.creativeAssignments]]),
+          ),
         });
+      } else {
+        cumulative.hasUndatedSimulation = true;
       }
 
       const simulated: Record<string, unknown> = {};
@@ -2235,7 +2265,9 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
     return {
       success: false,
       error: 'FORBIDDEN',
-      error_detail: 'comply_test_controller requires account.sandbox: true',
+      // Learners usually hold the account_id that sync_accounts returned;
+      // show that the assertion rides on that same reference.
+      error_detail: 'comply_test_controller requires account.sandbox: true. Add it to the account reference you already use, for example {"account_id": "<id>", "sandbox": true} or {"brand": {"domain": "<domain>"}, "operator": "<operator>", "sandbox": true}.',
     };
   }
   if (isLiveModeProbe) {

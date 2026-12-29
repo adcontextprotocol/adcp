@@ -8,21 +8,25 @@
   "properties": {
     "issue_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "media_buy_issue"
     },
     "media_buy_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "media_buy"
     },
     "package_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "package"
     },
     "creative_id": {
       "type": "string",
+      "maxLength": 255,
       "minLength": 1,
       "x-entity": "creative"
     },
@@ -59,17 +63,14 @@
       "description": "reported is an automated receipt only. acknowledged means a person has taken responsibility. resolved means that person or their team recorded a terminal resolution. A seller may resolve immediately only if it also records human acknowledgement."
     },
     "received_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "acknowledged_at": {
-      "type": "string",
-      "format": "date-time",
+      "$ref": "/schemas/core/timestamp.json",
       "description": "Time of human acknowledgement, never an automated receipt."
     },
     "resolved_at": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "resolution": {
       "type": "string",

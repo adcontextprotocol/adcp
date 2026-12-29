@@ -21,30 +21,8 @@
     },
     "notification_configs": {
       "type": "array",
-      "description": "Complete desired set of agent-level notification subscribers for the authenticated caller or registry identity. Omit is invalid; send an empty array to remove every subscriber owned by this caller. Each entry registers a URL, the agent-level event types the subscriber wants, and optional legacy auth. Duplicate `subscriber_id` values are rejected within this caller-scoped array. If any entry fails validation or activation proof, the seller rejects the replacement and leaves this caller's previous set unchanged.",
-      "items": {
-        "allOf": [
-          {
-            "$ref": "/schemas/core/agent-notification-config.json"
-          },
-          {
-            "if": {
-              "required": [
-                "authentication"
-              ]
-            },
-            "then": {
-              "properties": {
-                "authentication": {
-                  "required": [
-                    "credentials"
-                  ]
-                }
-              }
-            }
-          }
-        ]
-      },
+      "description": "Complete desired set of agent-level notification subscribers for the authenticated caller or registry identity. Omit is invalid; send an empty array to remove every subscriber owned by this caller. Each entry registers a URL, the agent-level event types the subscriber wants, and optional `signing_profile`. Duplicate `subscriber_id` values are rejected within this caller-scoped array. If any entry fails validation or activation proof, the seller rejects the replacement and leaves this caller's previous set unchanged.",
+      "items": { "$ref": "/schemas/core/agent-notification-config.json" },
       "maxItems": 16
     },
     "dry_run": {
@@ -66,27 +44,21 @@
   "additionalProperties": true,
   "examples": [
     {
-      "description": "Register a registry cache invalidation endpoint",
-      "data": {
-        "idempotency_key": "b6aa9428-9d5f-4d16-a6d2-1a27db67ef5b",
-        "notification_configs": [
-          {
-            "subscriber_id": "registry-cache",
-            "url": "https://registry.example/webhooks/adcp/capabilities",
-            "event_types": [
-              "capabilities.changed"
-            ],
-            "active": true
-          }
-        ]
-      }
+      "idempotency_key": "b6aa9428-9d5f-4d16-a6d2-1a27db67ef5b",
+      "notification_configs": [
+        {
+          "subscriber_id": "registry-cache",
+          "url": "https://registry.example/webhooks/adcp/capabilities",
+          "event_types": [
+            "capabilities.changed"
+          ],
+          "active": true
+        }
+      ]
     },
     {
-      "description": "Clear all agent-level subscribers",
-      "data": {
-        "idempotency_key": "f9f9a5ea-b3f1-41e1-9227-64c67b1bda18",
-        "notification_configs": []
-      }
+      "idempotency_key": "f9f9a5ea-b3f1-41e1-9227-64c67b1bda18",
+      "notification_configs": []
     }
   ]
 }

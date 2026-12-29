@@ -87,8 +87,7 @@
       "$ref": "/schemas/core/start-timing.json"
     },
     "end_time": {
-      "type": "string",
-      "format": "date-time"
+      "$ref": "/schemas/core/timestamp.json"
     },
     "pacing": {
       "$ref": "/schemas/enums/pacing.json",

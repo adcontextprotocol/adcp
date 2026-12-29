@@ -2,6 +2,7 @@ import { getDomain } from 'tldts';
 import { Cache } from './cache.js';
 import { safeFetchAxiosLike, classifySafeFetchError } from './utils/url-security.js';
 import { validateBrandJsonSchema } from './services/brand-json-schema-validator.js';
+import { PROPERTY_TYPES, isPropertyType } from './services/property-types.js';
 import type {
   LocalizedName,
   BrandProperty,
@@ -197,6 +198,14 @@ export interface BrandAgentValidationResult {
   agent_data?: unknown;
 }
 
+/**
+ * Every live BrandManager, held weakly. Each manager keeps its own in-process
+ * verdict caches (the HTTP routes, Addie and the MCP tools each construct
+ * one), so evicting a domain after an origin refresh has to reach all of them
+ * or one surface keeps serving the old document for up to 24 hours.
+ */
+const liveBrandManagers = new Set<WeakRef<BrandManager>>();
+
 export class BrandManager {
   // Cache for successful brand.json lookups (24 hours)
   private validationCache: Cache<BrandValidationResult>;
@@ -214,6 +223,42 @@ export class BrandManager {
     this.failedLookupCache = new Cache<BrandValidationResult>(BRAND_MANAGER_CACHE_TTL_SECONDS.negative / 60, BRAND_FAILED_CACHE_MAX_ENTRIES);
     this.observeRelationshipDeclaration = options.observeRelationshipDeclaration
       ?? observeBrandRelationshipDeclaration;
+    // Some callers build a manager per request; sweep collected ones so the
+    // registry cannot grow without bound between evictions.
+    if (liveBrandManagers.size >= 256) {
+      for (const ref of liveBrandManagers) {
+        if (!ref.deref()) liveBrandManagers.delete(ref);
+      }
+    }
+    liveBrandManagers.add(new WeakRef(this));
+  }
+
+  /**
+   * Drop one domain's cached verdicts (validation, failed lookup, resolution)
+   * so the next read re-fetches the origin. Returns how many entries went.
+   */
+  evictDomain(domain: string): number {
+    const normalized = this.normalizeLookupDomain(domain);
+    if (!normalized) return 0;
+    let evicted = 0;
+    if (this.validationCache.delete(normalized)) evicted++;
+    if (this.failedLookupCache.delete(normalized)) evicted++;
+    if (this.resolutionCache.delete(`resolve:${normalized}`)) evicted++;
+    return evicted;
+  }
+
+  /** {@link evictDomain} on every BrandManager alive in this process. */
+  static evictDomainEverywhere(domain: string): number {
+    let evicted = 0;
+    for (const ref of liveBrandManagers) {
+      const manager = ref.deref();
+      if (!manager) {
+        liveBrandManagers.delete(ref);
+        continue;
+      }
+      evicted += manager.evictDomain(domain);
+    }
+    return evicted;
   }
 
   /**
@@ -1060,21 +1105,10 @@ export class BrandManager {
     prefix: string,
     result: BrandValidationResult
   ): void {
-    const validTypes = [
-      'website',
-      'mobile_app',
-      'ctv_app',
-      'desktop_app',
-      'dooh',
-      'podcast',
-      'radio',
-      'streaming_audio',
-    ];
-
-    if (!property.type || !validTypes.includes(property.type)) {
+    if (!isPropertyType(property.type)) {
       result.errors.push({
         field: `${prefix}.type`,
-        message: `Invalid property type. Must be one of: ${validTypes.join(', ')}`,
+        message: `Invalid property type. Must be one of: ${PROPERTY_TYPES.join(', ')}`,
         severity: 'error',
       });
     }

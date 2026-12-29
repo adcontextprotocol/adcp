@@ -94,6 +94,21 @@ user-facing strings where ambiguity causes misdiagnosis and bad escalations.
 - The brand seed data in migrations may list real domains for discovery purposes
 - Enum values that reference industry standards (e.g., `"groupm"` viewability standard) are protocol terms, not examples
 
+### Agent-drafted external comms
+Anything an agent drafts for people outside the repo (announcements,
+release-note leads, Slack or LinkedIn posts, blog posts, member emails)
+leads with the reader, not the schema:
+- Open with a one-line hook.
+- Give one plain-language benefit per core constituency, as relevant:
+  brands/advertisers, agencies/buyers, publishers/sellers, platforms
+  (including social), and agent/SDK builders.
+- Back it with real-world proof (production fixes, certification). Never
+  invent numbers; leave a placeholder instead.
+- Keep field names and schema mechanics out of the lead. They go in an
+  implementers section or the docs.
+- Never disparage other frameworks.
+- Show the draft to Brian before anything is posted externally.
+
 ### Schema Compliance
 All documentation and examples MUST match JSON schemas in `static/schemas/source/`:
 - Verify fields exist in schema before documenting

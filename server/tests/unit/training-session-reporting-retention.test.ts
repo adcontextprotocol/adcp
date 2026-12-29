@@ -15,6 +15,10 @@ describe('private reporting session retention',()=>{
   expect(params).toHaveLength(2);
   expect(params[0]).toBe('training_sessions');
   expect(params[1]).toBeInstanceOf(Date);
+  // Property list reference index rows whose session is gone are pruned too.
+  const [pruneSql,pruneParams]=query.mock.calls[2];
+  expect(pruneSql).toContain('NOT EXISTS');
+  expect(pruneParams).toEqual(['training_property_list_references','training_sessions']);
  });
 
  it('preserves durable authorizations when the runtime reporting flag is disabled',async()=>{

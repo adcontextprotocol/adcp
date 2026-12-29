@@ -401,6 +401,89 @@ describe('createAddieToolExecutor', () => {
     expect(blocked.execution).toMatchObject({ is_error: true, blocked_by_policy: true });
   });
 
+  it('re-dispatches an identical capstone exam completion after a checkpoint fixes a known gate rejection', async () => {
+    const examTool: AddieTool = { ...tool, name: 'complete_certification_exam' };
+    const checkpointTool: AddieTool = { ...tool, name: 'checkpoint_teaching_progress' };
+    const examHandler = vi.fn()
+      .mockResolvedValueOnce('NOT COMPLETED — module S1 is not recorded as complete.\n\nYou must save at least one teaching checkpoint (checkpoint_teaching_progress) before completing the capstone.')
+      .mockResolvedValueOnce('# Congratulations! The learner passed the capstone!');
+    const checkpointHandler = vi.fn().mockResolvedValue('Teaching checkpoint saved. Evidence recorded.');
+    const reserveSideEffect = vi.fn().mockResolvedValue(undefined);
+    const execute = createAddieToolExecutor(
+      [examTool, checkpointTool],
+      new Map([
+        ['complete_certification_exam', examHandler],
+        ['checkpoint_teaching_progress', checkpointHandler],
+      ]),
+      { executionMode: 'production', policy: () => ({ allowed: true }), reserveSideEffect },
+    );
+    const exam = { ...call({ id: 'attempt-synthetic' }), id: 'call_exam_1', name: 'complete_certification_exam' };
+    const checkpoint = { ...call({ id: 'checkpoint-synthetic' }), id: 'call_checkpoint_1', name: 'checkpoint_teaching_progress' };
+
+    const rejected = await execute(exam, 1);
+    const saved = await execute(checkpoint, 2);
+    const retried = await execute({ ...exam, id: 'call_exam_2' }, 3);
+
+    expect(rejected.execution).toMatchObject({ is_error: true, durable_outcome: 'known' });
+    expect(saved.execution).toMatchObject({ is_error: false, durable_outcome: 'known' });
+    expect(examHandler).toHaveBeenCalledTimes(2);
+    expect(examHandler).toHaveBeenNthCalledWith(2, { id: 'attempt-synthetic' });
+    expect(reserveSideEffect).toHaveBeenCalledTimes(3);
+    expect(retried.execution).toMatchObject({ is_error: false, durable_outcome: 'known' });
+    expect(retried.execution.blocked_by_policy).toBeFalsy();
+    expect(String(retried.result.content)).toContain('passed the capstone');
+    expect(String(retried.result.content)).not.toContain('Duplicate external action blocked');
+  });
+
+  it('defers a repeated capstone exam completion after success to the handler', async () => {
+    const examTool: AddieTool = { ...tool, name: 'complete_certification_exam' };
+    const handler = vi.fn()
+      .mockResolvedValueOnce('# Congratulations! The learner passed the capstone!')
+      .mockResolvedValueOnce('The capstone was already recorded, so I rechecked module completion and credential issuance.');
+    const execute = createAddieToolExecutor(
+      [examTool],
+      new Map([['complete_certification_exam', handler]]),
+      {
+        executionMode: 'production',
+        policy: () => ({ allowed: true }),
+        reserveSideEffect: vi.fn().mockResolvedValue(undefined),
+      },
+    );
+    const first = { ...call({ id: 'attempt-synthetic' }), id: 'call_exam_1', name: 'complete_certification_exam' };
+
+    await execute(first, 1);
+    const repeated = await execute({ ...first, id: 'call_exam_2' }, 2);
+
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(repeated.execution).toMatchObject({ is_error: false, durable_outcome: 'known' });
+    expect(String(repeated.result.content)).toContain('already recorded');
+  });
+
+  it('keeps a thrown capstone exam completion fenced against an identical retry', async () => {
+    const examTool: AddieTool = { ...tool, name: 'complete_certification_exam' };
+    const handler = vi.fn().mockRejectedValue(
+      new ToolError('Failed to record capstone results. Please try again or contact support if the problem persists.'),
+    );
+    const execute = createAddieToolExecutor(
+      [examTool],
+      new Map([['complete_certification_exam', handler]]),
+      {
+        executionMode: 'production',
+        policy: () => ({ allowed: true }),
+        reserveSideEffect: vi.fn().mockResolvedValue(undefined),
+      },
+    );
+    const first = { ...call({ id: 'attempt-synthetic' }), id: 'call_exam_1', name: 'complete_certification_exam' };
+
+    const thrown = await execute(first, 1);
+    const retried = await execute({ ...first, id: 'call_exam_2' }, 2);
+
+    expect(thrown.execution.durable_outcome).toBeUndefined();
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(retried.execution).toMatchObject({ is_error: true, blocked_by_policy: true });
+    expect(String(retried.result.content)).toContain('Duplicate external action blocked');
+  });
+
   it('rejects structurally malformed provider input before policy or handler dispatch', async () => {
     const handler = vi.fn();
     const policy = vi.fn().mockReturnValue({ allowed: true });

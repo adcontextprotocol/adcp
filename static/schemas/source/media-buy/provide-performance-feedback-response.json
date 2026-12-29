@@ -22,6 +22,7 @@
         },
         "feedback_id": {
           "type": "string",
+          "maxLength": 255,
           "minLength": 1,
           "x-status": "experimental",
           "description": "Receiver-issued identifier for this immutable assertion. Orchestrator gateways and sellers declaring media_buy.performance_feedback MUST return it; legacy sellers may omit it. The identifier is local to the receiving hop. Use it in supersedes_feedback_id when revising that hop's assertion."
@@ -39,14 +40,12 @@
           "description": "Human-readable explanation when application_status is not_applied. May also explain material qualifications on accepted feedback."
         },
         "received_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "description": "When the receiving orchestrator gateway or seller stored the assertion."
         },
         "applied_at": {
-          "type": "string",
-          "format": "date-time",
+          "$ref": "/schemas/core/timestamp.json",
           "x-status": "experimental",
           "description": "When the seller incorporated the assertion into its optimization inputs. Present only when application_status is applied."
         },

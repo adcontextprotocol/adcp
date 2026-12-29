@@ -127,7 +127,7 @@ Several fields answer different questions about one number. They are not interch
 | Which provider produced it? | `measurement_source` | Provider slug (`nielsen`, `videoamp`, `ivw`) | Delivery metrics, delivery forecast |
 | Which party's count governs invoicing, and who is the vendor of a metric? | `billing_measurement.vendor`, `vendor_metric_values[].vendor` (BrandRef) | A brand reference | Measurement terms, delivery rows |
 | How does that party relate to the seller? | `vendor_relationship` | `first_party`, `affiliated`, `third_party` | Product reporting capabilities, delivery rows |
-| What was observed to build the count? | `vendor_metric_provenance[].mechanisms[]` (experimental) | [`collection-mechanism`](https://adcontextprotocol.org/schemas/latest/enums/collection-mechanism.json): `set_top_box`, `acr`, `panel`, `server_logs`, `client_tracker`, `sdk` | Vendor metric rows |
+| What was observed to build the count? | `vendor_metric_provenance[].mechanisms[]` (experimental) | [`collection-mechanism`](https://adcontextprotocol.org/schemas/v3/enums/collection-mechanism.json): `set_top_box`, `acr`, `panel`, `server_logs`, `client_tracker`, `sdk` | Vendor metric rows |
 | How mature is the data? | `measurement_window` | A product-declared window id (`live`, `c7`, `post_ivt`) | Measurement terms, delivery rows |
 | How was an outcome attributed? | `qualifier.attribution_methodology` | `deterministic_purchase`, `probabilistic`, `panel_based`, `modeled` | Metric qualifiers |
 | Who attested the event? | `qualifier.completion_source` | `seller_attested`, `vendor_attested` | Metric qualifiers |
@@ -143,7 +143,7 @@ The protocol's measurement primitives reduce to one tuple, indexed and reconcile
 - **`by_package[].metric_values` rows**: `{ scope: "standard", metric_id, qualifier, value, …components }` — what was actually delivered for qualified standard metrics at package grain
 - **`by_package[].vendor_metric_values` rows**: `{ vendor, metric_id, qualifier, value, … }` — the existing package-grain carrier for vendor-defined metrics (with vendor scope implicit)
 
-Reconciliation collapses to a join on `(scope, metric_id, qualifier)`. For each standard `committed_metrics` row, find the matching package `metric_values` row; for each vendor row, find the matching `vendor_metric_values` row using its vendor identity and implicit vendor scope. Absent matches surface as `missing_metrics`. The legacy cross-buy `aggregated_totals.metric_aggregates` surface is deprecated with `aggregated_totals`; buyers perform only semantically compatible aggregation from package rows.
+Reconciliation collapses to a join on `(scope, metric_id, qualifier)`. For each standard `committed_metrics` row, find the matching package `metric_values` row; for each vendor row, find the matching `vendor_metric_values` row using its vendor identity and implicit vendor scope. Absent matches surface as `missing_metrics`. 4.0 removes the legacy cross-buy `aggregated_totals.metric_aggregates` surface with `aggregated_totals`; buyers perform only semantically compatible aggregation from package rows.
 
 The `qualifier` vocabulary differs by surface: contract is closed (`additionalProperties: false`, today carrying only `viewability_standard`); delivery is a deliberate **superset** (e.g., `tracker_firing` exists as a transparency disclosure that buyers don't commit to but sellers can expose post-delivery). The asymmetry is named, not accidental — the buyer commits to what they share vocabulary on, the seller exposes path-level transparency on what was delivered.
 

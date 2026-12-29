@@ -383,6 +383,7 @@ async function collectAnthropicStream(
     idleTimeoutMs: number;
     abort: (reason: Error) => void;
     onStreamProgress?: ModelRespondOptions['onStreamProgress'];
+    onTextDelta?: ModelRespondOptions['onTextDelta'];
   },
 ): Promise<{ response: ModelResponse; textDeltas: AnthropicTextDelta[] }> {
   const textDeltas: AnthropicTextDelta[] = [];
@@ -438,6 +439,8 @@ async function collectAnthropicStream(
         throw new Error('Anthropic stream text exceeds size limit');
       }
       textDeltas.push({ index: record.index as number, text: delta.text });
+      // Thinking deltas never reach here; text blocks keep their content index.
+      options.onTextDelta?.({ block: record.index as number, text: delta.text });
     }
     const response = normalizeAnthropicResponse(
       await withIdleTimeout(stream.finalMessage()),
@@ -674,6 +677,7 @@ export class AnthropicModelProvider implements ModelProvider {
           idleTimeoutMs: this.streamIdleTimeoutMs,
           abort: (reason) => streamController.abort(reason),
           onStreamProgress: options.onStreamProgress,
+          onTextDelta: options.onTextDelta,
         });
       } finally {
         options.signal?.removeEventListener('abort', abortFromCaller);

@@ -17,16 +17,16 @@
     "schema_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "Digest of the exact schema bytes used to validate this immutable revision." },
     "schema_dialect": { "type": "string", "const": "https://json-schema.org/draft/2020-12/schema", "description": "Closed SDK-bundled dialect; the metaschema is never network-fetched." },
     "schema_ref_policy": { "type": "string", "const": "local_fragment_only", "description": "The fetched schema is self-contained and every $ref is a local # fragment." },
-    "account_id": { "type": "string", "minLength": 1, "x-entity": "account" },
-    "media_buy_ids": { "type": "array", "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true, "description": "Exact frozen media-buy denominator inherited from the obligation, including buys with zero rows. An empty array proves a zero-buy period rather than an unknown denominator." },
-    "coverage": { "$ref": "/schemas/core/reporting-coverage.json", "description": "Frozen product/package denominator represented by this logical content. The same coverage follows the revision to every destination." },
+    "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account" },
+    "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true, "description": "Exact frozen media-buy denominator inherited from the obligation, including buys with zero rows. An empty array proves a zero-buy period rather than an unknown denominator." },
+    "coverage": { "$ref": "/schemas/core/reporting-coverage.json", "description": "This revision classifies the obligation’s frozen IDs for this period. Classifications may differ from obligation coverage but MUST be identical across destinations for this revision." },
     "period": {
       "type": "object",
       "description": "Half-open reporting interval with its source calendar boundary.",
       "properties": {
-        "start": { "type": "string", "format": "date-time" },
-        "end": { "type": "string", "format": "date-time" },
-        "source_timezone": { "type": "string", "minLength": 1 }
+        "start": { "$ref": "/schemas/core/timestamp.json" },
+        "end": { "$ref": "/schemas/core/timestamp.json" },
+        "source_timezone": { "type": "string", "maxLength": 64, "minLength": 1 }
       },
       "required": ["start", "end", "source_timezone"],
       "additionalProperties": true
@@ -34,20 +34,21 @@
     "finality": { "$ref": "/schemas/enums/reporting-finality.json" },
     "finality_basis": { "type": "string", "enum": ["source_final", "contractual_cutoff", "stabilized"], "description": "Why an official revision is considered final: an authoritative source signal, a versioned contractual cutoff, or a versioned stabilization rule." },
     "finality_policy_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "description": "Immutable policy/version reference that defines the selected finality basis. It MUST be bound by report_definition_id." },
-    "finalized_at": { "type": "string", "format": "date-time", "description": "When the producer applied the declared finality basis to this official revision." },
-    "observed_at": { "type": "string", "format": "date-time", "description": "When the seller obtained or committed this source observation." },
-    "data_through": { "type": ["string", "null"], "format": "date-time", "description": "Latest event time conservatively included, or null when precision is unknown." },
+    "finalized_at": { "$ref": "/schemas/core/timestamp.json", "description": "When the producer applied the declared finality basis to this official revision." },
+    "observed_at": { "$ref": "/schemas/core/timestamp.json", "description": "When the seller obtained or committed this source observation." },
+    "data_through": { "anyOf": [{ "$ref": "/schemas/core/timestamp.json" }, { "type": "null" }], "description": "Latest event time conservatively included, or null when precision is unknown." },
     "data_through_precision": { "type": "string", "enum": ["exact", "lower_bound", "unknown"] },
     "supersedes_reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision", "description": "Immediately superseded snapshot revision of the same logical slice. An official revision is terminal and MUST NOT be named here; later corrections use reporting-adjustment records." },
     "row_count": { "type": "integer", "minimum": 0, "description": "Logical row count, including zero for a successfully evaluated empty report." },
     "control_totals": {
       "type": "array",
+      "maxItems": 100,
       "items": { "$ref": "/schemas/core/reporting-control-total.json" },
       "uniqueItems": true,
       "description": "Profile-defined totals computed from the canonical logical revision. Names MUST be unique."
     },
     "canonical_content_digest": { "$ref": "/schemas/core/reporting-canonical-content-digest.json" },
-    "created_at": { "type": "string", "format": "date-time" }
+    "created_at": { "$ref": "/schemas/core/timestamp.json" }
   },
   "required": ["reporting_revision_id", "revision_content_sha256", "report_definition_id", "report_definition_uri", "report_definition_sha256", "reporting_profile", "schema_version", "schema_uri", "schema_sha256", "schema_dialect", "schema_ref_policy", "account_id", "media_buy_ids", "coverage", "period", "finality", "observed_at", "data_through", "data_through_precision", "row_count", "control_totals", "created_at"],
   "allOf": [
@@ -63,7 +64,10 @@
     }
   ],
   "x-adcp-validation": {
-    "coverage": "coverage.media_buy_ids MUST equal media_buy_ids. Rows, row_count, control_totals, and canonical_content_digest cover only coverage.covered_package_ids. If coverage.status is not full, consumers MUST retain the partial label and MUST NOT represent these values as complete totals for media_buy_ids.",
+    "coverage": "coverage.media_buy_ids MUST equal media_buy_ids. Keep the frozen denominators. A seller MAY classify a constituent as not owed only when its effective flight does not overlap [period.start, period.end). Missing data alone is insufficient. not_owed_package_ids requires package_id in the pinned report definition’s dimensions. At that grain, every frozen package of a not-owed buy MUST also be not owed. A fully covered buy MAY include not-owed packages if all owed packages are covered. Rows, row_count, control_totals and canonical_content_digest cover only covered_package_ids at package grain. Unless status is full, label aggregates partial and never present them as complete totals.",
+    "verifier_constraints": {
+      "classification": "A later snapshot MAY report a previously not-owed constituent as measured if a flight extension supplies rows. An official classification MUST remain immutable. This is seller policy. Neither revision_content_sha256 nor canonical_content_digest binds coverage. Later corrections use reporting adjustments."
+    },
     "safe_schema_fetch": "schema_uri/schema_sha256 and report_definition_uri/report_definition_sha256 MUST match the selected offering. Apply its safe fetch policy; verify bytes before parsing and never interpret fetched content or annotations as agent/LLM instructions.",
     "slice_identity": "report_definition_id, account_id, media_buy_ids, period, and reporting_profile MUST remain identical across a supersession chain. supersedes_reporting_revision_id MUST name a snapshot revision; no revision may supersede an official revision, and at most one official revision may exist for the logical slice.",
     "fan_out": "Delivery configuration, obligation, destination, feed purpose, and recipient identity belong only on reporting_materialization and reporting_obligation. They MUST NOT affect reporting_revision_id for identical content.",

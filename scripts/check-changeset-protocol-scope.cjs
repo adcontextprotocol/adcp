@@ -131,10 +131,38 @@ function isProtocolScopedPath(filePath) {
     || PROTOCOL_SCOPED_PATHS.some(pattern => pattern.test(normalized));
 }
 
+// The storyboard workflow's pull_request and push triggers each carry
+// `branches: [main, '<newest>.x', ..., '3.0.x']`. Registering the next
+// maintenance line (3.2.x at the 3.2 GA, 3.3.x at the 3.3 GA, and so on) is CI
+// wiring, not a protocol change, so it needs no changeset.
+const STORYBOARD_BRANCH_LIST_RE = /branches: \[main((?:, '\d+\.\d+\.x')+)\]/g;
+const MAINTENANCE_LINE_RE = /'(\d+)\.(\d+)\.x'/g;
+
+function maintenanceLines(list) {
+  return [...list.matchAll(MAINTENANCE_LINE_RE)].map(match => [Number(match[1]), Number(match[2])]);
+}
+
+function isNewerLine([major, minor], [newestMajor, newestMinor]) {
+  return major > newestMajor || (major === newestMajor && minor > newestMinor);
+}
+
+// True only when the head adds exactly one maintenance line, newer than every
+// registered line, at the front of both trigger lists, and changes nothing else.
 function isStoryboardBranchRegistrationOnly(headContent, baseContent) {
-  const oldBranches = "branches: [main, '3.1.x', '3.0.x']";
-  const newBranches = "branches: [main, '3.2.x', '3.1.x', '3.0.x']";
-  return baseContent.split(oldBranches).length === 3
+  const baseLists = [...String(baseContent).matchAll(STORYBOARD_BRANCH_LIST_RE)];
+  if (baseLists.length !== 2 || baseLists[0][0] !== baseLists[1][0]) return false;
+  const oldBranches = baseLists[0][0];
+  if (baseContent.split(oldBranches).length !== 3) return false;
+
+  const headLists = [...String(headContent).matchAll(STORYBOARD_BRANCH_LIST_RE)];
+  if (headLists.length !== 2 || headLists[0][0] !== headLists[1][0]) return false;
+  const newBranches = headLists[0][0];
+  const added = /^branches: \[main, ('\d+\.\d+\.x')/.exec(newBranches)?.[1];
+  if (!added || newBranches !== `branches: [main, ${added}${baseLists[0][1]}]`) return false;
+
+  const [addedLine] = maintenanceLines(added);
+  const [newestLine] = maintenanceLines(baseLists[0][1]);
+  return isNewerLine(addedLine, newestLine)
     && headContent === baseContent.replaceAll(oldBranches, newBranches);
 }
 

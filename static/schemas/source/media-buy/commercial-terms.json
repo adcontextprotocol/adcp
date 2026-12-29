@@ -37,15 +37,15 @@
         ]
       },
       "minItems": 1,
-      "description": "Exact canonical product, pricing, format, catalog, budget, targeting, bidding, optimization, resolved flight, measurement, and performance terms in the commercial envelope.",
+      "description": "Exact canonical product, pricing, format, catalog, budget, targeting, bidding, optimization, resolved flight, measurement, performance, and cancellation terms in the commercial envelope.",
       "x-adcp-validation": {
         "verifier_constraints": {
-          "resolved_purchase_terms": "Each purchase carries resolved start_time and end_time. Applicable measurement_terms and performance_standards are copied from the published offer or negotiated successor; omission means no such terms apply."
+          "resolved_purchase_terms": "Each purchase carries resolved start_time and end_time. Applicable measurement_terms, performance_standards and cancellation_policy are copied from the published offer or negotiated successor; omission means no such terms apply."
         }
       }
     },
     "start_time": { "$ref": "/schemas/core/start-timing.json" },
-    "end_time": { "type": "string", "format": "date-time" },
+    "end_time": { "$ref": "/schemas/core/timestamp.json" },
     "total_budget": {
       "type": "object",
       "properties": {
@@ -98,8 +98,9 @@
     },
     "cancellation_terms": {
       "type": "object",
+      "description": "The agreed outcome of one cancellation: when it takes effect and the fixed fee owed. Required on a media_buy_cancellation proposal. The terms on which a purchase may be cancelled before anyone asks are purchases[].cancellation_policy.",
       "properties": {
-        "effective_at": { "type": "string", "format": "date-time" },
+        "effective_at": { "$ref": "/schemas/core/timestamp.json" },
         "fee": {
           "type": "object",
           "properties": {
@@ -120,7 +121,7 @@
       "minItems": 1,
       "description": "Binding buyer change rights included in the commercial envelope and therefore covered by terms_digest. Entries are uniquely keyed by action. When this field is present, an omitted action is not a negotiated change right. Omission of the entire field means legacy-unspecified rights, not a prohibition.",
       "x-adcp-validation": {
-        "unique_by": "action"
+        "unique_items": [{ "key": ["action"] }]
       }
     }
   },

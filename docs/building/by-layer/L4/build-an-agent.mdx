@@ -53,7 +53,7 @@ Response builders (`adcp.server.responses`) handle schema compliance so you don'
 </Tab>
 <Tab title="Go">
 ```bash
-go get github.com/adcontextprotocol/adcp-go/adcp
+go get github.com/adcontextprotocol/adcp-go/adcp/v3@v3.2.1
 ```
 
 The Go SDK provides typed tool registration, response builders, and a compliance test controller. Types are generated from canonical AdCP schemas.
@@ -74,7 +74,7 @@ Response builders (`adcp.ProductsResponse()`, `adcp.MediaBuyResponse()`, etc.) h
 </Tabs>
 
 <Info>
-**Use the SDK for your language.** All three SDKs — JS/TS, Python, and Go — handle schema validation, error formats, and protocol negotiation. You do not need to use a different language for protocol compliance.
+**Use the SDK for your language.** All three SDKs — JS/TS, Python, and Go — handle schema validation, error formats, and protocol negotiation. You do not need to use a different language for protocol compliance. The Go SDK does not support AdCP 3.3 yet and defaults to the `"3.1"` wire pin; see [Choose your SDK](/docs/building/by-layer/L4/choose-your-sdk) for each SDK's supported releases.
 </Info>
 
 ## Choose a skill

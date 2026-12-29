@@ -40,7 +40,7 @@ export function isVerificationMode(value: unknown): value is VerificationMode {
  * Order matters for display and filtering where callers show all badge
  * versions: newest first.
  */
-export const SUPPORTED_BADGE_VERSIONS = ['3.2', '3.1', '3.0'] as const;
+export const SUPPORTED_BADGE_VERSIONS = ['3.3', '3.2', '3.1', '3.0'] as const;
 export type SupportedBadgeVersion = typeof SUPPORTED_BADGE_VERSIONS[number];
 
 export function isSupportedBadgeVersion(value: unknown): value is SupportedBadgeVersion {
@@ -91,7 +91,7 @@ export const ADCP_PROTOCOLS: readonly AdcpProtocol[] = [
   'measurement',
 ];
 
-/** AdCP specialism enum — must match enums/specialism.json. */
+/** AdCP specialism enum — enums/specialism.json plus the 3.x values 4.0 removed. */
 export type AdcpSpecialism =
   | 'audience-sync'
   | 'brand-rights'
@@ -159,6 +159,8 @@ export const ADCP_SPECIALISMS: readonly AdcpSpecialism[] = [
   'signal-marketplace',
   'orchestrator-multi-agent',
   'signal-owned',
+  // Removed from enums/specialism.json in 4.0 (#3078). Kept because AAO
+  // still grades 3.x agents that may claim it.
   'signed-requests',
   'sponsored-intelligence',
 ];

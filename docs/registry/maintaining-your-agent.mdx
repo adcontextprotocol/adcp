@@ -9,11 +9,11 @@ Once your agent is registered in the AAO registry, your responsibilities don't e
 
 ## Registration recap
 
-To manage an agent and qualify it for AAO Verified, **enroll it on your member profile**. Publisher `adagents.json` files can also add discovered agents to the registry. See [Registering an agent](/docs/registry/registering-an-agent) for the owner enrollment flow.
+To manage an agent and qualify it for AAO Verified, **enroll it on your member profile**. Agents listed in publisher `adagents.json` files enter the authorization graph, and the compliance heartbeat can monitor them (see below), but they do not get a catalog entry. See [Registering an agent](/docs/registry/registering-an-agent) for the owner enrollment flow.
 
 After enrollment your agent gets:
 
-- A catalog entry in `/api/registry/agents` with `visibility: "members_only"` (upgrade to `public` on a paid AAO tier)
+- A catalog entry in `/api/registry/agents` with `visibility: "members_only"` (upgrade to `public` on an API-access AAO tier: Professional, Builder, Partner, or Leader)
 - Eligibility for the **AAO Verified** badge, issued automatically once your agent passes the relevant storyboards on the compliance heartbeat
 
 Declare the agent type requested by your registration flow. Later capability probes verify the behavior it supports.
@@ -101,12 +101,12 @@ const res = await fetch(
     body: JSON.stringify({ domain: "yourcompany.com" }),
   }
 );
-// Returns 202 Accepted — crawl runs asynchronously
+// Returns 202 Accepted with a crawl_request_id; the crawl runs asynchronously
 ```
 
 </CodeGroup>
 
-This runs asynchronously and returns `202 Accepted`. Rate-limited to one request per domain every 5 minutes and 30 requests per user per hour.
+This runs asynchronously and returns `202 Accepted` with a `crawl_request_id` once the request is queued. Check progress with `GET /api/registry/crawl-request/{crawl_request_id}` (see [Crawl request status](/docs/registry#crawl-request-status)). A `503` with `crawl_queue_unavailable` or `crawl_queue_at_capacity` means the request was not accepted; retry after the `Retry-After` interval. Rate-limited to one request per domain every 5 minutes and 30 requests per user per hour.
 
 **What this does and does not do:**
 
@@ -149,11 +149,11 @@ The comply report appears in your agent's dashboard panel under the AAO Verified
 
 ### Debugging a failure
 
-1. Note the storyboard name from the failed row (e.g. `signed_requests`, `pagination_integrity`, `comply-controller-mode-gate`).
+1. Note the storyboard ID from the failed row (e.g. `signed_requests`, `pagination_integrity`, `comply_controller_mode_gate`).
 2. Find the storyboard definition in the [Compliance Catalog](/docs/building/verification/compliance-catalog).
 3. Reproduce locally:
    ```bash
-   npx @adcp/sdk@latest storyboard run signed_requests --agent-url https://your-agent-url.example/mcp
+   npx @adcp/sdk@latest storyboard run https://your-agent-url.example/mcp signed_requests
    ```
 4. The local runner gives the same assertions as the heartbeat. Fix the failure, verify locally, then deploy — the next heartbeat cycle will reissue the badge if all storyboards pass.
 

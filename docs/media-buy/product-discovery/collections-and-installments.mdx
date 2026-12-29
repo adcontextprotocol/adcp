@@ -313,18 +313,20 @@ split machine-readable can tag its retained avails with `placement_tags`.
 Multiple parties with sales rights do not require a new concurrency primitive.
 The host publishes one `authorized_agents[]` entry per sales path and narrows
 each entry to the relevant collection. A technology provider does not become a
-rights-holder merely by operating the path. If it supplies software behind the
-owner's endpoint, the path may remain `direct`; if it operates the sales
-endpoint on the owner's behalf, the host names that endpoint and marks the path
-`delegated`.
+rights-holder merely by operating the path. The path stays `direct` while the
+owner makes the sales decisions, whether the provider supplies software behind
+the owner's endpoint or runs the endpoint that the host names. When the provider
+also makes the sales decisions, the host marks the path `delegated`. See
+[`delegation_type`](/docs/governance/property/adagents#delegation_type).
 
 Syndication chains with an aggregator in the middle (owner → playout/ad-tech
 aggregator → host, common for FAST outside the owner's home market) collapse
 to the same shape: the host attests each terminal sales path directly. When
 the aggregator holds the sales rights for its inventory share, the host
-authorizes the aggregator's agent — `delegated`, narrowed to the owner's
-collection (the bulk-grant selector fits here, since the host may know the
-owner only through the aggregator). There is no transitive attestation: a host
+authorizes the aggregator's agent, narrowed to the owner's collection:
+`delegated` when the aggregator sells the channel by name, or `ad_network` when
+it sells the channel inside its own offer. The bulk-grant selector fits here,
+since the host may know the owner only through the aggregator. There is no transitive attestation: a host
 entry naming the aggregator does not authorize agents the aggregator engages
 downstream; each selling endpoint the buyer can transact with needs its own
 host entry. The aggregator, holding both contracts, is the natural broker of
@@ -496,20 +498,20 @@ The two-stage pattern — draft then final — covers a wide range of channels:
   "name": "Mai 2026",
   "season": "2026",
   "installment_number": "5",
-  "scheduled_at": "2026-05-01T00:00:00+02:00",
+  "scheduled_at": "2026-04-30T22:00:00Z",
   "status": "scheduled",
   "deadlines": {
-    "booking_deadline": "2026-03-15T17:00:00+01:00",
-    "cancellation_deadline": "2026-03-22T17:00:00+01:00",
+    "booking_deadline": "2026-03-15T16:00:00Z",
+    "cancellation_deadline": "2026-03-22T16:00:00Z",
     "material_deadlines": [
       {
         "stage": "draft",
-        "due_at": "2026-03-29T17:00:00+01:00",
+        "due_at": "2026-03-29T16:00:00Z",
         "label": "Raw artwork for review and color proofing"
       },
       {
         "stage": "final",
-        "due_at": "2026-04-05T17:00:00+02:00",
+        "due_at": "2026-04-05T15:00:00Z",
         "label": "Press-ready PDF/X-4, CMYK, 300 DPI, 3mm bleed"
       }
     ]
@@ -752,7 +754,7 @@ One shape difference matters. A canonical installment's identity is the `(collec
 
 ```json
 {
-  "$schema": "https://adcontextprotocol.org/schemas/latest/core/canonical-installment.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/canonical-installment.json",
   "installment_id": "juniper_vale_slot_2",
   "collection_ref": {
     "publisher_domain": "creatorloop.example",
@@ -878,7 +880,7 @@ Products reference collections via `collections` selectors — the same pattern 
 - **Scope.** Entries cover collections referenced by a returned product's `collections` selectors, keyed by `(publisher_domain, collection_id)`. Sellers MUST NOT include a collection that no returned product references. On a paginated read, that means products on the current page. The array appears only alongside `products`, never on a rejected or `unchanged` response, and a `fields` projection that omits product `collections` omits it too.
 - **Completeness.** When `include_collections` is `true`, sellers SHOULD include every referenced collection. Omission is allowed, for example for a very large bundle. Buyers detect omissions by comparing the products' selectors with the array, and resolve a missing collection from the publisher's `adagents.json`, as before.
 - **Duplicates and strays.** If a key appears more than once, that collection is unresolvable from the response, and buyers fall back to `adagents.json` for it. Buyers ignore entries that no returned product references.
-- **Authority.** The response entry is a convenience copy from the selling agent. The publisher's `adagents.json` remains the root of authorization: which agent may sell which collection is answered only by its `authorized_agents` entries, including [collection-scoped selectors](/docs/governance/property/adagents#collections). A response copy MUST NOT be treated as authorization evidence. When the copy and `adagents.json` disagree, the copy wins only on `images`, `sample_content`, `url`, `description`, `season`, `cadence` and `distribution[].followers`. Every other field, including `status`, `talent`, `content_rating`, `genre`, `kind`, `special` and the rest of `distribution`, stays anchored to `adagents.json`. A copy that omits one of the closed-list fields leaves the declared value. A copy's `followers` apply to the declared `distribution` entry with the same `publisher_domain` (or, when several declared entries share it, the one with the same identifiers); copy entries the publisher does not declare are ignored. `season` and `cadence` are on the list because they go stale between updates to the publisher's file and drive neither suitability nor pricing. Facts buyers use for suitability or pricing, such as `content_rating`, `genre` and `production_quality`, stay with the publisher so that a reseller cannot restate them. [Definition pins](/docs/media-buy/specification#definition-pins) hash the `adagents.json` declaration, never the response copy.
+- **Authority.** The response entry is a convenience copy from the selling agent. The publisher's `adagents.json` remains the root of authorization: which agent may sell which collection is answered only by its `authorized_agents` entries, including [collection-scoped selectors](/docs/governance/property/adagents#collections). A response copy MUST NOT be treated as authorization evidence. When the copy and `adagents.json` disagree, the copy wins only on `images`, `sample_content`, `url`, `description`, `season`, `cadence` and `distribution[].followers`. Every other field, including `status`, `talent`, `content_rating`, `genre`, `kind`, `special` and the rest of `distribution`, stays anchored to `adagents.json`. A copy that omits one of the closed-list fields leaves the declared value. A copy's `followers` apply to the declared `distribution` entry with the same `publisher_domain` (or, when several declared entries share it, the one with the same identifiers); copy entries the publisher does not declare are ignored. `season` and `cadence` are on the list because they go stale between updates to the publisher's file and drive neither suitability nor pricing. Facts buyers use for suitability or pricing, such as `content_rating`, `genre` and `production_quality`, stay with the publisher so that a reseller cannot restate them.
 - **Unverified copies.** An entry whose `(publisher_domain, collection_id)` is not declared in that publisher's `adagents.json`, or that comes from a selling agent that `adagents.json` does not authorize for the collection, is unverified display data. It does not establish that the collection exists or is sellable, and buyers MUST NOT present it as the publisher's declaration. A response copy's `distribution` MUST NOT feed the carriage [verification states](#verification-states), which read `distribution[]` only from the owner's own file.
 - **Feed versions.** `include_collections` is part of the version scope of the `list_products` `feed_version`, for both `public` and `account` `cache_scope`. Absent and `false` are the same scope. Without the flag, collection copies are outside the version, so a card change alone never makes a buyer that did not ask for cards refetch the feed. With `include_collections: true`, the version also changes whenever any collection copy those reads would return changes, so an `unchanged` response never hides a fresher copy. A token issued under one setting and presented with the other is a mismatch, and the seller returns the full payload, as for any other scope-key difference. Sellers MUST issue distinct tokens for the two settings so the mismatch is detectable. [Wholesale feed webhooks](/docs/media-buy/task-reference/list_products#wholesale-feed-webhooks) for products carry no collections, and their versions belong to the scope without the flag. A webhook-fed mirror keeps cards current through the [`collection_card.*` and `collection_catalog.bulk_change` events](/docs/media-buy/task-reference/list_collections#collection-card-webhooks) (experimental, `media_buy.collection_catalog`), which carry their own `list_collections` version. Against a seller without them, it refreshes cards through a full read with `include_collections: true`.
 
@@ -1246,7 +1248,7 @@ Composition and views are inline on the product. The follower count lives on the
 
 ### Follower counts
 
-`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/latest/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
+`distribution[].followers` is the platform-reported follower or subscriber count for the collection on that `publisher_domain`. It reuses [`audience-size`](https://adcontextprotocol.org/schemas/v3/core/audience-size.json), so it carries a range, a `precision`, and an `as_of`:
 
 ```json
 {
@@ -1438,14 +1440,14 @@ A magazine publisher selling display ads across upcoming issues. Each issue is a
           "name": "April 2026",
           "season": "2026",
           "installment_number": "4",
-          "scheduled_at": "2026-04-01T00:00:00+02:00",
+          "scheduled_at": "2026-03-31T22:00:00Z",
           "status": "scheduled",
           "deadlines": {
-            "booking_deadline": "2026-02-15T17:00:00+01:00",
-            "cancellation_deadline": "2026-02-22T17:00:00+01:00",
+            "booking_deadline": "2026-02-15T16:00:00Z",
+            "cancellation_deadline": "2026-02-22T16:00:00Z",
             "material_deadlines": [
-              { "stage": "draft", "due_at": "2026-03-01T17:00:00+01:00", "label": "Artwork for color proofing" },
-              { "stage": "final", "due_at": "2026-03-08T17:00:00+01:00", "label": "Press-ready PDF/X-4, CMYK, 300 DPI" }
+              { "stage": "draft", "due_at": "2026-03-01T16:00:00Z", "label": "Artwork for color proofing" },
+              { "stage": "final", "due_at": "2026-03-08T16:00:00Z", "label": "Press-ready PDF/X-4, CMYK, 300 DPI" }
             ]
           }
         },
@@ -1454,14 +1456,14 @@ A magazine publisher selling display ads across upcoming issues. Each issue is a
           "name": "Mai 2026",
           "season": "2026",
           "installment_number": "5",
-          "scheduled_at": "2026-05-01T00:00:00+02:00",
+          "scheduled_at": "2026-04-30T22:00:00Z",
           "status": "scheduled",
           "deadlines": {
-            "booking_deadline": "2026-03-15T17:00:00+01:00",
-            "cancellation_deadline": "2026-03-22T17:00:00+01:00",
+            "booking_deadline": "2026-03-15T16:00:00Z",
+            "cancellation_deadline": "2026-03-22T16:00:00Z",
             "material_deadlines": [
-              { "stage": "draft", "due_at": "2026-03-29T17:00:00+01:00", "label": "Artwork for color proofing" },
-              { "stage": "final", "due_at": "2026-04-05T17:00:00+02:00", "label": "Press-ready PDF/X-4, CMYK, 300 DPI" }
+              { "stage": "draft", "due_at": "2026-03-29T16:00:00Z", "label": "Artwork for color proofing" },
+              { "stage": "final", "due_at": "2026-04-05T15:00:00Z", "label": "Press-ready PDF/X-4, CMYK, 300 DPI" }
             ]
           }
         }
@@ -1494,4 +1496,4 @@ The collection/installment model works identically for print publications and au
 - [brand.json](/docs/brand-protocol/brand-json) — talent identity and brand safety evaluation
 - [Product discovery](/docs/media-buy/product-discovery) — how buyers discover inventory via `get_products`
 - [`list_products`](/docs/media-buy/task-reference/list_products) — requesting `installments` on the canonical product
-- [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals#change-installments-experimental) — dropping and swapping a bought slot
+- [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals#choose-installments-experimental) — dropping and swapping a bought slot

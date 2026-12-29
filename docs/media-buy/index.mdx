@@ -211,7 +211,7 @@ await streamHaus.syncCreatives({
       name: 'Trail Pro 3000 — 30s CTV spot',
       format_kind: 'video_hosted',
       assets: {
-        video_main: {
+        video_main: [{
           asset_type: 'video',
           url: 'https://cdn.pinnacle-agency.example/trail-pro-30s.mp4',
           width: 1920,
@@ -219,7 +219,7 @@ await streamHaus.syncCreatives({
           duration_ms: 30000,
           container_format: 'mp4',
           codec: 'h264',
-        },
+        }],
       },
     },
   ],

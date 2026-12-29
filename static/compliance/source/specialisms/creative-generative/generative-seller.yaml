@@ -70,6 +70,16 @@ prerequisites:
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
+# Bind pre-flight product and pricing-option seeds to the fixture-consuming
+# account. sync_creatives_invalid_brand deliberately names a second brand, so
+# the runner cannot infer the owner from the steps.
+context:
+  account:
+    brand:
+      domain: "acmeoutdoor.example"
+    operator: "pinnacle-generative-seller.example"
+    sandbox: true
+
 fixtures:
   products:
     - product_id: "outdoor_display_q2"
@@ -170,7 +180,7 @@ phases:
           accounts:
             - brand:
                 domain: "acmeoutdoor.example"
-              operator: "generative-seller.pinnacle-agency.example"
+              operator: "pinnacle-generative-seller.example"
               billing: "operator"
               payment_terms: "net_30"
 
@@ -234,7 +244,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
 
           context:
             correlation_id: "creative_generative--seller--get_products_brief"
@@ -306,7 +316,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           start_time: "asap"
           end_time: "2099-06-30T23:59:59Z"
           packages:
@@ -383,55 +393,55 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_display_summer_sale"
               name: "Summer Sale - Generated Display 300x250"
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2"
-                  objective: "conversion"
-                  tone: "Bold, adventurous, urgent"
-                  audience: "Active adults 25-54, outdoor enthusiasts"
-                  territory: "Summer gear clearance"
-                  messaging:
-                    headline: "Summer Sale — 40% Off All Gear"
-                    tagline: "Gear up for less"
-                    cta: "Shop Now"
-                    key_messages:
-                      - "40% off all trail running and hiking gear"
-                      - "Free shipping on orders over $75"
-                  compliance:
-                    required_disclosures:
-                      - text: "Sale ends June 30, 2026. Exclusions apply."
-                        position: "footer"
-                        jurisdictions: ["US"]
-                    prohibited_claims:
-                      - "Best price guaranteed"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2"
+                    objective: "conversion"
+                    tone: "Bold, adventurous, urgent"
+                    audience: "Active adults 25-54, outdoor enthusiasts"
+                    territory: "Summer gear clearance"
+                    messaging:
+                      headline: "Summer Sale — 40% Off All Gear"
+                      tagline: "Gear up for less"
+                      cta: "Shop Now"
+                      key_messages:
+                        - "40% off all trail running and hiking gear"
+                        - "Free shipping on orders over $75"
+                    compliance:
+                      required_disclosures:
+                        - text: "Sale ends June 30, 2026. Exclusions apply."
+                          position: "footer"
+                          jurisdictions: ["US"]
+                      prohibited_claims:
+                        - "Best price guaranteed"
             - creative_id: "gen_video_summer_sale"
               name: "Summer Sale - Generated Video 30s"
               format_kind: "video_hosted"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2 - Video"
-                  objective: "awareness"
-                  tone: "Cinematic, energetic"
-                  audience: "Active adults 25-54"
-                  territory: "Summer adventure"
-                  messaging:
-                    headline: "Your Next Adventure Starts Here"
-                    tagline: "Acme Outdoor — Gear up for less"
-                    cta: "Shop the Sale"
-                    key_messages:
-                      - "40% off all gear this summer"
-                  compliance:
-                    required_disclosures:
-                      - text: "Sale ends June 30, 2026. Exclusions apply."
-                        position: "audio"
-                        jurisdictions: ["US"]
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2 - Video"
+                    objective: "awareness"
+                    tone: "Cinematic, energetic"
+                    audience: "Active adults 25-54"
+                    territory: "Summer adventure"
+                    messaging:
+                      headline: "Your Next Adventure Starts Here"
+                      tagline: "Acme Outdoor — Gear up for less"
+                      cta: "Shop the Sale"
+                      key_messages:
+                        - "40% off all gear this summer"
+                    compliance:
+                      required_disclosures:
+                        - text: "Sale ends June 30, 2026. Exclusions apply."
+                          position: "audio"
+                          jurisdictions: ["US"]
           assignments:
             - creative_id: "gen_display_summer_sale"
               package_id: "$context.package_1_id"
@@ -479,18 +489,18 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "static_display_300x250"
               name: "Trail Pro 3000 - Pre-built Display 300x250"
               format_kind: "image"
               assets:
                 image:
-                  asset_type: "image"
-                  url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
-                  format: "png"
-                  width: 300
-                  height: 250
+                  - asset_type: "image"
+                    url: "https://cdn.pinnacle-agency.example/trail-pro-300x250.png"
+                    format: "png"
+                    width: 300
+                    height: 250
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_brief_sync_sync_creatives_standard"
           context:
@@ -531,20 +541,20 @@ phases:
           account:
             brand:
               domain: "nonexistent-brand-xyz.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_invalid_brand"
               name: "Invalid Brand Test"
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Test brief"
-                  objective: "awareness"
-                  tone: "Neutral"
-                  messaging:
-                    headline: "Test"
-                    cta: "Click"
+                  - asset_type: "brief"
+                    name: "Test brief"
+                    objective: "awareness"
+                    tone: "Neutral"
+                    messaging:
+                      headline: "Test"
+                      cta: "Click"
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_brief_sync_sync_creatives_invalid_brand"
           context:
@@ -600,32 +610,32 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           creatives:
             - creative_id: "gen_display_summer_sale"
               name: "Summer Sale - Generated Display 300x250"
               format_kind: "image"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2"
-                  objective: "conversion"
-                  tone: "Bold, adventurous, urgent"
-                  messaging:
-                    headline: "Summer Sale — 40% Off All Gear"
-                    cta: "Shop Now"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2"
+                    objective: "conversion"
+                    tone: "Bold, adventurous, urgent"
+                    messaging:
+                      headline: "Summer Sale — 40% Off All Gear"
+                      cta: "Shop Now"
             - creative_id: "gen_video_summer_sale"
               name: "Summer Sale - Generated Video 30s"
               format_kind: "video_hosted"
               assets:
                 brief:
-                  asset_type: "brief"
-                  name: "Acme Outdoor Summer Sale Q2 - Video"
-                  objective: "awareness"
-                  tone: "Cinematic, energetic"
-                  messaging:
-                    headline: "Your Next Adventure Starts Here"
-                    cta: "Shop the Sale"
+                  - asset_type: "brief"
+                    name: "Acme Outdoor Summer Sale Q2 - Video"
+                    objective: "awareness"
+                    tone: "Cinematic, energetic"
+                    messaging:
+                      headline: "Your Next Adventure Starts Here"
+                      cta: "Shop the Sale"
 
           idempotency_key: "$generate:uuid_v4#creative_generative_seller_creative_generation_lifecycle_check_creative_status"
           context:
@@ -674,7 +684,7 @@ phases:
           account:
             brand:
               domain: "acmeoutdoor.example"
-            operator: "generative-seller.pinnacle-agency.example"
+            operator: "pinnacle-generative-seller.example"
           media_buy_ids:
             - "$context.media_buy_id"
           include_package_daily_breakdown: true

@@ -154,6 +154,16 @@ describe('recordCost', () => {
 });
 
 describe('provider-neutral live cost accounting', () => {
+  // Gemini rates are dated windows, so pin the clock inside the reviewed
+  // 2026 window rather than depending on the day CI runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00.000Z'));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('admits and records a reviewed Anthropic model with the established price', async () => {
     const admission = await checkModelCostCap('u-live-anthropic', 'member_free', {
       provider: 'anthropic',
@@ -173,23 +183,23 @@ describe('provider-neutral live cost accounting', () => {
   it('admits and records the explicit reviewed Gemini price against the same daily cap', async () => {
     const admission = await checkModelCostCap('u-live-gemini', 'anonymous', {
       provider: 'google',
-      model: 'gemini-3.7-flash',
+      model: 'gemini-3.8-flash',
     });
     expect(admission.ok).toBe(true);
 
     expect(await recordModelCost('u-live-gemini', {
       provider: 'google',
-      model: 'gemini-3.7-flash',
+      model: 'gemini-3.8-flash',
       usage: { inputTokens: 4_000_000, outputTokens: 0 },
     })).toBe(true);
 
     expect((await checkCostCap('u-live-gemini', 'anonymous')).ok).toBe(false);
   });
 
-  it('records an explicitly accepted dated Gemini revision at its canonical reviewed rate', async () => {
-    // The Google provider contract accepts dated response model revisions for
-    // this configured router model. They must resolve to the same reviewed
-    // rate used by admission, while the exact returned identifier is retained.
+  it('records the frozen evaluator Gemini 3.7 dated revision at its canonical reviewed rate', async () => {
+    // Evaluators still pin 3.7 and its reviewed dated revision. They must
+    // resolve to the same reviewed rate, while the exact returned identifier
+    // is retained.
     expect(await recordModelCost('u-live-gemini-revision', {
       provider: 'google',
       model: 'gemini-3.7-flash-20260801',
@@ -199,15 +209,18 @@ describe('provider-neutral live cost accounting', () => {
     expect((await checkCostCap('u-live-gemini-revision', 'member_free')).spentCents).toBe(75);
   });
 
-  it('rejects unreviewed same-family model suffixes rather than guessing their rate', async () => {
-    const selection = { provider: 'google' as const, model: 'gemini-3.7-flash-preview' };
-    await expect(checkModelCostCap('u-unreviewed-suffix', 'member_free', selection))
-      .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
-    expect(await recordModelCost('u-unreviewed-suffix', {
-      ...selection,
-      usage: { inputTokens: 1_000, outputTokens: 1_000 },
-    })).toBe(false);
-  });
+  it.each(['gemini-3.7-flash-preview', 'gemini-3.8-flash-20260801'])(
+    'rejects unreviewed same-family model suffix %s rather than guessing its rate',
+    async (model) => {
+      const selection = { provider: 'google' as const, model };
+      await expect(checkModelCostCap('u-unreviewed-suffix', 'member_free', selection))
+        .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+      expect(await recordModelCost('u-unreviewed-suffix', {
+        ...selection,
+        usage: { inputTokens: 1_000, outputTokens: 1_000 },
+      })).toBe(false);
+    },
+  );
 
   it('rejects unknown provider/model pairs before admission and does not record them', async () => {
     const selection = { provider: 'openai', model: 'gpt-unreviewed' } as const;
@@ -227,26 +240,81 @@ describe('provider-neutral live cost accounting', () => {
   it('rejects incomplete normalized usage without silently recording zero cost', async () => {
     expect(await recordModelCost('u-incomplete-usage', {
       provider: 'google',
-      model: 'gemini-3.7-flash',
+      model: 'gemini-3.8-flash',
       usage: { inputTokens: 1_000 } as never,
     })).toBe(false);
     expect((await checkCostCap('u-incomplete-usage', 'member_free')).spentCents).toBe(0);
   });
 
-  it('fails closed when the reviewed Gemini price expires', async () => {
-    vi.useFakeTimers();
+  it('fails closed when the frozen Gemini 3.7 evaluator price expires', async () => {
     vi.setSystemTime(new Date('2027-01-01T00:00:00.000Z'));
-    try {
-      const event = {
-        provider: 'google' as const,
-        model: 'gemini-3.7-flash',
-        usage: { inputTokens: 1_000, outputTokens: 0 },
-      };
-      await expect(checkModelCostCap('u-expired-gemini', 'member_free', event))
+    const event = {
+      provider: 'google' as const,
+      model: 'gemini-3.7-flash',
+      usage: { inputTokens: 1_000, outputTokens: 0 },
+    };
+    await expect(checkModelCostCap('u-expired-gemini', 'member_free', event))
+      .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+    await expect(checkCostCap('u-expired-gemini', 'aao_team', { selection: event }))
+      .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+    await expect(recordModelCost('u-expired-gemini', event)).resolves.toBe(false);
+  });
+
+  // #9320: production requests gemini-3.8-flash, whose reviewed rate doubles
+  // on 2027-01-01. The turn must still be admitted, at the new rate.
+  it.each([
+    // [instant, micros for 1M input + 1M output]
+    ['2026-12-31T23:59:59.999Z', 4_500_000],
+    ['2027-01-01T00:00:00.000Z', 9_000_000],
+    ['2027-01-02T12:00:00.000Z', 9_000_000],
+  ] as const)('admits a Gemini 3.8 production turn at %s at the rate in force', async (instant, micros) => {
+    vi.setSystemTime(new Date(instant));
+    const selection = { provider: 'google' as const, model: 'gemini-3.8-flash' };
+    // The pre-dispatch check that runs before every exemption.
+    await expect(checkCostCap('u-gemini-2027', 'member_free', { selection }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(checkModelCostCap('u-gemini-2027', 'member_free', selection))
+      .resolves.toMatchObject({ ok: true });
+    expect(await recordModelCost('u-gemini-2027', {
+      ...selection,
+      usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    })).toBe(true);
+    expect((await checkCostCap('u-gemini-2027', 'member_paid')).spentCents)
+      .toBe(Math.round(micros / 10_000));
+  });
+
+  // The response canary requests gemini-4-hydrogen. Without a reviewed price
+  // checkCostCap refuses every canary turn before any exemption.
+  it.each([
+    // [instant, micros for 1M input + 1M output]
+    ['2026-12-09T12:00:00.000Z', 9_000_000],
+    ['2027-01-02T12:00:00.000Z', 9_000_000],
+  ] as const)('admits a Hydrogen canary turn at %s at its reviewed rate', async (instant, micros) => {
+    vi.setSystemTime(new Date(instant));
+    const selection = { provider: 'google' as const, model: 'gemini-4-hydrogen' };
+    await expect(checkCostCap('u-hydrogen', 'member_free', { selection }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(checkCostCap('u-hydrogen-team', 'aao_team', { selection }))
+      .resolves.toMatchObject({ ok: true });
+    await expect(checkModelCostCap('u-hydrogen', 'member_free', selection))
+      .resolves.toMatchObject({ ok: true });
+    expect(await recordModelCost('u-hydrogen', {
+      ...selection,
+      usage: { inputTokens: 1_000_000, outputTokens: 1_000_000 },
+    })).toBe(true);
+    expect((await checkCostCap('u-hydrogen', 'member_paid')).spentCents)
+      .toBe(Math.round(micros / 10_000));
+  });
+
+  it('refuses Hydrogen before its reviewed price starts, and any other Gemini 4 identity', async () => {
+    vi.setSystemTime(new Date('2026-11-11T23:59:59.999Z'));
+    await expect(checkCostCap('u-hydrogen-early', 'aao_team', {
+      selection: { provider: 'google', model: 'gemini-4-hydrogen' },
+    })).resolves.toMatchObject({ ok: false, pricingUnsupported: true });
+    vi.setSystemTime(new Date('2026-12-09T12:00:00.000Z'));
+    for (const model of ['gemini-4-hydrogen-20261201', 'gemini-4-helium', 'gemini-4']) {
+      await expect(checkCostCap('u-gemini-4', 'aao_team', { selection: { provider: 'google', model } }))
         .resolves.toMatchObject({ ok: false, pricingUnsupported: true });
-      await expect(recordModelCost('u-expired-gemini', event)).resolves.toBe(false);
-    } finally {
-      vi.useRealTimers();
     }
   });
 
@@ -258,7 +326,7 @@ describe('provider-neutral live cost accounting', () => {
     });
     await recordModelCost('u-mixed-provider', {
       provider: 'google',
-      model: 'gemini-3.7-flash',
+      model: 'gemini-3.8-flash',
       usage: { inputTokens: 1_000_000, outputTokens: 0 },
     });
 

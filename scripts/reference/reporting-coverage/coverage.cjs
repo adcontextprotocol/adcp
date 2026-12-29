@@ -129,12 +129,19 @@ function scheduleFor(offering, version, input, used) {
       const timeline = override !== undefined
         ? [{ from: -Infinity, zone: checkZone(override, 'selector.period_timezone', used) }]
         : accountZoneTimeline(input, offering.offering_id, used);
+      // An account timezone change is a cutover (get_reporting_status "Account timezone change": "the old
+      // timezone's schedule is outgoing. The E instant is listed as effective_at"), so on a billing offering
+      // it owes the billing stub like any other cutover: "On a billing offering the stretch from effective_at
+      // to the first new-timezone boundary is a stub" (reporting-subscription-coverage.json timezone_cutovers,
+      // reporting-delivery-config.json billing_continuity). Each piece after the first begins at one.
+      const billing = offering.feed_purpose === 'billing';
       const pieces = timeline.map((entry, index) => ({
         from: entry.from,
         until: index + 1 < timeline.length ? timeline[index + 1].from : Infinity,
         calendar: localCalendar(duration, entry.zone),
+        stubAtStart: billing && index > 0,
       }));
-      return { key: JSON.stringify(pieces.map(piece => [piece.from, piece.calendar.key])), pieces };
+      return { key: JSON.stringify(pieces.map(piece => [piece.from, piece.calendar.key, piece.stubAtStart])), pieces };
     }
     case 'source_timezone': {
       let zone = schedule.period_timezone;
@@ -157,13 +164,34 @@ function scheduleFor(offering, version, input, used) {
   }
 }
 
-/** Every period of a schedule overlapping [lo, hi], tagged with the piece that owns it. */
+/**
+ * The billing stub a piece begins with (see scheduleFor), or null: [effective_at, first new-timezone boundary
+ * after it), empty exactly when effective_at is itself a new-timezone boundary. A further change before that
+ * boundary ends it, so no instant is owed twice.
+ */
+function timezoneStub(piece) {
+  if (!piece.stubAtStart) return null;
+  const around = piece.calendar.periods(piece.from, piece.from);
+  if (around.some(period => period.start === piece.from || period.end === piece.from)) return null;
+  const containing = around.find(period => period.start < piece.from && period.end > piece.from);
+  if (containing === undefined) throw new Error('no new-timezone period contains a timezone cutover');
+  const end = Math.min(containing.end, piece.until);
+  return end > piece.from ? { start: piece.from, end, stub: true } : null;
+}
+
+/**
+ * Every period of a schedule overlapping [lo, hi], tagged with the piece that owns it, including a timezone
+ * cutover's billing stub: it is one of the schedule's periods, so a later cutover's E counts it ("The outgoing
+ * schedule owes its periods that start before T, in full. Let E be the end of the last of them").
+ */
 function schedulePeriods(schedule, lo, hi) {
   const out = [];
   for (const piece of schedule.pieces) {
     for (const period of piece.calendar.periods(lo, hi)) {
       if (period.start >= piece.from && period.start < piece.until) out.push(period);
     }
+    const stub = timezoneStub(piece);
+    if (stub !== null && stub.start <= hi && stub.end >= lo) out.push(stub);
   }
   return out.sort((a, b) => a.start - b.start || a.end - b.end);
 }
@@ -623,7 +651,10 @@ function expectedSubscriptionPeriods(input) {
     if (offering.available_from !== undefined) changeSet.add(instant(offering.available_from, 'available_from'));
     if (offering.withdrawn_at !== undefined) changeSet.add(instant(offering.withdrawn_at, 'withdrawn_at'));
   }
-  const changes = [...changeSet].filter(t => t <= ctx.hi).sort((a, b) => a - b);
+  const changes = [...changeSet].sort((a, b) => a - b);
+  // Validate applicable cutovers independently of now, without adding future
+  // schedules or their time zones to the enumerated result.
+  const futureCtx = { ...ctx, schedules: new Map(), zonesUsed: new Set() };
 
   const rows = [];
   const seenBuys = new Set();
@@ -636,7 +667,11 @@ function expectedSubscriptionPeriods(input) {
     const packageConfirmed = new Map(buy.packages.map(pkg => [pkg.package_id, packageConfirmedAt(buy, pkg)]));
     const flightAt = flightTimeline(buy);
 
-    const sides = changes.map(t => ({ t, side: sideAt(t, ctx, buy) }));
+    const sides = [];
+    for (const t of changes) {
+      if (t <= ctx.hi) sides.push({ t, side: sideAt(t, ctx, buy) });
+      else sideAt(t, futureCtx, buy);
+    }
     const floors = []; // per side: Map offering_id -> first instant its periods may start
     sides.forEach(({ t, side }, index) => {
       floors.push(new Map());
@@ -667,9 +702,12 @@ function expectedSubscriptionPeriods(input) {
           // An outgoing side owes nothing before its own floor, so E never precedes that floor (the reading under
           // which "Nothing is owed twice" holds when two cutovers fall inside one period).
           const handoff = id => Math.max(endOfLastPeriodStartingBefore(previous.offerings.get(id), t, ctx), floors[index - 1].get(id));
-          floor = previous.offerings.has(offeringId)
+          const end = previous.offerings.has(offeringId)
             ? handoff(offeringId)
             : Math.max(...[...previous.offerings.keys()].map(handoff));
+          // A timezone change can leave a gap ending at T. The last outgoing period may have
+          // ended before T, but the incoming side cannot owe a period that started before T.
+          floor = Math.max(t, end);
         }
         floors[index].set(offeringId, floor);
       }

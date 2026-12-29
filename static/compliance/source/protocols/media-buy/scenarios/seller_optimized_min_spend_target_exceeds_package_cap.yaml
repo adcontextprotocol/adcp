@@ -60,13 +60,15 @@ fixtures:
     - product_id: "shared_budget_prospecting"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
     - product_id: "shared_budget_retargeting"
       delivery_type: "non_guaranteed"
       channels: ["display"]
-      format_ids:
-        - id: "display_300x250"
+      format_options:
+        - format_kind: image
+          params: {width: 300, height: 250}
   pricing_options:
     - product_id: "shared_budget_prospecting"
       pricing_option_id: "prospecting_cpm"

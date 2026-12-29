@@ -10,14 +10,14 @@
 #                            bundled with the runtime
 #
 # Usage: tests/interop/setup-env.sh [--ts <spec>] [--py <spec>]
-#   --ts  an npm spec (default @adcp/sdk@beta, the latest published pre-release),
+#   --ts  an npm spec (default @adcp/sdk@latest, the current stable release),
 #         or git:<ref> to build adcontextprotocol/adcp-client at a branch, tag or sha
 #   --py  a pip spec (default adcp>=10.0.0b0: the newest release or pre-release of the 3.3 line),
 #         or git:<ref> for adcontextprotocol/adcp-client-python at a branch, tag or sha
 set -euo pipefail
 
 ENV_DIR="${ADCP_INTEROP_ENV:-${TMPDIR:-/tmp}/adcp-interop-env}"
-TS_SPEC="@adcp/sdk@beta"
+TS_SPEC="@adcp/sdk@latest"
 PY_SPEC="adcp>=10.0.0b0"
 while [[ $# -gt 0 ]]; do
   case "$1" in

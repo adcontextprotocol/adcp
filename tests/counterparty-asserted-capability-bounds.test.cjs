@@ -353,7 +353,7 @@ describe('adopter-facing guidance', () => {
     // here with a basis; an unrecorded one is the thing this test prevents.
     const body = section(
       read(VERSIONING),
-      '### 3.3 exceptions to 3.x compatibility (beta)',
+      '### 3.3 exceptions to 3.x compatibility',
     );
     assert.match(body, /^\| Counterparty-asserted lists are bounded \|/m);
     assert.match(body, /publisher_domains/);
