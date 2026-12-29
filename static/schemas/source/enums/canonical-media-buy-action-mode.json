@@ -4,7 +4,15 @@
   "title": "Canonical Media Buy Action Mode",
   "description": "How a seller honors a routed compact-lifecycle action.",
   "type": "string",
-  "enum": ["self_serve", "conditional_self_serve", "seller_managed", "requires_approval"],
+  "x-derived-from": {
+    "enum": "/schemas/enums/media-buy-action-mode.json"
+  },
+  "enum": [
+    "self_serve",
+    "conditional_self_serve",
+    "seller_managed",
+    "requires_approval"
+  ],
   "enumDescriptions": {
     "self_serve": "The declared task completes synchronously without approval.",
     "conditional_self_serve": "The declared task completes synchronously inside seller tolerances and may become asynchronous outside them.",

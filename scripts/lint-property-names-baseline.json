@@ -24,6 +24,7 @@
     {"rule":"one-type","site":"name:allowed_values (array<number>,array<string>)"},
     {"rule":"one-type","site":"name:amount (number,object)"},
     {"rule":"one-type","site":"name:applies_to (array<string>,object)"},
+    {"rule":"one-type","site":"name:archived (boolean,number)"},
     {"rule":"one-type","site":"name:area (object,string)"},
     {"rule":"one-type","site":"name:as_of (string:date,string:date-time)"},
     {"rule":"one-type","site":"name:assets (array<object>,object)"},

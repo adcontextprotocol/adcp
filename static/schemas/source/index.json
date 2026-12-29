@@ -404,10 +404,6 @@
           "$ref": "/schemas/core/geo-breakdown-support.json",
           "description": "Geographic breakdown capability declaration for reporting"
         },
-        "metro-system-support": {
-          "$ref": "/schemas/core/metro-system-support.json",
-          "description": "Metro classification systems a seller supports, keyed by metro-system value"
-        },
         "spot-reporting-capability": {
           "$ref": "/schemas/core/spot-reporting-capability.json",
           "description": "Spot-level as-run reporting support and available spot-grain metrics"

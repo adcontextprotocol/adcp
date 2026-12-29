@@ -59,11 +59,8 @@
  *                           is still declared there without `deprecated`
  *                           and `x-removed-in: "5.0.0"` (kept only in
  *                           documents read without version negotiation).
- *   rename_duplicate        an old name at one 3.3 site appears in more than
- *                           one entry, or two different old names get the
- *                           same new name at one 4.0 site. (One old name
- *                           from several 3.3 sites merged into one 4.0 site
- *                           is not a duplicate.)
+ *   rename_duplicate        an old name at one 3.3 site, or a new name at one
+ *                           4.0 site, appears in more than one entry.
  *   rename_vector_missing   a vector file is missing or is not a non-empty
  *                           JSON array, or no instance in the 3.3 file
  *                           carries an old name.
@@ -436,13 +433,9 @@ function checkRenames(registry, { schemaDir, repoRoot, sourceDir, renameBaseline
       const oldKey = `${entry.site_3_3} ${kind}:${oldName}`;
       const newKey = `${entry.site_4_0} ${kind}:${newName}`;
       if (seenOld.has(oldKey)) errors.push(`rename_duplicate: ${where} and ${seenOld.get(oldKey)} both rename ${oldName} at ${entry.site_3_3}`);
-      // Several 3.3 sites may merge into one 4.0 site; the same old name
-      // then maps to the same new name in each entry. Two different old
-      // names mapping to one new name at one 4.0 site is a collision.
-      const earlier = seenNew.get(newKey);
-      if (earlier && earlier.oldName !== oldName) errors.push(`rename_duplicate: ${where} and ${earlier.where} both rename to ${newName} at ${entry.site_4_0}`);
+      if (seenNew.has(newKey)) errors.push(`rename_duplicate: ${where} and ${seenNew.get(newKey)} both rename to ${newName} at ${entry.site_4_0}`);
       seenOld.set(oldKey, where);
-      if (!earlier) seenNew.set(newKey, { where, oldName });
+      seenNew.set(newKey, where);
     }
 
     const before = resolveSite(bundle, entry.site_3_3);

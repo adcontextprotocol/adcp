@@ -26,8 +26,6 @@
  *   - a string whose anchored `pattern` admits only values of bounded length
  *     (a fixed-length pattern such as `^[A-Z]{2}$`; an anchored pattern with an
  *     unbounded quantifier is not exempt);
- *   - a keyed map whose `propertyNames` is a closed value list (its keys are
- *     the list's values);
  *   - an array with `uniqueItems` whose items are a closed `enum` or a `const`
  *     (its length cannot exceed the number of values).
  * The worst-case calculation prices each exempt position from the schema.
@@ -262,7 +260,6 @@ function exemption(node, file) {
     if (node.enum !== undefined || node.const !== undefined || node.format !== undefined) return 'closed';
     if (Number.isFinite(patternMaxLength(node.pattern))) return 'pattern';
   }
-  if (isMapSchema(node) && node.propertyNames && closedListValues(node.propertyNames, file)) return 'closed-keys';
   if (isArraySchema(node) && node.uniqueItems && node.items && typeof node.items === 'object') {
     const items = node.items.$ref ? resolveRef(node.items.$ref, file).node : node.items;
     if (items && (items.enum !== undefined || items.const !== undefined)) return 'closed-enum';
@@ -320,8 +317,7 @@ function coverage() {
       rows.push({ kind: 'string', keyword: 'maxLength', file, pointer, key, trail, exempt, ...describe(node, 'maxLength', exempt) });
     }
     if (isMapSchema(node)) {
-      const keysExempt = exempt === 'closed-keys' ? exempt : null;
-      rows.push({ kind: 'map', keyword: 'maxProperties', file, pointer, key, trail, exempt: keysExempt, ...describe(node, 'maxProperties', keysExempt) });
+      rows.push({ kind: 'map', keyword: 'maxProperties', file, pointer, key, trail, exempt: null, ...describe(node, 'maxProperties', null) });
     }
   });
   return rows;
@@ -461,11 +457,7 @@ function worstCase(mode, rootFile = ROOT_FILE) {
           mapNode.additionalProperties && typeof mapNode.additionalProperties === 'object'
             ? mapNode.additionalProperties
             : Object.values(mapNode.patternProperties)[0];
-        let max = bound(mapNode, 'maxProperties');
-        if (max === undefined && mapNode.propertyNames) {
-          const keys = closedListValues(mapNode.propertyNames, f);
-          if (keys) max = keys.length;
-        }
+        const max = bound(mapNode, 'maxProperties');
         if (max === undefined) {
           unbounded.add(`${f}${pointer}`);
           return Infinity;

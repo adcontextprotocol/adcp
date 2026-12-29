@@ -454,7 +454,7 @@ In 4.0 a value list that restates names defined elsewhere is generated from its 
 |---|---|
 | `task-type` lists every task the release manifest lists, 83 instead of 38. `media_buy_delivery` is not a task: only a push-notification envelope's `task_type` carries it. | Accept any task name in task records and filters. Don't send `media_buy_delivery` as a task filter. |
 | Canonical slot asset types are the asset schemas' `asset_type` values; `object`, which no asset schema defines, is gone. | Declare a typed slot, such as `card` or `video_brief`. |
-| `list_creatives` `status_summary` and the metro-system support maps (`geo_metros`, `geo_breakdown_support.metro`) accept only enum keys. `status_summary` counts `suspended` too. | Send only creative-status or metro-system keys. |
+| `list_creatives` `status_summary` declares a counter for every creative status, so `suspended` is an integer count like the others; capabilities `geo_metros` declares every metro system, so `custom` is a boolean like the others. Both objects stay open to other keys. | Send `suspended` as a count and `custom` as a boolean. |
 | An agent-level notification subscription that lists `reporting.delivery_ready`, `reporting.status_changed` or `reporting.ledger_changed` needs `all_authorized_accounts: true`, like every account-anchored type. | Set `all_authorized_accounts` when subscribing to those types at caller level. |
 | A standard delivery aggregate row rejects `ooh_metrics`, an object container. | Report OOH values through the container. |
 | A task record's `domain` takes any protocol, not only three. | Accept every `adcp-protocol` value. |

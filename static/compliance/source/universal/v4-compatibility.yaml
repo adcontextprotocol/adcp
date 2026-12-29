@@ -705,17 +705,3 @@ renames:
       media-buy: media_buy
       sponsored-intelligence: sponsored_intelligence
     vector: v4-renames/9820/adcp-protocol
-  - issue: 9820
-    change: rename
-    site_3_3: "core/tasks-list-response.json#/properties/tasks/items/properties/domain"
-    site_4_0: "enums/adcp-protocol.json#"
-    values:
-      media-buy: media_buy
-    vector: v4-renames/9820/core-tasks-list-response-domain
-  - issue: 9820
-    change: rename
-    site_3_3: "protocol/list-tasks-response.json#/properties/tasks/items/properties/domain"
-    site_4_0: "enums/adcp-protocol.json#"
-    values:
-      media-buy: media_buy
-    vector: v4-renames/9820/protocol-list-tasks-response-domain

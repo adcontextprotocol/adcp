@@ -343,7 +343,6 @@ const GADGET_3_3 = {
   },
   'core/part.json': { type: 'object', properties: { minimum: { type: 'integer' } } },
   'enums/color.json': { type: 'string', enum: ['dark-red', 'blue'] },
-  'enums/shade.json': { type: 'string', enum: ['dark-red', 'light-red'] },
 };
 const GADGET_4_0 = {
   'core/gadget.json': {
@@ -434,26 +433,7 @@ test('rename_site_4_0_invalid: the 4.0 site does not declare the new name', () =
 
 test('rename_duplicate: one old name at one site in two entries', () => {
   const again = { ...partRename, vector: 'v4-renames/8902/core-part' };
-  assertOnly(runRenames({ renames: [gadgetRename(), partRename, again] }), 'rename_duplicate');
-});
-
-const colorRename = { issue: 8885, change: 'rename', site_3_3: 'enums/color.json#', site_4_0: 'enums/color.json#', values: { 'dark-red': 'DARK_RED' }, vector: 'v4-renames/8885/color' };
-const COLOR_VECTORS = {
-  'v4-renames/8885/color.3.3.json': ['dark-red'],
-  'v4-renames/8885/color.4.0.json': ['DARK_RED'],
-  'v4-renames/8885/shade.3.3.json': ['dark-red'],
-  'v4-renames/8885/shade.4.0.json': ['DARK_RED'],
-};
-
-test('renames: one old name from two 3.3 sites merged into one 4.0 site is clean', () => {
-  const shade = { ...colorRename, site_3_3: 'enums/shade.json#', vector: 'v4-renames/8885/shade' };
-  assert.deepEqual(runRenames({ renames: [colorRename, shade], vectors: COLOR_VECTORS }), []);
-});
-
-test('rename_duplicate: two old names get one new name at one 4.0 site', () => {
-  const shade = { ...colorRename, site_3_3: 'enums/shade.json#', values: { 'light-red': 'DARK_RED' }, vector: 'v4-renames/8885/shade' };
-  const vectors = { ...COLOR_VECTORS, 'v4-renames/8885/shade.3.3.json': ['light-red'] };
-  assertOnly(runRenames({ renames: [colorRename, shade], vectors }), 'rename_duplicate');
+  assert.deepEqual(runRenames({ renames: [gadgetRename(), partRename, again] }).map(e => e.split(':')[0]), ['rename_duplicate', 'rename_duplicate']);
 });
 
 test('rename_vector_missing: the 4.0 vector file is absent', () => {

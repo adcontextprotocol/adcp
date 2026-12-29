@@ -69,6 +69,21 @@ function validTree() {
       'x-derived-from': { files: 'core/assets/*-asset.json' },
       oneOf: [{ $ref: '/schemas/core/assets/disk-asset.json' }, { $ref: '/schemas/core/assets/tape-asset.json' }],
     },
+    'core/moves.json': {
+      $id: '/schemas/core/moves.json',
+      oneOf: [
+        { properties: { kind: { const: 'walk' }, move: { enum: ['step', 'stride'] } } },
+        { properties: { kind: { const: 'swim' }, move: { enum: ['stroke', 'step'] } } },
+      ],
+    },
+    'enums/move.json': enumFile('move', {
+      'x-derived-from': { consts: '/schemas/core/moves.json', property: 'move' },
+      enum: ['step', 'stride', 'stroke'],
+    }),
+    'enums/walk-move.json': enumFile('walk-move', {
+      'x-subset-of': { consts: '/schemas/core/moves.json', property: 'move' },
+      enum: ['stride'],
+    }),
     'core/media.json': {
       $id: '/schemas/core/media.json',
       oneOf: [{ $ref: '/schemas/core/assets/disk-asset.json' }, { $ref: '/schemas/core/assets/tape-asset.json' }],
@@ -146,6 +161,8 @@ const CASES = [
     (tr) => { tr['core/assets/asset-union.json'].oneOf.pop(); }],
   ['a const list missing a branch const', 'derived-drift', 'enums/medium.json#',
     (tr) => { tr['enums/medium.json'].enum = ['disk']; }],
+  ['a list of branch enum values missing one', 'derived-drift', 'enums/move.json#',
+    (tr) => { tr['enums/move.json'].enum = ['step', 'stride']; }],
   ['a tool list missing a tool', 'derived-drift', 'enums/task-type.json#',
     (tr) => { tr['enums/task-type.json'].enum = []; }],
   ['a derivation naming an unknown enum', 'derived-source', 'enums/warm-color.json#',
@@ -154,6 +171,8 @@ const CASES = [
     (tr) => { tr['core/pick.json'].properties.one.enum = ['red', 'purple']; }],
   ['an except naming a value the enum holds', 'subset-except', 'core/pick.json#/properties/two',
     (tr) => { tr['core/pick.json'].properties.two['x-subset-of'].except = ['purple', 'red']; }],
+  ['a subset of union branch values holding another value', 'subset-drift', 'enums/walk-move.json#',
+    (tr) => { tr['enums/walk-move.json'].enum = ['stride', 'run']; }],
   ['a subset naming an unknown enum', 'subset-source', 'core/pick.json#/properties/one',
     (tr) => { tr['core/pick.json'].properties.one['x-subset-of'] = '/schemas/enums/missing.json'; }],
   ['a keyed object missing a key', 'keys-drift', 'core/counts.json#',

@@ -18,8 +18,9 @@
  *     { "tools": true }                  every task the release manifest
  *                                        lists (build-schemas discoverTools)
  *     { "properties": ID }               the property names ID declares
- *     { "consts": ID, "property": P }    the `const` of property P in each
- *                                        oneOf branch of ID, in branch order
+ *     { "consts": ID, "property": P }    the values (`const` or `enum`) of
+ *                                        property P across the oneOf branches
+ *                                        of ID, in branch order
  *     { "files": GLOB }                  (on a oneOf) a `$ref` to every schema
  *                                        file GLOB matches, in file order
  *
@@ -30,6 +31,8 @@
  *                   selection. Its values are values of the named enum:
  *                   ID, or { "enum": ID, "except": [values] } where `except`
  *                   lists the node's own values that the enum doesn't hold.
+ *                   The superset may also be any x-derived-from source, such as
+ *                   { "consts": ID, "property": P }.
  *
  *   x-keys-from     The object declares a property for every value of the
  *                   enum ID. Other properties are allowed (a `total`, say).
@@ -150,10 +153,11 @@ function derive(ctx, spec, schemasDir) {
     if (!document || !Array.isArray(document.schema.oneOf)) return { error: `${spec.consts} has no oneOf` };
     const values = [];
     for (const branch of document.schema.oneOf) {
-      const target = isSchema(branch) && typeof branch.$ref === 'string' ? resolveRef(branch.$ref, document, ctx.tree) : { node: branch };
-      const value = target?.node?.properties?.[spec.property]?.const;
-      if (typeof value !== 'string') return { error: `${spec.consts} has a branch without a ${spec.property} const` };
-      values.push(value);
+      const target = isSchema(branch) && typeof branch.$ref === 'string' ? resolveRef(branch.$ref, document, ctx.tree) : { node: branch, document };
+      const property = target?.node?.properties?.[spec.property];
+      const branchValues = property ? listValues(ctx, property, target.document || document) : null;
+      if (!branchValues || branchValues.length === 0) return { error: `${spec.consts} has a branch without ${spec.property} values` };
+      for (const value of branchValues) if (!values.includes(value)) values.push(value);
     }
     return { values };
   }
@@ -221,15 +225,20 @@ function lint(schemasDir) {
       if ('x-subset-of' in node) {
         const spec = typeof node['x-subset-of'] === 'string' ? { enum: node['x-subset-of'] } : node['x-subset-of'];
         const own = Array.isArray(node.enum) ? node.enum : typeof node.const === 'string' ? [node.const] : null;
-        const target = isSchema(spec) && typeof spec.enum === 'string' ? enumValues(ctx, spec.enum) : { error: 'x-subset-of names no enum' };
+        // The superset is an enum, or any source x-derived-from reads (the
+        // branch values of a union, say).
+        const target = !isSchema(spec) ? { error: 'x-subset-of names no enum' }
+          : typeof spec.enum === 'string' ? enumValues(ctx, spec.enum)
+            : derive(ctx, spec, schemasDir);
+        const sourceName = spec.enum || spec.consts || spec.properties || 'its source';
         if (target.error) report('subset-source', target.error);
         else if (!own) report('subset-source', 'x-subset-of sits on a node without an enum or const');
         else {
           const except = Array.isArray(spec.except) ? spec.except : [];
           const outside = own.filter((value) => !target.values.includes(value) && !except.includes(value));
-          if (outside.length) report('subset-drift', `values not in ${spec.enum}: ${outside.join(', ')}`);
+          if (outside.length) report('subset-drift', `values not in ${sourceName}: ${outside.join(', ')}`);
           const stale = except.filter((value) => !own.includes(value) || target.values.includes(value));
-          if (stale.length) report('subset-except', `except names values that are not own values outside ${spec.enum}: ${stale.join(', ')}`);
+          if (stale.length) report('subset-except', `except names values that are not own values outside ${sourceName}: ${stale.join(', ')}`);
         }
       }
 
