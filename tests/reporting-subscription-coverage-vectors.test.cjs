@@ -106,10 +106,14 @@ test('spec_refs name files that exist', () => {
  */
 function wireErrors(validate, value) {
   if (validate(value)) return [];
-  return validate.errors.filter(error => {
-    const schema = error.parentSchema;
-    return !(error.keyword === 'enum' && schema?.['x-extensible'] === true && new RegExp(schema['x-pattern']).test(error.data));
-  });
+  // An open vocabulary may be a plain enum or composed from named lists with
+  // anyOf; either way the x-extensible schema accepts a value matching its
+  // x-pattern, so every error at that value goes.
+  const open = error => (error.keyword === 'enum' || error.keyword === 'anyOf')
+    && error.parentSchema?.['x-extensible'] === true
+    && new RegExp(error.parentSchema['x-pattern']).test(error.data);
+  const excused = new Set(validate.errors.filter(open).map(error => error.instancePath));
+  return validate.errors.filter(error => !excused.has(error.instancePath));
 }
 
 test('wire objects in each input validate against the AdCP schemas', () => {

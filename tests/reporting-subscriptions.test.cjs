@@ -106,7 +106,8 @@ test('selector requires stable attributes and closes match and dimensions', () =
     'period_timezone needs exactly one account'
   );
   const dims = read('enums/reporting-dimension.json');
-  assert.deepEqual(dims.enum, ['package', 'creative', 'country', 'region', 'metro', 'postal_area']);
+  // package and creative, then the geo levels, which the dimension list references.
+  assert.deepEqual(dims.anyOf[0].enum.concat(read(dims.anyOf[1].$ref.slice('/schemas/'.length)).enum), ['package', 'creative', 'country', 'region', 'metro', 'postal_area']);
   assert.equal(dims['x-extensible'], true);
   assert.match(dims.description, /MUST accept unknown values/);
 });

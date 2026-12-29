@@ -128,9 +128,14 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // get_brand_identity colors take in 4.0 (+7 instances, +1 unique, +1
   // repeated); main's cancellation policy (#9796) adds no definition here:
   // 1,632, 423 and 286.
-  assert.equal(report.definition_instances, 1632);
+  // Giving every value list one source: the reporting webhook frequency
+  // references enums/reporting-frequency.json beside its narrowing, which the
+  // inputs already reach elsewhere (+3 instances, +1 repeated); the protocol
+  // filter references enums/adcp-protocol.json instead of supported-protocol
+  // (no net change): 1,635, 423 and 287.
+  assert.equal(report.definition_instances, 1635);
   assert.equal(report.unique_definitions, 423);
-  assert.equal(report.repeated_definitions, 286);
+  assert.equal(report.repeated_definitions, 287);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
