@@ -317,3 +317,92 @@ test('a pointer to an object schema lists its declared property names', (t) => {
   assert.equal(run(dir).status, 0);
   assert.match(page(dir), /\| `width` \| Across\. \|\n\| `height` \| Up\. \|/);
 });
+
+// Field tables: a schema-fields marker renders one row per declared property.
+const ACCOUNT = {
+  $id: '/schemas/demo/account.json',
+  type: 'object',
+  required: ['account_id'],
+  properties: {
+    account_id: { type: 'string', description: 'Seller-assigned id.' },
+    tags: { type: 'array', items: { type: 'string' }, description: 'Labels.' },
+    color: { $ref: '/schemas/demo/color.json', description: 'Display color.' },
+  },
+  allOf: [{ properties: { size: { $ref: '/schemas/demo/size.json' } } }],
+};
+const SIZE_TITLED = { ...SIZE, title: 'Size', description: 'How big it is.' };
+
+function fieldFixture(t, page) {
+  const dir = tableFixture(t, page);
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'account.json'), JSON.stringify(ACCOUNT, null, 2));
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'size.json'), JSON.stringify(SIZE_TITLED, null, 2));
+  return dir;
+}
+
+const fieldTable = (marker, header, separator, rows) => [...(marker ? [marker] : []), header, separator, ...rows, ''].join('\n');
+
+test('a schema-fields table renders name, type, required and description from the object', (t) => {
+  const marker = '{/* schema-fields: demo/account.json# */}';
+  const dir = fieldFixture(t, fieldTable(marker, '| Field | Type | Required | Description |', '|---|---|---|---|', []));
+  assert.equal(run(dir).status, 0);
+  assert.equal(
+    page(dir),
+    fieldTable(marker, '| Field | Type | Required | Description |', '|---|---|---|---|', [
+      '| `account_id` | string | Yes | Seller-assigned id. |',
+      '| `tags` | string[] | No | Labels. |',
+      '| `color` | color | No | Display color. |',
+      '| `size` | Size | No | How big it is. |',
+    ]),
+  );
+  assert.equal(run(dir, '--check').status, 0);
+});
+
+test('a field table keeps its own columns per row and needs a row for every property', (t) => {
+  const marker = '{/* schema-fields: demo/account.json# */}';
+  const rows = ['| `account_id` | x | Always echoed |', '| `tags` | x | Free text |', '| `color` | x | UI only |'];
+  const dir = fieldFixture(t, fieldTable(marker, '| Field | Description | Used by |', '|---|---|---|', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: no row for `size` of demo\/account\.json#/);
+});
+
+test('a field table row for a name the object does not declare fails', (t) => {
+  const marker = '{/* schema-fields: demo/account.json# */}';
+  const rows = ['| `account_id` | a |', '| `tags` | b |', '| `color` | c |', '| `size` | d |', '| `owner` | e |'];
+  const dir = fieldFixture(t, fieldTable(marker, '| Field | Description |', '|---|---|', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: `owner` is not a property of demo\/account\.json#/);
+});
+
+test('an unbound table that restates an object\'s properties fails', (t) => {
+  const rows = ['| `account_id` | a |', '| `tags` | b |', '| `color` | c |', '| `size` | d |'];
+  const dir = fieldFixture(t, fieldTable(null, '| Field | Description |', '|---|---|', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:1: the table restates the properties of demo\/account\.json#; render it with \{\/\* schema-fields: demo\/account\.json# \*\/\}/);
+});
+
+test('a metadata option renders an enumMetadata entry as a column', (t) => {
+  const marker = '{/* schema-keys: demo/action.json metadata=fields */}';
+  const action = { $id: '/schemas/demo/action.json', type: 'string', enum: ['pause', 'resume'], enumMetadata: { pause: { fields: ['paused'] } } };
+  const dir = tableFixture(t, fieldTable(marker, '| Action | Fields | Notes |', '|---|---|---|', ['| `pause` | old | a |', '| `resume` | old | b |']));
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'action.json'), JSON.stringify(action, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.equal(page(dir), fieldTable(marker, '| Action | Fields | Notes |', '|---|---|---|', ['| `pause` | `paused` | a |', '| `resume` | — | b |']));
+});
+
+test('a fields option renders each value\'s conditional object shape as a column', (t) => {
+  const marker = '{/* schema-keys: demo/widget.json#/properties/kind/enum fields=demo/widget.json#/allOf */}';
+  const when = (kind, properties, required) => ({ if: { properties: { kind: { const: kind } } }, then: { properties: { data: { type: 'object', properties, required } } } });
+  const widget = {
+    $id: '/schemas/demo/widget.json',
+    type: 'object',
+    properties: { kind: { type: 'string', enum: ['text', 'link'] } },
+    allOf: [when('text', { message: { type: 'string' } }, ['message']), when('link', { url: { type: 'string' }, label: { type: 'string' }, preview: { type: 'boolean' } }, ['url', 'label'])],
+  };
+  const dir = tableFixture(t, fieldTable(marker, '| Kind | Fields | Seen in |', '|---|---|---|', ['| `text` | old | chat |', '| `link` | old | cards |']));
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'widget.json'), JSON.stringify(widget, null, 2));
+  assert.equal(run(dir).status, 0);
+  assert.equal(page(dir), fieldTable(marker, '| Kind | Fields | Seen in |', '|---|---|---|', ['| `text` | `message` | chat |', '| `link` | `url`, `label`; optional `preview` | cards |']));
+});
