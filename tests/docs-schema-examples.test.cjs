@@ -432,6 +432,16 @@ test('an unbound table that lists part of an object\'s properties fails', (t) =>
   assert.match(result.output, /page\.mdx:1: `account_id`, `tags` are properties of demo\/account\.json#; render the table with \{\/\* schema-fields: demo\/account\.json# \*\/\}, or fields=account_id,tags for a deliberate subset/);
 });
 
+test('a schema-none marker passes a coincident table and fails on a table that matches no schema list', (t) => {
+  const rows = ['| `account_id` | a |', '| `tags` | b |', '| `notes` | c |'];
+  const coincident = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol */}', '| Field | Description |', '|---|---|', rows));
+  assert.equal(run(coincident, '--check').status, 0);
+  const unrelated = fieldFixture(t, fieldTable('{/* schema-none: fields of another protocol */}', '| Field | Description |', '|---|---|', ['| `alpha` | a |', '| `beta` | b |']));
+  const result = run(unrelated, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: schema-none marker on a table that matches no schema list; remove it/);
+});
+
 test('fields= renders a deliberate subset in schema order and rejects a name the object lacks', (t) => {
   const subset = fieldTable('{/* schema-fields: demo/account.json# fields=color,account_id */}', '| Field | Description |', '|---|---|', []);
   const dir = fieldFixture(t, subset);

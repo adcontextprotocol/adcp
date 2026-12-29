@@ -93,7 +93,10 @@
  *     reference/migration/prerelease-upgrades, and the version-to-version
  *     guides reference/migration/<x>-<y>-to-<x>-<y>) are exempt;
  *   - a table marker on a page that records a past release, since its tables
- *     describe the version the page names.
+ *     describe the version the page names;
+ *   - a `{/* schema-none: <reason> *\/}` marker on a table that matches no
+ *     schema list. The marker states why a table whose row names coincide
+ *     with schema property names copies no schema list.
  */
 
 'use strict';
@@ -278,6 +281,10 @@ function render(block, findings, at) {
 // ---- value tables -------------------------------------------------------
 
 const TABLE_MARKER = /^([ \t]*)\{\/\*\s*schema-(values|keys|fields):\s*(\S+)((?:\s+[a-z_]+=\S+)*)\s*\*\/\}[ \t]*$/;
+// A table whose row names coincide with schema property names but that copies
+// no schema list (another protocol's fields, a comparison across objects)
+// carries the reason: {/* schema-none: <reason> */}.
+const NONE_MARKER = /^([ \t]*)\{\/\*\s*schema-none:\s*(\S.*?)\s*\*\/\}[ \t]*$/;
 const TABLE_ROW = /^[ \t]*\|.*\|[ \t]*$/;
 const TABLE_SEPARATOR = /^[ \t]*\|(?:[ \t]*:?-{3,}:?[ \t]*\|)+[ \t]*$/;
 const KEY_CELL = /^`([^`\s|]+)`/;
@@ -320,6 +327,12 @@ function scanTables(lines) {
     }
     if (open) {
       fence = open[2];
+      continue;
+    }
+    const none = NONE_MARKER.exec(line);
+    if (none) {
+      if (pendingMarker) strayMarkers.push(pendingMarker);
+      pendingMarker = { line: i, indent: none[1], mode: 'none', source: none[2], options: {} };
       continue;
     }
     const marker = TABLE_MARKER.exec(line);
@@ -937,6 +950,13 @@ function main() {
       const at = `${relative}:${table.header + 1}`;
       if (table.marker && pastRelease) {
         findings.push(`${at}: the page records a past release; its tables describe that version, so remove the schema-${table.marker.mode} marker`);
+        continue;
+      }
+      if (table.marker?.mode === 'none') {
+        const tops = lines.slice(table.body, table.end).map(rowKey).filter((key) => key !== null).map((key) => key.split(/[.[]/)[0]);
+        if (!restatedList(tops, valueSets) && !restatedList(tops, fieldSets) && !partialFieldList(tops, fieldSets)) {
+          findings.push(`${at}: schema-none marker on a table that matches no schema list; remove it`);
+        }
         continue;
       }
       if (table.marker) {
