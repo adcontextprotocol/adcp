@@ -2,8 +2,10 @@
 id: DR-0041
 title: Account fixtures may be discovered or constructed, only as active sandbox accounts, and that can replace the controller gate
 class: normative
-status: proposed
+status: ratified
 date: 2026-12-29
+decided: 2026-12-29
+decided_by: maintainer practice
 refs: ["#9875", "#7115", "#7858", "DR-0010"]
 dissent: none
 ---
