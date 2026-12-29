@@ -18,7 +18,8 @@
  *   task-in-two-directories     two directories both hold <task>-request.json
  *   task-directory-not-a-protocol
  *                               a registered task lives outside core/ and outside the directory
- *                               of a protocol named in enums/adcp-protocol.json
+ *                               of a protocol named in enums/adcp-protocol.json (its kebab-case
+ *                               spelling: media-buy/ for media_buy)
  *   message-file-not-registered a *-request.json / *-response.json file is not the request or
  *                               response of a task registered in index.json
  *   same-schema-two-paths       two whole files define the same schema (equal once annotations
@@ -219,13 +220,14 @@ function collectFindings(registry) {
   }
   // A task lives in the directory of the protocol that owns it, or in core
   // when every protocol shares it. The protocols are the values of
-  // enums/adcp-protocol.json.
+  // enums/adcp-protocol.json; a directory spells its protocol in kebab-case
+  // (media-buy/ for media_buy).
   const protocolSchema = documents.get(PROTOCOL_ENUM_PATH);
   const owners = new Set(['core'].concat(protocolSchema && Array.isArray(protocolSchema.enum) ? protocolSchema.enum : []));
   for (const t of tasks) {
     if (!t.request || !documents.has(t.request)) continue;
     const dir = t.request.split('/')[0];
-    if (!owners.has(dir)) {
+    if (!owners.has(dir) && !owners.has(dir.replace(/-/g, '_'))) {
       add('task-directory-not-a-protocol', t.request, '',
         `${dir}/ is not a value of ${PROTOCOL_ENUM_PATH} and is not core`);
     }

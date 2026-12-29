@@ -51,8 +51,8 @@ test('the three card event types appear in every enumeration of webhook types', 
       .properties.wholesale_feed_webhooks.properties.event_types.items).enum,
     'core/wholesale-feed-event.json event_type': resolveScalar(read('core/wholesale-feed-event.json').properties.event_type).enum,
     'core/wholesale-feed-webhook.json notification_type': resolveScalar(read('core/wholesale-feed-webhook.json').properties.notification_type).enum,
-    'core/agent-notification-config.json account-anchored list': read('core/agent-notification-config.json')
-      .if.properties.event_types.contains.enum,
+    'core/agent-notification-config.json account-anchored list': resolveScalar(read('core/agent-notification-config.json')
+      .if.properties.event_types.contains).enum,
   };
   for (const [name, values] of Object.entries(lists)) {
     for (const type of CARD_EVENTS) assert.ok(values.includes(type), `${name} lists ${type}`);

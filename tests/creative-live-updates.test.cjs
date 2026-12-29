@@ -154,12 +154,12 @@ test('creative.staged_update_changed is a separate experimental event that subsc
   );
   assert.equal(validate({ ...base, notification_type: 'creative.status_changed' }), false);
 
+  // Account-level configs and the agent-level all_authorized_accounts
+  // condition both reference the generated account-anchored list.
   const accountLevelTypes = schema('core/notification-config.json').properties.event_types.items.$ref.slice('/schemas/'.length);
-  for (const file of [accountLevelTypes, 'core/agent-notification-config.json']) {
-    assert.ok(
-      JSON.stringify(schema(file)).includes('creative.staged_update_changed'),
-      `${file} accepts the new event type on a subscription`
-    );
+  const agentLevelTypes = schema('core/agent-notification-config.json').if.properties.event_types.contains.$ref.slice('/schemas/'.length);
+  for (const file of [accountLevelTypes, agentLevelTypes]) {
+    assert.ok(schema(file).enum.includes('creative.staged_update_changed'), `${file} accepts the new event type on a subscription`);
   }
   assert.ok(schema('enums/notification-type.json').enum.includes('creative.staged_update_changed'));
 });

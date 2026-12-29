@@ -44,7 +44,7 @@
     {"rule":"reserved-word","site":"enums/frequency-cap-scope.json#/enum (package)"},
     {"rule":"reserved-word","site":"enums/motion-level.json#/enum (static)"},
     {"rule":"reserved-word","site":"enums/notification-type.json#/enum (final)"},
-    {"rule":"reserved-word","site":"enums/reporting-dimension.json#/enum (package)"},
+    {"rule":"reserved-word","site":"enums/reporting-dimension.json#/anyOf/0/enum (package)"},
     {"rule":"reserved-word","site":"formats/canonical/image.json#/allOf/3/properties/motion_level/enum (static)"},
     {"rule":"reserved-word","site":"formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/motion/enum (static)"},
     {"rule":"reserved-word","site":"protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/caller_event_types/items/allOf/1/not/enum (final)"},

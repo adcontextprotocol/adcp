@@ -3799,6 +3799,10 @@
           "$ref": "/schemas/enums/canonical-media-buy-action.json",
           "description": "Fine-grained action vocabulary for compact MediaBuy tools"
         },
+        "canonical-media-buy-action-mode": {
+          "$ref": "/schemas/enums/canonical-media-buy-action-mode.json",
+          "description": "Execution mode for routed compact-lifecycle actions"
+        },
         "creative-status": {
           "$ref": "/schemas/enums/creative-status.json",
           "description": "Status of a creative asset"
