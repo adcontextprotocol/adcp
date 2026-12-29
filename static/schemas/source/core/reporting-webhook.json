@@ -31,13 +31,20 @@
       "x-added-in": "3.3.0"
     },
     "reporting_frequency": {
-      "type": "string",
-      "enum": [
-        "hourly",
-        "daily",
-        "monthly"
-      ],
-      "description": "Frequency for automated reporting delivery. Must be supported by all products in the media buy."
+      "description": "Frequency for automated reporting delivery: a reporting frequency a webhook can deliver at (hourly, daily or monthly). Must be supported by all products in the media buy.",
+      "allOf": [
+        {
+          "$ref": "/schemas/enums/reporting-frequency.json"
+        },
+        {
+          "enum": [
+            "hourly",
+            "daily",
+            "monthly"
+          ],
+          "x-subset-of": "/schemas/enums/reporting-frequency.json"
+        }
+      ]
     },
     "requested_metrics": {
       "type": "array",

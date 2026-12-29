@@ -4604,6 +4604,10 @@
           "$ref": "/schemas/enums/wholesale-feed-event-type.json",
           "description": "Type of a wholesale feed event, such as product.priced or collection_card.updated."
         },
+        "collection-feed-event-type": {
+          "$ref": "/schemas/enums/collection-feed-event-type.json",
+          "description": "Wholesale feed event type about collection cards, repaired through list_collections"
+        },
         "product-feed-event-type": {
           "$ref": "/schemas/enums/product-feed-event-type.json",
           "description": "Wholesale feed event type about a product, whose payload carries the negotiated product view."

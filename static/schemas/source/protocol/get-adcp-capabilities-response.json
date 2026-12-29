@@ -503,12 +503,7 @@
             "properties": {
               "event_types": {
                 "contains": {
-                  "enum": [
-                    "collection_card.updated",
-                    "collection_card.removed",
-                    "collection_catalog.bulk_change"
-                  ],
-                  "x-subset-of": "/schemas/enums/wholesale-feed-event-type.json"
+                  "$ref": "/schemas/enums/collection-feed-event-type.json"
                 }
               }
             },
