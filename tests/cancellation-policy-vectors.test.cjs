@@ -121,7 +121,7 @@ describe('schema', () => {
 
   it('gives percent_remaining one definition', () => {
     const { type, rate } = readSchema('/schemas/core/cancellation-policy.json').properties.cancellation_fee.properties;
-    assert.match(type.description, /remaining committed spend/);
+    assert.match(type.enumDescriptions.percent_remaining, /remaining committed spend/);
     assert.match(rate.description, /remaining committed spend/);
     assert.doesNotMatch(JSON.stringify([type, rate]), /uncommitted/);
   });

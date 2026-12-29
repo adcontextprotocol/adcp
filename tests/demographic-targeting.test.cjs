@@ -328,7 +328,7 @@ describe('portable demographic targeting', () => {
     const capability = readSchema('/schemas/core/demographic-targeting-capability.json');
     const age = capability.properties.age.properties;
 
-    assert.match(age.execution_modes.description, /supports_unbounded_min or supports_unbounded_max/);
+    assert.match(age.execution_modes.items.enumDescriptions.continuous_bounds, /omitted bounds additionally require the corresponding supports_unbounded_min or supports_unbounded_max flag/);
     assert.match(age.min_supported_age.description, /omission means no lower age restriction/);
     assert.match(age.max_supported_age.description, /min 65 remains 65\+/);
     assert.match(age.supports_unbounded_min.description, /MUST reject open-lower predicates/);

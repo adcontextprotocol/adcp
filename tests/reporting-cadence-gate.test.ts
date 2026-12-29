@@ -18,12 +18,15 @@ test("reporting cadence gates optimization eligibility (MUST, 3.2)", () => {
     expect(enumSchema.enum).toContain(value);
   }
 
-  // The normative sentence lives on the enum description — MUST-level, both
-  // halves (gate + prohibition), naming the gated cadences.
+  // The gate is MUST-level on the enum description; the prohibition is
+  // MUST NOT on each gated cadence's own value description.
   expect(enumSchema.description).toMatch(/MUST treat/);
-  expect(enumSchema.description).toMatch(/MUST NOT/);
   expect(enumSchema.description).toMatch(/optimization-eligibility gate/);
-  expect(enumSchema.description).toMatch(/quarterly or post_campaign/);
+  for (const value of ["quarterly", "post_campaign"]) {
+    expect(enumSchema.enumDescriptions[value]).toMatch(
+      new RegExp(`MUST NOT make mid-flight optimization decisions against metrics whose declared cadence is ${value}`),
+    );
+  }
 
   // The governing doc carries the same rule against the real wire field, and
   // routes enforcement to buyer-artifact grading rather than seller conduct.
