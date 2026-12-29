@@ -47,7 +47,8 @@
               "rewind",
               "skip",
               "progress"
-            ]
+            ],
+            "x-subset-of": "/schemas/enums/daast-tracker-event.json"
           }
         }
       }

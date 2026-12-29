@@ -55,7 +55,8 @@
               "otherAdInteraction",
               "interactiveStart",
               "closeLinear"
-            ]
+            ],
+            "x-subset-of": "/schemas/enums/vast-tracker-event.json"
           }
         }
       }
@@ -109,7 +110,16 @@
       "then": {
         "properties": {
           "vast_versions": {
-            "items": { "enum": ["3.0", "4.0", "4.1", "4.2", "4.3"] }
+            "items": {
+              "enum": [
+                "3.0",
+                "4.0",
+                "4.1",
+                "4.2",
+                "4.3"
+              ],
+              "x-subset-of": "/schemas/enums/vast-version.json"
+            }
           }
         }
       }

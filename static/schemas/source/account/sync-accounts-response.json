@@ -96,7 +96,8 @@
                   "unchanged",
                   "failed"
                 ],
-                "description": "Action taken for this account. created: new account provisioned. updated: existing account modified. unchanged: no changes needed. failed: could not process (see errors)."
+                "description": "Action taken for this account. created: new account provisioned. updated: existing account modified. unchanged: no changes needed. failed: could not process (see errors).",
+                "x-subset-of": "/schemas/enums/sync-item-action.json"
               },
               "status": {
                 "$ref": "/schemas/enums/account-status.json",

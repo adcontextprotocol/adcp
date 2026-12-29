@@ -8,7 +8,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { lint, loadCanonicalEnums, ALLOWED } = require('../scripts/lint-schema-enum-drift.cjs');
+const { lint, loadCanonicalEnums } = require('../scripts/lint-schema-enum-drift.cjs');
 
 test('source tree has no inline-enum drift violations', () => {
   const { driftViolations } = lint();
@@ -174,11 +174,37 @@ test('sponsored_placement supported_catalog_types uses $ref to catalog-type.json
   );
 });
 
-test('allowlist entries reference files that exist', () => {
-  const schemaDir = path.resolve(__dirname, '..', 'static', 'schemas', 'source');
-  for (const entry of ALLOWED) {
-    const file = entry.split('|')[0];
-    const absPath = path.join(schemaDir, file);
-    assert.ok(fs.existsSync(absPath), `allowlist entry references non-existent file: ${file}`);
-  }
+test('lint skips a strict subset that declares x-subset-of its enum', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: {
+      surface: {
+        type: 'string',
+        enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV,
+        'x-subset-of': '/schemas/enums/property-type.json',
+      },
+    },
+  });
+  assert.deepEqual(violations, []);
+});
+
+test('lint reports a strict subset whose x-subset-of names another enum', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: {
+      surface: {
+        type: 'string',
+        enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV,
+        'x-subset-of': '/schemas/enums/channels.json',
+      },
+    },
+  });
+  assert.deepEqual(violations, [
+    {
+      file: 'schema.json',
+      path: '/properties/surface',
+      canonicalEnum: 'property-type.json',
+      missing: ['linear_tv'],
+    },
+  ]);
 });

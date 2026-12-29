@@ -977,7 +977,8 @@
         "budget_constrained",
         "flight_extension_opportunity",
         "scale_budget_opportunity"
-      ]
+      ],
+      "x-subset-of": "/schemas/enums/indicator-type.json"
     },
     "media_buy_indicator_type": {
       "title": "Media Buy Indicator Type",
