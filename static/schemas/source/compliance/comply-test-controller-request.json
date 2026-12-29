@@ -1136,12 +1136,12 @@
         },
         "account_id": {
           "type": "string",
-          "description": "Account to transition, simulate, or seed. Used by force_account_status, simulate_budget_spend, and seed_account.",
+          "description": "Account to transition, simulate, or seed. Used by force_account_status, simulate_budget_spend (for an account-level budget), and seed_account.",
           "x-entity": "account"
         },
         "media_buy_id": {
           "type": "string",
-          "description": "Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend), or seed (seed_media_buy).",
+          "description": "Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND.",
           "x-entity": "media_buy"
         },
         "session_id": {
@@ -1151,11 +1151,11 @@
         "action": {
           "type": "string",
           "enum": ["hold", "confirm"],
-          "description": "force_media_buy_confirmation: hold the next create_media_buy (confirmed_at null), or confirm media_buy_id."
+          "description": "force_media_buy_confirmation: hold registers a single-shot directive that holds the next create_media_buy (confirmed_at null); confirm commits the held media buy media_buy_id."
         },
         "product_id": {
           "type": "string",
-          "description": "Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare.",
+          "description": "Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare. For seed_pricing_option it names the parent product, which must already exist (seed it first).",
           "x-entity": "product"
         },
         "opportunity_id": {
@@ -1169,7 +1169,7 @@
         "proposal_id": {
           "type": "string",
           "minLength": 1,
-          "description": "Committed proposal whose hold the compact_product_lifecycle_probe expires, the holdable draft proposal whose next finalize force_hold_unavailable fails with hold_unavailable.",
+          "description": "Committed proposal whose hold the compact_product_lifecycle_probe expires, the holdable draft proposal, owned by the calling sandbox account, whose next finalize force_hold_unavailable fails with hold_unavailable.",
           "x-entity": "proposal"
         },
         "pricing_option_id": {
@@ -1189,7 +1189,7 @@
         },
         "fixture": {
           "type": "object",
-          "description": "Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field.",
+          "description": "Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Typical fields: product delivery_type, channels, pricing_options[], format_options[] (sellers MAY fill in defaults for omitted fields); pricing option per the PricingOption schema (pricing_model, currency, floor_price for auction-based, fixed_price for fixed); creative status, format_kind, assets, click_through_url; plan budget, brand, flight, line_items[]; media buy status, packages[], budget, flight.",
           "additionalProperties": true
         },
         "operation": {
@@ -1324,7 +1324,7 @@
             },
             "additionalProperties": true
           },
-          "description": "Property-grain rows for simulate_delivery on single-package buys; each MUST be a complete core/property-delivery-metrics.json row. The latest array replaces the previous one and is neither dated nor added to totals. Sandbox sellers MUST build by_property from exactly these rows (applying limit, sort_by, sort_direction), MUST NOT synthesize property delivery from catalog eligibility, and SHOULD validate each row against the full row schema. Injected rows are exempt from threshold suppression. Multi-package buys or delivery_date MUST be rejected with INVALID_PARAMS."
+          "description": "Property-grain rows for simulate_delivery on single-package buys; each MUST be a complete core/property-delivery-metrics.json row, and the controller requires impressions, which is stricter than the response row, where impressions is optional from 3.3. The latest array replaces the previous one and is neither dated nor added to totals. Sandbox sellers MUST build by_property from exactly these rows (applying limit, sort_by, sort_direction), MUST NOT synthesize property delivery from catalog eligibility, and SHOULD validate each row against the full row schema. Injected rows are exempt from threshold suppression. Multi-package buys or delivery_date MUST be rejected with INVALID_PARAMS."
         },
         "installment_property_delivery": {
           "type": "array",
@@ -1341,7 +1341,7 @@
             },
             "additionalProperties": true
           },
-          "description": "Installment x property rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-property-delivery-metrics.json row, where installment_ref.collection_ref.publisher_domain is the collection owner and publisher_domain namespaces the host property. Same replace, undated, suppression-exempt, and rejection rules as property_delivery; sandbox sellers MUST build by_installment_property from exactly these rows."
+          "description": "Installment x property rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-property-delivery-metrics.json row, where installment_ref.collection_ref.publisher_domain is the collection owner and publisher_domain namespaces the host property; the controller's required fields are stricter than the response row. Same replace, undated, suppression-exempt, and rejection rules as property_delivery; sandbox sellers MUST build by_installment_property from exactly these rows."
         },
         "installment_delivery": {
           "type": "array",
@@ -1359,7 +1359,7 @@
             },
             "additionalProperties": true
           },
-          "description": "Installment rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-delivery-metrics.json row, including installment_status and publication when set; this item schema is loose, so sellers SHOULD validate each row against the full row schema. Same replace, undated, and rejection rules as installment_property_delivery; sandbox sellers MUST build by_installment from exactly these rows."
+          "description": "Installment rows for simulate_delivery on single-package buys (media_buy.installment_lifecycle); each MUST be a complete core/installment-delivery-metrics.json row, including installment_status and publication when set; this item schema is loose, so sellers SHOULD validate each row against the full row schema. Same replace, undated, and rejection rules as installment_property_delivery; sandbox sellers MUST build by_installment from exactly these rows."
         },
         "conversions": {
           "type": "integer",
@@ -1462,7 +1462,7 @@
           "additionalProperties": true
         },
         "viewability": {
-          "description": "Viewability metrics to inject into simulated delivery. Uses the canonical delivery viewability shape, including viewed-seconds distributions. This media-buy-scoped form is valid only for a single-package buy, where the reference seller surfaces the same values at package and media-buy totals grain.",
+          "description": "Viewability metrics to inject into simulated delivery. Uses the canonical delivery viewability shape, including viewed-seconds distributions. This media-buy-scoped form is valid only for a single-package buy, where the reference seller surfaces the same values at package and media-buy totals grain. Multi-package callers receive INVALID_PARAMS because the package attribution would be ambiguous. standard SHOULD be supplied whenever measured values are present.",
           "allOf": [
             {
               "$ref": "/schemas/core/delivery-metrics.json#/properties/viewability"
@@ -1548,7 +1548,7 @@
           "description": "Response arm for the next forced operation call. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm. 'submitted' is supported for all four operations; get_creative_features also supports 'completed' with a deterministic result; create_media_buy also supports 'input-required'; get_products also supports 'rejected'. Async completion after a submitted task is covered by force_task_completion; 'working' is an out-of-band progress signal, not an initial response arm."
         },
         "task_id": {
-          "description": "Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply.",
+          "description": "Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. For force_task_completion it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and sellers MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account.",
           "allOf": [{ "$ref": "/schemas/core/task-id.json" }],
           "maxLength": 128
         },
@@ -1562,13 +1562,13 @@
         "message": {
           "type": "string",
           "maxLength": 2000,
-          "description": "Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm. Plain text only."
+          "description": "Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm, and surfaced verbatim. Plain text only. Buyers consuming the resulting response MUST apply the prompt-injection sanitization documented for message on the submitted envelope; this is where a runner injects adversarial strings to test that sanitization."
         },
         "reason": {
           "type": "string",
           "minLength": 1,
           "maxLength": 2000,
-          "description": "Deterministic buyer-facing reason the seller MUST emit on the next get_products response when force_get_products_arm uses arm 'rejected'. Plain text only; MUST NOT expose confidential internal rules, inventory identifiers, credentials, or stack traces."
+          "description": "Deterministic, sanitized buyer-facing reason the seller MUST emit verbatim on the next get_products response when force_get_products_arm uses arm 'rejected'. Plain text only; MUST NOT expose confidential internal rules, inventory identifiers, credentials, or stack traces."
         },
         "suggestions": {
           "type": "array",
@@ -1624,7 +1624,7 @@
         },
         "result": {
           "$ref": "/schemas/compliance/task-completion-data.json",
-          "description": "Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_products, get_signals, create_media_buy, and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB."
+          "description": "Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_products, get_signals, create_media_buy, and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB; storyboards MUST stay below this."
         }
       },
       "additionalProperties": true

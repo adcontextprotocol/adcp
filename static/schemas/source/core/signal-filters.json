@@ -23,7 +23,7 @@
     },
     "max_cpm": {
       "type": "number",
-      "description": "Maximum CPM filter. Applies only to signals with model='cpm'.",
+      "description": "Maximum CPM filter. Applies only to signals with model='cpm'. Excludes signals where all CPM-based pricing options exceed this value; signals without CPM-based pricing options are not affected.",
       "minimum": 0
     },
     "max_percent": {

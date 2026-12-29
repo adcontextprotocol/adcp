@@ -36,7 +36,7 @@
             { "$ref": "/schemas/core/rights-constraint.json" },
             { "required": ["rights_holder", "grant_status", "content_digest", "attestation_refs"] }
           ],
-          "description": "Updated rights constraint for re-embedding in creative manifests"
+          "description": "Updated digest-pinned rights constraint, with replacement attestation references, for re-embedding in creative manifests"
         },
         "paused": {
           "type": "boolean",

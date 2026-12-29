@@ -295,7 +295,7 @@
     },
     "governance_context": {
       "type": "string",
-      "description": "Opaque authorization context from a prior approved check_governance response. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile. Required with planned_delivery or delivery_metrics.",
+      "description": "Opaque authorization context from a prior approved check_governance response. Never sent on intent checks. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile. Required with planned_delivery or delivery_metrics.",
       "minLength": 1,
       "maxLength": 4096,
       "pattern": "^[\\x20-\\x7E]+$"
@@ -318,7 +318,7 @@
     },
     "delivery_metrics": {
       "type": "object",
-      "description": "Seller-attributed canonical delivery statement. MUST be present for 'delivery' phase. The authenticated seller binds one immutable statement_id and digest to a monotonically increasing sequence; the buyer can later submit the copy it received or an independent observation through report_plan_outcome. It describes an existing commitment and is never charged again.",
+      "description": "Seller-attributed canonical delivery statement, used for pacing, spend, geography, channel, and audience-drift checks. MUST be present for 'delivery' phase. The authenticated seller binds one immutable statement_id and digest to a monotonically increasing sequence; the buyer can later submit the copy it received or an independent observation through report_plan_outcome. It describes an existing commitment and is never charged again.",
       "properties": {
         "statement_id": {
           "type": "string",

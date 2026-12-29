@@ -35,7 +35,7 @@
         },
         "account": {
           "$ref": "/schemas/core/account.json",
-          "description": "Account billed for this media buy. Includes advertiser, billing proxy (if any), and rate card applied."
+          "description": "Account billed for this media buy. Includes advertiser, billing proxy (if any), and rate card applied. When the request used implicit resolution (brand + operator), this confirms the account the seller resolved."
         },
         "invoice_recipient": {
           "$ref": "/schemas/core/business-entity.json",
@@ -43,14 +43,14 @@
         },
         "media_buy_status": {
           "$ref": "/schemas/enums/media-buy-status.json",
-          "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
+          "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state, a buyer-actionable readiness axis independent of seller commitment (see confirmed_at); top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
         },
         "confirmed_at": {
           "anyOf": [
             { "$ref": "/schemas/core/timestamp.json" },
             { "type": "null" }
           ],
-          "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs."
+          "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs. Commitment is keyed off this field, never off media_buy_status."
         },
         "creative_deadline": {
           "$ref": "/schemas/core/timestamp.json",
@@ -112,7 +112,7 @@
         },
         "packages": {
           "type": "array",
-          "description": "Array of created packages with complete state information",
+          "description": "Array of created packages with complete state information. Packages SHOULD echo canonical selectors supplied on create so read surfaces are lossless.",
           "items": {
             "$ref": "/schemas/core/package.json"
           }

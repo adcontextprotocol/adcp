@@ -122,6 +122,7 @@
     },
     "errors": {
       "type": "array",
+      "description": "Errors during message handling",
       "maxItems": 100,
       "items": {
         "$ref": "/schemas/core/error.json"

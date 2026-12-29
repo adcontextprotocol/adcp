@@ -275,13 +275,13 @@
         "accent": { "$ref": "#/definitions/color_value" },
         "background": { "$ref": "#/definitions/color_value" },
         "text": { "$ref": "#/definitions/color_value" },
-        "heading": { "$ref": "#/definitions/color_value" },
-        "body": { "$ref": "#/definitions/color_value" },
-        "label": { "$ref": "#/definitions/color_value" },
-        "border": { "$ref": "#/definitions/color_value" },
-        "divider": { "$ref": "#/definitions/color_value" },
-        "surface_1": { "$ref": "#/definitions/color_value" },
-        "surface_2": { "$ref": "#/definitions/color_value" }
+        "heading": { "$ref": "#/definitions/color_value", "description": "Heading text color (when different from body text)" },
+        "body": { "$ref": "#/definitions/color_value", "description": "Body text color" },
+        "label": { "$ref": "#/definitions/color_value", "description": "Label/caption text color" },
+        "border": { "$ref": "#/definitions/color_value", "description": "Border/outline color" },
+        "divider": { "$ref": "#/definitions/color_value", "description": "Divider/separator color" },
+        "surface_1": { "$ref": "#/definitions/color_value", "description": "Primary surface/card background" },
+        "surface_2": { "$ref": "#/definitions/color_value", "description": "Secondary surface background" }
       },
       "additionalProperties": { "$ref": "#/definitions/color_value" }
     },
@@ -647,7 +647,7 @@
         },
         "agents": {
           "$ref": "#/definitions/agents",
-          "description": "Agents authorized to act on behalf of this brand. Consumers resolving an agent by URL use the matching brand-level entry; do not infer a type-wide override of unrelated house-level entries when multiple same-type entries exist."
+          "description": "Agents authorized to act on behalf of this brand. Consumers resolving an agent by URL use the matching brand-level entry; do not infer a type-wide override of unrelated house-level entries when multiple same-type entries exist. Agent keys here serve the RFC 9421 signing profile, deprecated in 3.3; agents on the Web Bot Auth profile publish keys at their own origin and are listed in trust.json."
         },
         "brand_agent": {
           "$ref": "#/definitions/brand_agent",
@@ -1863,8 +1863,8 @@
         {
           "type": "object",
           "properties": {
-            "$schema": { "type": "string" },
-            "version": { "type": "string" },
+            "$schema": { "type": "string", "description": "Document metadata: JSON Schema identifier for this brand.json file." },
+            "version": { "type": "string", "description": "Document metadata: version of this brand.json document." },
             "default_language": { "$ref": "#/definitions/default_language" },
             "house_domain": {
               "$ref": "#/definitions/domain",

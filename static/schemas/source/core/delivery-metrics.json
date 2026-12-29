@@ -12,7 +12,7 @@
     },
     "spend": {
       "type": "number",
-      "description": "Amount spent",
+      "description": "Amount spent, in the reporting currency",
       "minimum": 0
     },
     "clicks": {

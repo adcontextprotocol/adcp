@@ -125,7 +125,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). In webhook context, reporting_delayed indicates data temporarily unavailable. `pending` is accepted as a legacy alias for pending_start.",
+            "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). In webhook context, the status may also be reporting_delayed, which indicates data temporarily unavailable, or failed. `pending` is accepted as a legacy alias for pending_start.",
             "enum": [
               "pending_creatives",
               "pending_start",
@@ -165,13 +165,13 @@
             "minimum": 0
           },
           "totals": {
+            "description": "Aggregate metrics for this media buy across all packages. Legacy or external mixed-currency buys omit monetary totals such as spend. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from these totals and from every window slice's totals rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key.",
             "allOf": [
               {
                 "$ref": "/schemas/core/delivery-metrics.json"
               },
               {
                 "type": "object",
-                "description": "Aggregate metrics for this media buy across all packages. When the buy's packages report a metric_id under more than one qualifier set (whether in by_package[].metric_values or in a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, e.g. viewability, brand_lift) from these totals rather than combine rows; buyers read the package rows. One row is one (scope, metric_id, qualifier) key.",
                 "properties": {
                   "effective_rate": {
                     "type": "number",

@@ -7,7 +7,7 @@
   "properties": {
     "catalog_id": {
       "type": "string",
-      "description": "Buyer's identifier for this catalog. Required when syncing via sync_catalogs. When used in creatives, references a previously synced catalog on the account.",
+      "description": "Buyer's identifier for this catalog. Required when syncing via sync_catalogs, where it matches existing catalogs for upsert. When used in creatives, references a previously synced catalog on the account.",
       "x-entity": "catalog"
     },
     "name": {
@@ -21,7 +21,7 @@
     "url": {
       "type": "string",
       "format": "uri",
-      "description": "URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog."
+      "description": "URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. Mutually exclusive with items."
     },
     "feed_format": {
       "$ref": "/schemas/enums/feed-format.json",

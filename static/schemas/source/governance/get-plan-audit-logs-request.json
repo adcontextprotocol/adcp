@@ -20,7 +20,7 @@
         "x-entity": "governance_plan"
       },
       "minItems": 1,
-      "description": "Plan IDs to retrieve. For a single plan, pass a one-element array. Plans uniquely scope account and operator; do not include a separate `account` field — the governance agent resolves account from each plan."
+      "description": "Plan IDs to retrieve. For a single plan, pass a one-element array. Plans uniquely scope account and operator; do not include a separate `account` field — the governance agent resolves account from each plan. At least one of plan_ids, portfolio_plan_ids, or governance_contexts is required."
     },
     "portfolio_plan_ids": {
       "type": "array",
@@ -31,7 +31,7 @@
         "x-entity": "governance_plan"
       },
       "minItems": 1,
-      "description": "Portfolio plan IDs. The governance agent expands each to its member_plan_ids and returns combined audit data."
+      "description": "Portfolio plan IDs. The governance agent expands each to its member_plan_ids and returns combined audit data. At least one of plan_ids, portfolio_plan_ids, or governance_contexts is required."
     },
     "governance_contexts": {
       "type": "array",
@@ -41,7 +41,7 @@
         "maxLength": 4096
       },
       "minItems": 1,
-      "description": "Filter audit entries by governance context. Returns only checks and outcomes that share these governance contexts, enabling lifecycle tracing across purchase types."
+      "description": "Filter audit entries by governance context. Returns only checks and outcomes that share these governance contexts, enabling lifecycle tracing across purchase types. At least one of plan_ids, portfolio_plan_ids, or governance_contexts is required."
     },
     "purchase_types": {
       "type": "array",

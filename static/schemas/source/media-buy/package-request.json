@@ -91,7 +91,7 @@
     },
     "pacing": {
       "$ref": "/schemas/enums/pacing.json",
-      "description": "Package pacing, subordinate to media-buy pacing. In seller-optimized mode, pacing that differs from the media-buy pacing requires advertised media_buy.features.seller_optimized_package_pacing; otherwise rejected with UNSUPPORTED_FEATURE."
+      "description": "Package pacing, subordinate to media-buy pacing: a temporal preference affecting which package receives the aggregate spend. In seller-optimized mode, pacing that differs from the media-buy pacing requires advertised media_buy.features.seller_optimized_package_pacing; otherwise rejected with UNSUPPORTED_FEATURE."
     },
     "pricing_option_id": {
       "type": "string",
@@ -112,7 +112,7 @@
     },
     "impressions": {
       "type": "number",
-      "description": "Impression goal for this package",
+      "description": "Impression goal for this package. An alternative volume target to budget; a seller may pace to whichever binds first.",
       "minimum": 0
     },
     "daily_budget_cap": {

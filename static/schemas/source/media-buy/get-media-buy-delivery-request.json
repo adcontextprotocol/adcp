@@ -56,7 +56,7 @@
       "type": "array",
       "items": { "$ref": "/schemas/enums/media-buy-status.json" },
       "minItems": 1,
-      "description": "Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477)."
+      "description": "Filter by status, as an array of statuses. Defaults to [\"active\"] when omitted. 4.0 removes the single-status form (#8477)."
     },
     "start_date": {
       "type": "string",
@@ -359,7 +359,7 @@
         },
         "format": {
           "type": "object",
-          "description": "Request delivery broken down by canonical creative format kind. This dimension is negotiated on the GET path. Reporting webhook configuration does not negotiate or guarantee dimensional breakdowns, although a webhook payload may carry the same fields as an extension.",
+          "description": "Request delivery broken down by canonical creative format kind. Rows group by format_kind, not duration or other format-option parameters. This dimension is negotiated on the GET path. Reporting webhook configuration does not negotiate or guarantee dimensional breakdowns, although a webhook payload may carry the same fields as an extension.",
           "properties": {
             "limit": {
               "type": "integer",

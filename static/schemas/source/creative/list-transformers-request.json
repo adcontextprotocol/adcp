@@ -89,7 +89,7 @@
     },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
-      "description": "Account reference. Transformers are account-scoped — the returned set, the enumerable option values, and (with include_pricing) the rate card are all resolved for this credential."
+      "description": "Account reference. Required when include_pricing is true. Transformers are account-scoped — the returned set, the enumerable option values, and (with include_pricing) the rate card are all resolved for this credential."
     },
     "pagination": { "$ref": "/schemas/core/pagination-request.json" },
     "context": { "$ref": "/schemas/core/context.json" },

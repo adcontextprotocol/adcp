@@ -59,7 +59,7 @@
             "disclosure_required": {
               "type": "boolean",
               "const": false,
-              "description": "Disclosure-required claim declared by the creative provenance."
+              "description": "Disclosure-required claim declared by the creative provenance: the flattened alias for creative_manifest.provenance.disclosure.required."
             }
           },
           "required": ["human_oversight", "disclosure_required"],

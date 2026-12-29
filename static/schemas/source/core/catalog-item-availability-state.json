@@ -10,9 +10,9 @@
       "minimum": 0,
       "description": "Zero-based index of the corresponding item_availability_queries entry."
     },
-    "catalog_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog" },
-    "catalog_generation": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog_generation" },
-    "item_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog_item" },
+    "catalog_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog", "description": "Catalog ID echoed from the request." },
+    "catalog_generation": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog_generation", "description": "Catalog generation echoed from the request." },
+    "item_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "catalog_item", "description": "Item ID echoed from the request." },
     "status": {
       "type": "string",
       "enum": ["found", "failed"],
@@ -38,6 +38,7 @@
     },
     "errors": {
       "type": "array",
+      "description": "Why the item reference could not be read. Required when status is failed.",
       "minItems": 1,
       "items": { "$ref": "/schemas/core/catalog-item-availability-error.json" }
     },

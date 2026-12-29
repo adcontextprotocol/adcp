@@ -161,18 +161,20 @@
         "excluded": {
           "type": "array",
           "maxItems": 100,
-          "description": "Results that matched but were filtered out, with reasons",
+          "description": "Results that matched but were filtered out, with reasons. Present only when the request set include_excluded to true.",
           "items": {
             "type": "object",
             "properties": {
               "brand_id": {
                 "type": "string",
                 "maxLength": 255,
+                "description": "Brand identifier of the excluded result",
                 "x-entity": "rights_holder_brand"
               },
               "name": {
                 "type": "string",
-                "maxLength": 255
+                "maxLength": 255,
+                "description": "Display name of the excluded result"
               },
               "reason": {
                 "type": "string",

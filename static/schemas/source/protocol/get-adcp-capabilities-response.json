@@ -4262,7 +4262,7 @@
                     "evidence_url": {
                       "type": "string",
                       "format": "uri",
-                      "description": "Optional URL pointing at the accrediting body's public listing for this certification (the buyer's path to verify the claim independently)."
+                      "description": "Optional vendor-supplied URL pointing at the accrediting body's public listing or other public evidence for this certification (the buyer's path to verify the claim independently)."
                     }
                   },
                   "required": ["accrediting_body"],

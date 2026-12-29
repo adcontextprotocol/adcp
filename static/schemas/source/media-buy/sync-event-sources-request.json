@@ -88,7 +88,7 @@
     "delete_missing": {
       "type": "boolean",
       "default": false,
-      "description": "When true, event sources not included in this sync will be removed"
+      "description": "When true, buyer-managed event sources on the account not included in this sync will be removed"
     },
     "context": {
       "$ref": "/schemas/core/context.json"

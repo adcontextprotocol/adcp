@@ -442,7 +442,7 @@
         "agents": {
           "type": "array",
           "maxItems": 100,
-          "description": "Agents this organization runs.",
+          "description": "Agents this organization runs, one agent per origin. Agent entries never carry keys.",
           "items": {
             "$ref": "#/definitions/agent"
           }
@@ -450,7 +450,7 @@
         "grants": {
           "type": "array",
           "maxItems": 500,
-          "description": "Authority this organization delegates to others.",
+          "description": "Authority this organization delegates to others. Grants never carry keys.",
           "items": {
             "$ref": "#/definitions/grant"
           }
@@ -473,7 +473,8 @@
           "description": "Same-host HTTPS URL of a trust-acknowledgements.json sub-document (untrusted input; see https_url). Fetched only by verifiers checking a grant relationship, never on the signature-verification path, under its own size and cache profile."
         },
         "profiles": {
-          "$ref": "#/definitions/record_profiles"
+          "$ref": "#/definitions/record_profiles",
+          "description": "Record-level per-protocol data. The adcp profile can carry onboarding, a buying agent's default posture toward sellers."
         },
         "ext": {
           "type": "object",

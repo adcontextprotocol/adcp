@@ -18,7 +18,7 @@
     },
     "reporting_period": {
       "$ref": "/schemas/core/datetime-range.json",
-      "description": "The time range covered by this usage report. Applies to all records in the request."
+      "description": "The time range covered by this usage report, with start and end as ISO 8601 date-times in UTC. Applies to all records in the request."
     },
     "usage": {
       "type": "array",
@@ -33,7 +33,7 @@
           },
           "media_buy_id": {
             "type": "string",
-            "description": "Seller-assigned media buy identifier. Links this usage record to a specific media buy.",
+            "description": "Seller-assigned media buy identifier. Links this usage record to a specific media buy. Required for revenue-share records: the media buy whose selected package pricing is being reconciled.",
             "x-entity": "media_buy"
           },
           "vendor_cost": {
@@ -48,13 +48,13 @@
           },
           "pricing_option_id": {
             "type": "string",
-            "description": "Pricing option identifier from the vendor's discovery response (e.g., get_signals, list_content_standards). The vendor uses this to verify the correct rate was applied.",
+            "description": "Pricing option identifier from the vendor's discovery response (e.g., get_signals, list_creatives, list_content_standards, list_property_lists) or execution response (build_creative). Required for vendor records. The vendor uses this to verify the correct rate was applied.",
             "x-entity": "vendor_pricing_option"
           },
           "impressions": {
             "type": "integer",
             "minimum": 0,
-            "description": "Impressions delivered using this vendor service."
+            "description": "Impressions delivered using this vendor service. Required for signals agents."
           },
           "media_spend": {
             "type": "number",
@@ -93,7 +93,7 @@
           },
           "creative_id": {
             "type": "string",
-            "description": "Creative identifier from build_creative or list_creatives. Required for creative agents. Links usage records to specific creatives for billing verification.",
+            "description": "Creative identifier from build_creative or list_creatives. Required for creative agents. Links usage records to specific creatives for billing verification. A build_creative variant leaf earns a creative_id only when trafficked or added to the library; discarded best-of-N or fan-out variants are never reported here, and their charge is the inline per-leaf vendor_cost on the build_creative response (the authoritative record for untrafficked leaves).",
             "x-entity": "creative"
           },
           "build_variant_id": {

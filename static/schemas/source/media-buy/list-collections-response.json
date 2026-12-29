@@ -19,10 +19,13 @@
     },
     "collections": {
       "type": "array",
-      "description": "Collections matching the selectors and filters on this page, possibly empty. At most one entry per (publisher_domain, collection_id); if a key appears more than once, that collection is unresolvable from this response and buyers fall back to the publisher's adagents.json. Selector keys that are unknown or not visible to the caller are omitted without a per-key error, so not existing and not being visible look the same; buyers detect omissions by comparing their selectors with the returned entries.",
+      "description": "Collections matching the selectors and filters on this page, possibly empty. Required when outcome is listed, even when empty; omitted when unchanged. At most one entry per (publisher_domain, collection_id); if a key appears more than once, that collection is unresolvable from this response and buyers fall back to the publisher's adagents.json. Selector keys that are unknown or not visible to the caller are omitted without a per-key error, so not existing and not being visible look the same; buyers detect omissions by comparing their selectors with the returned entries.",
       "items": { "$ref": "/schemas/core/response-collection.json" }
     },
-    "pagination": { "$ref": "/schemas/core/pagination-response.json" },
+    "pagination": {
+      "$ref": "/schemas/core/pagination-response.json",
+      "description": "Cursor pagination metadata: has_more, and cursor when there is a next page. Omitted when outcome is unchanged."
+    },
     "collections_version": {
       "type": "string",
       "maxLength": 255,

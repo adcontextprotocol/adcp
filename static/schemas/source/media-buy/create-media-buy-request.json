@@ -70,7 +70,7 @@
     "proposal_id": {
       "type": "string",
       "x-entity": "proposal",
-      "description": "ID of the exact committed proposal snapshot to execute. With total_budget, the publisher creates packages using the proposal's fixed percentages or seller-optimized constraints. Mutually exclusive: provide packages or proposal_id, not both. AdCP 3.2 request_proposals and ordinary refine_proposals revisions issue drafts; refine_proposals action finalize creates the executable committed hold. Sellers reject draft, declined, or previously executed snapshots, while exact retries with the original idempotency key replay historical success. Changed commercial terms are issued under a new proposal_id, so no separate proposal version is required."
+      "description": "ID of the exact committed proposal snapshot to execute. With total_budget, the publisher creates packages using the proposal's fixed percentages or seller-optimized constraints. Mutually exclusive: provide packages or proposal_id, not both. AdCP 3.2 request_proposals and ordinary refine_proposals revisions issue drafts; refine_proposals action finalize creates the executable committed hold. Sellers reject draft snapshots with PROPOSAL_NOT_COMMITTED and declined or previously executed snapshots with INVALID_STATE, while exact retries with the original idempotency key replay historical success. Changed commercial terms are issued under a new proposal_id, so no separate proposal version is required."
     },
     "opportunity": {
       "allOf": [
@@ -188,11 +188,12 @@
       "description": "Agency estimate or authorization number. Primary financial reference for broadcast buys — links the order to the agency's media plan and billing system. Travels with the order and creative traffic identifiers through the transaction lifecycle."
     },
     "start_time": {
-      "$ref": "/schemas/core/start-timing.json"
+      "$ref": "/schemas/core/start-timing.json",
+      "description": "Campaign start timing: 'asap' or a UTC timestamp. For new media buys, a concrete date-time must not be in the past."
     },
     "end_time": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Campaign end date/time in ISO 8601 format"
+      "description": "Campaign end date/time in ISO 8601 format (UTC unless a timezone is specified)"
     },
     "pacing": {
       "$ref": "/schemas/enums/pacing.json",
@@ -215,12 +216,12 @@
     },
     "reporting_webhook": {
       "$ref": "/schemas/core/reporting-webhook.json",
-      "description": "Optional webhook configuration for automated reporting delivery"
+      "description": "Optional webhook configuration for automated reporting delivery. Include a buyer-supplied operation_id; sellers MUST NOT send reports to a registration that omits it."
     },
     "artifact_webhook": {
       "$comment": "Webhook configuration for content artifact delivery - enables governance validation. Signed like reporting_webhook deliveries.",
       "type": "object",
-      "description": "Optional webhook configuration for content artifact delivery. Used by governance agents to validate content adjacency. Seller pushes artifacts to this endpoint; orchestrator forwards to governance agent for validation.",
+      "description": "Optional webhook configuration for content artifact delivery. Used by governance agents to validate content adjacency. Seller pushes artifacts to this endpoint; orchestrator forwards to governance agent for validation. This compatibility field has no compact purchase or later control equivalent; adapters MUST NOT silently discard it.",
       "properties": {
         "url": {
           "type": "string",

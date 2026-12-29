@@ -7,88 +7,99 @@
   "properties": {
     "US": {
       "type": "array",
+      "description": "US postal systems: zip is the 5-digit ZIP (10001, 90210); zip_plus_four is ZIP+4 (10001-1234).",
       "items": { "enum": ["zip", "zip_plus_four"] },
       "minItems": 1,
       "uniqueItems": true
     },
     "GB": {
       "type": "array",
+      "description": "UK postal systems: outward is the outward postcode (SW1, EC2); full is the full postcode (SW1A 1AA).",
       "items": { "enum": ["outward", "full"] },
       "minItems": 1,
       "uniqueItems": true
     },
     "CA": {
       "type": "array",
+      "description": "Canadian postal systems: fsa is the forward sortation area (M5V, V6B); full is the full postal code (M5V 2T6).",
       "items": { "enum": ["fsa", "full"] },
       "minItems": 1,
       "uniqueItems": true
     },
     "DE": {
       "type": "array",
+      "description": "German Postleitzahl (10115, 80331).",
       "items": { "const": "plz" },
       "minItems": 1,
       "uniqueItems": true
     },
     "CH": {
       "type": "array",
+      "description": "Swiss Postleitzahl.",
       "items": { "const": "plz" },
       "minItems": 1,
       "uniqueItems": true
     },
     "AT": {
       "type": "array",
+      "description": "Austrian Postleitzahl.",
       "items": { "const": "plz" },
       "minItems": 1,
       "uniqueItems": true
     },
     "FR": {
       "type": "array",
+      "description": "French code postal (75001, 13001).",
       "items": { "const": "code_postal" },
       "minItems": 1,
       "uniqueItems": true
     },
     "AU": {
       "type": "array",
+      "description": "Australian postcode (2000, 3000).",
       "items": { "const": "postcode" },
       "minItems": 1,
       "uniqueItems": true
     },
     "BR": {
       "type": "array",
+      "description": "Brazilian CEP code.",
       "items": { "const": "cep" },
       "minItems": 1,
       "uniqueItems": true
     },
     "IN": {
       "type": "array",
+      "description": "Indian PIN code.",
       "items": { "const": "pin" },
       "minItems": 1,
       "uniqueItems": true
     },
     "ZA": {
       "type": "array",
+      "description": "South African postal code (2196).",
       "items": { "const": "postal_code" },
       "minItems": 1,
       "uniqueItems": true
     },
     "NL": {
       "type": "array",
-      "description": "Dutch postal systems: pc4 is the four-digit postcode area (1012), full is the full postcode (1012 AB). postal_code is deprecated in favour of full.",
+      "description": "Dutch postal systems: pc4 is the four-digit postcode area, 1000 to 9999 (1012, 3511); full is the full postcode: four digits, a space, two upper-case letters (1012 AB, 3511 LX). postal_code is deprecated in favour of full.",
       "items": { "enum": ["pc4", "full", "postal_code", "custom"] },
       "minItems": 1,
       "uniqueItems": true
     },
-    "us_zip": { "type": "boolean", "deprecated": true },
-    "us_zip_plus_four": { "type": "boolean", "deprecated": true },
-    "gb_outward": { "type": "boolean", "deprecated": true },
-    "gb_full": { "type": "boolean", "deprecated": true },
-    "ca_fsa": { "type": "boolean", "deprecated": true },
-    "ca_full": { "type": "boolean", "deprecated": true },
-    "de_plz": { "type": "boolean", "deprecated": true },
-    "fr_code_postal": { "type": "boolean", "deprecated": true },
-    "au_postcode": { "type": "boolean", "deprecated": true },
-    "ch_plz": { "type": "boolean", "deprecated": true },
-    "at_plz": { "type": "boolean", "deprecated": true }
+    "us_zip": { "type": "boolean", "deprecated": true, "description": "Deprecated: use US with zip." },
+    "us_zip_plus_four": { "type": "boolean", "deprecated": true, "description": "Deprecated: use US with zip_plus_four." },
+    "gb_outward": { "type": "boolean", "deprecated": true, "description": "Deprecated: use GB with outward." },
+    "gb_full": { "type": "boolean", "deprecated": true, "description": "Deprecated: use GB with full." },
+    "ca_fsa": { "type": "boolean", "deprecated": true, "description": "Deprecated: use CA with fsa." },
+    "ca_full": { "type": "boolean", "deprecated": true, "description": "Deprecated: use CA with full." },
+    "de_plz": { "type": "boolean", "deprecated": true, "description": "Deprecated: use DE with plz." },
+    "fr_code_postal": { "type": "boolean", "deprecated": true, "description": "Deprecated: use FR with code_postal." },
+    "au_postcode": { "type": "boolean", "deprecated": true, "description": "Deprecated: use AU with postcode." },
+    "ch_plz": { "type": "boolean", "deprecated": true, "description": "Deprecated: use CH with plz." },
+    "at_plz": { "type": "boolean", "deprecated": true, "description": "Deprecated: use AT with plz." }
   },
   "propertyNames": {
     "anyOf": [

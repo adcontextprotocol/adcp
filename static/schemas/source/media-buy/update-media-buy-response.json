@@ -97,7 +97,7 @@
         },
         "available_actions": {
           "type": "array",
-          "description": "Structured per-buy resolution of actions available after this update. Authoritative — see `get-media-buys-response.json` for full semantics.",
+          "description": "Structured per-buy resolution of actions available after this update, each entry with action, resolved mode, optional sla, and 3.2 change_term_id. Authoritative — see `get-media-buys-response.json` for full semantics. 4.0 removes the flat valid_actions array that 3.x returned beside it (#8378) and the deprecated terms_ref, which a 3.x peer may still return as an opaque pointer.",
           "items": {
             "$ref": "/schemas/core/media-buy-available-action.json"
           },
