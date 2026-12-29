@@ -62,3 +62,23 @@ describe('CommunityDatabase point awards', () => {
     expect(awarded).toBe(false);
   });
 });
+
+describe('CommunityDatabase profile groups', () => {
+  beforeEach(() => {
+    queryMock.mockReset();
+  });
+
+  it('leaves private groups off the profile other people see', async () => {
+    queryMock.mockImplementation(async (sql: string) => ({
+      rows: sql.includes('WHERE u.slug = $1') ? [{ workos_user_id: 'user_fixture', slug: 'fixture' }] : [],
+      rowCount: 0,
+    }) as never);
+
+    await new CommunityDatabase().getPersonBySlug('fixture', 'user_viewer');
+
+    const groupQueries = queryMock.mock.calls.map(([sql]) => String(sql))
+      .filter(sql => sql.includes('FROM working_groups wg') && sql.includes('SELECT wg.id, wg.name, wg.slug'));
+    expect(groupQueries).toHaveLength(1);
+    expect(groupQueries[0]).toContain('wg.is_private IS NOT TRUE');
+  });
+});

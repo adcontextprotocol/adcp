@@ -92,6 +92,11 @@ async function buildConversationExcerpt(
   return excerpt;
 }
 
+/** The search falls back to the email address when a member has no name. */
+function displayName(match: { name: string }): string {
+  return match.name.includes('@') ? 'Name not given' : match.name;
+}
+
 /**
  * Create handlers for collaboration tools
  */
@@ -164,15 +169,18 @@ export function createCollaborationToolHandlers(
         }
 
         if (matches.length > 1) {
+          // Email addresses are not shown to other members, so matches are
+          // told apart by organization and Slack user ID.
+          const mappings = await Promise.all(matches.map(m => slackDb.findByEmail(m.email)));
           const matchList = matches.map((m, i) =>
-            `${i + 1}. **${m.name}** (${m.email}) - ${m.org_name}`
+            `${i + 1}. **${displayName(m)}** - ${m.org_name} (${mappings[i] ? `Slack user ID: ${mappings[i]!.slack_user_id}` : 'no linked Slack account'})`
           ).join('\n');
 
           const truncationNote = matches.length >= SEARCH_LIMIT
-            ? `\n\n_(Showing first ${SEARCH_LIMIT} results. Use a more specific search or email address.)_`
+            ? `\n\n_(Showing first ${SEARCH_LIMIT} results. Use a more specific search.)_`
             : '';
 
-          return `Multiple members found matching "${name}". Please specify the email address:\n\n${matchList}${truncationNote}\n\nCall again with the specific email address.`;
+          return `Multiple members found matching "${name}". Please confirm which one:\n\n${matchList}${truncationNote}\n\nCall again with the slack_user_id of the right person.`;
         }
 
         // Single match - look up their Slack ID
@@ -180,12 +188,12 @@ export function createCollaborationToolHandlers(
         const mapping = await slackDb.findByEmail(match.email);
 
         if (!mapping) {
-          return `Found member **${match.name}** (${match.email}) but they don't have a linked Slack account.\n\nConsider reaching out via email instead.`;
+          return `Found member **${displayName(match)}** (${match.org_name}), but they don't have a linked Slack account, so I can't message them.`;
         }
 
         targetSlackUserId = mapping.slack_user_id;
         recipientInfo = {
-          name: match.name,
+          name: displayName(match),
           email: match.email,
         };
       }
@@ -237,7 +245,7 @@ export function createCollaborationToolHandlers(
 
       if (result.ok) {
         const recipientDisplay = recipientInfo.name
-          ? `**${recipientInfo.name}** (${recipientInfo.email || targetSlackUserId})`
+          ? `**${recipientInfo.name}**`
           : targetSlackUserId;
 
         logger.info({

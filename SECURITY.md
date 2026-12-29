@@ -24,7 +24,7 @@ Please report it responsibly:
 ### Reporting Process
 
 1. **DO NOT** open a public GitHub issue for security vulnerabilities
-2. Email security reports to: **security@adcontextprotocol.org**
+2. Email security reports to: **hello@agenticadvertising.org**
 3. Include in your report:
    - Description of the vulnerability
    - Steps to reproduce
@@ -67,5 +67,5 @@ For security questions that are not sensitive vulnerability reports:
 
 - **Documentation**: https://docs.adcontextprotocol.org/docs/building/implementation/security
 - **GitHub Discussions**: Security category
-- **Email**: security@adcontextprotocol.org
+- **Email**: hello@agenticadvertising.org
 - **Slack**: https://docs.adcontextprotocol.org/docs/community/joining-slack
