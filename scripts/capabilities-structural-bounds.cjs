@@ -26,6 +26,8 @@
  *   - a string whose anchored `pattern` admits only values of bounded length
  *     (a fixed-length pattern such as `^[A-Z]{2}$`; an anchored pattern with an
  *     unbounded quantifier is not exempt);
+ *   - a keyed map whose `propertyNames` is a closed value list (its keys are
+ *     the list's values);
  *   - an array with `uniqueItems` whose items are a closed `enum` or a `const`
  *     (its length cannot exceed the number of values).
  * The worst-case calculation prices each exempt position from the schema.
@@ -172,7 +174,42 @@ function resolveRef(ref, currentFile) {
         .replace(/^https:\/\/adcontextprotocol\.org\/schemas\/(v?[0-9.]+\/|latest\/)?/, '')
         .replace(/^\/schemas\/(v?[0-9.]+\/|latest\/)?/, '')
     : currentFile;
-  return { file, pointer: fragment ? `#${fragment}` : '#', node: resolvePointer(load(file), fragment ? `#${fragment}` : '#') };
+  return { file, pointer: fragment ? `#${fragment}` : '#', node: closedListAsEnum(resolvePointer(load(file), fragment ? `#${fragment}` : '#'), file) };
+}
+
+/**
+ * The values of a closed value list: an `enum`, a `const`, or an `anyOf` /
+ * `oneOf` whose branches are all closed value lists (a list composed from
+ * named parts, such as postal-system from the country-local systems and
+ * legacy-postal-system), or null when the node admits other values.
+ */
+function closedListValues(node, file, depth = 0) {
+  if (!node || typeof node !== 'object' || depth > 8) return null;
+  if (Array.isArray(node.enum)) return node.enum;
+  if (node.const !== undefined) return [node.const];
+  if (node.$ref) {
+    const [rawFile, fragment] = node.$ref.split('#');
+    const target = rawFile ? rawFile.replace(/^https:\/\/adcontextprotocol\.org\/schemas\/(v?[0-9.]+\/|latest\/)?/, '').replace(/^\/schemas\/(v?[0-9.]+\/|latest\/)?/, '') : file;
+    return closedListValues(resolvePointer(load(target), fragment ? `#${fragment}` : '#'), target, depth + 1);
+  }
+  const branches = node.anyOf || node.oneOf;
+  if (!Array.isArray(branches) || node.properties || node.items) return null;
+  const values = [];
+  for (const branch of branches) {
+    const branchValues = closedListValues(branch, file, depth + 1);
+    if (!branchValues) return null;
+    values.push(...branchValues);
+  }
+  return values;
+}
+
+/** A closed composed value list, read as the enum of its values. */
+function closedListAsEnum(node, file) {
+  if (!node || typeof node !== 'object' || Array.isArray(node.enum) || !(node.anyOf || node.oneOf)) return node;
+  const values = closedListValues(node, file);
+  if (!values) return node;
+  const { anyOf, oneOf, ...rest } = node;
+  return { ...rest, type: rest.type || 'string', enum: [...new Set(values)] };
 }
 
 // A document that only composes one named schema (`allOf: [{ $ref }]` beside its
@@ -225,6 +262,7 @@ function exemption(node, file) {
     if (node.enum !== undefined || node.const !== undefined || node.format !== undefined) return 'closed';
     if (Number.isFinite(patternMaxLength(node.pattern))) return 'pattern';
   }
+  if (isMapSchema(node) && node.propertyNames && closedListValues(node.propertyNames, file)) return 'closed-keys';
   if (isArraySchema(node) && node.uniqueItems && node.items && typeof node.items === 'object') {
     const items = node.items.$ref ? resolveRef(node.items.$ref, file).node : node.items;
     if (items && (items.enum !== undefined || items.const !== undefined)) return 'closed-enum';
@@ -282,7 +320,8 @@ function coverage() {
       rows.push({ kind: 'string', keyword: 'maxLength', file, pointer, key, trail, exempt, ...describe(node, 'maxLength', exempt) });
     }
     if (isMapSchema(node)) {
-      rows.push({ kind: 'map', keyword: 'maxProperties', file, pointer, key, trail, exempt: null, ...describe(node, 'maxProperties', null) });
+      const keysExempt = exempt === 'closed-keys' ? exempt : null;
+      rows.push({ kind: 'map', keyword: 'maxProperties', file, pointer, key, trail, exempt: keysExempt, ...describe(node, 'maxProperties', keysExempt) });
     }
   });
   return rows;
@@ -362,6 +401,8 @@ function worstCase(mode, rootFile = ROOT_FILE) {
   function mapKeyBytes(mapNode, file) {
     let names = mapNode.propertyNames;
     if (names?.$ref) names = resolveRef(names.$ref, file).node;
+    const closedNames = names && closedListValues(names, file);
+    if (closedNames) return Math.max(...closedNames.map((v) => JSON.stringify(v).length));
     if (names?.enum) return Math.max(...names.enum.map((v) => JSON.stringify(v).length));
     if (names?.pattern === '^[A-Z]{2}$') return 4;
     if (names?.maxLength !== undefined) return names.maxLength + 2;
@@ -420,7 +461,11 @@ function worstCase(mode, rootFile = ROOT_FILE) {
           mapNode.additionalProperties && typeof mapNode.additionalProperties === 'object'
             ? mapNode.additionalProperties
             : Object.values(mapNode.patternProperties)[0];
-        const max = bound(mapNode, 'maxProperties');
+        let max = bound(mapNode, 'maxProperties');
+        if (max === undefined && mapNode.propertyNames) {
+          const keys = closedListValues(mapNode.propertyNames, f);
+          if (keys) max = keys.length;
+        }
         if (max === undefined) {
           unbounded.add(`${f}${pointer}`);
           return Infinity;

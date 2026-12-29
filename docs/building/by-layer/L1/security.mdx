@@ -2530,17 +2530,20 @@ self-inflicted rather than attacker-inflicted, and just as broken.
 bounds each array with a maximum item count, each string with a maximum
 length, and each keyed map with a maximum member count, so that the largest
 schema-valid document can be computed instead of discovered when a fetch fails.
-Three kinds of position need no keyword, because the schema already bounds
-them, and the calculation prices each from the schema:
+Four kinds of position need no keyword, because the schema already bounds
+them, and the calculation prices each from the schema. A closed value list is
+an `enum`, a `const`, or an `anyOf` of closed value lists:
 
-- a string constrained by `enum`, `const`, or `format` (a `format` is priced at
+- a string constrained by a closed value list or `format` (a `format` is priced at
   its ceiling, `uri` at 2,048 characters for example);
 - a string with an anchored `pattern` that admits only values of bounded
   length, such as `^[A-Z]{2}$` or `^sha256:[a-f0-9]{64}$`. An anchored pattern
   with an unbounded quantifier, such as `^[a-z][a-z0-9_]*$`, does not bound
   length and still carries `maxLength`;
 - an array with `uniqueItems` whose items are a closed `enum` or a `const`,
-  whose length cannot exceed the number of values.
+  whose length cannot exceed the number of values;
+- a keyed map whose `propertyNames` is a closed value list, which cannot have
+  more members than the list has values.
 
 The limits on every other position are sized to a real deployment with
 headroom, in classes:
@@ -2575,7 +2578,7 @@ published drops only in a major release: an IANA timezone identifier, which
 [4.0 compatibility checks](/docs/reference/migration/v4-compatibility#capabilities-stay-within-their-structural-bounds).
 
 **Worst case.** With the 4.0 bounds applied, the largest schema-valid
-capabilities document is 111,000,821 bytes (about 106 MiB), counting only the
+capabilities document is 111,000,667 bytes (about 106 MiB), counting only the
 members the schema declares. `scripts/capabilities-structural-bounds.cjs` computes it
 and `tests/capabilities-structural-bounds.test.cjs` pins it, so the figure moves
 only when a declared member or limit changes. The calculation assumes every declared member is
@@ -2586,7 +2589,7 @@ patterned or formatted strings one. The largest blocks are `media_buy` (44 MiB),
 `creative` (27 MiB), `adcp` (14 MiB), `governance` (6 MiB), `account` (5 MiB),
 and `measurement` (4 MiB). Objects that admit undeclared members, such as `ext`,
 context, and the capability blocks 3.3 opens, are open: the schema cannot bound
-what a producer adds there, and 187 positions in the response are open in this
+what a producer adds there, and 186 positions in the response are open in this
 sense.
 
 The multipliers behind that figure are nested object lists inside shared

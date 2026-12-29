@@ -29,8 +29,8 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const security = read('docs/building/by-layer/L1/security.mdx');
 
 // The documented worst case. Update security.mdx with this number.
-const DOCUMENTED_WORST_CASE_BYTES = 111_000_821;
-const DOCUMENTED_OPEN_POSITIONS = 187;
+const DOCUMENTED_WORST_CASE_BYTES = 111_000_667;
+const DOCUMENTED_OPEN_POSITIONS = 186;
 
 const rows = bounds.coverage();
 const KEYWORD_BY_KIND = { array: 'maxItems', string: 'maxLength', map: 'maxProperties' };
@@ -167,18 +167,20 @@ describe('exemptions', () => {
     }
   });
 
-  it('exempts only closed-enum uniqueItems arrays and fully bounded strings', () => {
+  it('exempts only closed-enum uniqueItems arrays, closed-key maps and fully bounded strings', () => {
     const reasons = new Set(rows.filter((r) => r.exempt).map((r) => r.exempt));
-    assert.deepEqual([...reasons].sort(), ['closed-enum', 'pattern']);
+    assert.deepEqual([...reasons].sort(), ['closed-enum', 'closed-keys', 'pattern']);
     for (const r of rows.filter((x) => x.exempt)) {
       const node = bounds.overlayScalarRef(nodeAt(r.file, r.pointer), r.file);
       if (r.exempt === 'closed-enum') assert.equal(node.uniqueItems, true, r.key);
       if (r.exempt === 'pattern') assert.ok(Number.isFinite(bounds.patternMaxLength(node.pattern)), r.key);
+      if (r.exempt === 'closed-keys') assert.ok(node.propertyNames, r.key);
     }
   });
 
   it('states the exemptions in the docs', () => {
-    assert.match(security, /Three kinds of position need no keyword/);
+    assert.match(security, /Four kinds of position need no keyword/);
+    assert.match(security, /keyed map whose `propertyNames` is a closed value list/);
     assert.match(security, /anchored `pattern` that admits only values of bounded\s+length/);
     assert.match(security, /`uniqueItems` whose items are a closed `enum` or a `const`/);
   });
