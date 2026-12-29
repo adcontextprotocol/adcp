@@ -86,6 +86,7 @@ import {
   sourceSchemaDocument,
   sourceSchemaEnum,
   sourceSchemaPropertyNames,
+  sourceSchemaPropertySubset,
   sourceSchemaRequired,
   validateSourceSchema,
 } from './source-schema.js';
@@ -8392,7 +8393,9 @@ function compactCanonicalProduct(product: Record<string, unknown>): Record<strin
 // by installment_ref rather than a response-local installment_id.
 const CANONICAL_PRODUCT_SCHEMA = 'core/canonical-product.json';
 
-const COMPACT_PRODUCT_FIELDS = new Set([
+// The default projection is a selection, not the full canonical product; its
+// names are checked against core/canonical-product.json at load.
+const COMPACT_PRODUCT_FIELDS: ReadonlySet<string> = new Set(sourceSchemaPropertySubset(CANONICAL_PRODUCT_SCHEMA, '', [
   'product_id', 'name', 'description', 'publisher_properties', 'channels',
   'format_options', 'delivery_type', 'pricing_options', 'reporting_capabilities',
   'placements', 'forecast', 'expires_at', 'brief_relevance', 'catalog_match',
@@ -8405,7 +8408,7 @@ const COMPACT_PRODUCT_FIELDS = new Set([
   'sponsored_placement_types', 'overlay_support', 'media_buy_support', 'identity',
   'targeting_resolution', 'collections', 'collection_targeting_allowed',
   'installments', 'ext',
-]);
+]));
 
 // core/canonical-installment.json drops the legacy deprecated collection_id
 // shorthand; identity is the (collection_ref, installment_id) tuple alone.

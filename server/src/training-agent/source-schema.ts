@@ -284,6 +284,20 @@ export function sourceSchemaSubset(relativePath: string, pointer: string, values
   return Object.freeze([...values]);
 }
 
+/**
+ * A subset of an object schema's property names that this agent chooses,
+ * such as a default projection. The choice is the agent's; this throws at
+ * load when a name is not a property the schema declares.
+ */
+export function sourceSchemaPropertySubset(relativePath: string, pointer: string, names: readonly string[]): readonly string[] {
+  const declared = sourceSchemaPropertyNames(relativePath, pointer);
+  const unknown = names.filter(name => !declared.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(`${unknown.join(', ')} not declared by ${relativePath}#${pointer}`);
+  }
+  return Object.freeze([...names]);
+}
+
 /** The `required` list of the object schema at `pointer` in a source schema,
  * following `$ref`. Frozen; the document itself is parsed once per process. */
 export function sourceSchemaRequired(relativePath: string, pointer = ''): readonly string[] {
