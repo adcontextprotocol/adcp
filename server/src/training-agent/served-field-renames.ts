@@ -321,21 +321,14 @@ export function servesNamesBefore4_0(servedVersion: string | undefined): boolean
   return servesReleaseBefore(servedVersion, 4, 0);
 }
 
-/**
- * Copies a payload member. A key that reaches the prototype (`__proto__`,
- * `constructor`, `prototype`) is not an AdCP field, so it is not copied.
- */
-function setOwn(target: Record<string, unknown>, key: string, value: unknown): void {
-  if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
-  target[key] = value;
-}
-
 /** `record` with each 4.0 key in `renames` spelled the 3.x way. */
 export function renameKeys<T extends Record<string, unknown>>(record: T, renames: Readonly<Record<string, string>>): T {
   if (!Object.keys(renames).some(key => Object.hasOwn(record, key))) return record;
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) setOwn(out, Object.hasOwn(renames, key) ? renames[key] : key, value);
-  return out as T;
+  // Object.fromEntries defines data properties, so a payload key such as
+  // `__proto__` stays a plain own key and never reaches a prototype.
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [Object.hasOwn(renames, key) ? renames[key] : key, value]),
+  ) as T;
 }
 
 /** A 3.x request's field name, read as its 4.0 name. */
@@ -405,12 +398,12 @@ export function namesIn4_0<T>(value: T, shape: RenamedFields): T {
 export function keysIn4_0<T extends Record<string, unknown>>(record: T, renames: Readonly<Record<string, string>>): T {
   const previousNames = invert(renames);
   if (!Object.keys(previousNames).some(key => Object.hasOwn(record, key))) return record;
-  const out: Record<string, unknown> = {};
+  const entries: Array<[string, unknown]> = [];
   for (const [key, value] of Object.entries(record)) {
-    if (!Object.hasOwn(previousNames, key)) setOwn(out, key, value);
-    else if (!Object.hasOwn(record, previousNames[key])) setOwn(out, previousNames[key], value);
+    if (!Object.hasOwn(previousNames, key)) entries.push([key, value]);
+    else if (!Object.hasOwn(record, previousNames[key])) entries.push([previousNames[key], value]);
   }
-  return out as T;
+  return Object.fromEntries(entries) as T;
 }
 
 /** Shapes a response for the served release: 3.x names before 4.0. */
