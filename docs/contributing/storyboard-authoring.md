@@ -140,7 +140,7 @@ phases:
 
 The runner injects a fixtures phase that calls `comply_test_controller` with `scenario: seed_product`, `scenario: seed_pricing_option`, and `scenario: seed_creative` (in foreign-key order) before running `place_buy`. An agent that implements the seed scenarios passes out of the box; an agent that returns `UNKNOWN_SCENARIO` on the seeds causes the storyboard to grade as `not_applicable`, not failed — implementers don't get penalized for missing sandbox-only surface.
 
-**A storyboard with `prerequisites.controller_seeding: true` MUST also declare `requires: [controller]`.** Without it, a seller that has no test controller is graded `missing_test_controller` on every seeded step instead of one storyboard-level `requirement_unmet` skip (capability gates still evaluate first, so a seller that never claimed the capability gets `not_applicable`). `tests/lint-storyboard-controller-requires.test.cjs` enforces this.
+**A storyboard with `prerequisites.controller_seeding: true` MUST also declare `requires: [controller]`**, unless every fixture can resolve another way (see [Running without a controller](#running-without-a-controller)). Without it, a seller that has no test controller is graded `missing_test_controller` on every seeded step instead of one storyboard-level `requirement_unmet` skip (capability gates still evaluate first, so a seller that never claimed the capability gets `not_applicable`). `tests/lint-storyboard-controller-requires.test.cjs` enforces this.
 
 When a vendor-metric storyboard needs a deterministic external `measurement.metrics[]` snapshot, add an explicit `comply_test_controller` step with `scenario: seed_measurement_catalog`. Use `measurement_catalogs[]` inside a product fixture only as a compatibility fallback when the same storyboard also needs to carry the seller's product-level capability fields.
 
@@ -183,6 +183,59 @@ predicates. The source lint rejects malformed strategies, dangling handles,
 unknown operators, and ambiguous product-scoped pricing handles. See the
 normative `fixture_resolution` section in `storyboard-schema.yaml` for all
 operators and grading behavior.
+
+#### Account fixtures
+
+A sandbox account can be discovered through `list_accounts` or constructed
+through `sync_accounts`:
+
+```yaml
+requires: [fixture_account_resolution_runner]
+
+account_resolution:
+  - handle: "acct_acme_sandbox"
+    strategies: [seed, discover, construct]
+    match:
+      - path: /sandbox
+        operator: equals
+        value: true
+      - path: /brand/domain
+        operator: equals
+        value: acmeoutdoor.example
+```
+
+Accounts use this root key, not `fixture_resolution.accounts`. Older runners
+drop a storyboard with an unknown `fixture_resolution` type. With the root key,
+they load it and report `requirement_unmet`.
+
+The runner binds only an account the seller reports as `sandbox: true` and
+`active`. Production account fixtures stay seed-only. Match `/brand/domain` when
+any request sends a root `brand`, because the runner does not rewrite `brand`.
+
+Write account references as usual. When the account is discovered or
+constructed, the runner replaces each whole reference with the seller's
+`account_id`. The account may hold state from earlier runs, so do not assert on
+an account's total contents.
+
+#### Running without a controller
+
+A storyboard can drop `requires: [controller]`, so that a seller without a test
+controller is still graded, when:
+
+1. `requires` lists `fixture_account_resolution_runner`.
+2. Every fixture has a `fixture_resolution` entry (`account_resolution` for an
+   account) with `discover` or `construct`.
+3. Every `comply_test_controller` step declares
+   `requires_tool: comply_test_controller`. So does each later step in the same
+   phase, and each step that depends on the state or values those steps produce.
+4. Every account reference identifies a sandbox account fixture or uses a
+   captured value, every state-changing request sends an account, and every
+   `sync_accounts` provisioning entry sets `sandbox: true`.
+
+The lint checks these rules, except for dependencies on state that no
+`$context` value or `{{prior_step...}}` reference shows. For example, it cannot
+tell that a step in a later phase expects the account status an earlier `force_*` step set.
+Mark those steps yourself.
 
 ### Pattern C — flow-derived captures via `context_outputs:` + `$context.<name>`
 

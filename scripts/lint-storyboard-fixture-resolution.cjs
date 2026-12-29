@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Validate 3.2 storyboard `fixture_resolution` declarations (DR-0010). */
+/** Validate storyboard `fixture_resolution` (DR-0010) and `account_resolution` (DR-0041) declarations. */
 
 'use strict';
 
@@ -27,12 +27,15 @@ const ID_FIELDS = {
 };
 // Keep this aligned with the entity-specific discovery contract in
 // storyboard-schema.yaml. A normal read surface and deterministic tie-break
-// are currently defined only for products and their pricing options.
-const DISCOVERABLE = new Set(['products', 'pricing_options']);
-// Reserved until a follow-up decision pins each entity's creation request,
-// required outputs, and lifecycle transitions. The storyboard contract forbids
-// runners from inventing a generic construct path in the meantime.
-const CONSTRUCTABLE = new Set();
+// are currently defined only for accounts, products and their pricing options.
+const DISCOVERABLE = new Set(['accounts', 'products', 'pricing_options']);
+// Other types stay reserved until a decision pins each entity's creation
+// request, required outputs, and lifecycle transitions. The storyboard contract
+// forbids runners from inventing a generic construct path in the meantime.
+const CONSTRUCTABLE = new Set(['accounts']);
+// Runner support that account discovery and construction depend on. An older
+// runner reports requirement_unmet instead of sending an unresolved account.
+const ACCOUNT_RUNNER_REQUIREMENT = 'fixture_account_resolution_runner';
 
 function walkYaml(dir) {
   const files = [];
@@ -57,6 +60,68 @@ function resolutionKey(type, entry) {
     return `${entry?.product_handle ?? ''}\0${entry?.handle ?? ''}`;
   }
   return entry?.handle;
+}
+
+/** Account fixtures nest their fields under `fixture`; a few declare them flat. */
+function accountFields(entry) {
+  const nested = entry?.fixture;
+  return nested && typeof nested === 'object' && !Array.isArray(nested) ? nested : (entry ?? {});
+}
+
+/**
+ * Accounts are declared under their own root key: older runners reject a
+ * storyboard with an unknown `fixture_resolution` type, but ignore an unknown
+ * root key and then report the runner requirement as unmet.
+ */
+function resolutionEntries(doc, type) {
+  const entries = type === 'accounts' ? doc?.account_resolution : doc?.fixture_resolution?.[type];
+  return Array.isArray(entries) ? entries : [];
+}
+
+function requirements(doc) {
+  return Array.isArray(doc?.requires) ? doc.requires : [];
+}
+
+function sendsRootBrand(doc) {
+  const phases = Array.isArray(doc?.phases) ? doc.phases : [];
+  return phases.some((phase) => Array.isArray(phase?.steps) &&
+    phase.steps.some((step) => step?.sample_request?.brand !== undefined));
+}
+
+// Only an active sandbox account may be discovered or constructed, so a run
+// can never bind a production account. See storyboard-schema.yaml > account_resolution.
+function lintAccountResolution(doc, entry, fixtureEntry, at, violations) {
+  const strategies = Array.isArray(entry.strategies) ? entry.strategies : [];
+  if (!strategies.includes('discover') && !strategies.includes('construct')) return;
+
+  const requires = requirements(doc);
+  const own = requires.indexOf(ACCOUNT_RUNNER_REQUIREMENT);
+  if (own === -1) {
+    violations.push({ rule: 'account_runner_requirement', at });
+  } else if (requires.includes('controller') && requires.indexOf('controller') < own) {
+    violations.push({ rule: 'account_runner_requirement_order', at });
+  }
+  if (requires.includes('multi_agent')) violations.push({ rule: 'account_multi_agent', at });
+
+  if (!fixtureEntry) return; // Already reported as dangling_handle.
+  const fields = accountFields(fixtureEntry);
+  if (fields.sandbox !== true) violations.push({ rule: 'account_sandbox_only', at });
+  if (fields.status !== undefined && fields.status !== 'active') {
+    violations.push({ rule: 'account_active_only', at });
+  }
+
+  if (strategies.includes('discover') && Array.isArray(entry.match)) {
+    const equals = (pointer, value) => value !== undefined && entry.match.some((clause) =>
+      clause?.path === pointer && clause.operator === 'equals' && clause.value === value);
+    if (!equals('/sandbox', true)) violations.push({ rule: 'account_match_sandbox', at });
+    if (sendsRootBrand(doc) && !equals('/brand/domain', fields.brand?.domain)) {
+      violations.push({ rule: 'account_match_brand', at });
+    }
+  }
+  if (strategies.includes('construct') &&
+      !(fields.brand?.domain && fields.operator && fields.billing)) {
+    violations.push({ rule: 'account_construct_inputs', at });
+  }
 }
 
 function lintMatchClause(clause, at, violations) {
@@ -115,19 +180,19 @@ function containsString(value, target) {
 
 // Handle substitution rewrites only request fields whose schema carries
 // `x-entity`; a literal in a validation keeps the authored value. Once a
-// fixture can be discovered, a validation that compares a response field with
+// fixture can be discovered or constructed, a validation that compares a response field with
 // its authored handle fails for every seller-issued ID, so the identity check
 // must go through context instead (a fixture `context_outputs` capture or an
 // earlier step's `context_outputs`, then `field_equals_context`).
-function lintLiteralHandleValidations(doc, discoverableHandles, violations) {
-  if (discoverableHandles.size === 0 || !Array.isArray(doc?.phases)) return;
+function lintLiteralHandleValidations(doc, rebindableHandles, violations) {
+  if (rebindableHandles.size === 0 || !Array.isArray(doc?.phases)) return;
   doc.phases.forEach((phase, p) => {
     if (!Array.isArray(phase?.steps)) return;
     phase.steps.forEach((step, s) => {
       if (!Array.isArray(step?.validations)) return;
       step.validations.forEach((validation, v) => {
         if (!validation || typeof validation !== 'object') return;
-        for (const handle of discoverableHandles) {
+        for (const handle of rebindableHandles) {
           if (containsString(validation.value, handle) || containsString(validation.allowed_values, handle)) {
             violations.push({
               rule: 'literal_handle_validation',
@@ -143,16 +208,24 @@ function lintLiteralHandleValidations(doc, discoverableHandles, violations) {
 
 function lintDoc(doc) {
   const violations = [];
-  const resolution = doc?.fixture_resolution;
-  if (resolution === undefined) return violations;
+  const resolution = doc?.fixture_resolution === undefined ? {} : doc.fixture_resolution;
   if (!resolution || typeof resolution !== 'object' || Array.isArray(resolution)) {
     return [{ rule: 'root_shape', at: 'fixture_resolution' }];
   }
+  const declarations = Object.entries(resolution)
+    .map(([type, entries]) => ({ type, entries, at: `fixture_resolution.${type}` }));
+  if (doc?.account_resolution !== undefined) {
+    declarations.push({ type: 'accounts', entries: doc.account_resolution, at: 'account_resolution' });
+  }
 
   const fixtures = doc?.fixtures && typeof doc.fixtures === 'object' ? doc.fixtures : {};
-  const discoverableHandles = new Set();
-  for (const [type, entries] of Object.entries(resolution)) {
-    const at = `fixture_resolution.${type}`;
+  // Handles that may bind a seller-issued ID instead of the authored literal.
+  const rebindableHandles = new Set();
+  for (const { type, entries, at } of declarations) {
+    if (at === 'fixture_resolution.accounts') {
+      violations.push({ rule: 'accounts_use_account_resolution', at });
+      continue;
+    }
     if (!Array.isArray(entries)) {
       violations.push({ rule: 'type_shape', at });
       continue;
@@ -199,8 +272,15 @@ function lintDoc(doc) {
       if (entry.allow_reuse !== undefined && typeof entry.allow_reuse !== 'boolean') {
         violations.push({ rule: 'allow_reuse', at: entryAt });
       }
+      if (type === 'accounts') {
+        const fixtureEntry = fixtureEntries.find((candidate) => fixtureKey(type, candidate) === key);
+        lintAccountResolution(doc, entry, fixtureEntry, entryAt, violations);
+      }
+      if ((strategies.includes('discover') || strategies.includes('construct')) &&
+          typeof entry.handle === 'string' && entry.handle.length > 0) {
+        rebindableHandles.add(entry.handle);
+      }
       if (strategies.includes('discover')) {
-        if (typeof entry.handle === 'string' && entry.handle.length > 0) discoverableHandles.add(entry.handle);
         if (!Array.isArray(entry.match) || entry.match.length === 0) {
           violations.push({ rule: 'discover_match_required', at: entryAt });
         } else {
@@ -211,7 +291,7 @@ function lintDoc(doc) {
       }
     });
   }
-  lintLiteralHandleValidations(doc, discoverableHandles, violations);
+  lintLiteralHandleValidations(doc, rebindableHandles, violations);
   return violations;
 }
 
@@ -243,4 +323,14 @@ if (require.main === module) {
   console.log('Storyboard fixture-resolution declarations are valid.');
 }
 
-module.exports = { lint, lintDoc };
+module.exports = {
+  ACCOUNT_RUNNER_REQUIREMENT,
+  ID_FIELDS,
+  accountFields,
+  fixtureKey,
+  lint,
+  lintDoc,
+  requirements,
+  resolutionEntries,
+  resolutionKey,
+};

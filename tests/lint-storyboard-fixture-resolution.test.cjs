@@ -201,3 +201,99 @@ test('collection operand rejects obsolete aliases and invalid closed values', ()
     assert.ok(lintDoc(collectionDoc(value)).some(v => v.rule === 'collection_selection_value'));
   }
 });
+
+function accountStoryboard(edit = () => {}) {
+  const doc = {
+    requires: ['fixture_account_resolution_runner'],
+    fixtures: {
+      accounts: [{
+        account_id: 'acct_sandbox',
+        fixture: {
+          brand: { domain: 'acmeoutdoor.example' },
+          operator: 'pinnacle-agency.example',
+          billing: 'operator',
+          status: 'active',
+          sandbox: true,
+        },
+      }],
+    },
+    account_resolution: [{
+      handle: 'acct_sandbox',
+      strategies: ['seed', 'discover', 'construct'],
+      match: [
+        { path: '/sandbox', operator: 'equals', value: true },
+        { path: '/brand/domain', operator: 'equals', value: 'acmeoutdoor.example' },
+      ],
+    }],
+    phases: [{ steps: [{ task: 'create_media_buy', sample_request: { brand: { domain: 'acmeoutdoor.example' } } }] }],
+  };
+  edit(doc, doc.account_resolution[0], doc.fixtures.accounts[0].fixture);
+  return lintDoc(doc).map((violation) => violation.rule);
+}
+
+test('a sandbox account may be discovered and constructed', () => {
+  assert.deepEqual(accountStoryboard(), []);
+});
+
+test('account entries belong under account_resolution', () => {
+  // Older runners drop a storyboard with an unknown fixture_resolution type.
+  assert.deepEqual(accountStoryboard((doc) => {
+    doc.fixture_resolution = { accounts: doc.account_resolution };
+    delete doc.account_resolution;
+  }), ['accounts_use_account_resolution']);
+  assert.deepEqual(accountStoryboard((doc) => { doc.account_resolution = { accounts: [] }; }), ['type_shape']);
+  assert.deepEqual(accountStoryboard((doc, entry) => { entry.handle = 'acct_other'; }), ['dangling_handle']);
+});
+
+test('account discovery and construction are limited to active sandbox accounts', () => {
+  for (const strategies of [['seed', 'discover'], ['seed', 'construct']]) {
+    const withStrategies = (edit) => accountStoryboard((doc, entry, fixture) => {
+      entry.strategies = strategies;
+      if (!strategies.includes('discover')) delete entry.match;
+      edit(fixture);
+    });
+    assert.deepEqual(withStrategies((fixture) => { fixture.sandbox = false; }), ['account_sandbox_only']);
+    assert.deepEqual(withStrategies((fixture) => { delete fixture.sandbox; }), ['account_sandbox_only']);
+    assert.deepEqual(withStrategies((fixture) => { fixture.status = 'suspended'; }), ['account_active_only']);
+    assert.deepEqual(withStrategies((fixture) => { delete fixture.status; }), []);
+  }
+});
+
+test('a seed-only account keeps the earlier contract', () => {
+  assert.deepEqual(accountStoryboard((doc, entry, fixture) => {
+    delete doc.requires;
+    delete entry.match;
+    entry.strategies = ['seed'];
+    fixture.sandbox = false;
+  }), []);
+});
+
+test('account resolution declares runner support before the controller gate', () => {
+  assert.deepEqual(accountStoryboard((doc) => { delete doc.requires; }), ['account_runner_requirement']);
+  assert.deepEqual(accountStoryboard((doc) => { doc.requires.unshift('controller'); }), ['account_runner_requirement_order']);
+  assert.deepEqual(accountStoryboard((doc) => { doc.requires.push('controller'); }), []);
+  assert.deepEqual(accountStoryboard((doc) => { doc.requires.push('multi_agent'); }), ['account_multi_agent']);
+});
+
+test('account match rules pin sandbox, and brand when a request sends one', () => {
+  assert.deepEqual(accountStoryboard((doc, entry) => { entry.match.shift(); }), ['account_match_sandbox']);
+  assert.deepEqual(accountStoryboard((doc, entry) => { entry.match.pop(); }), ['account_match_brand']);
+  assert.deepEqual(accountStoryboard((doc, entry) => {
+    entry.match.pop();
+    delete doc.phases[0].steps[0].sample_request.brand;
+  }), []);
+});
+
+test('account construction needs the provisioning inputs', () => {
+  for (const field of ['operator', 'billing']) {
+    assert.deepEqual(accountStoryboard((doc, entry, fixture) => { delete fixture[field]; }), ['account_construct_inputs']);
+  }
+});
+
+test('a constructible handle cannot be asserted as a validation literal', () => {
+  assert.deepEqual(accountStoryboard((doc, entry) => {
+    entry.strategies = ['seed', 'construct'];
+    delete entry.match;
+    doc.phases[0].steps[0].validations = [{ check: 'field_value', path: 'account_id', value: 'acct_sandbox' }];
+  }), ['literal_handle_validation']);
+});

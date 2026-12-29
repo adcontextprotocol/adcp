@@ -65,6 +65,18 @@ advertise `get_products`: it omits `criteria` and `fields`, asks for 100
 products per page, and follows `next_cursor` to the last page. Validation,
 selection, and failure rules are the same for both sweeps.
 
+An account fixture can resolve through
+[`list_accounts`](/docs/accounts/tasks/list_accounts) or
+[`sync_accounts`](/docs/accounts/tasks/sync_accounts) when the storyboard opts in.
+The runner binds only an account you report as `sandbox: true` and `active`, and
+sends its `account_id` in later requests. It never falls back to a production
+account. If your accounts are not buyer-declared, provision a sandbox account for
+the test kit's brand so that the runner can find it.
+
+A storyboard whose fixtures can all resolve this way may run without
+[`comply_test_controller`](/docs/building/by-layer/L3/comply-test-controller). Steps that need the controller are then skipped and
+reported as `missing_test_controller`, and the others are graded.
+
 The grading boundary is important:
 
 - No qualifying entity after every declared strategy is

@@ -396,8 +396,8 @@ function describeStepAuth(auth) {
  *                different prerequisite state via `comply_test_controller`
  *                legitimately produce different outcomes for the same
  *                request.
- *   resolution — hash of `doc.fixture_resolution`. Different match contracts
- *                may bind different seller state even when seed exemplars are
+ *   resolution — hash of `doc.fixture_resolution` and
+ *                `doc.account_resolution`. Different match contracts may bind different seller state even when seed exemplars are
  *                identical.
  *   scenario   — step's `comply_scenario`.
  *   auth       — step's effective credential shape, produced by
@@ -438,11 +438,12 @@ function fingerprintEnv(step, phase, doc) {
       .slice(0, 8);
     parts.push(`fixtures=${fixturesHash}`);
   }
-  if (doc?.fixture_resolution && typeof doc.fixture_resolution === 'object' &&
-      Object.keys(doc.fixture_resolution).length > 0) {
+  const resolution = { ...doc?.fixture_resolution };
+  if (doc?.account_resolution !== undefined) resolution.accounts = doc.account_resolution;
+  if (Object.keys(resolution).length > 0) {
     const resolutionHash = crypto
       .createHash('sha1')
-      .update(stableStringify(normalizeFixtureResolutionForHashing(doc.fixture_resolution)))
+      .update(stableStringify(normalizeFixtureResolutionForHashing(resolution)))
       .digest('hex')
       .slice(0, 8);
     parts.push(`resolution=${resolutionHash}`);

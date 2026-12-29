@@ -417,6 +417,50 @@ fixture_resolution_result:
       A pricing_option result MUST include product_handle and seller_ids MUST
       include both product_id and pricing_option_id. pricing_option_id alone is
       not a globally unique binding.
+    sandbox_account_binding: |
+      An account result with strategy discover or construct MUST carry
+      seller_ids.account_id and a matched_candidate holding exactly that
+      account's account_id, sandbox and status as the seller returned them.
+      sandbox MUST be true and status MUST be active; a runner MUST NOT emit
+      status: resolved otherwise. matched_candidate MUST NOT include billing
+      entities, setup URLs, credentials, or other accounts the seller listed.
+    account_construct_failure: |
+      When a sync_accounts result row did not fail but omits sandbox: true, the
+      account result MUST have status: failed with that row in failure, reduced
+      to account_id, action, sandbox and status. The runner MUST NOT bind or
+      reference that account.
+
+sandbox_account_guard:
+  description: |
+    Applies to every storyboard whose `requires` includes
+    fixture_account_resolution_runner but not controller, whether or not the
+    seller has a controller. It keeps a run without a test controller
+    from changing state in a production account.
+
+    The runner holds a set of confirmed sandbox accounts for the run: each
+    account fixture that resolved, and each account_id the seller returned
+    with sandbox: true. An account leaves the set if the seller later
+    returns it with sandbox: false.
+  invariants:
+    confirmed_reference: |
+      Before sending a request, the runner MUST check that each account
+      reference in it is either { account_id } for a confirmed account or, for a
+      fixture resolved by seed, the authored reference with sandbox: true or the
+      authored handle. The list_accounts and sync_accounts calls made while
+      resolving fixtures carry no reference and are exempt.
+    sandbox_provisioning: |
+      The runner MUST NOT send a sync_accounts provisioning entry without
+      sandbox: true.
+    no_implicit_account: |
+      The runner MUST NOT send a state-changing request that omits an account
+      its request schema accepts. A seller could apply it to a default account.
+    grading: |
+      A blocked request is a runner or storyboard problem, not a seller result.
+      The runner emits unresolved_substitution with the authored reference, or
+      the string "account" when it is missing, as `expected`, under the existing
+      rules: storyboard-level not_applicable when it is detectable before the
+      run, otherwise a failed step. The runner MUST NOT retry with another
+      account.
 
 step_result:
   description: |
@@ -609,7 +653,9 @@ validation_result:
                               #                          (e.g. "signals[0].signal_agent_segment_id")
                               #   unresolved_substitution → the unresolved token string
                               #                          (e.g. "$context.first_signal_agent_segment_id"
-                              #                          or "{{prior_step.search.id}}")
+                              #                          or "{{prior_step.search.id}}"), or
+                              #                          the account reference blocked by
+                              #                          sandbox_account_guard
                               #   upstream_traffic     → object with the declared
                               #                          assertion: { min_count,
                               #                          endpoint_pattern, payload_must_contain,
@@ -1317,7 +1363,11 @@ skip_result:
       storyboard's required_tools and the agent's advertised tool list.
     missing_test_controller: |
       The storyboard requires comply_test_controller and the agent did not
-      advertise it. Applies only to deterministic_testing phases.
+      advertise it. Applies only to deterministic_testing phases and, in a
+      storyboard whose `requires` includes fixture_account_resolution_runner but
+      not controller, to every step declaring
+      requires_tool: comply_test_controller. Those steps are skipped before
+      dispatch, never sent with unresolved values, and do not count as failures.
     fixture_unavailable: |
       The item was selected and the agent declared the tested pathway, but the
       runner's test kit cannot synthesize a valid input satisfying the agent's
@@ -1332,8 +1382,8 @@ skip_result:
       `unsatisfied_contract` (a declared harness contract was required but not
       in scope, which follows that contract's fail-or-skip semantics).
     fixture_unsatisfied: |
-      The storyboard declared one or more `fixture_resolution` entries and the
-      runner exhausted every enabled strategy for at least one handle without
+      The storyboard declared one or more `fixture_resolution` or
+      `account_resolution` entries and the runner exhausted every enabled strategy for at least one handle without
       finding or creating a qualifying entity. This is an explicit coverage
       gap, not a pass and not an agent failure. detail MUST name every
       unsatisfied fixture as `<fixture_type>:<handle>` (pricing options use
@@ -1777,6 +1827,15 @@ cascade_rules:
     observation failures. Other not_applicable, missing_tool and
     missing_test_controller skips retain the ordinary exemption and
     substitution rules above.
+  controller_step_cascade_exemption: |
+    In a storyboard whose `requires` includes fixture_account_resolution_runner
+    but not controller, a missing_test_controller skip MUST NOT cascade
+    prerequisite_failed to another step or phase, whether or not the skipped
+    step is the sole stateful step in its phase. Such storyboards declare
+    requires_tool: comply_test_controller on every step that depends on the
+    controller (enforced by scripts/lint-storyboard-controller-requires.cjs),
+    so an undeclared step does not depend on it. Genuine failures cascade as
+    usual, and this exemption does not apply to a controller step that ran.
   branch_set_cascade_exemption: |
     When two or more phases share the same `branch_set.id` with `any_of`
     semantics, the runner MUST NOT cascade `prerequisite_failed` from one peer
@@ -1897,8 +1956,9 @@ run_summary:
   optional_fields:
     - fixture_resolutions        # array of fixture_resolution_result records.
                                   # Required whenever the selected storyboard
-                                  # declares fixture_resolution, including when
-                                  # every handle resolved successfully.
+                                  # declares fixture_resolution or
+                                  # account_resolution, including when every
+                                  # handle resolved successfully.
     - not_selected             # array of selection_result objects, or
                               # implementation-specific objects carrying at
                               # least selection_result.reason/detail plus the
