@@ -679,6 +679,16 @@
       "pullRequestNo": 9808,
       "comment_id": 8103283511,
       "comment_url": "https://github.com/adcontextprotocol/adcp/pull/9808#issuecomment-8103283511"
+    },
+    {
+      "name": "granteagon",
+      "id": 133823,
+      "created_at": "2026-12-28T20:32:55Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp",
+      "pullRequestNo": 7651,
+      "comment_id": 8163451146,
+      "comment_url": "https://github.com/adcontextprotocol/adcp/pull/7651#issuecomment-8163451146"
     }
   ]
 }
