@@ -985,6 +985,33 @@ changes:
     direction: tighten
     side: both
     note: 'Renames at this object (#8902): valid_until → expires_at.'
+    witness:
+      root: core/signal-coverage-forecast.json
+      instance:
+        method: estimate
+        forecast_range_unit: availability
+        scope:
+          kind: inventory
+          label: network inventory
+        bucket_semantics: exclusive
+        bucket_completeness: partial
+        points:
+          - label: hot
+            dimensions:
+              - kind: signal
+                signal_ref:
+                  scope: data_provider
+                  data_provider_domain: weather-data.example
+                  signal_id: weather
+                signal_value: hot
+                presence: present
+            metrics:
+              impressions:
+                mid: 180000
+              coverage_rate:
+                mid: 0.18
+        valid_until: '2026-03-02T00:00:00Z'
+        expires_at: 12345
   - location: core/signal-coverage-forecast.json#
     keyword: properties
     old:
@@ -995,6 +1022,33 @@ changes:
     direction: loosen
     side: both
     note: 'Renames at this object (#8902): valid_until → expires_at.'
+    witness:
+      root: core/signal-coverage-forecast.json
+      instance:
+        method: estimate
+        forecast_range_unit: availability
+        scope:
+          kind: inventory
+          label: network inventory
+        bucket_semantics: exclusive
+        bucket_completeness: partial
+        points:
+          - label: hot
+            dimensions:
+              - kind: signal
+                signal_ref:
+                  scope: data_provider
+                  data_provider_domain: weather-data.example
+                  signal_id: weather
+                signal_value: hot
+                presence: present
+            metrics:
+              impressions:
+                mid: 180000
+              coverage_rate:
+                mid: 0.18
+        valid_until: 12345
+        expires_at: '2026-03-02T00:00:00Z'
   - location: core/signal-listing.json#
     keyword: properties
     old:
@@ -4971,8 +5025,6 @@ changes:
                 $at: core/agent-notification-config-state.json#/properties/active
               all_authorized_accounts:
                 $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
-              authentication:
-                $at: core/agent-notification-config-state.json#/properties/authentication
               event_types:
                 $at: core/agent-notification-config-state.json#/properties/event_types
               ext:
@@ -5093,8 +5145,6 @@ changes:
                 $at: core/agent-notification-config-state.json#/properties/active
               all_authorized_accounts:
                 $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
-              authentication:
-                $at: core/agent-notification-config-state.json#/properties/authentication
               event_types:
                 $at: core/agent-notification-config-state.json#/properties/event_types
               ext:
@@ -5241,10 +5291,33 @@ changes:
           type:
             - array
           items:
-            allOf:
-              - $at: core/agent-notification-config.json#
-              - $at: core/agent-notification-config.json#
-              - $at: protocol/sync-principal-request.json#/properties/config/properties/notification_configs/items/allOf/1
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            if:
+              $at: core/agent-notification-config.json#/if
+            properties:
+              active:
+                $at: core/agent-notification-config.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config.json#/properties/all_authorized_accounts
+              event_types:
+                $at: core/agent-notification-config.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config.json#/properties/include_future_event_types
+              signing_profile:
+                $at: enums/webhook-signing-profile.json#
+              subscriber_id:
+                $at: core/agent-notification-config.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config.json#/properties/url
+            then:
+              $at: core/agent-notification-config.json#/then
         reporting_destinations:
           maxItems: 64
           type:
@@ -5312,10 +5385,33 @@ changes:
           type:
             - array
           items:
-            allOf:
-              - $at: core/agent-notification-config.json#
-              - $at: core/agent-notification-config.json#
-              - $at: protocol/sync-principal-request.json#/properties/configuration/properties/notification_configs/items/allOf/1
+            required:
+              - event_types
+              - subscriber_id
+              - url
+            type:
+              - object
+            if:
+              $at: core/agent-notification-config.json#/if
+            properties:
+              active:
+                $at: core/agent-notification-config.json#/properties/active
+              all_authorized_accounts:
+                $at: core/agent-notification-config.json#/properties/all_authorized_accounts
+              event_types:
+                $at: core/agent-notification-config.json#/properties/event_types
+              ext:
+                $at: core/ext.json#
+              include_future_event_types:
+                $at: core/agent-notification-config.json#/properties/include_future_event_types
+              signing_profile:
+                $at: enums/webhook-signing-profile.json#
+              subscriber_id:
+                $at: core/agent-notification-config.json#/properties/subscriber_id
+              url:
+                $at: core/agent-notification-config.json#/properties/url
+            then:
+              $at: core/agent-notification-config.json#/then
         reporting_destinations:
           maxItems: 64
           type:
@@ -5463,8 +5559,6 @@ changes:
                 $at: core/agent-notification-config-state.json#/properties/active
               all_authorized_accounts:
                 $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
-              authentication:
-                $at: core/agent-notification-config-state.json#/properties/authentication
               event_types:
                 $at: core/agent-notification-config-state.json#/properties/event_types
               ext:
@@ -5585,8 +5679,6 @@ changes:
                 $at: core/agent-notification-config-state.json#/properties/active
               all_authorized_accounts:
                 $at: core/agent-notification-config-state.json#/properties/all_authorized_accounts
-              authentication:
-                $at: core/agent-notification-config-state.json#/properties/authentication
               event_types:
                 $at: core/agent-notification-config-state.json#/properties/event_types
               ext:
