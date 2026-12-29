@@ -356,7 +356,7 @@ test('money changes carry effective_at; a separate account lists what did not ca
 
 test('timezone is changeable only where changeable_attributes lists it', () => {
   const caps = read('protocol/get-adcp-capabilities-response.json').properties.account.properties.requests.oneOf[0].properties.changeable_attributes;
-  assert.equal(caps.items.$ref, '/schemas/core/property-name.json');
+  assert.equal(caps.items.allOf[0].$ref, '/schemas/core/property-name.json');
   assert.ok(read('account/request-account-request.json').properties.timezone, 'timezone is a request_account property a seller can list');
   assert.match(caps.description, /a seller that changes an account's timezone through request_account MUST list timezone/);
   assert.match(read('account/request-account-request.json').description, /currency and timezone change only on sellers that list them in account\.requests\.changeable_attributes/);

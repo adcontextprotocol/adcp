@@ -1082,8 +1082,9 @@
             },
             "supported_sections": {
               "type": "array",
-              "items": { "$ref": "/schemas/core/property-name.json" },
+              "items": { "allOf": [{ "$ref": "/schemas/core/property-name.json" }], "maxLength": 64 },
               "minItems": 1,
+              "maxItems": 16,
               "uniqueItems": true,
               "description": "Connection configuration sections this seller accepts. Each name is a property of configuration in /schemas/protocol/sync-principal-request.json. A buyer ignores a name it doesn't recognize. Unsupported sections are rejected rather than silently ignored. reporting_subscriptions (3.3, experimental) requires media_buy.reporting_delivery.subscriptions and the media_buy.reporting_subscriptions feature id."
             },
@@ -1515,8 +1516,9 @@
                 "changeable_attributes": {
                   "type": "array",
                   "description": "Account attributes this seller accepts in request_account change requests (account_id plus fields). Each name is a property of /schemas/account/request-account-request.json or of its brand (/schemas/core/brand-key.json), such as countries. Absent or empty means the seller supports opening accounts only. Advisory: sellers still validate each change. currency and timezone are changeable only when listed; a seller that changes an account's timezone through request_account MUST list timezone, and refuses a change to an unlisted currency or timezone with UNSUPPORTED_FEATURE. A buyer ignores a name it doesn't recognize.",
-                  "items": { "$ref": "/schemas/core/property-name.json" },
-                  "uniqueItems": true
+                  "items": { "allOf": [{ "$ref": "/schemas/core/property-name.json" }], "maxLength": 64 },
+                  "uniqueItems": true,
+                  "maxItems": 32
                 },
                 "event_type": {
                   "type": "string",

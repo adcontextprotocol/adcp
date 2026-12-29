@@ -633,3 +633,29 @@ changes:
   side: request
   note: 'The closed list goes. SI identity consent_scope: any property name of its user; a brand agent ignores one it does
     not recognize.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/account/properties/requests/oneOf/0/properties/changeable_attributes
+  keyword: maxItems
+  new: 32
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: with uniqueItems, the closed list allowed at most 7 items.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections
+  keyword: maxItems
+  new: 16
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: with uniqueItems, the closed list allowed at most 4 items.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/account/properties/requests/oneOf/0/properties/changeable_attributes/items
+  keyword: maxLength
+  new: 64
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: every name the closed changeable_attributes list held is shorter. Bounds each advertised
+    name, as the capabilities structural-bounds check requires.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections/items
+  keyword: maxLength
+  new: 64
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: every name the closed supported_sections list held is shorter. Bounds each advertised
+    name, as the capabilities structural-bounds check requires.'

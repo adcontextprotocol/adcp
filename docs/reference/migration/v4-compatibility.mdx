@@ -471,7 +471,7 @@ In 4.0, the other lists of property names are open in the same way: each item is
 | The declarations readback's `exclusions[].axis` | `core/principal-declarations.json` | The buyer ignores the exclusion. |
 | SI identity `consent_scope` | the identity's `user` | The brand agent ignores it. |
 
-3.x closes each list, so a 3.x receiver rejects a name its release doesn't list. A 4.0 buyer that reads a capability or readback ignores a name it doesn't recognize, instead of failing validation.
+3.x closes each list, so a 3.x receiver rejects a name its release doesn't list. A 4.0 buyer that reads a capability or readback ignores a name it doesn't recognize, instead of failing validation. `changeable_attributes` and `supported_sections` hold at most 32 and 16 names of at most 64 characters, so the capabilities document stays within its [structural bounds](#capabilities-stay-within-their-structural-bounds).
 
 | Removed | Use instead |
 |---|---|

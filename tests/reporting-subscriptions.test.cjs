@@ -169,7 +169,7 @@ test('sync_principal accepts the section and get_principal reads it back', () =>
   assert.equal(state({ reporting_subscriptions: [{ ...current, deactivated_at: '2026-11-02T00:00:00Z' }] }), false, 'active with deactivated_at');
 
   const sections = read('protocol/get-adcp-capabilities-response.json').properties.adcp.properties.principal.properties.supported_sections;
-  assert.equal(sections.items.$ref, '/schemas/core/property-name.json');
+  assert.equal(sections.items.allOf[0].$ref, '/schemas/core/property-name.json');
   assert.ok(read('protocol/sync-principal-request.json').properties.configuration.properties.reporting_subscriptions, 'reporting_subscriptions is a configuration section a seller can advertise');
 });
 

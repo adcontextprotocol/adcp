@@ -9,8 +9,9 @@
     "mutable_fields": {
       "type": "array",
       "description": "Cap fields that can change after creation. Each name is a property of /schemas/core/frequency-cap.json; suppress also covers the deprecated suppress_minutes alias. An empty array means create-only. For example, [max_impressions] permits changing the count while keeping per and window fixed. Omission means update support is undeclared and the legacy broad meaning applies. A buyer ignores a name it doesn't recognize.",
-      "items": { "$ref": "/schemas/core/property-name.json" },
-      "uniqueItems": true
+      "items": { "$ref": "/schemas/core/property-name.json", "x-max-length-4.0": 64 },
+      "uniqueItems": true,
+      "x-max-items-4.0": 16
     },
     "supported_control_modes": {
       "type": "array",
