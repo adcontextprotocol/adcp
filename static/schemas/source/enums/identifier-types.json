@@ -93,7 +93,7 @@
     "eidr_id": "EIDR (Entertainment Identifier Registry) — ISO 10528 for audiovisual content",
     "tiktok_id": "TikTok account ID",
     "twitch_channel": "Twitch channel name",
-    "instagram_account_id": "Instagram account ID: the stable numeric user ID the platform's APIs return. Preferred canonical identifier for Instagram accounts; handles are discovery aliases that should resolve to this when possible.",
+    "instagram_account_id": "Instagram professional account ID: the numeric ID Meta's Instagram Platform APIs give a Business or Creator account (`user_id` on `/me`, `id` in business discovery and in webhook notifications). Not an app-scoped or Instagram-scoped user ID, which Meta scopes to one app or to the account a person interacts with. Preferred canonical identifier for Instagram accounts; handles are discovery aliases that should resolve to this when possible.",
     "instagram_handle": "Instagram username such as @example. Useful as a discovery alias; the account ID is preferred for canonical matching.",
     "facebook_page_id": "Facebook Page ID. Preferred canonical identifier for Facebook Pages; handles are discovery aliases that should resolve to this when possible.",
     "facebook_page_handle": "Facebook Page username (vanity name) such as @example. Useful as a discovery alias; the Page ID is preferred for canonical matching.",
