@@ -374,7 +374,7 @@ test('match exact is the default with dimensions and resolves only an equal brea
   assert.deepEqual(resolve(offerings, {}), ['pkg_country'], 'no dimensions defaults to finest');
   assert.deepEqual(resolve([{ offering_id: 'pkg_device', dimensions: ['package'], unmapped: 1 }], { dimensions: ['package'] }), [], 'package by device does not equal package under exact');
   assert.deepEqual(resolve([{ offering_id: 'b', dimensions: ['package'] }, { offering_id: 'a', dimensions: ['package'] }], { dimensions: ['package'] }), ['a'], 'exact ties go to the lowest offering_id');
-  assert.match(match.description, /native dimensions that do not map to the vocabulary count as distinct/);
+  assert.match(match.enumDescriptions.exact, /native dimensions that do not map to the vocabulary count as distinct/);
 
   const v = validate('/schemas/core/reporting-subscription.json');
   assert.ok(v({ ...allAccounts, selector: { ...allAccounts.selector, match: 'exact' } }), JSON.stringify(v.errors));
@@ -636,7 +636,7 @@ test('offerings publish mapped dimensions so a buyer resolves match from the wir
   assert.match(offering.properties.unmapped_dimensions.description, /count as distinct under match exact/);
   const subscription = read('core/reporting-subscription.json');
   assert.match(subscription['x-adcp-validation'].selection, /publishes the result on the offering as standard_dimensions/);
-  assert.match(subscription.properties.selector.properties.match.description, /With match exact and no dimensions, every candidate qualifies and the lowest offering_id wins/);
+  assert.match(subscription.properties.selector.properties.match.enumDescriptions.exact, /With match exact and no dimensions, every candidate qualifies and the lowest offering_id wins/);
   assert.match(subscription.properties.selector.properties.period_timezone.description, /utc offering matches only when this is exactly UTC or Etc\/UTC; other names that tzdata links to UTC/);
 });
 
@@ -690,7 +690,7 @@ test('a deactivated subscription reads inactive in coverage, never active', () =
   assert.ok(v({ ...base, status: 'inactive', deactivated_at: '2026-11-10T00:00:00Z' }), JSON.stringify(v.errors));
   assert.equal(v({ ...base, status: 'inactive' }), false, 'inactive requires deactivated_at');
   assert.equal(v({ ...base, status: 'active', deactivated_at: '2026-11-10T00:00:00Z' }), false, 'deactivated_at only when inactive');
-  assert.match(read('core/reporting-subscription-coverage.json').properties.status.description, /its entry is omitted/);
+  assert.match(read('core/reporting-subscription-coverage.json').properties.status.enumDescriptions.inactive, /its entry is omitted/);
 });
 
 test('period arithmetic and cutover edge cases are pinned (3.3.0-beta.3)', () => {

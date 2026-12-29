@@ -206,14 +206,26 @@ test('by_spot lifecycle fields carry x-added-in 3.3.0', () => {
 });
 
 test('added enum values are noted in the enum description', () => {
+  // A value added in 3.3 says so in its own enumDescriptions entry; a
+  // description that names at most two values may still carry the note.
+  const notesAddition = (enumDescriptions, values, added) => {
+    for (const value of values) assert.match(enumDescriptions[value], added, value);
+  };
   assert.match(load('enums/demographic-system.json').description, /`nmo` and `videoamp`.*3\.3/);
-  assert.match(load('enums/distribution-identifier-type.json').description, /`instagram_account_id`.*`x_handle` values were added in AdCP 3\.3/);
+  notesAddition(load('enums/distribution-identifier-type.json').enumDescriptions, [
+    'instagram_account_id', 'instagram_handle', 'facebook_page_id', 'facebook_page_handle',
+    'snapchat_profile_id', 'snapchat_handle', 'x_user_id', 'x_handle',
+  ], /Added in AdCP 3\.3\./);
   const video = load('formats/canonical/video_hosted.json').properties;
-  assert.match(video.video_codecs.description, /`mpeg2`, `avc_intra`, and `xavc`.*3\.3/);
+  notesAddition(video.video_codecs.items.enumDescriptions, ['mpeg2', 'avc_intra', 'xavc'], /Added in AdCP 3\.3\./);
   assert.match(video.containers.description, /`mxf`.*3\.3/);
-  assert.match(load('core/requirements/video-asset-requirements.json').properties.containers.description, /`3gp`, `mpeg`, and `m4v`.*3\.3/);
+  notesAddition(
+    load('core/requirements/video-asset-requirements.json').properties.containers.items.enumDescriptions,
+    ['3gp', 'mpeg', 'm4v'],
+    /Added in AdCP 3\.3\./,
+  );
   const definition = load('core/reporting-report-definition.json');
-  assert.match(definition.properties.contract_version.description, /`1\.2`.*3\.3/);
+  notesAddition(definition.properties.contract_version.enumDescriptions, ['1.2'], /Added in 3\.3\./);
   assert.equal(definition.allOf.find(branch => branch.if?.properties?.contract_version?.const === '1.2')['x-added-in'], '3.3.0');
 });
 

@@ -274,6 +274,10 @@ test('core media-buy pacing guarantees only omitted or even pacing without coerc
   assert.match(parent, /MUST accept omitted media-buy pacing/);
   assert.match(parent, /MAY reject `asap` or `front_loaded` with `UNSUPPORTED_FEATURE` \(error\.field `pacing`\)/);
   assert.match(parent, /MUST NOT silently coerce them to `even`/);
+  // The request surfaces say "any other pacing value": every pacing value but
+  // `even`, which is exactly the set the feature description names.
+  const pacingValues = readJson('static/schemas/source/enums/pacing.json').enum;
+  assert.deepEqual(pacingValues.filter(value => value !== 'even'), ['asap', 'front_loaded']);
   for (const surface of [
     'static/schemas/source/media-buy/create-media-buy-request.json',
     'static/schemas/source/media-buy/update-media-buy-request.json',
@@ -281,7 +285,7 @@ test('core media-buy pacing guarantees only omitted or even pacing without coerc
     'static/schemas/source/media-buy/control-media-buy-request.json',
   ]) {
     const description = readJson(surface).properties.pacing.description ?? '';
-    assert.match(description, /MAY reject `asap` or `front_loaded` with UNSUPPORTED_FEATURE/, `${surface} pacing`);
+    assert.match(description, /MUST accept (omission and )?`even`; it MAY reject any other pacing value with UNSUPPORTED_FEATURE/, `${surface} pacing`);
     assert.match(description, /Fixed-allocation semantics are unchanged/, `${surface} leaves fixed mode alone`);
   }
   const storyboard = loadScenario('seller_optimized_budget');
