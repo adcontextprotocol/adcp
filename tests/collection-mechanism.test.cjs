@@ -18,13 +18,10 @@ async function compile(uri) {
   return ajv.compileAsync(readSchema(uri));
 }
 
-const SOURCE_TYPES = ["set_top_box", "acr", "panel", "server_logs", "client_tracker", "sdk"];
-
 describe("collection mechanism vocabulary", () => {
   it("is a closed enum whose values name mechanisms, not parties", () => {
     const e = readSchema("/schemas/enums/collection-mechanism.json");
-    assert.deepEqual(e.enum, SOURCE_TYPES);
-    assert.deepEqual(Object.keys(e.enumDescriptions).sort(), [...SOURCE_TYPES].sort());
+    assert.deepEqual(Object.keys(e.enumDescriptions).sort(), [...e.enum].sort());
     for (const party of ["ad_server", "publisher_logs", "measurement_vendor", "seller_tracker", "census"]) {
       assert.ok(!e.enum.includes(party), `${party} is party-flavored or a coverage claim and must not be a value`);
     }

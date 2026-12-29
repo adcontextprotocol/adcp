@@ -1085,7 +1085,7 @@ describe('managed reporting status contract', () => {
       mismatch_code: 'scope_media_buy_missing',
     };
     assert.equal(validateConsumerStatus(contentMismatch), true, JSON.stringify(validateConsumerStatus.errors));
-    for (const code of ['coverage_short', 'metric_missing', 'schema_nonconformant', 'currency_mismatch', 'period_mismatch']) {
+    for (const code of readBuiltSchema('/schemas/core/reporting-consumer-status.json').properties.mismatch_code.enum) {
       assert.equal(validateConsumerStatus({ ...contentMismatch, mismatch_code: code }), true, code);
     }
     assert.equal(validateConsumerStatus({ ...contentMismatch, mismatch_code: 'impression_variance' }), false);
@@ -1153,7 +1153,7 @@ describe('managed reporting status contract', () => {
       recommended_action: 'wait_for_retry',
     }), true, JSON.stringify(validateStatusIssue.errors));
 
-    for (const issueState of ['open', 'acknowledged', 'resolved', 'waived']) {
+    for (const issueState of readBuiltSchema('/schemas/core/reporting-status-issue.json').properties.issue_state.enum) {
       assert.equal(validateStatusIssue({ ...mismatchIssue, issue_state: issueState }), true, issueState);
     }
     assert.equal(validateStatusIssue({ ...mismatchIssue, issue_state: 'escalated' }), false);

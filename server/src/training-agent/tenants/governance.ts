@@ -17,6 +17,7 @@ import { buildGovernanceComplyConfig } from './comply.js';
 import { listAccountsTool } from './account-tools.js';
 import { customToolFor } from './custom-tool-helper.js';
 import { handleReportPlanAdjustment } from '../governance-handlers.js';
+import { sourceSchemaEnum } from '../source-schema.js';
 import { trainingBuyerAgentRegistry } from '../buyer-agent-registry.js';
 import type { TrainingContext } from '../types.js';
 
@@ -31,6 +32,8 @@ const ADJUSTMENT_COMMON_SCHEMA = {
   ext: z.any().optional(),
 };
 
+const ADJUSTMENT_REQUEST_SCHEMA = 'governance/report-plan-adjustment-request.json';
+
 const REPORT_PLAN_ADJUSTMENT_SCHEMA = z.union([
   z.object({
     ...ADJUSTMENT_COMMON_SCHEMA,
@@ -38,7 +41,7 @@ const REPORT_PLAN_ADJUSTMENT_SCHEMA = z.union([
     outcome_id: z.string().min(1),
     seller_reference: z.string().min(1).max(255),
     seller_adjustment_id: z.string().min(1).max(255),
-    adjustment_type: z.enum(['decommitment', 'refund', 'credit', 'makegood']),
+    adjustment_type: z.enum(sourceSchemaEnum(ADJUSTMENT_REQUEST_SCHEMA, '/properties/adjustment_type') as [string, ...string[]]),
     amount: z.object({
       amount: z.number().positive().finite(),
       currency: z.string().regex(/^[A-Z]{3}$/),
@@ -47,7 +50,7 @@ const REPORT_PLAN_ADJUSTMENT_SCHEMA = z.union([
     effective_at: z.string().datetime(),
     evidence: z.object({
       evidence_id: z.string().min(1).max(255),
-      evidence_type: z.enum(['decommitment_agreement', 'refund_settlement', 'credit_note', 'makegood_agreement']),
+      evidence_type: z.enum(sourceSchemaEnum(ADJUSTMENT_REQUEST_SCHEMA, '/properties/evidence/properties/evidence_type') as [string, ...string[]]),
       digest: z.string().regex(/^sha256:[a-f0-9]{64}$/),
       issued_at: z.string().datetime(),
     }).strict(),

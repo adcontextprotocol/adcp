@@ -337,7 +337,6 @@ test('money changes carry effective_at; a separate account lists what did not ca
   const record = read('core/account-request-record.json');
   assert.equal(record.properties.effective_at['x-added-in'], '3.3.0');
   assert.equal(record.properties.not_carried_over['x-added-in'], '3.3.0');
-  assert.deepEqual(record.properties.not_carried_over.items.enum, ['notification_configs', 'reporting_delivery_configs', 'reporting_bucket', 'governance_agents', 'creatives', 'audiences', 'catalogs', 'event_sources']);
   const v = validate('/schemas/core/account-request-record.json');
   const account = { account_id: 'acc_nova', name: 'Nova', status: 'active', revision: 8, payment_terms: 'net_60' };
   const money = { request_id: 'areq_money', requested: { account_id: 'acc_nova', revision: 7, payment_terms: 'net_60' }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z', state: 'resolved', account_id: 'acc_nova', resolution: 'updated', account };

@@ -50,6 +50,7 @@ import {
   openCallerAccount,
   recordCallerAccountGrant,
   SUPPORTED_BILLINGS,
+  SUPPORTED_PAYMENT_TERMS,
   updateCallerAccount,
   type CallerAccountState,
   type OpenCallerAccountInput,
@@ -72,6 +73,7 @@ import { getSession, sessionKeyFromArgs } from './state.js';
 import { emitAccountNotificationWebhook } from './webhooks.js';
 import type { SessionState, ToolArgs, TrainingContext } from './types.js';
 import { supportsAccountSurfaces33 } from './types.js';
+import { sourceSchemaSubset } from './source-schema.js';
 
 type Json = Record<string, unknown>;
 type RequestState = 'in_review' | 'resolved' | 'ambiguous' | 'rejected';
@@ -84,16 +86,14 @@ const REVIEW_DELAY_MS = 60 * 60 * 1000;
 const SIGN_UP_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const RECENT_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_REQUESTS_PER_CALLER = 500;
-const SUPPORTED_PAYMENT_TERMS = ['net_15', 'net_30', 'net_45', 'net_60', 'net_90', 'prepay'];
 
-export const CHANGEABLE_ATTRIBUTES = [
-  'countries',
-  'operator_unit',
-  'billing',
-  'billing_entity',
-  'payment_terms',
-  'timezone',
-] as const;
+/** The attributes handleChange implements; it refuses a currency change with
+ * UNSUPPORTED_FEATURE, so currency is not listed. */
+export const CHANGEABLE_ATTRIBUTES = sourceSchemaSubset(
+  'protocol/get-adcp-capabilities-response.json',
+  '/properties/account/properties/requests/oneOf/0/properties/changeable_attributes/items',
+  ['countries', 'operator_unit', 'billing', 'billing_entity', 'payment_terms', 'timezone'],
+);
 
 /** `account.requests` capability block advertised on the 3.3 wire. */
 export const ACCOUNT_REQUESTS_CAPABILITY = {

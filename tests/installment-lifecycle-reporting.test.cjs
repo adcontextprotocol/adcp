@@ -117,7 +117,10 @@ describe("installment lifecycle and proof of publication", () => {
   });
 
   it("rejects publication on rows that cannot have been published", () => {
-    for (const installment_status of ["scheduled", "tentative", "postponed", "cancelled", "live"]) {
+    // The statuses the schema's publication conditional names.
+    const conditional = readSchema("/schemas/core/installment-delivery-metrics.json").allOf
+      .find((branch) => branch.if?.properties?.installment_status?.enum);
+    for (const installment_status of conditional.if.properties.installment_status.enum) {
       assert.equal(
         validateRow({ installment_ref, installment_status, spend: 0, publication }),
         false,

@@ -61,6 +61,7 @@ import {
   creativePreviewCapability,
   resolveServedAdcpVersion,
   supportedCanonicalFormatsCapability,
+  TRANSFORMER_VARIANT_DIMENSIONS,
 } from '../task-handlers.js';
 import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
 import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
@@ -1517,7 +1518,7 @@ function projectTenantCapabilities(
           supports_catalog_fanout: false,
           supports_variants: true,
           max_variants_limit: 10,
-          variant_dimensions: ['voice', 'theme', 'best_of_n', 'transformer_config', 'custom'],
+          variant_dimensions: [...TRANSFORMER_VARIANT_DIMENSIONS],
         },
       };
     }

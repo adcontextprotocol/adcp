@@ -12,6 +12,8 @@ import type {
   EventType,
   CanonicalProposal,
 } from '@adcp/sdk';
+import type { CollectionKindValues, TalentRoleValues } from '@adcp/sdk/enums';
+import { sourceSchemaEnum } from './source-schema.js';
 import {
   TRAINING_AGENT_CANDIDATE_ADCP_VERSION,
   TRAINING_AGENT_PREVIEW_ADCP_VERSION,
@@ -27,16 +29,23 @@ export type Product = LegacyProduct & Adcp3FormatIds;
 // SpecialCategory for episodes (e.g., premiere, finale) — not yet in @adcp/sdk types
 type SpecialCategory = 'premiere' | 'finale' | 'holiday' | 'awards' | 'reunion' | 'crossover' | 'championship';
 
-/** Matches the talent-role.json enum in static/schemas/source/enums/ */
-export const TALENT_ROLES = ['host', 'guest', 'creator', 'cast', 'narrator', 'producer', 'correspondent', 'commentator', 'analyst'] as const;
-export type TalentRole = typeof TALENT_ROLES[number];
+/** enums/talent-role.json, as the SDK generates it. */
+export type TalentRole = (typeof TalentRoleValues)[number];
 
-/** Matches the collection-kind.json enum in static/schemas/source/enums/ */
-export const COLLECTION_KINDS = ['series', 'publication', 'event_series', 'rotation', 'channel'] as const;
-export type CollectionKind = typeof COLLECTION_KINDS[number];
+/** enums/collection-kind.json, as the SDK generates it. */
+export type CollectionKind = (typeof CollectionKindValues)[number];
 
-/** Media-buy lifecycle statuses a buy never leaves. */
-export const TERMINAL_MEDIA_BUY_STATUSES: ReadonlySet<string> = new Set(['completed', 'rejected', 'canceled']);
+/** Media-buy statuses a buy can still leave: the statuses media-buy/change-term.json
+ * names as non-terminal for allowed_statuses. */
+export const NON_TERMINAL_MEDIA_BUY_STATUSES: ReadonlySet<string> = new Set(
+  sourceSchemaEnum('media-buy/change-term.json', '/properties/allowed_statuses/items'),
+);
+
+/** Media-buy lifecycle statuses a buy never leaves: every enums/media-buy-status.json
+ * value that is not non-terminal. */
+export const TERMINAL_MEDIA_BUY_STATUSES: ReadonlySet<string> = new Set(
+  sourceSchemaEnum('enums/media-buy-status.json').filter(status => !NON_TERMINAL_MEDIA_BUY_STATUSES.has(status)),
+);
 
 /** First wire release that carries the get_products business-rejection arm. */
 export const GET_PRODUCTS_REJECTED_ADCP_VERSION = '3.2-beta.2' as const;

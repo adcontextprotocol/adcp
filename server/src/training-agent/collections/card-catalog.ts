@@ -27,7 +27,7 @@ import { createHash } from 'node:crypto';
 import { PUBLISHERS } from '../publishers.js';
 import type { PublisherProfile, ShowDefinition } from '../types.js';
 import { atLeastAdcpVersion } from '../types.js';
-import { sourceSchemaDocument } from '../source-schema.js';
+import { sourceSchemaDocument, sourceSchemaEnum } from '../source-schema.js';
 import {
   CREATOR_CARD_FIXTURE_BY_SHOW,
   CREATOR_TALENT_HOUSE,
@@ -100,9 +100,9 @@ function digest(value: string, length: number): string {
   return createHash('sha256').update(value).digest('hex').slice(0, length);
 }
 
-const CADENCES = new Set(['daily', 'weekly', 'monthly', 'seasonal', 'event', 'irregular']);
-const STATUSES = new Set(['active', 'hiatus', 'ended', 'upcoming']);
-const RATING_SYSTEMS = new Set(['tv_parental', 'mpaa', 'podcast', 'esrb', 'bbfc', 'fsk', 'acb', 'chvrs', 'csa', 'pegi', 'custom']);
+const CADENCES: ReadonlySet<string> = new Set(sourceSchemaEnum('enums/collection-cadence.json'));
+const STATUSES: ReadonlySet<string> = new Set(sourceSchemaEnum('enums/collection-status.json'));
+const RATING_SYSTEMS: ReadonlySet<string> = new Set(sourceSchemaEnum('enums/content-rating-system.json'));
 
 // ── Declarations (adagents.json) ─────────────────────────────────────
 

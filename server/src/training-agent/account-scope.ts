@@ -1,16 +1,11 @@
 import { createHash } from 'node:crypto';
 import type { AccountRef, OperatorUnit } from './types.js';
+import { sourceSchemaPropertyNames } from './source-schema.js';
 
-const ACCOUNT_ID_KEYS = new Set(['account_id']);
-const NATURAL_ACCOUNT_KEYS = new Set(['brand', 'operator', 'operator_unit', 'currency', 'timezone', 'sandbox']);
-const BRAND_REF_KEYS = new Set([
-  'domain',
-  'brand_id',
-  'countries',
-  'industries',
-  'data_subject_contestation',
-  'brand_kit_override',
-]);
+// The fields each account-reference form declares (core/account-ref.json).
+const ACCOUNT_ID_KEYS = new Set(sourceSchemaPropertyNames('core/account-ref.json', '/oneOf/0'));
+const NATURAL_ACCOUNT_KEYS = new Set(sourceSchemaPropertyNames('core/account-ref.json', '/oneOf/1'));
+const BRAND_REF_KEYS = new Set(sourceSchemaPropertyNames('core/brand-ref.json'));
 const DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i;
 const BRAND_ID_RE = /^[a-z0-9_]+$/;
 const COUNTRY_RE = /^[A-Z]{2}$/;

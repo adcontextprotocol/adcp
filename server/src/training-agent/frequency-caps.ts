@@ -18,6 +18,7 @@
  * - A cap outside capability is rejected with UNSUPPORTED_FEATURE before any
  *   mutation and is never clamped.
  */
+import { sourceSchemaEnum } from './source-schema.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -31,24 +32,15 @@ export interface FrequencyCapTaskError {
   recovery?: string;
 }
 
-/** Reach-unit values the training seller can count caps against. `custom`
- * is excluded because it does not identify a countable entity. */
-export const TRAINING_FREQUENCY_CAP_PER_UNITS = [
-  'individuals',
-  'households',
-  'devices',
-  'accounts',
-  'cookies',
-] as const;
+/** Reach-unit values the training seller can count caps against: every
+ * protocol reach unit except `custom`, which is seller-defined and so names
+ * no countable entity. */
+export const TRAINING_FREQUENCY_CAP_PER_UNITS: readonly string[] = sourceSchemaEnum('enums/reach-unit.json')
+  .filter(unit => unit !== 'custom');
 
-/** Duration units accepted for package cap windows and suppression periods. */
-export const TRAINING_FREQUENCY_CAP_WINDOW_UNITS = [
-  'seconds',
-  'minutes',
-  'hours',
-  'days',
-  'campaign',
-] as const;
+/** Duration units accepted for package cap windows and suppression periods:
+ * every unit core/duration.json defines. */
+export const TRAINING_FREQUENCY_CAP_WINDOW_UNITS: readonly string[] = sourceSchemaEnum('core/duration.json', '/properties/unit');
 
 /** Seller-wide package frequency capping (`media_buy.frequency_capping`). */
 export const TRAINING_PACKAGE_FREQUENCY_CAPPING = Object.freeze({

@@ -113,12 +113,11 @@ function main() {
 
   // Per-canonical strict validators — used to catch typos in `params` that
   // the product-envelope schema's additionalProperties:true would let pass.
-  const STRICT_CANONICALS = [
-    'image', 'html5', 'display_tag', 'image_carousel',
-    'video_hosted', 'video_vast', 'audio_hosted', 'audio_vast', 'audio_daast',
-    'sponsored_placement', 'responsive_creative', 'agent_placement',
-    'seller_rendered_stateful_display', 'coordinated_placements',
-  ];
+  // Every canonical format kind; kinds without a canonical schema (custom)
+  // have no validator.
+  const STRICT_CANONICALS = JSON.parse(
+    fs.readFileSync(path.join(SCHEMAS_DIR, 'core/canonical-format-kind.json'), 'utf8'),
+  ).enum;
   const strictAjv = new Ajv({ allErrors: true, strict: false });
   addFormats(strictAjv);
   strictAjv.addFormat('uri-template', true);

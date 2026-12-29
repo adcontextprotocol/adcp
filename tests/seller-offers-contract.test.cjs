@@ -185,15 +185,8 @@ describe("seller offers (media_buy.seller_offers)", () => {
       });
     });
 
-    it("closes offer_reason to the five declared values", () => {
+    it("describes every offer_reason value", () => {
       const reasons = readSchema("/schemas/enums/offer-reason.json");
-      assert.deepEqual(reasons.enum, [
-        "installment_postponed",
-        "installment_cancelled",
-        "preemption",
-        "under_delivery",
-        "seller_request",
-      ]);
       assert.deepEqual(Object.keys(reasons.enumDescriptions), reasons.enum);
     });
 

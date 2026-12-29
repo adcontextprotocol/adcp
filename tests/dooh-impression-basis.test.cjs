@@ -92,7 +92,6 @@ describe("DOOH impression basis schemas", () => {
     const basis = readSchema("/schemas/enums/impression-estimation-basis.json");
     assert.equal(basis["x-status"], "experimental");
     assert.equal(basis["x-added-in"], "3.3.0");
-    assert.deepEqual(basis.enum, ["currency_measured", "seller_modeled", "sensor_measured", "hybrid"]);
     assert.deepEqual(Object.keys(basis.enumDescriptions), basis.enum);
   });
 

@@ -17,6 +17,7 @@ import type { TenantConfig } from '@adcp/sdk/server';
 import { TrainingBrandPlatform } from '../v6-brand-platform.js';
 import { getTenantSigningMaterial } from './signing.js';
 import { customToolFor } from './custom-tool-helper.js';
+import { sourceSchemaEnum } from '../source-schema.js';
 import { listAccountsTool, syncGovernanceTool } from './account-tools.js';
 import { handleCreativeApproval, handleSearchBrands } from '../brand-handlers.js';
 import { handleComplyTestController } from '../comply-test-controller.js';
@@ -61,11 +62,15 @@ const SEARCH_BRANDS_SCHEMA = {
   context: CONTEXT_REF,
 };
 
+const CLAIM_TYPE = z.enum(
+  sourceSchemaEnum('brand/verify-brand-claim-response.json', '/oneOf/0/properties/claim_type') as [string, ...string[]],
+);
+
 // verify_brand_claim — one tool, four claim types discriminated by claim_type.
 // The `claim` object varies by type, so it stays passthrough; the handler
 // validates the per-type required fields and returns INVALID_INPUT otherwise.
 const VERIFY_BRAND_CLAIM_SCHEMA = {
-  claim_type: z.enum(['subsidiary', 'parent', 'property', 'trademark']),
+  claim_type: CLAIM_TYPE,
   claim: z.object({}).passthrough(),
   authorized: z.boolean().optional(),
   account: ACCOUNT_REF,
@@ -76,7 +81,7 @@ const VERIFY_BRAND_CLAIM_SCHEMA = {
 // verify_brand_claims — bulk variant; one round-trip over many claims.
 const VERIFY_BRAND_CLAIMS_SCHEMA = {
   claims: z.array(z.object({
-    claim_type: z.enum(['subsidiary', 'parent', 'property', 'trademark']),
+    claim_type: CLAIM_TYPE,
     claim: z.object({}).passthrough(),
   })),
   authorized: z.boolean().optional(),

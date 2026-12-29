@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { customToolFor } from './custom-tool-helper.js';
 import { handleValidateInput, resolveServedAdcpVersionForTool } from '../task-handlers.js';
 import type { TrainingContext } from '../types.js';
+import { sourceSchemaEnum } from '../source-schema.js';
 
 const MAX_VALIDATE_INPUT_TARGETS = 50;
 
@@ -22,7 +23,7 @@ const VALIDATE_INPUT_SCHEMA = {
   }).passthrough().optional(),
   manifest: z.object({}).passthrough(),
   targets: z.array(z.object({
-    kind: z.enum(['canonical', 'product', 'third_party_format', 'capability']),
+    kind: z.enum(sourceSchemaEnum('creative/validate-input-result.json', '/properties/target/properties/kind') as [string, ...string[]]),
     id: z.string(),
   }).passthrough()).min(1).max(MAX_VALIDATE_INPUT_TARGETS).optional(),
   context: z.any().optional(),

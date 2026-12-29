@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { atLeastAdcpVersion, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs } from './types.js';
 import { omitFieldsAddedAfterRelease } from './served-release-fields.js';
 import { sessionKeyFromArgs } from './state.js';
+import { sourceSchemaPropertyNames } from './source-schema.js';
 import { MAX_AUDIENCES_PER_SESSION, sessionLimitError, sessionMap } from './session-maps.js';
 import { TRAINING_AUDIENCE_ACTIVATION_METHODS } from './product-factory.js';
 
@@ -246,14 +247,10 @@ export const AUDIENCE_TOOLS = [
 const EXTERNAL_AUDIENCE_SOURCE_ADCP_VERSION = '3.2-beta.7';
 const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 const BRAND_ID_PATTERN = /^[a-z0-9_]+$/;
-const AUDIENCE_VENDOR_KEYS = new Set([
-  'domain',
-  'brand_id',
-  'countries',
-  'industries',
-  'data_subject_contestation',
-  'brand_kit_override',
-]);
+const AUDIENCE_VENDOR_KEYS = new Set(sourceSchemaPropertyNames('core/audience-source.json', '/oneOf/0/properties/vendor'));
+// The fields each external audience source form declares (core/audience-source.json).
+const DATASET_SOURCE_KEYS = new Set(sourceSchemaPropertyNames('core/audience-source.json', '/oneOf/0'));
+const SEGMENT_SOURCE_KEYS = new Set(sourceSchemaPropertyNames('core/audience-source.json', '/oneOf/1'));
 const CREDENTIAL_KEY_NAMES = new Set([
   'auth',
   'authorization',
@@ -405,7 +402,7 @@ function canonicalAudienceSource(value: unknown): CanonicalSourceResult {
   };
 
   if (value.kind === 'dataset') {
-    const unknownKey = Object.keys(value).find(key => !['kind', 'vendor', 'locator', 'access_expires_at'].includes(key));
+    const unknownKey = Object.keys(value).find(key => !DATASET_SOURCE_KEYS.has(key));
     if (unknownKey) return { ok: false, field: 'source', message: 'Dataset source contains an unknown field.' };
     if (typeof value.locator !== 'string' || value.locator.length === 0 || value.locator.length > 512) {
       return { ok: false, field: 'source.locator', message: 'source.locator must contain 1-512 characters.' };
@@ -425,7 +422,7 @@ function canonicalAudienceSource(value: unknown): CanonicalSourceResult {
     };
   }
 
-  const unknownKey = Object.keys(value).find(key => !['kind', 'vendor', 'segment_ref'].includes(key));
+  const unknownKey = Object.keys(value).find(key => !SEGMENT_SOURCE_KEYS.has(key));
   if (unknownKey) return { ok: false, field: 'source', message: 'Platform-segment source contains an unknown field.' };
   if (typeof value.segment_ref !== 'string' || value.segment_ref.length === 0 || value.segment_ref.length > 256) {
     return { ok: false, field: 'source.segment_ref', message: 'source.segment_ref must contain 1-256 characters.' };

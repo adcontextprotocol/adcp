@@ -35,6 +35,10 @@ test('canonical enums load from enums/ directory', () => {
 test('lint reports an inline enum that is a strict subset of a canonical enum', (t) => {
   const schemaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-enum-drift-'));
   t.after(() => fs.rmSync(schemaDir, { recursive: true, force: true }));
+  // property-type.json without its last value: a strict subset.
+  const propertyTypes = JSON.parse(fs.readFileSync(
+    path.join(__dirname, '../static/schemas/source/enums/property-type.json'), 'utf8',
+  )).enum;
 
   fs.writeFileSync(
     path.join(schemaDir, 'drifted.json'),
@@ -43,17 +47,7 @@ test('lint reports an inline enum that is a strict subset of a canonical enum', 
       properties: {
         surface: {
           type: 'string',
-          enum: [
-            'website',
-            'mobile_app',
-            'ctv_app',
-            'desktop_app',
-            'dooh',
-            'podcast',
-            'radio',
-            'streaming_audio',
-            'ai_assistant',
-          ],
+          enum: propertyTypes.slice(0, -1),
         },
       },
     }),
@@ -64,7 +58,7 @@ test('lint reports an inline enum that is a strict subset of a canonical enum', 
       file: 'drifted.json',
       path: '/properties/surface',
       canonicalEnum: 'property-type.json',
-      missing: ['linear_tv'],
+      missing: propertyTypes.slice(-1),
     },
   ]);
 });

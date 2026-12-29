@@ -83,12 +83,16 @@ const allTools = [
   'get_media_buys', 'get_media_buy_delivery', 'report_usage', 'request_proposals',
   'refine_proposals', 'decline_proposals', 'accept_proposal', 'buy_products', 'sync_creatives', 'validate_input',
 ];
+function lifecycleToolVocabulary(): string[] {
+  const schema = JSON.parse(readFileSync('static/schemas/source/protocol/get-adcp-capabilities-response.json', 'utf8'));
+  return schema.properties.media_buy.properties.lifecycle_tools.items.enum;
+}
 function capabilities() {
   return {
     supported_protocols: ['media_buy'],
     media_buy: {
-      lifecycle_tools: ['list_products', 'request_proposals', 'refine_proposals', 'decline_proposals',
-        'buy_products', 'accept_proposal', 'control_media_buy'],
+      // Every lifecycle tool this seller serves.
+      lifecycle_tools: lifecycleToolVocabulary().filter(tool => allTools.includes(tool)),
       conversion_tracking: {}, frequency_capping: {}, aggregate_frequency_capping: {},
       availability_horizon: true,
       proposal_refinement: { supported_dimensions: ['alternatives', 'criteria', 'product_changes'] },

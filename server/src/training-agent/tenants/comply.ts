@@ -23,6 +23,7 @@ import {
 } from '@adcp/sdk/testing';
 import { TOOL_INPUT_SHAPE, createSeedFixtureCache, type SeedFixtureCache, type TaskRegistry, type TaskRegistryScope } from '@adcp/sdk/server';
 import { handleComplyTestController } from '../comply-test-controller.js';
+import { sourceSchemaDocument, sourceSchemaEnum } from '../source-schema.js';
 import {
   canonicalizeAccountRef,
   normalizeControllerAccountRef,
@@ -102,24 +103,19 @@ interface V5Response {
   [key: string]: unknown;
 }
 
-const CONTROLLER_ERROR_CODES = [
-  'NOT_FOUND',
-  'INVALID_PARAMS',
-  'INVALID_TRANSITION',
-  'INVALID_STATE',
-  'FORBIDDEN',
-  'UNKNOWN_SCENARIO',
-  'JCS_NON_FINITE_NUMBER',
-  'INTERNAL_ERROR',
-] as const;
+/** The ControllerError codes comply-test-controller-response.json defines. */
+const CONTROLLER_ERROR_CODES: readonly string[] = (() => {
+  const file = 'compliance/comply-test-controller-response.json';
+  const branches = sourceSchemaDocument(file).oneOf;
+  const index = Array.isArray(branches)
+    ? branches.findIndex(branch => (branch as { title?: unknown }).title === 'ControllerError')
+    : -1;
+  if (index === -1) throw new Error(`No ControllerError branch in ${file}`);
+  return sourceSchemaEnum(file, `/oneOf/${index}/properties/error`);
+})();
 
-type ControllerErrorCode = typeof CONTROLLER_ERROR_CODES[number];
-
-function normalizeControllerErrorCode(code: unknown): ControllerErrorCode {
-  if (typeof code === 'string' && (CONTROLLER_ERROR_CODES as readonly string[]).includes(code)) {
-    return code as ControllerErrorCode;
-  }
-  return 'INTERNAL_ERROR';
+function normalizeControllerErrorCode(code: unknown): string {
+  return typeof code === 'string' && CONTROLLER_ERROR_CODES.includes(code) ? code : 'INTERNAL_ERROR';
 }
 
 /**

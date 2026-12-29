@@ -21,6 +21,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { ToolArgs, TrainingContext } from './types.js';
+import { sourceSchemaEnum } from './source-schema.js';
 
 // These definitions keep the legacy monolith and Addie's in-process training
 // shortcut aligned with the SDK-backed /si tenant. The tenant owns canonical
@@ -120,13 +121,7 @@ export const SI_TOOLS = [
         session_id: { type: 'string' },
         reason: {
           type: 'string',
-          enum: [
-            'handoff_transaction',
-            'handoff_complete',
-            'user_exit',
-            'session_timeout',
-            'host_terminated',
-          ],
+          enum: [...sourceSchemaEnum('sponsored-intelligence/si-terminate-session-request.json', '/properties/reason')],
         },
         termination_context: { type: 'object' },
         context: { type: 'object' },

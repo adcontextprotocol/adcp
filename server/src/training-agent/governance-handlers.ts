@@ -38,7 +38,13 @@ import {
   computeGovernanceOutcomeHash,
   computeGovernedPayloadHash,
 } from './governance-payload-hash.js';
-import { loadSourceSchema, validateSourceSchema } from './source-schema.js';
+import {
+  loadSourceSchema,
+  sourceSchemaConditionals,
+  sourceSchemaEnum,
+  sourceSchemaRequired,
+  validateSourceSchema,
+} from './source-schema.js';
 import {
   PERIOD_ID_RE,
   buildBuyCommitments,
@@ -195,29 +201,50 @@ function buildPolicyDecisions(
   }));
 }
 
-const VALID_PURCHASE_TYPES = new Set(['media_buy', 'rights_license', 'signal_activation', 'creative_services']);
-const EXPLICIT_COMMITMENT_TOOLS = new Set([
-  'update_media_buy',
-  'buy_products',
-  'accept_proposal',
-  'control_media_buy',
-  'acquire_rights',
-  'update_rights',
-  'activate_signal',
-  'build_creative',
-]);
+const PURCHASE_TYPES = sourceSchemaEnum('enums/purchase-type.json');
+const VALID_PURCHASE_TYPES: ReadonlySet<string> = new Set(PURCHASE_TYPES);
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Tools whose check_governance call must carry proposed_commitment: the
+ * `tool` enum of the check-governance-request conditional that requires it. */
+const EXPLICIT_COMMITMENT_TOOLS: ReadonlySet<string> = new Set(sourceSchemaConditionals('governance/check-governance-request.json', '')
+  .filter(clause => Array.isArray(clause.then.required) && clause.then.required.includes('proposed_commitment'))
+  .flatMap(clause => {
+    const properties = isRecordValue(clause.if.properties) ? clause.if.properties : {};
+    const tool = isRecordValue(properties.tool) ? properties.tool : {};
+    return Array.isArray(tool.enum) ? tool.enum.filter((value): value is string => typeof value === 'string') : [];
+  }));
 const INCREMENTAL_COMMITMENT_TOOLS = new Set([
   'update_media_buy',
   'accept_proposal',
   'control_media_buy',
 ]);
-const VALID_OUTCOME_TYPES = new Set(['completed', 'failed', 'delivery']);
-const VALID_ADJUSTMENT_TYPES = new Set<GovernanceAdjustmentType>([
-  'decommitment',
-  'refund',
-  'credit',
-  'makegood',
-]);
+const OUTCOME_TYPES = sourceSchemaEnum('enums/outcome-type.json');
+const VALID_OUTCOME_TYPES: ReadonlySet<string> = new Set(OUTCOME_TYPES);
+const ADJUSTMENT_REQUEST_SCHEMA = 'governance/report-plan-adjustment-request.json';
+const ADJUSTMENT_TYPES = sourceSchemaEnum(ADJUSTMENT_REQUEST_SCHEMA, '/properties/adjustment_type');
+const VALID_ADJUSTMENT_TYPES: ReadonlySet<string> = new Set(ADJUSTMENT_TYPES);
+const EVIDENCE_TYPES = sourceSchemaEnum(ADJUSTMENT_REQUEST_SCHEMA, '/properties/evidence/properties/evidence_type');
+const BUDGET_PERIOD_ITEMS = '/properties/plans/items/properties/budget/properties/periods/items';
+/** The evidence_type each adjustment_type requires, read from the
+ * report-plan-adjustment-request conditionals that pair them. */
+const EVIDENCE_TYPE_BY_ADJUSTMENT_TYPE: Readonly<Record<string, GovernanceAdjustmentState['evidence']['evidenceType']>> = Object.freeze(
+  Object.fromEntries(sourceSchemaConditionals(ADJUSTMENT_REQUEST_SCHEMA, '').flatMap(clause => {
+    const ifProperties = isRecordValue(clause.if.properties) ? clause.if.properties : {};
+    const adjustmentType = isRecordValue(ifProperties.adjustment_type) ? ifProperties.adjustment_type.const : undefined;
+    const thenProperties = isRecordValue(clause.then.properties) ? clause.then.properties : {};
+    const evidence = isRecordValue(thenProperties.evidence) && isRecordValue(thenProperties.evidence.properties)
+      ? thenProperties.evidence.properties
+      : {};
+    const evidenceType = isRecordValue(evidence.evidence_type) ? evidence.evidence_type.const : undefined;
+    return typeof adjustmentType === 'string' && typeof evidenceType === 'string'
+      ? [[adjustmentType, evidenceType as GovernanceAdjustmentState['evidence']['evidenceType']]]
+      : [];
+  })),
+);
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_.:-]{16,255}$/;
 
 /**
@@ -388,21 +415,33 @@ function findAccessibleGovernancePlan(
         && (!delegation.expiresAt || new Date(delegation.expiresAt) >= new Date())))));
 }
 
+/** The values of `field` that the sync_plans plan schema makes force
+ * human_review_required: the `contains` of each conditional whose `then`
+ * sets it to true. */
+function humanReviewTriggers(field: string): string[] {
+  return sourceSchemaConditionals('governance/sync-plans-request.json', '/properties/plans/items')
+    .filter(clause => {
+      const then = isRecordValue(clause.then.properties) ? clause.then.properties : {};
+      return isRecordValue(then.human_review_required) && then.human_review_required.const === true;
+    })
+    .flatMap(clause => {
+      const properties = isRecordValue(clause.if.properties) ? clause.if.properties : {};
+      const constraint = isRecordValue(properties[field]) ? properties[field] : {};
+      const contains = isRecordValue(constraint.contains) ? constraint.contains : {};
+      if (Array.isArray(contains.enum)) return contains.enum.filter((value): value is string => typeof value === 'string');
+      return typeof contains.const === 'string' ? [contains.const] : [];
+    });
+}
+
 // Categories that require human oversight per GDPR Art 22 / EU AI Act Annex III.
 // See static/registry/policy-categories/*.json (requires_human_review: true).
 // Exported for parity tests against the registry to detect drift.
-export const HUMAN_REVIEW_CATEGORIES = new Set([
-  'fair_housing',
-  'fair_lending',
-  'fair_employment',
-  'pharmaceutical_advertising',
-]);
+// Read from the sync_plans conditionals that force human_review_required.
+export const HUMAN_REVIEW_CATEGORIES: ReadonlySet<string> = new Set(humanReviewTriggers('policy_categories'));
 
 // Registry policies that carry requires_human_review: true.
 // Exported for parity tests.
-export const HUMAN_REVIEW_POLICY_IDS = new Set([
-  'eu_ai_act_annex_iii',
-]);
+export const HUMAN_REVIEW_POLICY_IDS: ReadonlySet<string> = new Set(humanReviewTriggers('policy_ids'));
 
 // Brand industries that commonly fall under Annex III even when a buyer omits policy_categories.
 // Surfaced as an advisory finding, not a hard trigger — Annex III attaches to the decision, not the company.
@@ -806,7 +845,7 @@ export const GOVERNANCE_TOOLS = [
                         end: { type: 'string', format: 'date-time' },
                         amount: { type: 'number', minimum: 0 },
                       },
-                      required: ['budget_period_id', 'start', 'end', 'amount'],
+                      required: [...sourceSchemaRequired('governance/sync-plans-request.json', BUDGET_PERIOD_ITEMS)],
                       additionalProperties: false,
                     },
                   },
@@ -908,7 +947,7 @@ export const GOVERNANCE_TOOLS = [
           format: 'uri',
           description: 'Exact downstream service URL. Required on intent checks and signed as the governance token audience.',
         },
-        purchase_type: { type: 'string', enum: ['media_buy', 'rights_license', 'signal_activation', 'creative_services'], description: 'Type of financial commitment. Defaults to media_buy.' },
+        purchase_type: { type: 'string', enum: [...PURCHASE_TYPES], description: 'Type of financial commitment. Defaults to media_buy.' },
         budget_period_id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_.:-]+$', description: 'Optional assertion of the plan budget period this action belongs to. Denied when it differs from the period derived from the action flight.' },
         proposed_commitment: {
           type: 'object',
@@ -965,9 +1004,9 @@ export const GOVERNANCE_TOOLS = [
         plan_id: { type: 'string' },
         check_id: { type: 'string' },
         governance_context: { type: 'string', description: 'Opaque governance context from check_governance. Required with check_id for all outcomes. Delivery observations bind to the exact seller delivery statement check.' },
-        purchase_type: { type: 'string', enum: ['media_buy', 'rights_license', 'signal_activation', 'creative_services'], description: 'Type of financial commitment. Defaults to media_buy.' },
+        purchase_type: { type: 'string', enum: [...PURCHASE_TYPES], description: 'Type of financial commitment. Defaults to media_buy.' },
         idempotency_key: { type: 'string', minLength: 16, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]+$' },
-        outcome: { type: 'string', enum: ['completed', 'failed', 'delivery'] },
+        outcome: { type: 'string', enum: [...OUTCOME_TYPES] },
         seller_response: {
           type: 'object',
           properties: {
@@ -1041,7 +1080,7 @@ export const GOVERNANCE_TOOLS = [
         outcome_id: { type: 'string', description: 'Completed outcome whose authoritative commitment is being adjusted.' },
         seller_reference: { type: 'string', maxLength: 255, description: 'Exact seller resource identifier retained on the completed outcome.' },
         seller_adjustment_id: { type: 'string', maxLength: 255, description: 'Seller-unique immutable adjustment record identifier.' },
-        adjustment_type: { type: 'string', enum: ['decommitment', 'refund', 'credit', 'makegood'] },
+        adjustment_type: { type: 'string', enum: [...ADJUSTMENT_TYPES] },
         amount: {
           type: 'object',
           properties: {
@@ -1056,11 +1095,11 @@ export const GOVERNANCE_TOOLS = [
           type: 'object',
           properties: {
             evidence_id: { type: 'string' },
-            evidence_type: { type: 'string', enum: ['decommitment_agreement', 'refund_settlement', 'credit_note', 'makegood_agreement'] },
+            evidence_type: { type: 'string', enum: [...EVIDENCE_TYPES] },
             digest: { type: 'string', pattern: '^sha256:[a-f0-9]{64}$' },
             issued_at: { type: 'string', format: 'date-time' },
           },
-          required: ['evidence_id', 'evidence_type', 'digest', 'issued_at'],
+          required: [...sourceSchemaRequired(ADJUSTMENT_REQUEST_SCHEMA, '/properties/evidence')],
           additionalProperties: false,
         },
         idempotency_key: { type: 'string', minLength: 16, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]+$' },
@@ -1096,7 +1135,7 @@ export const GOVERNANCE_TOOLS = [
         plan_ids: { type: 'array', items: { type: 'string' }, minItems: 1 },
         portfolio_plan_ids: { type: 'array', items: { type: 'string' } },
         governance_contexts: { type: 'array', items: { type: 'string' }, description: 'Filter audit entries by governance context.' },
-        purchase_types: { type: 'array', items: { type: 'string', enum: ['media_buy', 'rights_license', 'signal_activation', 'creative_services'] }, description: 'Filter audit entries by purchase type.' },
+        purchase_types: { type: 'array', items: { type: 'string', enum: [...PURCHASE_TYPES] }, description: 'Filter audit entries by purchase type.' },
         include_entries: { type: 'boolean' },
       },
     },
@@ -3888,12 +3927,7 @@ export async function handleReportPlanAdjustment(args: ToolArgs, ctx: TrainingCo
   if (typeof req.effective_at !== 'string' || Number.isNaN(Date.parse(req.effective_at))) {
     return validationError('effective_at must be a valid date-time.');
   }
-  const expectedEvidenceType: Record<GovernanceAdjustmentType, GovernanceAdjustmentState['evidence']['evidenceType']> = {
-    decommitment: 'decommitment_agreement',
-    refund: 'refund_settlement',
-    credit: 'credit_note',
-    makegood: 'makegood_agreement',
-  };
+  const expectedEvidenceType = EVIDENCE_TYPE_BY_ADJUSTMENT_TYPE;
   if (
     !req.evidence
     || typeof req.evidence.evidence_id !== 'string'

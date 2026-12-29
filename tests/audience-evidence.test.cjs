@@ -105,13 +105,16 @@ function validAgeRange(characteristic) {
   return min === undefined || max === undefined || min <= max;
 }
 
+// A pin identifies one evidence snapshot by its required fields.
+const PIN_IDENTITY_FIELDS = readSchema('/schemas/core/audience-evidence-pin.json').required;
+
 function pinMatchesEvidence(pin, evidence) {
-  return ['evidence_id', 'snapshot_id', 'version', 'content_digest'].every(field => pin[field] === evidence[field]);
+  return PIN_IDENTITY_FIELDS.every(field => pin[field] === evidence[field]);
 }
 
 function selectionMatchesPin(selection, pin) {
   return selection.decision_use === 'package_construction'
-    && ['evidence_id', 'snapshot_id', 'version', 'content_digest'].every(field => selection[field] === pin[field]);
+    && PIN_IDENTITY_FIELDS.every(field => selection[field] === pin[field]);
 }
 
 function evaluateCase(vector) {

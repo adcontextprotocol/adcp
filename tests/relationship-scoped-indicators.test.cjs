@@ -197,17 +197,7 @@ describe('relationship-scoped indicators', () => {
         supported_account_currency_modes: ['fixed', 'per_media_buy']
       },
       media_buy: {
-        supported_indicator_types: [
-          'creative_fatigue',
-          'creative_quality_opportunity',
-          'creative_diversity_low',
-          'audience_saturation',
-          'inventory_shortfall_forecast',
-          'pacing_risk',
-          'budget_constrained',
-          'flight_extension_opportunity',
-          'scale_budget_opportunity'
-        ],
+        supported_indicator_types: readBuiltSchema('/schemas/enums/indicator-type.json').enum,
         relationship_notifications: {
           supported: true,
           registration_task: 'sync_accounts',
@@ -513,15 +503,11 @@ describe('relationship-scoped indicators', () => {
       assert.deepEqual(firesForVector(vector), vector.expected_fires, vector.name);
       if (vector.baseline_request) {
         assertValid(validateGetRequest, vector.baseline_request);
-        assert.deepEqual(vector.baseline_request.status_filter, [
-          'pending_creatives',
-          'pending_start',
-          'active',
-          'paused',
-          'completed',
-          'rejected',
-          'canceled'
-        ], vector.name + ': baseline covers every status');
+        assert.deepEqual(
+          [...vector.baseline_request.status_filter].sort(),
+          [...readBuiltSchema('/schemas/enums/media-buy-status.json').enum].sort(),
+          vector.name + ': baseline covers every status',
+        );
         assert.equal(vector.must_exhaust_pagination, true, vector.name + ': baseline exhausts pagination');
       }
     }

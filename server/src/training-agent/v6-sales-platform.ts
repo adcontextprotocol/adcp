@@ -104,7 +104,8 @@ import {
   taskRegistryScopeFromContext,
 } from './task-registry-scope.js';
 import { scopedPrincipal } from './idempotency.js';
-import { validateProductDiscoverySourceInput } from './source-schema.js';
+import { sourceSchemaSubset, validateProductDiscoverySourceInput } from './source-schema.js';
+import type { MediaChannelValues } from '@adcp/sdk/enums';
 import { finishCollectionRead, prepareCollectionRead, runCollectionRead } from './collections/include-collections.js';
 import {
   withHoldsAcceptProposal,
@@ -445,24 +446,13 @@ const SALES_DOOH_SPECIALISM = 'sales-dooh' as never;
 // published SDK's generated AdCPSpecialism union does.
 const SALES_FIXED_RATE_SPECIALISM = 'sales-fixed-rate' as never;
 
-const TRAINING_SALES_CHANNELS = [
-  'display',
-  'olv',
-  'ctv',
-  'email',
-  'streaming_audio',
-  'podcast',
-  'dooh',
-  'ooh',
-  'gaming',
-  'retail_media',
-  'linear_tv',
-  'social',
-  'influencer',
-  'search',
-  'radio',
-  'print',
-] as const;
+/** The channels the training seller sells: the union of its publishers'
+ * channels, in first-seen order, each checked against enums/channels.json. */
+const TRAINING_SALES_CHANNELS = sourceSchemaSubset(
+  'enums/channels.json',
+  '',
+  [...new Set(PUBLISHERS.flatMap(publisher => publisher.channels))],
+) as ReadonlyArray<(typeof MediaChannelValues)[number]>;
 
 export const TRAINING_SALES_CAPABILITIES = {
   specialisms: ['sales-non-guaranteed', 'sales-guaranteed', 'sales-broadcast-tv', SALES_DOOH_SPECIALISM, SALES_FIXED_RATE_SPECIALISM] as const,

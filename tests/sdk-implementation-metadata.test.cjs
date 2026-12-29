@@ -93,10 +93,9 @@ test('SDK reports require package identity, version, and an explicit valid compo
 });
 
 test('each defined server component can be declared independently', () => {
-  for (const component of [
-    'types', 'schema_validation', 'transport', 'authentication',
-    'signing', 'lifecycle', 'idempotency', 'webhooks',
-  ]) {
+  const capabilitiesSchema = JSON.parse(fs.readFileSync(path.join(SCHEMA_ROOT, 'protocol/get-adcp-capabilities-response.json'), 'utf8'));
+  const components = capabilitiesSchema.properties.adcp.properties.implementation.properties.sdks.items.properties.components.items.enum;
+  for (const component of components) {
     assert.equal(validate(capabilities({ sdks: [sdk({ components: [component] })] })), true, component);
   }
 });

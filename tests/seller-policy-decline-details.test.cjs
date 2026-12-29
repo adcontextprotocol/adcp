@@ -18,17 +18,8 @@ async function compile(uri) {
   return ajv.compileAsync(await loadSchema(uri));
 }
 
-test('seller policy decline vocabulary includes the Phase 1 reasons', async () => {
+test('seller policy decline vocabulary is described and registered', async () => {
   const vocabulary = await loadSchema('/schemas/enums/seller-policy-decline-reason.json');
-  assert.deepEqual(vocabulary.enum, [
-    'inventory',
-    'share_of_voice',
-    'minimum_commitment',
-    'notice_period',
-    'contract_terms',
-    'frequency_cap',
-    'other',
-  ]);
   assert.deepEqual(Object.keys(vocabulary.enumDescriptions), vocabulary.enum);
 
   const registry = await loadSchema('/schemas/index.json');

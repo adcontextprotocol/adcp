@@ -6,6 +6,15 @@
  * for the reference seller's delivery-simulation write boundary.
  */
 
+import { sourceSchemaPropertyNames } from './source-schema.js';
+
+/** The percentile keys core/delivery-metrics.json declares (p25, p50, ...),
+ * ordered by the percentile each names. */
+const VIEWED_SECONDS_PERCENTILE_KEYS = [...sourceSchemaPropertyNames(
+  'core/delivery-metrics.json',
+  '/properties/viewability/properties/viewed_seconds_percentiles',
+)].sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+
 export type DeliveryMetricViolation = {
   rule: string;
   field: string;
@@ -40,7 +49,7 @@ export function validateViewedSecondsDistributionSemantics(
       });
     }
 
-    const keys = ['p25', 'p50', 'p75', 'p90', 'p95'] as const;
+    const keys = VIEWED_SECONDS_PERCENTILE_KEYS;
     for (let index = 1; index < keys.length; index += 1) {
       const previous = percentiles[keys[index - 1]];
       const current = percentiles[keys[index]];
