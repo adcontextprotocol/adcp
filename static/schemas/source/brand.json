@@ -148,6 +148,12 @@
     "keller_type": {
       "type": "string",
       "enum": ["master", "sub_brand", "endorsed", "independent"],
+      "enumDescriptions": {
+        "master": "Primary brand of the house, for example Acme for Acme Corp.",
+        "sub_brand": "Carries the parent brand name, for example Acme Sport.",
+        "endorsed": "Independent identity, endorsed and backed by the parent, for example Summit \"by Acme\".",
+        "independent": "Operates separately from the house, for example Nova Brands under Acme Corp."
+      },
       "description": "Brand architecture type from Keller's theory. master: primary brand of house. sub_brand: carries parent name (Nike SB). endorsed: independent identity backed by parent (Air Jordan 'by Nike'). independent: operates separately (Converse under Nike, Inc.)"
     },
     "logo": {
@@ -385,6 +391,12 @@
         "relationship": {
           "type": "string",
           "enum": ["owned", "direct", "delegated", "ad_network"],
+          "enumDescriptions": {
+            "owned": "The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory.",
+            "direct": "The brand is the direct sales path for this property, even if a third party operates the software, for example a publisher's in-house ad team using a vendor's tech.",
+            "delegated": "The brand manages monetization for this property and is in charge of its ad sales, for example a monetization partner running ad sales for a food blog.",
+            "ad_network": "The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP."
+          },
           "default": "owned",
           "description": "How this brand relates to the property. 'owned': the brand owns and operates this property (default) and has no adagents.json delegation_type counterpart. 'direct': the brand is the direct sales path for this property, even if a third party operates the software (e.g., a publisher's in-house ad team using a vendor's tech). 'delegated': the brand manages monetization for this property — they are in charge of ad sales (e.g., Mediavine managing a food blog). 'ad_network': the brand sells this property's inventory as part of a network or exchange — they are a path to the inventory, not the path (e.g., PubMatic as an SSP). For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
         }
@@ -1715,6 +1727,15 @@
         "redirect_reason": {
           "type": "string",
           "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
+          "enumDescriptions": {
+            "acquisition": "The owning entity was acquired, for example when one parent organization buys another. The target is in transition: consumers SHOULD shorten cache TTL until it is stable, because many fields may move.",
+            "divestiture": "The owning entity was spun out or sold off, so the ownership chain is new. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "rebrand": "The brand or house was renamed or repositioned. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "regional": "A regional or localized domain points to the main house. A stable redirect: standard caching applies.",
+            "legacy": "An old domain redirects to the canonical one. A stable redirect: standard caching applies.",
+            "consolidation": "Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "other": "A reason the other values do not capture. Free-text rationale belongs in `note`."
+          },
           "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {

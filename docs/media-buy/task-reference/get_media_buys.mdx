@@ -512,6 +512,7 @@ asyncio.run(main())
 
 The `available_actions` array tells agents what operations are permitted on a media buy in its current state. Sellers SHOULD include this field. Expected `action` values by status:
 
+{/* schema-keys: enums/media-buy-status.json */}
 | Status | Expected `available_actions[].action` values |
 |--------|------------------------|
 | `pending_creatives` | `pause`, `cancel`, [`sync_creatives`](/docs/creative/task-reference/sync_creatives) |

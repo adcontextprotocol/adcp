@@ -29,6 +29,7 @@ Call it only when [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities
 
 ## Lifecycle
 
+{/* schema-keys: enums/account-request-state.json */}
 | `state` | Carries | What the buyer does |
 | --- | --- | --- |
 | `in_review` | `pending_action` | `waiting_on: seller`: wait for `account_request.changed` or poll [`list_accounts`](/docs/accounts/tasks/list_accounts) with `request_ids`. `waiting_on: buyer`: show `pending_action.url` to a human, then keep waiting. |
@@ -220,11 +221,11 @@ A seller that does deduplicate typically answers a repeated *open* request as fo
 
 [`sync_accounts`](/docs/accounts/tasks/sync_accounts) stays stable and available in 3.3; its formal deprecation follows `account.requests` leaving experimental status. A seller offering both keeps one internal request record behind them: `sync_accounts` provisioning rows are a projection of it. A `sync_accounts` settings update that lands while a `request_account` change is `in_review` advances the account's revision, so that change fails its revision re-check and is rejected with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict).
 
+{/* schema-keys: enums/account-request-state.json */}
 | Request state | `sync_accounts` row |
 | --- | --- |
 | `in_review` | `status: pending_approval`, `setup` with `waiting_on` and `kind`, `request_id`. `account_id` only when it can never change. |
-| `resolved` / `created` | `action: created` (then `unchanged` on repeats), `account_id`, `resolution: created` |
-| `resolved` / `matched` | `action: unchanged`, `account_id`, `resolution: matched` |
+| `resolved` | For `resolution: created`: `action: created` (then `unchanged` on repeats), `account_id`, `resolution: created`. For `resolution: matched`: `action: unchanged`, `account_id`, `resolution: matched`. |
 | `ambiguous` | `action: failed`, [`ACCOUNT_AMBIGUOUS`](/docs/building/verification/compliance-catalog#error-code-account-ambiguous) with `error.details.candidates[]` |
 | `rejected` | `status: rejected` with the reason in `warnings`, as `sync_accounts` already reports a declined account. `action: failed` with `errors[]` stays reserved for entries the seller couldn't process. |
 

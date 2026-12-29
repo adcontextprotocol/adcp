@@ -12,5 +12,13 @@
     "overlay",
     "squeezeback",
     "in_scene"
-  ]
+  ],
+  "enumDescriptions": {
+    "menu": "Smart-TV home and menu surfaces: hero tiles and headline banners on the platform's launch screen.",
+    "pause": "Full-screen unit shown when the viewer pauses content.",
+    "screensaver": "Ambient looping unit shown when the player is idle.",
+    "overlay": "Semi-transparent unit layered over playing content.",
+    "squeezeback": "The content is visually shrunk and repositioned to share the frame with an ad.",
+    "in_scene": "Brand integration composited into the content itself (virtual product placement)."
+  }
 }

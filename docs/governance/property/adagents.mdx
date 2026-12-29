@@ -545,8 +545,9 @@ Absolute cache caps and refresh floors for authoritative files live in [Managed 
 
 ## Authorization Patterns
 
-AdCP supports six `authorization_type` values, each optimized for different use cases. The table below maps each value to the companion field that carries the selector — useful as a quick reference when writing or validating `adagents.json`:
+Each `authorization_type` value is optimized for a different use case. The table below maps each value to the companion field that carries the selector — useful as a quick reference when writing or validating `adagents.json`:
 
+{/* schema-keys: adagents.json#/oneOf/1/properties/authorized_agents/items/oneOf */}
 | `authorization_type` | Companion field | Carries | Pattern |
 |---|---|---|---|
 | `property_ids` | `property_ids[]` | IDs into the top-level `properties[]` of the same file | [Pattern 1](#pattern-1-property-ids-direct-references) |

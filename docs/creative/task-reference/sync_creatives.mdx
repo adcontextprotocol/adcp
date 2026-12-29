@@ -545,12 +545,13 @@ A creative is **live** when its `status` is `approved` and it has at least one a
 
 **Change kinds.** Buyer and seller classify a sync item by diffing it against the version of the creative that serves, after applying ordinary upsert semantics, so both compute the same answer:
 
+{/* schema-values: enums/creative-change-kind.json */}
 | Kind | Changed fields |
 |---|---|
-| `clickthrough` | A `url` asset with `url_type: "clickthrough"` |
-| `trackers` | A `url` asset with `url_type` `tracker_pixel` or `tracker_script`, or a `pixel_tracker`, `vast_tracker`, or `daast_tracker` asset |
-| `format` | `format_id`, `format_kind`, or `format_option_ref` |
-| `asset_content` | Any other field of [canonical revision content](#creative-revisions), including future ones: any other asset (markup or VAST that embeds clicks or trackers included), `component_assets`, `localization`, `representation_selection`, `inputs`, `provenance`, `rights`, `industry_identifiers` |
+| `clickthrough` | A url asset with url_type clickthrough was added, removed, or changed. |
+| `trackers` | A url asset with url_type tracker_pixel or tracker_script, or a pixel_tracker, vast_tracker, or daast_tracker asset, was added, removed, or changed. |
+| `asset_content` | Any other asset was added, removed, or changed, including markup or VAST that embeds clicks or trackers; or localization or representation_selection changed. Covers any other field of canonical revision content, including fields added later: component_assets, inputs, provenance, rights, and industry_identifiers among them. |
+| `format` | format_id, format_kind, or format_option_ref changed. |
 
 Adding, removing, and changing an asset all count. `name` and `tags` are not a kind: a declaring seller always accepts changes to them on a live creative, without review. `status`, `weight`, and placement fields keep their own rules.
 
@@ -1414,12 +1415,13 @@ Buyers MUST NOT send `merge` unless the seller lists it in [`creative.assignment
 
 **Verification.** The seller verifies every `merge` in the request. Assignment operations are atomic, so if any merge fails, the seller applies no operation and returns one [`CREATIVE_MERGE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-merge-rejected) error. `error.field` points at the first rejected operation, and `error.details` SHOULD conform to [`error-details/creative-merge-rejected.json`](https://adcontextprotocol.org/schemas/v3/error-details/creative-merge-rejected.json), listing every rejected merge with its `operation_index` and a `reason`:
 
+{/* schema-values: enums/creative-merge-rejection-reason.json */}
 | `reason` | Meaning | Who acts |
 |---|---|---|
-| `content_mismatch` | The seller judges that `merged_creative_id` is a different creative. | Nobody: the seller's copy is not this creative. To run `creative_id` on the package, use `replace` where the seller lists it. |
-| `format_mismatch` | `creative_id` can't take over the copy's serving object because its format differs. | The buyer: sync a matching format of the creative and retry. |
-| `not_on_package` | `merged_creative_id` is not a seller-assigned creative currently assigned to `package_id` in this account. Reported the same way for unknown IDs, so the response doesn't reveal whether an ID exists elsewhere. | The buyer: reread [`list_creatives`](/docs/creative/task-reference/list_creatives) or [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) and correct the pairing. |
-| `not_supported` | The seller supports `merge` but can't merge this pairing on this package. | The buyer: use `replace` where the seller lists it. |
+| `content_mismatch` | The seller judges that merged_creative_id is not the same creative as creative_id: its content differs. The seller's copy is a different creative; to run creative_id on the package, use replace where the seller lists replace in creative.assignment_operations, or another assignment path the seller supports. | Nobody: the seller's copy is not this creative. To run `creative_id` on the package, use `replace` where the seller lists it. |
+| `format_mismatch` | creative_id cannot take over the serving object because its format differs from merged_creative_id's (for example, a different format kind or dimensions). The buyer can sync a matching format of creative_id and retry. | The buyer: sync a matching format of the creative and retry. |
+| `not_on_package` | merged_creative_id is not a seller-assigned creative currently assigned to package_id in this account. Covers unknown IDs, buyer-assigned creatives, and creatives assigned elsewhere, so the response does not reveal whether an ID exists outside this package. | The buyer: reread [`list_creatives`](/docs/creative/task-reference/list_creatives) or [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) and correct the pairing. |
+| `not_supported` | The seller supports merge but cannot merge this pairing on this package (for example, a channel or object type the seller cannot hand over without re-trafficking). Use replace where the seller lists replace in creative.assignment_operations, or another assignment path the seller supports. | The buyer: use `replace` where the seller lists it. |
 
 The buyer can drop or fix the rejected merges and resubmit the rest in one request.
 

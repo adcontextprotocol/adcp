@@ -451,13 +451,14 @@ The excerpt shows only the fields relevant here.
 
 Statuses, per requirement and rolled up per product:
 
-| Status | Meaning | Buyer action |
-|---|---|---|
-| `ready` | The account has exactly one suitable resource (for a connection, the one the seller would use is connected) | None beyond binding (below) |
-| `setup_required` | The account has none, or the connection is `missing`, `pending`, `expired`, or `revoked` | Create or restore it, for example with `sync_event_sources`, `sync_catalogs`, or `connection_state.authorization_url` |
-| `selection_required` | The account has several suitable resources | Choose one from `candidates[]` and bind it |
-| `input-required` | The seller cannot discover a suitable resource from the account | Supply one on the request, such as an inline catalog |
-| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `permission_denied` needs a human to fix the seller's grant on the account, `platform_unavailable` is worth retrying, `not_evaluated` means refetch fewer products. Meanwhile the purchase task decides |
+{/* schema-values: enums/execution-readiness-status.json */}
+| Status | Meaning |
+|---|---|
+| `ready` | Exactly one suitable resource (for a connection, the one the seller would use is connected). Does not waive binding: for `event_source` and `catalog` the buyer still binds `resolved.resource_id`. |
+| `setup_required` | No suitable resource, or the connection is `missing`, `pending`, `expired`, or `revoked`. The buyer can fix it (`sync_event_sources`, `sync_catalogs`, `authorization_url`). |
+| `selection_required` | Several suitable resources; the buyer chooses one from `candidates[]` and binds it. |
+| `input-required` | The seller cannot discover a suitable resource; the buyer supplies one on the request, such as an inline catalog. |
+| `unknown` | The seller could not read the account's resources. Distinct from `setup_required`; the product may be runnable. `unknown_reason` says what to do. |
 
 Rules:
 
@@ -476,7 +477,10 @@ Rules:
   resources. A seller MUST NOT report `setup_required` for a resource it could
   not read, and a buyer MUST NOT filter out or treat as not runnable a product
   that is `unknown`. A seller MAY report products beyond its evaluation budget
-  as `unknown` with `not_evaluated`.
+  as `unknown` with `not_evaluated`. For `unknown`, `permission_denied` needs a human to fix
+  the seller's grant on the account, `platform_unavailable` is worth retrying,
+  and `not_evaluated` means refetch fewer products; meanwhile the purchase task
+  decides.
 - **`ready` does not waive binding.** For `event_source` and `catalog`, the
   buyer still passes `resolved.resource_id` in `binding_field`; on the legacy
   `create_media_buy`, an unbound requirement is `not_bound` per
@@ -1191,13 +1195,16 @@ Retrieve operational media buy state, including package status, creative approva
 - Sales agents SHOULD include `status_as_of` when the returned media-buy-level `status` is served from a cache or computed as a rolled-up status from upstream legs. For rolled-up statuses, `status_as_of` MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit it or return `null` to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. Buyers use `status_as_of` to interpret list-status freshness; `updated_at` remains the media buy's last modification time.
 - Sales agents SHOULD include `available_actions` for each media buy, listing the actions the buyer can perform in the current state. This eliminates the need for agents to internalize the state machine. Expected `available_actions[].action` values:
 
+{/* schema-keys: enums/media-buy-status.json */}
 | Status | Expected `available_actions[].action` values |
 |--------|------------------------|
 | `pending_creatives` | `pause`, `cancel`, `sync_creatives` |
 | `pending_start` | `pause`, `cancel`, `sync_creatives` |
 | `active` | `pause`, `cancel`, `update_budget`, `update_dates`, `update_packages`, `add_packages`, `sync_creatives` |
 | `paused` | `resume`, `cancel`, `update_budget`, `update_dates`, `update_packages`, `add_packages`, `sync_creatives` |
-| `completed` / `rejected` / `canceled` | *(empty array)* |
+| `completed` | *(empty array)* |
+| `rejected` | *(empty array)* |
+| `canceled` | *(empty array)* |
 
 Sellers MAY omit actions based on business rules (e.g., omit `cancel` when contractual obligations prevent it, omit `add_packages` when the platform does not support mid-flight additions).
 

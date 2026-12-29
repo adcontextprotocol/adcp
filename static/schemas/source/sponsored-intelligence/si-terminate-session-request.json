@@ -27,6 +27,13 @@
         "session_timeout",
         "host_terminated"
       ],
+      "enumDescriptions": {
+        "handoff_transaction": "The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data.",
+        "handoff_complete": "The conversation concluded naturally and successfully.",
+        "user_exit": "The user explicitly ended the session.",
+        "session_timeout": "The session timed out after a period of inactivity.",
+        "host_terminated": "The host ended the session for policy or error reasons."
+      },
       "description": "Reason for termination"
     },
     "termination_context": {

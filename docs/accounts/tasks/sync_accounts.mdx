@@ -252,14 +252,15 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 
 ### Account status
 
+{/* schema-values: enums/account-status.json */}
 | Status | Meaning | Next step |
 |--------|---------|-----------|
-| `active` | Ready to use | Use [account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references) in protocol operations |
-| `pending_approval` | Seller reviewing the account or a `countries` change on a settings-update row, or waiting on a buyer-side human | `setup.waiting_on`, when present, says which. Human may need to visit `setup.url` to complete credit or legal process. Poll [`list_accounts`](/docs/accounts/tasks/list_accounts) for updates, or [`list_accounts`](/docs/accounts/tasks/list_accounts) with `request_ids` when the row carries `request_id`. |
-| `rejected` | Seller declined the request | Review rejection reason in `warnings`, adjust and retry, or contact seller |
+| `active` | Account is operational and can create media buys | Use [account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references) in protocol operations |
+| `pending_approval` | Seller is reviewing the account (credit, contracts) or a countries change on a settings-update row, or is waiting on a buyer-side human | `setup.waiting_on`, when present, says which. Human may need to visit `setup.url` to complete credit or legal process. Poll [`list_accounts`](/docs/accounts/tasks/list_accounts) for updates, or [`list_accounts`](/docs/accounts/tasks/list_accounts) with `request_ids` when the row carries `request_id`. |
+| `rejected` | Seller declined the account request — terminal state | Review rejection reason in `warnings`, adjust and retry, or contact seller |
 | `payment_required` | Credit limit reached or funds depleted | Add funds or increase credit limit. Route spend to other accounts. |
-| `suspended` | Was active, now paused | Contact seller to resolve |
-| `closed` | Was active, now terminated | -- |
+| `suspended` | Was active, now paused — operations gated | Contact seller to resolve |
+| `closed` | Was active, now terminated — terminal state | -- |
 
 ### Async notifications
 

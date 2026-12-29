@@ -509,12 +509,13 @@ The response reports `action: "archived"` and echoes `archived: true`. This and 
 
 The response includes setup details for each event source. The `setup` object tells you how to activate the source:
 
+{/* schema-values: media-buy/sync-event-sources-response.json#/oneOf/0/properties/event_sources/items/properties/setup/properties/snippet_type/enum */}
 | `snippet_type` | Description | Action Required |
 |-----------------|-------------|-----------------|
-| `javascript` | JavaScript tag for website pages | Place in `<head>` of tracked pages |
-| `html` | HTML pixel/iframe | Place before `</body>` |
-| `pixel_url` | URL that fires on events | Send GET request on each event |
-| `server_only` | No client-side tag needed | Use [`log_event`](/docs/media-buy/task-reference/log_event) API directly |
+| `javascript` | A JavaScript tag for website pages. | Place in `<head>` of tracked pages |
+| `html` | An HTML pixel or iframe. | Place before `</body>` |
+| `pixel_url` | A URL that fires on each event. | Send GET request on each event |
+| `server_only` | No client-side tag is needed; events are sent server-side through log_event. | Use [`log_event`](/docs/media-buy/task-reference/log_event) API directly |
 
 ## Error Handling
 

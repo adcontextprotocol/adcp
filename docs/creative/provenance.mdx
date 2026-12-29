@@ -147,17 +147,18 @@ The `digital_source_type` enum classifies AI involvement in content production, 
 
 **Schema**: [digital-source-type.json](https://adcontextprotocol.org/schemas/v3/enums/digital-source-type.json)
 
-| Value | Description | When to use |
+{/* schema-values: enums/digital-source-type.json */}
+| Value | Description |
 |-------|-------------|-------------|
-| `digital_capture` | Captured by a digital device (camera, scanner, screen recording) with no AI involvement | Photos from a product shoot, screen recordings of app demos |
-| `digital_creation` | Created by a human using digital tools (Photoshop, Illustrator, After Effects) without AI generation | Hand-designed banner ads, manually composed layouts |
-| `trained_algorithmic_media` | Generated entirely by a trained AI model (DALL-E, Midjourney, Stable Diffusion, Sora) | AI-generated hero images, AI-produced video spots |
-| `composite_with_trained_algorithmic_media` | Human-created content combined with AI-generated elements | Product photo with AI-generated background, human-shot video with AI visual effects |
-| `algorithmic_media` | Produced by deterministic algorithms without machine learning (procedural generation, rule-based systems) | Programmatic visualizations, procedural pattern generation |
-| `composite_capture` | Multiple digital captures composited together without AI | Panoramic stitching, multi-exposure HDR composites |
-| `composite_synthetic` | Composite of multiple elements where at least one is AI-generated | Stock photo composited with AI-generated background, AI text overlay on captured video |
-| `human_edits` | Content augmented, corrected, or enhanced by humans using non-generative tools | Color-corrected product photography, manually retouched portraits, human copy editing |
-| `data_driven_media` | Assembled from structured data feeds (DCO templates, product catalogs, weather-triggered variants) | Dynamic creative optimization, catalog-driven product carousels, weather-responsive ads |
+| `digital_capture` | Captured by a digital device (camera, scanner, screen recording) with no AI involvement. Use for photos from a product shoot or screen recordings of app demos. |
+| `digital_creation` | Created by a human using digital tools (Photoshop, Illustrator, After Effects) without AI generation. Use for hand-designed banner ads and manually composed layouts. |
+| `trained_algorithmic_media` | Generated entirely by a trained AI model (DALL-E, Midjourney, Stable Diffusion, Sora). Use for AI-generated hero images and AI-produced video spots. |
+| `composite_with_trained_algorithmic_media` | Human-created content combined with AI-generated elements (e.g., photo with AI background). Use for a product photo with an AI-generated background, or human-shot video with AI visual effects. |
+| `algorithmic_media` | Produced by deterministic algorithms without machine learning (procedural generation, rule-based systems). Use for programmatic visualizations and procedural pattern generation. |
+| `composite_capture` | Multiple digital captures composited together without AI. Use for panoramic stitching and multi-exposure HDR composites. |
+| `composite_synthetic` | Composite of multiple elements where at least one is AI-generated (e.g., stock photo composited with AI-generated background). Use for a stock photo composited with an AI-generated background, or AI text overlaid on captured video. |
+| `human_edits` | Content augmented, corrected, or enhanced by humans using non-generative tools. Use for color-corrected product photography, manually retouched portraits, and human copy editing. |
+| `data_driven_media` | Assembled from structured data feeds (DCO templates, product catalogs, weather-triggered variants). Use for dynamic creative optimization, catalog-driven product carousels, and weather-responsive ads. |
 
 ### Choosing the right value
 
@@ -173,6 +174,7 @@ Common patterns:
 
 The `human_oversight` enum describes the level of human involvement in an AI-assisted creation process.
 
+{/* schema-values: core/provenance.json#/properties/human_oversight/enum */}
 | Value | Description |
 |-------|-------------|
 | `none` | Fully automated with no human involvement in generation |
@@ -351,6 +353,7 @@ sequenceDiagram
 
 ### Declaring party roles
 
+{/* schema-values: core/provenance.json#/properties/declared_by/properties/role/enum */}
 | Role | Description |
 |------|-------------|
 | `creator` | The party that created or generated the content |
@@ -387,12 +390,13 @@ These results are **supplementary**. A seller that requires provenance verificat
 
 Verification results use one of four outcomes:
 
+{/* schema-values: core/provenance.json#/properties/verification/items/properties/result/enum */}
 | Result | Description |
 |--------|-------------|
-| `authentic` | Content verified as non-AI-generated |
-| `ai_generated` | Content detected as AI-generated |
-| `ai_modified` | Content detected as AI-modified (original non-AI content with AI alterations) |
-| `inconclusive` | Detection was unable to reach a confident determination |
+| `authentic` | Content verified as non-AI-generated. |
+| `ai_generated` | Content detected as AI-generated. |
+| `ai_modified` | Content detected as AI-modified: original non-AI content with AI alterations. |
+| `inconclusive` | Detection was unable to reach a confident determination. |
 
 ### Example: provenance through a campaign
 

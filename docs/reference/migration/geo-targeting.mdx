@@ -64,15 +64,14 @@ Each entry specifies a system and the codes within that system. Multiple systems
 
 ### Metro systems
 
-| System | Coverage | Example codes |
-|--------|----------|---------------|
-| `nielsen_dma` | US designated market areas | `501` (New York), `602` (Chicago) |
-| `uk_itl1` | UK regions | `UKC` (North East), `UKD` (North West) |
-| `uk_itl2` | UK sub-regions | `UKC1` (Tees Valley), `UKD3` (Greater Manchester) |
-| `eurostat_nuts2` | EU statistical regions | `DE11` (Stuttgart), `FR10` (Ile-de-France) |
-| `custom` | Publisher-defined areas | Publisher-specific codes |
-
-Registered metro systems are `nielsen_dma`, `uk_itl1`, `uk_itl2`, `eurostat_nuts2`, and `custom`.
+{/* schema-values: enums/metro-system.json */}
+| System | Description |
+|---|---|
+| `nielsen_dma` | Nielsen designated market areas (DMAs) in the US. Example codes: 501 (New York), 602 (Chicago). |
+| `uk_itl1` | UK ITL Level 1 regions. Example codes: UKC (North East), UKD (North West). |
+| `uk_itl2` | UK ITL Level 2 sub-regions. Example codes: UKC1 (Tees Valley), UKD3 (Greater Manchester). |
+| `eurostat_nuts2` | Eurostat NUTS Level 2 statistical regions in the EU. Example codes: DE11 (Stuttgart), FR10 (Ile-de-France). |
+| `custom` | Publisher-defined areas, with publisher-specific codes. |
 
 ## Postal targeting
 

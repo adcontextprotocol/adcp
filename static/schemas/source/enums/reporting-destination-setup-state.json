@@ -5,5 +5,12 @@
   "x-status": "experimental",
   "description": "Validation and setup state of a reusable reporting destination. Only ready destinations may be selected by a new account-level delivery configuration. ready is pattern-specific: file_transfer requires proven caller control of the normalized location plus a successful seller write-and-read-back probe, where a write-only https_put endpoint replaces the read-back with the signed probe and its verified echo; warehouse_materialization requires seller-verified create/commit access to the normalized locator; dataset_share requires completed recipient-side acceptance plus provider-observed recipient readability. inactive means the caller suspended the destination (active false): the seller stops initiating new deliveries to every generation within its advertised suspension interval.",
   "type": "string",
-  "enum": ["validating", "ready", "action_required", "inactive", "rejected"]
+  "enum": ["validating", "ready", "action_required", "inactive", "rejected"],
+  "enumDescriptions": {
+    "validating": "Automated ownership or access validation is in progress.",
+    "ready": "The pattern-specific proof succeeded. The destination is eligible for a new authorized account or feed binding.",
+    "action_required": "A typed provider-native setup action must be completed. The setup object names it.",
+    "inactive": "The caller suspended the destination (active false). The seller stops initiating new deliveries to every generation within its advertised suspension interval; existing caller-owned data is not deleted.",
+    "rejected": "The coordinates or requested path cannot be used."
+  }
 }

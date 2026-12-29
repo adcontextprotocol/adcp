@@ -42,6 +42,12 @@
         "time_unit": {
           "type": "string",
           "enum": ["hour", "day", "week", "month"],
+          "enumDescriptions": {
+            "hour": "Priced per hour: total cost = fixed_price × hours in the flight.",
+            "day": "Priced per day: total cost = fixed_price × calendar days in the flight.",
+            "week": "Priced per week: total cost = fixed_price × weeks in the flight, with seller-defined rounding of partial weeks.",
+            "month": "Priced per month: total cost = fixed_price × months in the flight, with seller-defined pro-rating of partial months."
+          },
           "description": "The time unit for pricing. Total cost = fixed_price × number of time_units in the campaign flight."
         },
         "min_duration": {

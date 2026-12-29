@@ -113,12 +113,15 @@ Unsupported sections are rejected, not ignored. `reporting_destination_offerings
 
 `configuration` contains one or more independently replaceable sections:
 
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections/items/enum */}
 | Section | Meaning |
 |---|---|
-| `notification_configs` | Caller-scoped webhook subscribers for caller-anchored events (`capabilities.changed`, `principal.changed`) and, with [fire-time authorization scoping](#principal-level-webhooks), account-anchored events. |
+| `notification_configs` | Caller-scoped webhook subscribers for caller-anchored events (capabilities.changed, principal.changed) and, with fire-time authorization scoping, account-anchored events. |
 | `reporting_destinations` | Reusable, non-secret file, warehouse, or dataset-share destinations. |
-| `declarations` | Buyer-declared [consumption facts](#declarations) — async payload versions, verifiable signing algorithms, experimental opt-ins — with a seller-computed accepted intersection. |
-| `reporting_subscriptions` | Experimental (3.3). [Reporting feeds](#reporting-subscriptions) that cover every authorized account, or named accounts, from one registration. |
+| `declarations` | Buyer-declared consumption facts (async payload versions, verifiable signing algorithms, experimental opt-ins) with a seller-computed accepted intersection. |
+| `reporting_subscriptions` | Experimental (3.3). Reporting feeds that cover every authorized account, or named accounts, from one registration. Requires media_buy.reporting_delivery.subscriptions and the media_buy.reporting_subscriptions feature id. |
+
+See [principal-level webhooks](#principal-level-webhooks), [declarations](#declarations), and [reporting subscriptions](#reporting-subscriptions) for each section's rules.
 
 For each submitted section:
 
@@ -231,12 +234,13 @@ Each destination declares one atomic delivery pattern. Register separate destina
 
 The response returns a seller-issued `destination_ref` and one of these states:
 
+{/* schema-values: enums/reporting-destination-setup-state.json */}
 | State | Meaning |
 |---|---|
 | `validating` | Automated ownership or access validation is in progress. |
-| `ready` | The pattern-specific proof succeeded. The destination is eligible for a new authorized account/feed binding. |
-| `action_required` | A typed provider-native setup action must be completed. The `setup` object names it. |
-| `inactive` | The caller suspended the destination (`active: false`). New deliveries halt; existing caller-owned data is not deleted. |
+| `ready` | The pattern-specific proof succeeded. The destination is eligible for a new authorized account or feed binding. |
+| `action_required` | A typed provider-native setup action must be completed. The setup object names it. |
+| `inactive` | The caller suspended the destination (active false). The seller stops initiating new deliveries to every generation within its advertised suspension interval; existing caller-owned data is not deleted. |
 | `rejected` | The coordinates or requested path cannot be used. |
 
 `destination_ref` is not a bearer capability. It identifies one immutable destination generation for the same authenticated principal. Exact replays preserve the reference; changing provider, transport, normalized coordinates or recipient, accepted formats, access mode, or accepted verification profiles requires fresh proof and produces a new reference. Superseded references stay resolvable for existing account bindings and retained reporting history, and remain enumerable to their owner through `prior_destination_refs` on [`get_principal`](/docs/protocol/get_principal). Every use still checks account authorization separately, and unknown, cross-principal, and unauthorized references fail indistinguishably.

@@ -91,6 +91,12 @@
                       "pixel_url",
                       "server_only"
                     ],
+                    "enumDescriptions": {
+                      "javascript": "A JavaScript tag for website pages.",
+                      "html": "An HTML pixel or iframe.",
+                      "pixel_url": "A URL that fires on each event.",
+                      "server_only": "No client-side tag is needed; events are sent server-side through log_event."
+                    },
                     "description": "Type of implementation. 'server_only' means no client-side tag is needed."
                   },
                   "instructions": {

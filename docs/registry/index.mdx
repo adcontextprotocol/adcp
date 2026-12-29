@@ -151,11 +151,12 @@ Every other value is non-reciprocated. In particular, `claimed_house_domain` wit
 
 An absent `relationship_trust` is not the same as `standalone`: it means the selected record carries no relationship verdict. Consumers must treat missing evidence as unknown, not as evidence that no relationship exists.
 
+{/* schema-values: brand/search-brands-response.json#/definitions/SearchBrandResult/properties/relationship_trust/enum */}
 | `relationship_trust` | Meaning |
 |---|---|
 | `inline` | The house's own document defines the brand. |
 | `mutual` | Both sides publish the relationship. The trust-extending edge. |
-| `leaf_only` | The brand claims a house whose reciprocal declaration is missing, not yet active, or older than the resolver's trust ceiling. See `claimed_house_domain`. |
+| `leaf_only` | The brand claims a house whose reciprocal declaration is missing, not yet active, or older than the resolver's trust ceiling (expired). See claimed_house_domain. |
 | `house_only` | A house claims the brand, which has not claimed the house. |
 | `standalone` | The brand claims no house. |
 | `unverifiable` | A claimed house exists but could not be checked. |
@@ -741,28 +742,29 @@ Poll a cursor-based feed of registry changes. Use this to keep a local copy of t
 
 **Event types:**
 
+{/* schema-values: core/registry-event.json#/oneOf */}
 | Type | Description |
 |------|-------------|
-| `property.created` | A new property was added to the registry |
-| `property.updated` | Property metadata changed |
-| `property.merged` | Two property records were merged |
-| `property.stale` | Property failed re-crawl validation |
-| `property.reactivated` | A stale property passed re-crawl |
-| `collection.created` | A new publisher collection was added to the registry |
-| `collection.updated` | Collection metadata, distribution identifiers, or registry-computed carriage corroboration changed |
-| `collection.merged` | Two collection records were merged |
-| `collection.removed` | A collection is no longer visible in the publisher's authoritative catalog |
-| `agent.discovered` | A new `agent_url` appeared in a publisher's `adagents.json` (authorization graph; does not imply the agent is in `/api/registry/agents`) |
-| `agent.removed` | An agent was removed from the registry |
-| `agent.profile_updated` | Agent inventory profile changed |
-| `agent.compliance_changed` | Agent compliance or verification status changed |
-| `agent.verification_earned` | Agent earned an AAO Verified badge |
-| `agent.verification_lost` | Agent lost an AAO Verified badge |
-| `publisher.adagents_discovered` | A publisher's adagents.json was discovered and projected into the registry |
-| `publisher.adagents_changed` | A semantic field of a publisher's adagents.json changed, including a formats-only or placements-only revision. The payload includes `changed_fields`, `format_count`, and `placement_count` on newly emitted 3.2 events. |
-| `authorization.granted` | An agent was authorized for a property |
-| `authorization.revoked` | An authorization was removed |
-| `authorization.modified` | An authorization stayed visible, but externally visible metadata changed (including rotation of `signing_keys`) |
+| `property.created` | A new property_rid was assigned. |
+| `property.updated` | Classification, identifiers, or metadata changed. |
+| `property.merged` | One property_rid became an alias of another. |
+| `property.stale` | A property has aged out of active resolution. It failed re-crawl validation. |
+| `property.reactivated` | A stale property was resolved again. It passed re-crawl validation. |
+| `collection.created` | A new collection_rid was assigned. |
+| `collection.updated` | Collection metadata, distribution identifiers, or registry-computed carriage corroboration changed. |
+| `collection.merged` | One collection_rid became an alias of another. |
+| `collection.removed` | A collection is no longer visible in the publisher's authoritative catalog. |
+| `agent.discovered` | A new agent appeared in crawled registry data. Its agent_url appeared in a publisher's adagents.json authorization graph; this does not imply the agent is listed in /api/registry/agents. |
+| `agent.removed` | An agent no longer appears in any crawled adagents.json authorization graph. |
+| `agent.profile_updated` | An agent inventory profile changed. |
+| `agent.compliance_changed` | An agent verification or compliance heartbeat changed status. |
+| `agent.verification_earned` | An agent earned an AAO Verified badge. |
+| `agent.verification_lost` | An agent lost an AAO Verified badge. |
+| `publisher.adagents_discovered` | The crawler found a publisher adagents.json file and projected it into the registry. |
+| `publisher.adagents_changed` | The registry crawler detected a semantic change anywhere in a publisher adagents.json document, including formats-only or placements-only revisions. Transport metadata such as $schema and last_updated does not trigger this event by itself. The payload includes changed_fields, format_count, and placement_count on events emitted under 3.2 and later. |
+| `authorization.granted` | An agent became authorized for a publisher or scoped inventory slice. |
+| `authorization.revoked` | An agent authorization is no longer visible in the effective registry set. |
+| `authorization.modified` | An authorization row remained visible, but externally visible metadata changed, including rotation of signing_keys. |
 
 `authorization.*` payloads carry `signing_keys` — the publisher-pinned JWK set from `authorized_agents[*].signing_keys` in `adagents.json`. Consumers verifying inbound TMP signatures key on `kid → JWK` under the TMP key model, which [Agent resolution](/docs/building/by-layer/L1/security#agent-resolution) does not cover; null when the publisher declared no keys, in which case consumers fall back to the agent-hosted JWKS per [spec R-2](/docs/governance/property/adagents#signing_keys). Note that per `specs/registry-change-feed.md` §Advisory identity material the feed is change-detection, not a trust anchor: consumers MUST re-verify against the publisher's own `adagents.json` before acting on identity changes.
 

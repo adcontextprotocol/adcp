@@ -41,7 +41,13 @@
           "outcome": {
             "type": "string",
             "enum": ["revised", "partial", "finalized", "unable"],
-            "description": "finalized also reports a successful extend_hold: the proposal is the new committed successor whose parent_proposal_id is the extended source and whose expires_at is the later deadline."
+            "enumDescriptions": {
+              "revised": "Every hard constraint is satisfied. Without alternatives, proposals has one draft; with alternatives.count, it has exactly that many and every terms_digest is unique.",
+              "partial": "Honest drafts were produced, but a hard constraint, typed change, requested count, or free-text ask was not fully applied. reason_code and reason are required.",
+              "finalized": "One committed proposal, returned in the `proposal` field. It holds inventory unless its effective hold policy is terms-only. Also reports a successful extend_hold: the proposal is the new committed successor whose parent_proposal_id is the extended source and whose expires_at is the later deadline.",
+              "unable": "No honest draft was produced. reason_code and reason are required."
+            },
+            "description": "Result of the refinement for this entry."
           },
           "proposal": { "$ref": "/schemas/core/canonical-proposal.json" },
           "proposals": {

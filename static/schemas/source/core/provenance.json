@@ -284,6 +284,12 @@
           "result": {
             "type": "string",
             "enum": ["authentic", "ai_generated", "ai_modified", "inconclusive"],
+            "enumDescriptions": {
+              "authentic": "Content verified as non-AI-generated.",
+              "ai_generated": "Content detected as AI-generated.",
+              "ai_modified": "Content detected as AI-modified: original non-AI content with AI alterations.",
+              "inconclusive": "Detection was unable to reach a confident determination."
+            },
             "description": "Verification outcome"
           },
           "confidence": {

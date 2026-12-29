@@ -77,15 +77,16 @@ through [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) 
 
 ## State machine
 
-| State | Meaning | Terminal? |
-|---|---|---|
-| `pending_creatives` | Buyer action required: missing creative coverage or a blocking rejection needs correction or replacement. Independent of seller commitment (`confirmed_at`) | No |
-| `pending_start` | Waiting for the flight date, seller confirmation, or seller review of already assigned creatives. Inspect package `creative_approvals` for review state | No |
-| `active` | Eligible to deliver | No |
-| `paused` | Delivery is intentionally held | No |
-| `completed` | Flight ended, goal completed, or budget exhausted | Yes |
-| `rejected` | Seller declined before activation | Yes |
-| `canceled` | Buyer or seller terminated the buy | Yes |
+{/* schema-values: enums/media-buy-status.json */}
+| State | Meaning |
+|---|---|
+| `pending_creatives` | **Buyer-side action required.** No package can begin delivery because required creative coverage is missing or a blocking rejection requires correction or replacement. A rejected assignment does not block an otherwise eligible approved subset when start_requires_all_creatives_approved is false. Seller review of already assigned creatives alone is pending_start, not pending_creatives. Seller commitment is the independent confirmed_at axis; neither pending status means the seller has accepted the buy. Not terminal. |
+| `pending_start` | The buy has not started and is waiting for its flight date, seller confirmation (confirmed_at: null), or seller review of already assigned creatives needed for delivery. This includes the initial package gate start_requires_all_creatives_approved: true while all required assignments await approval. Review completion may allow automatic start only when commitment, flight, pause, and creative-readiness conditions permit it; rejection may instead require buyer correction and pending_creatives. Inspect package creative_approvals and, for library sellers, list_creatives for review state. A provisional buy never becomes active until the seller commits. Not terminal. |
+| `active` | Media buy is currently running and eligible to deliver. Reported only for a committed buy: a buy whose `confirmed_at` is null MUST NOT be `active`. Not terminal. |
+| `paused` | Media buy is temporarily paused: delivery is intentionally held. Not terminal. |
+| `completed` | Media buy has finished running: the flight ended, the goal was met, or the budget was exhausted. Terminal. |
+| `rejected` | Media buy was declined by the seller after creation, before activation. Terminal. |
+| `canceled` | Media buy was terminated before natural completion. Check cancellation.canceled_by to determine whether the buyer or seller initiated. Terminal. |
 
 ```mermaid
 stateDiagram-v2

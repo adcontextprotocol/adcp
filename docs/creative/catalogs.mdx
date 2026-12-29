@@ -469,12 +469,13 @@ Each mapping entry is one of:
 
 ### Supported transforms
 
-| Transform | Parameters | Example |
+{/* schema-values: core/catalog-field-mapping.json#/properties/transform/enum */}
+| Transform | Behavior |
 |-----------|-----------|---------|
-| `date` | `format` (input date pattern), `timezone` (IANA, default UTC) | `"YYYYMMDD"` → `"2025-03-01"` |
-| `divide` | `by` (divisor, must be > 0) | `1000` ÷ `100` → `10.00` |
-| `boolean` | — | `"yes"` / `"1"` / `"true"` → `true` |
-| `split` | `separator` (default `,`) | `"spa,pool,wifi"` → `["spa", "pool", "wifi"]` |
+| `date` | Parses a date written in the input `format` and writes ISO 8601. Parameters: `format` (input date pattern) and `timezone` (IANA, default UTC). Example: `"20250301"` with `format` `YYYYMMDD` becomes `"2025-03-01"`. |
+| `divide` | Divides a numeric value. Parameter: `by` (the divisor, greater than 0). Example: `1000` divided by `100` becomes `10.00`. |
+| `boolean` | Coerces a value to a boolean. No parameters. Example: `"yes"`, `"1"`, or `"true"` becomes `true`. |
+| `split` | Splits a string into an array. Parameter: `separator` (default `,`). Example: `"spa,pool,wifi"` becomes `["spa", "pool", "wifi"]`. |
 
 Multiple mappings can assemble a nested object. The `price.amount` and `price.currency` mappings above each write one field of the `price` object independently.
 
@@ -1139,6 +1140,7 @@ At serve time, the platform substitutes `{OFFERING_ID}` with the specific offeri
 
 Use the macro matching your catalog's `content_id_type`:
 
+{/* schema-keys: enums/content-id-type.json */}
 | `content_id_type` | Macro |
 |---|---|
 | `sku` | `{SKU}` |

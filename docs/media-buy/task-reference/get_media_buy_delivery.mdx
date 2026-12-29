@@ -1082,15 +1082,16 @@ Demographic and property-grain reporting also return `by_*_suppressed`. `true` m
 
 The `audience_source` field indicates where the audience segment originated:
 
-| Source | Description | Targetable? |
-|--------|-------------|-------------|
-| `synced` | Buyer's first-party data via [`sync_audiences`](/docs/media-buy/task-reference/sync_audiences) | Yes — use `audience_include`/`audience_exclude` |
-| `platform` | Seller's native segments (interest, behavioral) | No — informational |
-| `third_party` | External data provider segments | No — informational |
-| `lookalike` | Platform-generated expansion from a seed | No — informational |
-| `retargeting` | Prior engagement via seller's pixel/tag | No — informational |
-| `signal` | A signal from [`get_signals`](/docs/signals/tasks/get_signals) | Yes — use `signal_targeting_groups` |
-| `unknown` | Unclassified or unrecognized audience source | No — informational |
+{/* schema-values: enums/audience-source.json */}
+| Source | Description |
+|--------|-------------|
+| `synced` | The buyer's first-party data, synced through sync_audiences. Targetable through the targeting overlay's audience_include and audience_exclude. |
+| `platform` | The seller's native segments, such as interest or behavioral segments. Informational; not targetable. |
+| `third_party` | Segments from an external data provider. Informational; not targetable. |
+| `lookalike` | Platform-generated expansion from a seed audience. Informational; not targetable. |
+| `retargeting` | Prior engagement captured by the seller's pixel or tag. Informational; not targetable. |
+| `signal` | A signal from get_signals. Targetable through signal_targeting_groups. |
+| `unknown` | Unclassified or unrecognized audience source. Informational; not targetable. |
 
 A `signal` row SHOULD carry `signal_ref`, the same reference targeting used, so the buyer can match the row to its targeting; `audience_id` stays a required, seller-defined string. A package whose delivery can't be split between the signals it targets reports no signal rows, never one row per signal that each repeats the package's delivery. Breakdown rows are never summed past what was delivered.
 

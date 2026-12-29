@@ -40,6 +40,7 @@ The deprecated `principal_kind` is resolved from authorization state, but the re
 
 ## Results
 
+{/* schema-values: protocol/get-principal-response.json#/properties/result/oneOf */}
 | `result.kind` | Meaning |
 |---|---|
 | `current` | The caller has standing configuration. Returns `principal_id`, the deprecated `principal_kind` (always `buyer_agent` for a bound agent), `configuration_version`, and complete credential-free configuration state. |

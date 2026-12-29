@@ -21,5 +21,23 @@
     "seller_rendered_stateful_display",
     "coordinated_placements",
     "custom"
-  ]
+  ],
+  "enumDescriptions": {
+    "image": "Static image, file or hosted URL redirect. Tracking: impression pixel + click URL via `universal_macros`.",
+    "html5": "Interactive HTML5 banner (zip asset). Tracking: MRAID + OM-SDK + click-tag macro + backup image.",
+    "display_tag": "Third-party tag: ad-request URL, inline markup, or paired redirect. Tracking: opaque to seller.",
+    "image_carousel": "Multi-card swipe (polymorphic image/video items). Tracking: per-card pixels + carousel engagement.",
+    "video_hosted": "Direct video file, orientation parameter. Tracking: OM-SDK + external impression/click trackers + playback `pixel_tracker` events (`start`, `first_quartile`, `midpoint`, `third_quartile`, `complete`; 3.3).",
+    "video_vast": "VAST tag (URL or inline XML), VAST 2-4.x. Tracking: inherent VAST events.",
+    "audio_hosted": "Direct audio file (or host-read produced via build_creative). Tracking: impression, playback (`start`, quartiles, `complete`; 3.3) and companion-click pixels.",
+    "audio_vast": "VAST audio tag (URL or inline XML); 4.1+ recommended, older versions only when seller-declared. Tracking: inherent VAST audio events.",
+    "audio_daast": "DAAST tag. Tracking: inherent DAAST events.",
+    "sponsored_placement": "Retail-media catalog-driven (Amazon SP, Criteo SP, CitrusAd SP) — REQUIRES `source_catalog` slot. Not for IAB in-feed native, content-recommendation, or PMax-style algorithmic surfaces. Tracking: per-item catalog-keyed events.",
+    "native_in_feed": "IAB-shaped in-feed native and content-recommendation widgets (Taboola, Outbrain, Yahoo Native, AdMob Native, in-feed sponsored cards). Slots map 1:1 to IAB OpenRTB Native 1.2. Tracking: renderer-fired `pixel_tracker` (impression / viewability / click).",
+    "responsive_creative": "Buyer asset pool, surface composes combinations (Google Responsive Display/Search Ads, Performance Max, Demand Gen; Meta Advantage+ creative). Tracking: per-asset performance breakdown.",
+    "agent_placement": "Sponsored placement composed by an AI surface in response to a user query (ChatGPT, Perplexity, voice assistants, sponsored search snippets). Distinct from `si_chat` (brand-owned conversation; user → brand's agent). Tracking: mention-level impression + attribution.",
+    "seller_rendered_stateful_display": "Seller-rendered web or mobile/app unit with buyer-known states, explicit bounded transitions, and state × breakpoint canvases. No buyer code or tag. Tracking: one unit impression; transition/state interactions are engagements, not additional impressions.",
+    "coordinated_placements": "One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. Tracking: one coordinated-unit impression plus separately scoped component delivery; the two are not additive.",
+    "custom": "Adopter-defined shape for a creative that no canonical format covers. The declaration also carries `format_shape` and `format_schema`."
+  }
 }

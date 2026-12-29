@@ -190,14 +190,15 @@ With `?include=properties`, each `PublisherEntry` additionally carries `property
 
 ### `discovery_method` values
 
-| Value | Meaning | Trust profile |
-|---|---|---|
-| `direct` | Agent listed in the publisher's own `/.well-known/adagents.json`. | Strongest — no delegation hops. |
-| `authoritative_location` | Publisher's `/.well-known/adagents.json` declared `authoritative_location` pointing to a manager file that lists the agent. | Strong — publisher actively delegated. |
-| `adagents_authoritative` | Discovered via the manager file's own `properties[]` carrying the publisher's domain (per [adcp#4825 inline resolution rule](https://github.com/adcontextprotocol/adcp/issues/4825)). | Medium — publisher named in manager file but didn't host the delegation themselves. |
-| `ads_txt_managerdomain` | Discovered via the publisher's `ads.txt` `MANAGERDOMAIN=` directive pointing to the manager file. | Weakest — the [`managerdomain` fallback safety rule](/docs/governance/property/adagents#safety-rules-for-this-fallback) is the only positive cross-check. |
+{/* schema-values: aao/agent-publishers.json#/definitions/PublisherEntry/properties/discovery_method/enum */}
+| Value | Meaning |
+|---|---|
+| `direct` | The agent is listed in the publisher's own `/.well-known/adagents.json`. Strongest trust profile: no delegation hops. |
+| `authoritative_location` | The publisher's `/.well-known/adagents.json` declares `authoritative_location` pointing to a manager file that lists the agent. Strong trust profile: the publisher actively delegated. |
+| `adagents_authoritative` | Discovered through the manager file's own `properties[]` carrying the publisher's domain, per the inline resolution rule (adcp#4825). Medium trust profile: the manager file names the publisher, but the publisher did not host the delegation itself. |
+| `ads_txt_managerdomain` | Discovered through the publisher's `ads.txt` `MANAGERDOMAIN=` directive pointing to the manager file. Weakest trust profile: the manager file's `publisher_domain` anchor (the `managerdomain` fallback safety rule) is the only positive cross-check. |
 
-The directory verifies the `managerdomain` safety rule before returning a row with `discovery_method: ads_txt_managerdomain` — this is the directory's main value-add over a per-operator `ads.txt` crawl.
+The directory verifies the [`managerdomain` fallback safety rule](/docs/governance/property/adagents#safety-rules-for-this-fallback) before returning a row with `discovery_method: ads_txt_managerdomain` — this is the directory's main value-add over a per-operator `ads.txt` crawl.
 
 ### `status` values
 

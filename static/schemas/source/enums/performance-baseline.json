@@ -11,5 +11,13 @@
     "buyer_portfolio",
     "market_benchmark",
     "other"
-  ]
+  ],
+  "enumDescriptions": {
+    "campaign_target": "The target or expectation for this buy or package.",
+    "control_group": "A buyer- or measurement-provider-defined counterfactual control.",
+    "seller_history": "Historical performance for this seller or subject.",
+    "buyer_portfolio": "A buyer-side portfolio benchmark.",
+    "market_benchmark": "An external market or category benchmark.",
+    "other": "Another producer-defined baseline, described in the linked evidence."
+  }
 }

@@ -4,5 +4,11 @@
   "title": "Purchase Type",
   "description": "The type of financial commitment being governed.",
   "type": "string",
-  "enum": ["media_buy", "rights_license", "signal_activation", "creative_services"]
+  "enum": ["media_buy", "rights_license", "signal_activation", "creative_services"],
+  "enumDescriptions": {
+    "media_buy": "Media inventory purchases.",
+    "rights_license": "Brand rights licensing fees.",
+    "signal_activation": "Data signal activation fees.",
+    "creative_services": "Creative generation fees."
+  }
 }

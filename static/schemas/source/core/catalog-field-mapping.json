@@ -23,7 +23,13 @@
     "transform": {
       "type": "string",
       "description": "Named transform to apply to the feed field value before writing to the catalog schema. See transform-specific parameters (format, timezone, by, separator).",
-      "enum": ["date", "divide", "boolean", "split"]
+      "enum": ["date", "divide", "boolean", "split"],
+      "enumDescriptions": {
+        "date": "Parses a date written in the input `format` and writes ISO 8601. Parameters: `format` (input date pattern) and `timezone` (IANA, default UTC). Example: `\"20250301\"` with `format` `YYYYMMDD` becomes `\"2025-03-01\"`.",
+        "divide": "Divides a numeric value. Parameter: `by` (the divisor, greater than 0). Example: `1000` divided by `100` becomes `10.00`.",
+        "boolean": "Coerces a value to a boolean. No parameters. Example: `\"yes\"`, `\"1\"`, or `\"true\"` becomes `true`.",
+        "split": "Splits a string into an array. Parameter: `separator` (default `,`). Example: `\"spa,pool,wifi\"` becomes `[\"spa\", \"pool\", \"wifi\"]`."
+      }
     },
     "format": {
       "type": "string",

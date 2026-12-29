@@ -86,7 +86,14 @@
     "consumer_status": {
       "type": "string",
       "enum": ["received", "obligation_missing", "revision_missing", "unreadable", "content_mismatch"],
-      "description": "received means the exact revision content was successfully consumed; obligation_missing means the independently expected period was absent from the seller ledger; revision_missing means the obligation existed but no required revision was available after expected_at; unreadable means a named revision was advertised but its exact content could not be consumed; content_mismatch means the exact revision content was read but contradicts a fact the accepted configuration generation already fixed, named by the closed mismatch_code. None of these values reconciles billing evidence, and content_mismatch in particular is not a measurement dispute."
+      "enumDescriptions": {
+        "received": "The exact revision content was successfully consumed.",
+        "obligation_missing": "The independently expected period, required by the accepted configuration generation, was absent from the seller ledger.",
+        "revision_missing": "The obligation existed but no required revision was available after expected_at and the buyer's bounded retry and give-up window.",
+        "unreadable": "A named revision was advertised but its exact content could not be consumed.",
+        "content_mismatch": "The exact revision content was read but contradicts a fact the accepted configuration generation already fixed, named by the closed mismatch_code. Not a measurement dispute."
+      },
+      "description": "Consumption status of the revision. None of these values reconciles billing evidence, and content_mismatch in particular is not a measurement dispute."
     },
     "status_as_of": {
       "$ref": "/schemas/core/timestamp.json",
@@ -95,7 +102,15 @@
     "mismatch_code": {
       "type": "string",
       "enum": ["scope_media_buy_missing", "coverage_short", "metric_missing", "schema_nonconformant", "currency_mismatch", "period_mismatch"],
-      "description": "Closed reason the consumed revision contradicts the accepted configuration generation. Each value is decidable from the obligation, the pinned report definition, and the revision itself, with no reference to either party's own measurement. scope_media_buy_missing: a frozen media buy has neither rows nor an explicit zero and is absent from revision coverage.not_owed_media_buy_ids. coverage_short: an ID in the obligation’s coverage.covered_package_ids is in neither covered_package_ids nor not_owed_package_ids of the revision coverage. Only valid not-owed classifications exempt those exact IDs. An omitted exemption array is empty. metric_missing: a metric named in the pinned report definition's metrics[].name is absent where owed. A valid not-owed classification requires no metric row for that ID. schema_nonconformant: rows do not validate against the reporting profile's pinned schema_uri and schema_sha256. currency_mismatch: a value's unit disagrees with the unit the pinned report definition fixed for that metric, or a control total's unit disagrees with the profile-defined unit for that name. period_mismatch: the revision carries a time dimension declared by the pinned grain whose values fall outside the obligation's half-open period. Precedence when more than one applies: schema_nonconformant is used only when the failure is structural validation against the pinned schema; a metric that is simply absent uses metric_missing even when the pinned schema declares it required. Each names a contract fact already fixed by the accepted generation, never a difference of opinion about counts. Agents dispatch on this value, not on prose."
+      "enumDescriptions": {
+        "scope_media_buy_missing": "A media buy frozen in the obligation's media_buy_ids denominator has neither rows nor an explicit zero and is absent from the revision's coverage.not_owed_media_buy_ids.",
+        "coverage_short": "An ID in the obligation's coverage.covered_package_ids is in neither covered_package_ids nor not_owed_package_ids of the revision coverage. Only valid not-owed classifications exempt those exact IDs; an omitted exemption array is empty.",
+        "metric_missing": "A metric named in the pinned report definition's metrics[].name is absent where owed. A valid not-owed classification requires no metric row for that ID. A metric that is simply absent uses metric_missing even when the pinned schema declares it required.",
+        "schema_nonconformant": "Rows do not validate against the reporting profile's pinned schema_uri and schema_sha256. Used only when the failure is structural validation against the pinned schema.",
+        "currency_mismatch": "A value's unit, such as a monetary value's currency, disagrees with the unit the pinned report definition fixed for that metric, or a control total's unit disagrees with the profile-defined unit for that name.",
+        "period_mismatch": "The revision carries a time dimension declared by the pinned grain whose values fall outside the obligation's half-open period."
+      },
+      "description": "Closed reason the consumed revision contradicts the accepted configuration generation. Each value is decidable from the obligation, the pinned report definition, and the revision itself, with no reference to either party's own measurement. Precedence when more than one applies: schema_nonconformant is used only when the failure is structural validation against the pinned schema; a metric that is simply absent uses metric_missing even when the pinned schema declares it required. Each names a contract fact already fixed by the accepted generation, never a difference of opinion about counts. Agents dispatch on this value, not on prose."
     },
     "failure_code": {
       "type": "string",

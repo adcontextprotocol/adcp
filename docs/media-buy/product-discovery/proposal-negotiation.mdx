@@ -42,6 +42,7 @@ For product design and adopter communication, these capability sets are useful s
 
 These labels are non-normative adopter shorthand, not new conformance profiles. The advertised `lifecycle_tools` array remains authoritative, and buyers must inspect the individual tools rather than infer support from a label. In particular, a proposal-exploration implementation must not claim executable acceptance unless the seller also exposes the hold and acceptance path.
 
+{/* schema-keys: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/proposal_refinement/properties/supported_dimensions/items/enum */}
 | Dimension | Request field | Mechanical promise |
 |---|---|---|
 | `total_budget` | `constraints.total_budget` | Validate a present total, matching currency, and inclusive bounds. |
@@ -49,6 +50,7 @@ These labels are non-normative adopter shorthand, not new conformance profiles. 
 | `impressions` | `constraints.impressions` | Validate that every purchase has a concrete impression volume and their sum meets the inclusive floor. |
 | `flight` | `constraints.flight` | Validate concrete timestamps against `start_no_later_than` and `end_no_earlier_than`; an `asap` start cannot satisfy a start bound. |
 | `product_changes` | `product_changes` | Validate keyed `include` and `omit` actions against returned purchases. |
+| `installment_changes` | `installment_changes` | Experimental (`media_buy.installment_refinement`). Validate that each named product's draft buys exactly the selected installments. |
 | `alternatives` | `alternatives.count` | Return distinct commercial terms up to the advertised `max_alternatives`. |
 | `criteria` | `criteria` | Parse and replace structured discovery criteria. |
 
@@ -226,12 +228,13 @@ A fully satisfied revision returns new immutable drafts and no failure prose:
 
 Handle `outcome` before reading proposal fields:
 
+{/* schema-keys: media-buy/refine-proposals-response.json#/properties/results/items/properties/outcome/enum */}
 | Outcome | Read | Required verification |
 |---|---|---|
 | `revised` | `proposals[]` | Every requested typed constraint and product action is satisfied. The array has one item unless alternatives were requested, in which case it has the exact requested count. |
 | `partial` | `proposals[]`, `reason_code`, `unsatisfied_constraints`, `unsatisfied_product_changes` | Every returned draft satisfies every constraint and product action *not* listed as unsatisfied. |
-| `unable` | `reason_code`, machine-readable unsatisfied fields | No proposal was produced; never access `proposal` or `proposals`. |
 | `finalized` | singular `proposal` | Status is `committed`, parent is the source draft, and `expires_at` leaves enough time to accept. |
+| `unable` | `reason_code`, machine-readable unsatisfied fields | No proposal was produced; never access `proposal` or `proposals`. |
 
 A valid counteroffer with only two of the three requested alternatives is `partial`:
 

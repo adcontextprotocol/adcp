@@ -528,12 +528,13 @@ slot-count share produce the same result. Delivery reports use the corresponding
 
 **Time Unit Calculation**:
 
+{/* schema-values: pricing-options/time-option.json#/properties/parameters/properties/time_unit/enum */}
 | Time Unit | Calculation |
 |-----------|-------------|
-| `hour` | rate x hours in flight |
-| `day` | rate x calendar days in flight |
-| `week` | rate x weeks (seller-defined rounding) |
-| `month` | rate x months (seller-defined pro-rating) |
+| `hour` | Priced per hour: total cost = fixed_price × hours in the flight. |
+| `day` | Priced per day: total cost = fixed_price × calendar days in the flight. |
+| `week` | Priced per week: total cost = fixed_price × weeks in the flight, with seller-defined rounding of partial weeks. |
+| `month` | Priced per month: total cost = fixed_price × months in the flight, with seller-defined pro-rating of partial months. |
 
 **Comparison with Flat Rate**:
 
@@ -614,23 +615,22 @@ Implementations should ignore unrecognized fields in `price_breakdown` and its a
 
 ### Adjustment Kinds
 
-Adjustments fall into five kinds based on their economic effect:
+Adjustments fall into kinds by their economic effect on the buyer's price and the seller's revenue:
 
-| Kind | Effect on buyer price | Effect on publisher revenue | When applied |
-|------|----------------------|----------------------------|--------------|
-| `fee` | Increases it | Increases it | Before quoting — walks `list_price` up toward `fixed_price` |
-| `discount` | Reduces it | Reduces it | Before quoting — walks `list_price` down toward `fixed_price` |
-| `commission` | None — budget includes it | Reduces it (revenue split) | Revenue allocation between intermediary and publisher |
-| `settlement` | None — post-invoice | Reduces actual payment | At invoicing or payment time |
-| `operator_fee` | Increases it | None — the operator keeps it | Buyer-side only — walks the seller's price up to what the advertiser pays |
+{/* schema-values: enums/adjustment-kind.json */}
+| Kind | Effect and when it applies |
+|------|----------------------------|
+| `fee` | Increases the price the buyer pays and the revenue the seller receives. Applied between list_price and the seller's fixed_price (e.g., ad serving fees, data/targeting surcharges, brand safety verification). |
+| `discount` | Reduces the price the buyer pays and the revenue the seller receives. Applied between list_price and the seller's fixed_price (e.g., volume discounts, negotiated rates, early booking). |
+| `commission` | Does not change the buyer's price or budget. Represents a revenue split — the portion retained by an intermediary (e.g., agency commission). Budgets are managed inclusive of commissions. |
+| `settlement` | Does not change the committed price or budget. Applied at invoicing or payment time (e.g., cash discount for early payment). Informational for buyer agents; affects actual settlement amount. |
+| `operator_fee` | Increases the price the advertiser pays without changing the seller's revenue: a fee the account's operator (e.g., an agency buying for a brand) or its buying platform keeps out of the advertiser's budget. Like fee, rate is a markup on the running price. Applied after every fee and discount; the running price before the first operator_fee is the seller's price. Only the operator's buying platform adds it, in breakdowns returned to the operator and the advertiser; sellers MUST NOT author it. |
 
-**Fees** increase what the buyer pays. Ad serving fees, data/targeting surcharges, and brand safety verification costs are additive to the base price. Without fee adjustments, these would be opaque within `list_price`.
+**Fees** make costs visible that would otherwise be opaque within `list_price`.
 
-**Discounts** reduce what the buyer pays. Volume discounts, negotiated rates, and early booking discounts all lower both the buyer's cost and the publisher's revenue.
+**Commissions:** multiple commission adjustments compound sequentially, like discounts — e.g., a 15% agency commission followed by a 5% trading desk fee means the publisher receives `budget × 0.85 × 0.95`. Use `commission` only when the seller has agreed to fund the split; a fee the advertiser pays on top of the seller's price is an [operator fee](#operator-fees).
 
-**Commissions** are revenue splits. The buyer's price and budget don't change — commission determines how the payment is divided between the intermediary (e.g., agency) and the publisher. Budgets are always managed inclusive of commissions. Multiple commission adjustments compound sequentially, like discounts — e.g., a 15% agency commission followed by a 5% trading desk fee means the publisher receives `budget × 0.85 × 0.95`. Use `commission` only when the seller has agreed to fund the split; a fee the advertiser pays on top of the seller's price is an [operator fee](#operator-fees).
-
-**Settlement adjustments** are applied at invoicing or payment time (e.g., a cash discount for early payment). They don't affect the committed price or budget. Retroactive rebates and performance incentives are out of scope for `price_breakdown` and would be handled through reconciliation workflows.
+**Settlement adjustments:** retroactive rebates and performance incentives are out of scope for `price_breakdown` and would be handled through reconciliation workflows.
 
 **Operator fees** are kept by the account's `operator` out of the advertiser's budget — for example, an agency's 2% insurance fee on every media buy. The advertiser pays it, the operator keeps it, and the seller never sees it. See [Operator fees](#operator-fees).
 

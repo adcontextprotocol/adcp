@@ -124,12 +124,13 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
 
 For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. `owned` is a brand.json-only relationship for first-party inventory:
 
-| Relationship | Meaning | Example |
+{/* schema-values: brand.json#/definitions/property/properties/relationship/enum */}
+| Relationship | Meaning |
 |---|---|---|
-| `owned` (default) | You own and operate this property | Your own website |
-| `direct` | You are the direct sales path for this property | A publisher's in-house ad team using a vendor's tech |
-| `delegated` | You manage monetization for this property — you're in charge | Mediavine managing a food blog's ad sales |
-| `ad_network` | You sell this property's inventory as part of a network or exchange — you're a path, not the path | PubMatic as an SSP for nytimes.com |
+| `owned` | The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory. |
+| `direct` | The brand is the direct sales path for this property, even if a third party operates the software, for example a publisher's in-house ad team using a vendor's tech. |
+| `delegated` | The brand manages monetization for this property and is in charge of its ad sales, for example a monetization partner running ad sales for a food blog. |
+| `ad_network` | The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP. |
 
 The distinction between `delegated` and `ad_network` matters: a delegated relationship means the operator is in charge of the property's monetization (exclusive or near-exclusive access). An ad_network relationship means the operator is one of potentially many paths to the inventory.
 

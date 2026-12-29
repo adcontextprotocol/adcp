@@ -386,15 +386,16 @@ An installment is a specific installment of a collection. Not all installments w
 
 ### Episode status lifecycle
 
+{/* schema-values: enums/installment-status.json */}
 | Status | Meaning |
 |--------|---------|
-| `scheduled` | Confirmed, will happen |
-| `tentative` | May not happen (depends on external conditions) |
+| `scheduled` | Confirmed, will happen as planned |
+| `tentative` | May not happen (e.g., playoff Game 7 depends on Game 6) |
 | `live` | Currently airing or streaming right now |
 | `postponed` | Was scheduled but delayed to a future date |
 | `cancelled` | Will not happen |
-| `aired` | Already broadcast — for back-catalog and replay inventory |
-| `published` | Already released — for on-demand catch-up inventory |
+| `aired` | Already broadcast (live/linear content). Used for back-catalog and replay inventory. |
+| `published` | Already released (on-demand content). Used for on-demand catch-up inventory. |
 
 Expected transitions: `scheduled` or `tentative` → `live` → `aired` or `published`. A `scheduled` installment may become `postponed` (delayed) or `cancelled`. A `postponed` installment returns to `scheduled` when rescheduled. A `tentative` installment resolves to `scheduled`, `cancelled`, or `postponed`.
 

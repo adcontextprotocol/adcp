@@ -21,17 +21,18 @@ keys, and webhook delivery keys are distinct and MUST NOT be substituted.
 
 AdCP uses the same status values as the [A2A protocol's TaskState enum](https://a2a-protocol.org/dev/specification/#63-taskstate-enum):
 
+{/* schema-values: enums/task-status.json */}
 | Status | Meaning | Your Action |
 |--------|---------|-------------|
-| `submitted` | Task queued, blocked on external dependency | Configure webhook, show "queued" indicator |
-| `working` | Agent actively processing (>30s) | Wait for result — out-of-band progress signal, not a polling trigger |
-| `input-required` | Needs information from you | Resume only with a verified transport continuation descriptor; otherwise reconcile or fail closed |
-| `completed` | Successfully finished | Process `data`, show success message |
-| `canceled` | User/system canceled task | Show cancellation notice, clean up |
-| `failed` | Error occurred | Show error from `message`, handle gracefully |
-| `rejected` | Agent rejected the request | Show rejection reason, don't retry |
-| `auth-required` | Authentication needed | Prompt for auth; resume only through the verified transport continuation or start a permitted new attempt |
-| `unknown` | Indeterminate state | Log for debugging, may need manual intervention |
+| `submitted` | Task accepted and queued for long-running execution (hours to days), blocked on an external dependency. Client can always poll get_task_status (legacy tasks/get) with task_id; push_notification_config is an optional notification channel for terminal completion/failure and optional progress updates. | Configure webhook, show "queued" indicator |
+| `working` | Agent is actively processing the task, expect completion within 120 seconds | Wait for result — out-of-band progress signal, not a polling trigger |
+| `input-required` | Task is paused and waiting for input from the user (e.g., clarification, approval) | Resume only with a verified transport continuation descriptor; otherwise reconcile or fail closed |
+| `completed` | Task has been successfully completed | Process `data`, show success message |
+| `canceled` | Task was canceled by the user or the system | Show cancellation notice, clean up |
+| `failed` | Task failed due to an error during execution | Show error from `message`, handle gracefully |
+| `rejected` | The agent declined the request as a structured AdCP task outcome, either before execution or after evaluating a well-formed request as defined by the task-specific schema. This is not a transport failure; A2A carries an AdCP business rejection in a completed task's DataPart. | Show rejection reason, don't retry |
+| `auth-required` | Task requires authentication to proceed | Prompt for auth; resume only through the verified transport continuation or start a permitted new attempt |
+| `unknown` | Task is in an unknown or indeterminate state | Log for debugging, may need manual intervention |
 
 ## Response Structure
 

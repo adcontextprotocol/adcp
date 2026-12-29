@@ -20,13 +20,14 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 ### Termination Reasons
 
+{/* schema-values: sponsored-intelligence/si-terminate-session-request.json#/properties/reason/enum */}
 | Reason | Meaning | Typical Initiator |
 |--------|---------|-------------------|
-| `handoff_transaction` | User wants to complete a purchase | Brand agent (via pending_handoff) |
-| `handoff_complete` | Conversation naturally concluded | Brand agent |
-| `user_exit` | User explicitly ended the conversation | Host |
-| `session_timeout` | Inactivity timeout reached | Host |
-| `host_terminated` | Host ended for policy/error reasons | Host |
+| `handoff_transaction` | The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data. | Brand agent (via pending_handoff) |
+| `handoff_complete` | The conversation concluded naturally and successfully. | Brand agent |
+| `user_exit` | The user explicitly ended the session. | Host |
+| `session_timeout` | The session timed out after a period of inactivity. | Host |
+| `host_terminated` | The host ended the session for policy or error reasons. | Host |
 
 ### Termination Context Object
 

@@ -930,7 +930,17 @@
                         "lifecycle",
                         "idempotency",
                         "webhooks"
-                      ]
+                      ],
+                      "enumDescriptions": {
+                        "types": "Build-time AdCP type imports. These may be erased before runtime.",
+                        "schema_validation": "Enforced runtime validation of requests and final serialized responses against the SDK's unmodified AdCP schema constraints. Request-only, warning-only, or logging-only validation does not qualify.",
+                        "transport": "Inbound protocol framing, dispatch, and response serialization.",
+                        "authentication": "Caller authentication. Account authorization remains a separate obligation.",
+                        "signing": "Message signing and signature verification. The SDK must supply both where both apply to the advertised task paths.",
+                        "lifecycle": "Domain state-transition enforcement and asynchronous task lifecycle handling. The SDK must supply both where both apply to the advertised task paths.",
+                        "idempotency": "Mutating-request replay protection.",
+                        "webhooks": "Notification envelopes, delivery, and retries."
+                      }
                     },
                     "uniqueItems": true
                   }
@@ -1024,7 +1034,13 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": ["notification_configs", "reporting_destinations", "declarations", "reporting_subscriptions"]
+                "enum": ["notification_configs", "reporting_destinations", "declarations", "reporting_subscriptions"],
+                "enumDescriptions": {
+                  "notification_configs": "Caller-scoped webhook subscribers for caller-anchored events (capabilities.changed, principal.changed) and, with fire-time authorization scoping, account-anchored events.",
+                  "reporting_destinations": "Reusable, non-secret file, warehouse, or dataset-share destinations.",
+                  "declarations": "Buyer-declared consumption facts (async payload versions, verifiable signing algorithms, experimental opt-ins) with a seller-computed accepted intersection.",
+                  "reporting_subscriptions": "Experimental (3.3). Reporting feeds that cover every authorized account, or named accounts, from one registration. Requires media_buy.reporting_delivery.subscriptions and the media_buy.reporting_subscriptions feature id."
+                }
               },
               "minItems": 1,
               "uniqueItems": true,
@@ -1430,7 +1446,16 @@
           "creative",
           "brand",
           "measurement"
-        ]
+        ],
+        "enumDescriptions": {
+          "media_buy": "Campaign creation, package management, delivery optimization, and conversion tracking.",
+          "signals": "Audience signal discovery and activation.",
+          "governance": "Property governance (identity, authorization, data, selection), brand standards, and compliance.",
+          "sponsored_intelligence": "AI-mediated commerce and conversational sponsored experiences, including buyer-agent sessions and measurement of AI-surfaced outcomes.",
+          "creative": "Creative asset management, format discovery, and rendering.",
+          "brand": "Brand identity, rights discovery, and rights acquisition. A small protocol today that grows with rights licensing work; the `brand-rights` specialism covers licensing.",
+          "measurement": "Experimental. Measurement vendor capability discovery and buyer-orchestrator interchange. Providers list `measurement.core` in experimental_features; orchestrator gateways list `measurement.gateway`. The first gateway tier reuses get_media_buy_delivery and provide_performance_feedback. No baseline compliance storyboard exists yet."
+        }
       },
       "minItems": 1,
       "x-max-items-4.0": 16

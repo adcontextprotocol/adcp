@@ -70,12 +70,13 @@ The campaign plan is the source of truth for all validation. Plans are pushed to
 
 Governance plans govern all financial commitments, not just media buys. The `purchase_type` field on `check_governance` identifies which kind of commitment is being validated:
 
-| Purchase type | Tool | What's governed |
-|--------------|------|-----------------|
-| `media_buy` (default) | `create_media_buy`, `update_media_buy` | Media inventory purchases |
-| `rights_license` | `acquire_rights`, `update_rights` | Brand rights licensing fees |
-| `signal_activation` | `activate_signal` | Data signal activation fees |
-| `creative_services` | `build_creative` | Creative generation fees |
+{/* schema-values: enums/purchase-type.json */}
+| Purchase type | What's governed | Tool |
+|--------------|-----------------|------|
+| `media_buy` | Media inventory purchases. | `create_media_buy`, `update_media_buy` |
+| `rights_license` | Brand rights licensing fees. | `acquire_rights`, `update_rights` |
+| `signal_activation` | Data signal activation fees. | `activate_signal` |
+| `creative_services` | Creative generation fees. | `build_creative` |
 
 All purchase types share the same governance loop: `sync_plans` → `check_governance` → execute → `report_plan_outcome`. The governance agent validates budget authority, geo compliance, and flight compliance across all types. Media-buy-specific validations (channel compliance, seller concentration, delivery pacing) apply only when `purchase_type` is `media_buy` or when the payload contains the relevant fields.
 

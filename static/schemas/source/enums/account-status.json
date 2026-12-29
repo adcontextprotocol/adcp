@@ -14,7 +14,7 @@
   ],
   "enumDescriptions": {
     "active": "Account is operational and can create media buys",
-    "pending_approval": "Seller is reviewing the account (credit, contracts)",
+    "pending_approval": "Seller is reviewing the account (credit, contracts) or a countries change on a settings-update row, or is waiting on a buyer-side human",
     "rejected": "Seller declined the account request — terminal state",
     "payment_required": "Credit limit reached or funds depleted",
     "suspended": "Was active, now paused — operations gated",

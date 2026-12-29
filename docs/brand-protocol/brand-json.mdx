@@ -96,15 +96,16 @@ Both redirect variants accept optional `redirect_reason` and `redirect_effective
 
 `redirect_reason` is an enum:
 
-| Value | Meaning | Caching guidance |
+{/* schema-values: brand.json#/oneOf/0/properties/redirect_reason/enum */}
+| Value | Meaning |
 |---|---|---|
-| `acquisition` | The owning entity was acquired (e.g., one holdco buys another) | Shorten cache TTL until stable; many fields may move |
-| `divestiture` | The owning entity spun out or sold off | Shorten cache TTL until stable; new ownership chain |
-| `rebrand` | The brand or house renamed/repositioned | Shorten cache TTL until stable |
-| `consolidation` | Sub-brands consolidated into the target | Shorten cache TTL until stable |
-| `regional` | Regional/localized domain points to main house | Stable; standard caching |
-| `legacy` | Old domain that redirects to canonical | Stable; standard caching |
-| `other` | Reason not captured by the above | Free-text rationale belongs in `note` |
+| `acquisition` | The owning entity was acquired, for example when one parent organization buys another. The target is in transition: consumers SHOULD shorten cache TTL until it is stable, because many fields may move. |
+| `divestiture` | The owning entity was spun out or sold off, so the ownership chain is new. The target is in transition: consumers SHOULD shorten cache TTL until it is stable. |
+| `rebrand` | The brand or house was renamed or repositioned. The target is in transition: consumers SHOULD shorten cache TTL until it is stable. |
+| `regional` | A regional or localized domain points to the main house. A stable redirect: standard caching applies. |
+| `legacy` | An old domain redirects to the canonical one. A stable redirect: standard caching applies. |
+| `consolidation` | Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable. |
+| `other` | A reason the other values do not capture. Free-text rationale belongs in `note`. |
 
 `redirect_effective_at` (ISO 8601 timestamp) is the hard cache invariant: caches **MUST** treat any entry cached before this timestamp as stale and re-fetch through the redirect. The TTL-shortening guidance above is a SHOULD; this timestamp is a MUST and is the load-bearing fix for cache poisoning during M&A and other transitions.
 
@@ -559,12 +560,13 @@ Multiple entries per language are allowed (for aliases).
 
 Brand architecture classifications from marketing theory:
 
-| Type | Description | Example |
+{/* schema-values: brand.json#/definitions/keller_type/enum */}
+| Type | Description |
 |------|-------------|---------|
-| `master` | Primary brand of house | Nike for Nike, Inc. |
-| `sub_brand` | Carries parent brand name | Nike SB |
-| `endorsed` | Independent identity, endorsed by parent | Air Jordan "by Nike" |
-| `independent` | Operates separately from house | Converse |
+| `master` | Primary brand of the house, for example Acme for Acme Corp. |
+| `sub_brand` | Carries the parent brand name, for example Acme Sport. |
+| `endorsed` | Independent identity, endorsed and backed by the parent, for example Summit "by Acme". |
+| `independent` | Operates separately from the house, for example Nova Brands under Acme Corp. |
 
 ### Prohibited terms
 
@@ -1318,12 +1320,13 @@ Matches AdCP property-type enum:
 
 Properties default to `owned` — the brand operates the property directly. For networks and SSPs that sell inventory they don't own, the `relationship` field declares the commercial arrangement:
 
-| Value | Meaning | Example |
+{/* schema-values: brand.json#/definitions/property/properties/relationship/enum */}
+| Value | Meaning |
 |---|---|---|
-| `owned` | Brand owns and operates this property (default) | Your own website |
-| `direct` | Brand is the direct sales path, even if a third party runs the tech | Publisher's in-house ad team using a vendor's platform |
-| `delegated` | Brand manages monetization — in charge of ad sales | Mediavine managing a food blog |
-| `ad_network` | Brand sells as part of a network/exchange — a path, not the path | PubMatic as an SSP |
+| `owned` | The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory. |
+| `direct` | The brand is the direct sales path for this property, even if a third party operates the software, for example a publisher's in-house ad team using a vendor's tech. |
+| `delegated` | The brand manages monetization for this property and is in charge of its ad sales, for example a monetization partner running ad sales for a food blog. |
+| `ad_network` | The brand sells this property's inventory as part of a network or exchange: it is a path to the inventory, not the path, for example an SSP. |
 
 This is the AdCP equivalent of `sellers.json` — the operator's public declaration of which publishers they work with. For direct, delegated, or network paths, the publisher confirms by setting the matching `delegation_type` on the agent's authorization in their [adagents.json](/docs/governance/property/adagents). For first-party inventory, `relationship: "owned"` is the operator's inline ownership declaration. Sell-side implementations need the operator's `brand.json` claim and, when inventory is publisher-authorized or delegated, the publisher's matching `adagents.json` authorization. See [seller setup](/docs/brand-protocol/seller-setup) for the step-by-step sell-side pattern and [ad networks](/docs/sponsored-intelligence/networks) for network-specific guidance.
 

@@ -562,12 +562,14 @@ An agent MAY expose pricing on both surfaces (e.g., a creative management platfo
 
 Creative agents reuse the vendor pricing models defined in [`vendor-pricing-option.json`](https://adcontextprotocol.org/schemas/v3/core/vendor-pricing-option.json):
 
+{/* schema-keys: core/signal-pricing.json#/oneOf */}
 | Model | Creative use case |
 |---|---|
 | `cpm` | Cost per thousand impressions served — ad server model, DCO platforms |
 | `percent_of_media` | Percentage of media spend — agency/platform model |
 | `flat_fee` | Fixed charge per period — licensed creative suites, subscription access |
 | `per_unit` | Fixed price per unit of work — per format adapted, per image generated, per token, per variant rendered |
+| `custom` | Pricing the standard forms cannot express, such as tiered volume or hybrid formulas. It carries a description and structured metadata, and buyers SHOULD route it through operator review before commitment |
 
 ### Consumption details
 

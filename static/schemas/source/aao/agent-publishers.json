@@ -60,7 +60,13 @@
             "authoritative_location",
             "adagents_authoritative",
             "ads_txt_managerdomain"
-          ]
+          ],
+          "enumDescriptions": {
+            "direct": "The agent is listed in the publisher's own `/.well-known/adagents.json`. Strongest trust profile: no delegation hops.",
+            "authoritative_location": "The publisher's `/.well-known/adagents.json` declares `authoritative_location` pointing to a manager file that lists the agent. Strong trust profile: the publisher actively delegated.",
+            "adagents_authoritative": "Discovered through the manager file's own `properties[]` carrying the publisher's domain, per the inline resolution rule (adcp#4825). Medium trust profile: the manager file names the publisher, but the publisher did not host the delegation itself.",
+            "ads_txt_managerdomain": "Discovered through the publisher's `ads.txt` `MANAGERDOMAIN=` directive pointing to the manager file. Weakest trust profile: the manager file's `publisher_domain` anchor (the `managerdomain` fallback safety rule) is the only positive cross-check."
+          }
         },
         "manager_domain": {
           "type": ["string", "null"],

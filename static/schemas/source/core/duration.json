@@ -13,6 +13,13 @@
     "unit": {
       "type": "string",
       "enum": ["seconds", "minutes", "hours", "days", "campaign"],
+      "enumDescriptions": {
+        "seconds": "Clock seconds, for sub-minute precision.",
+        "minutes": "Clock minutes.",
+        "hours": "Clock hours.",
+        "days": "Calendar days.",
+        "campaign": "The full campaign flight. `interval` must be 1."
+      },
       "description": "Time unit. 'seconds' for sub-minute precision. 'campaign' spans the full campaign flight."
     }
   },

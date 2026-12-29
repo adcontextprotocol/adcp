@@ -26,7 +26,7 @@ For hands-on authoring practice, use the [S2 creative specialist module](/docs/l
 
 | Term | One-line definition |
 |---|---|
-| **Canonical format** | One of 15 AdCP-defined format archetypes that products narrow (e.g., `image`, `video_vast`, `audio_vast`, `seller_rendered_stateful_display`, `coordinated_placements`). The buyer's stable validation target. |
+| **Canonical format** | One of the AdCP-defined format archetypes that products narrow (e.g., `image`, `video_vast`, `audio_vast`, `seller_rendered_stateful_display`, `coordinated_placements`). The buyer's stable validation target. |
 | **`format_kind`** | Discriminator value naming a canonical format (e.g., `"image"`). Selects which canonical's parameter schema applies. |
 | **`format_options`** | On a product, an array of full `ProductFormatDeclaration`s. The 90% case is single-element; multi-element declares "accepts any of." Product entries are declarations, not bare references. |
 | **`ProductFormatDeclaration`** | Inline format declaration: required `format_kind` + required `params` + optional `format_option_id` (REQUIRED when entries share `format_kind`; SHOULD be set on every entry per 3.1 so V2 buyers can author against the product via `PackageRequest.format_option_refs[]`) + optional `publisher_domain` for publisher-catalog-backed options + optional human-facing `sample_render_url` + optional `applies_to_channels` + optional `locale_policy` + optional `experimental` + optional `v1_format_ref[]` (always array — see below). Even when catalog-backed, the product still carries the full declaration. |
@@ -58,7 +58,7 @@ For hands-on authoring practice, use the [S2 creative specialist module](/docs/l
 | **`brand_kit_override`** | Inline override on `BrandRef` for per-call brand-kit tweaks (logo, colors, fonts, voice, tagline) where `brand.json` is missing, stale, or inappropriate. Same pattern as `industries` and `data_subject_contestation` on BrandRef. |
 | **`fanout_mode`** | On `sponsored_placement`: how items map to delivery — `per_item`, `multi_item_in_creative`, `single_item`. |
 | **`item_production_model`** | On `sponsored_placement`: how each per-item creative is produced. Captures multi-output generative (1 brief × N items → N creatives). |
-| **`format_kind: "custom"`** | Adopter-defined shape that doesn't fit the 15 canonicals (branded content, AR lens, etc.). Requires `format_shape` (registry classifier) and `format_schema` (URI+digest reference to a fetchable schema). |
+| **`format_kind: "custom"`** | Adopter-defined shape that doesn't fit the canonicals (branded content, AR lens, etc.). Requires `format_shape` (registry classifier) and `format_schema` (URI+digest reference to a fetchable schema). |
 | **`format_shape`** | Recognized global pattern from the [format-shape vocabulary registry](https://adcontextprotocol.org/schemas/v3/core/format-shape-vocabulary.json). Required when `format_kind: "custom"`. |
 | **`format_schema`** | URI+digest reference to the fetchable schema describing a custom shape's `params` and `slots`. Required when `format_kind: "custom"`. Same hosting model as `platform_extensions`. |
 
@@ -73,27 +73,29 @@ For hands-on authoring practice, use the [S2 creative specialist module](/docs/l
 | Tracking | Mixed across asset types and format definitions | Baked into each canonical format (VAST events for `video_vast`, MRAID+OM-SDK for `html5`, impression pixel for `image`) |
 | Brand identity | Sometimes redeclared as format slots | Implicit via `brand` (a [`BrandRef`](https://adcontextprotocol.org/schemas/v3/core/brand-ref.json) — `domain` plus optional `brand_id` for house-of-brands) resolving brand.json; explicit override via `brand_kit_override` inline on the BrandRef itself |
 
-## The 15 canonical formats
+## The canonical formats
 
-Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model is **format-specific** (split by tracking model is why we have 15 instead of, say, 5).
+Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model is **format-specific**: the split by tracking model is why there are many canonicals rather than a handful. The table also lists `custom`, the kind for adopter-defined shapes, described under Custom formats below.
 
-| Canonical | What it is | Tracking |
-|---|---|---|
-| `image` | Static image, file or hosted URL redirect | Impression pixel + click URL via `universal_macros` |
-| `html5` | Interactive HTML5 banner (zip asset) | MRAID + OM-SDK + click-tag macro + backup image |
-| `display_tag` | Third-party tag: ad-request URL, inline markup, or paired redirect | Opaque to seller |
-| `image_carousel` | Multi-card swipe (polymorphic image/video items) | Per-card pixels + carousel engagement |
-| `video_hosted` | Direct video file, orientation parameter | OM-SDK + external impression/click trackers + playback `pixel_tracker` events (`start`, `first_quartile`, `midpoint`, `third_quartile`, `complete`; 3.3) |
-| `video_vast` | VAST tag (URL or inline XML), VAST 2-4.x | Inherent VAST events |
-| `audio_hosted` | Direct audio file (or host-read produced via build_creative) | Impression, playback (`start`, quartiles, `complete`; 3.3) and companion-click pixels |
-| `audio_vast` | VAST audio tag (URL or inline XML); 4.1+ recommended, older versions only when seller-declared | Inherent VAST audio events |
-| `audio_daast` | DAAST tag | Inherent DAAST events |
-| `sponsored_placement` | Retail-media catalog-driven (Amazon SP, Criteo SP, CitrusAd SP) — REQUIRES `source_catalog` slot. Not for IAB in-feed native, content-recommendation, or PMax-style algorithmic surfaces. | Per-item catalog-keyed events |
-| `native_in_feed` | IAB-shaped in-feed native and content-recommendation widgets (Taboola, Outbrain, Yahoo Native, AdMob Native, in-feed sponsored cards). Slots map 1:1 to IAB OpenRTB Native 1.2. | Renderer-fired `pixel_tracker` (impression / viewability / click) |
-| `responsive_creative` | Buyer asset pool, surface composes combinations (Google Responsive Display/Search Ads, Performance Max, Demand Gen; Meta Advantage+ creative) | Per-asset performance breakdown |
-| `agent_placement` | Sponsored placement composed by an AI surface in response to a user query (ChatGPT, Perplexity, voice assistants, sponsored search snippets). Distinct from `si_chat` (brand-owned conversation; user → brand's agent). | Mention-level impression + attribution |
-| `seller_rendered_stateful_display` | Seller-rendered web or mobile/app unit with buyer-known states, explicit bounded transitions, and state × breakpoint canvases. No buyer code or tag. | One unit impression; transition/state interactions are engagements, not additional impressions |
-| `coordinated_placements` | One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. | One coordinated-unit impression plus separately scoped component delivery; the two are not additive |
+{/* schema-values: core/canonical-format-kind.json */}
+| Canonical | What it is |
+|---|---|
+| `image` | Static image, file or hosted URL redirect. Tracking: impression pixel + click URL via `universal_macros`. |
+| `html5` | Interactive HTML5 banner (zip asset). Tracking: MRAID + OM-SDK + click-tag macro + backup image. |
+| `display_tag` | Third-party tag: ad-request URL, inline markup, or paired redirect. Tracking: opaque to seller. |
+| `image_carousel` | Multi-card swipe (polymorphic image/video items). Tracking: per-card pixels + carousel engagement. |
+| `video_hosted` | Direct video file, orientation parameter. Tracking: OM-SDK + external impression/click trackers + playback `pixel_tracker` events (`start`, `first_quartile`, `midpoint`, `third_quartile`, `complete`; 3.3). |
+| `video_vast` | VAST tag (URL or inline XML), VAST 2-4.x. Tracking: inherent VAST events. |
+| `audio_hosted` | Direct audio file (or host-read produced via build_creative). Tracking: impression, playback (`start`, quartiles, `complete`; 3.3) and companion-click pixels. |
+| `audio_vast` | VAST audio tag (URL or inline XML); 4.1+ recommended, older versions only when seller-declared. Tracking: inherent VAST audio events. |
+| `audio_daast` | DAAST tag. Tracking: inherent DAAST events. |
+| `sponsored_placement` | Retail-media catalog-driven (Amazon SP, Criteo SP, CitrusAd SP) — REQUIRES `source_catalog` slot. Not for IAB in-feed native, content-recommendation, or PMax-style algorithmic surfaces. Tracking: per-item catalog-keyed events. |
+| `native_in_feed` | IAB-shaped in-feed native and content-recommendation widgets (Taboola, Outbrain, Yahoo Native, AdMob Native, in-feed sponsored cards). Slots map 1:1 to IAB OpenRTB Native 1.2. Tracking: renderer-fired `pixel_tracker` (impression / viewability / click). |
+| `responsive_creative` | Buyer asset pool, surface composes combinations (Google Responsive Display/Search Ads, Performance Max, Demand Gen; Meta Advantage+ creative). Tracking: per-asset performance breakdown. |
+| `agent_placement` | Sponsored placement composed by an AI surface in response to a user query (ChatGPT, Perplexity, voice assistants, sponsored search snippets). Distinct from `si_chat` (brand-owned conversation; user → brand's agent). Tracking: mention-level impression + attribution. |
+| `seller_rendered_stateful_display` | Seller-rendered web or mobile/app unit with buyer-known states, explicit bounded transitions, and state × breakpoint canvases. No buyer code or tag. Tracking: one unit impression; transition/state interactions are engagements, not additional impressions. |
+| `coordinated_placements` | One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. Tracking: one coordinated-unit impression plus separately scoped component delivery; the two are not additive. |
+| `custom` | Adopter-defined shape for a creative that no canonical format covers. The declaration also carries `format_shape` and `format_schema`. |
 
 ### Premium display in 3.2
 
@@ -421,9 +423,9 @@ The matching manifest supplies the declared asset type. Its brief is consumed to
 
 Delivery-medium flags, targeting context, and advertiser-site conversion pixels do not belong in `params.slots`. Renderer-fired measurement trackers do belong there as explicit `pixel_tracker`, `vast_tracker`, or `daast_tracker` assets; their execution requires the separate tracker commitment described above.
 
-## Custom formats — shapes the 15 canonicals don't cover
+## Custom formats — shapes the canonicals don't cover
 
-The 15 canonicals now include VAST-delivered audio, deterministic seller-rendered stateful display, and coordinated placements. Custom remains the path for structures that have not been promoted, including branded content, cross-screen sponsorship, sponsorship lockup, newsletter sponsorship, AR lenses, playables, and live-event sponsorships.
+The canonicals now include VAST-delivered audio, deterministic seller-rendered stateful display, and coordinated placements. Custom remains the path for structures that have not been promoted, including branded content, cross-screen sponsorship, sponsorship lockup, newsletter sponsorship, AR lenses, playables, and live-event sponsorships.
 
 These are real ad-industry product types with structures that have not yet converged enough for a shared canonical. AdCP handles them through a structured custom mechanism that buyer agents can reason about, not through free-form `ext`. Atomic multi-placement creative bundles are no longer an example of this category in 3.2; they use `coordinated_placements`. A roadblock by itself remains an inventory/exclusivity pattern on `Product`, not a creative-format promotion.
 
@@ -937,7 +939,7 @@ The `{publisher_domain, format_option_id}` pair lets buyer agents recognize this
 - **Campaign / event-log surfaces** — conversion tracking (Meta Pixel, GA4, server-side events). These belong on `sync_event_sources` / `event_log` (campaign-scoped, fires per impression regardless of creative). Format declarations carry creative shape; event-log declarations carry tracking configuration. Don't put `pixel_id` in `platform_extensions` on a creative format.
 - **Media-buy surfaces** — placement selection (Feed vs Reels vs Stories). Pick the right format on the publisher catalog (`meta_reels` vs `meta_stories_video` vs `meta_feed_image`); not a per-creative extension knob.
 
-This separation — canonical params + canonical slots + extensions only for net-new fields + BrandRef for brand context + event_log for tracking — is what keeps the 15 canonicals from accumulating per-platform fields. The lint at `tests/canonical-format-conventions.test.cjs` enforces the `v1_format_ref.agent_url` AgenticAdvertising.org-hosted convention and the slot/param consistency rule.
+This separation — canonical params + canonical slots + extensions only for net-new fields + BrandRef for brand context + event_log for tracking — is what keeps the canonicals from accumulating per-platform fields. The lint at `tests/canonical-format-conventions.test.cjs` enforces the `v1_format_ref.agent_url` AgenticAdvertising.org-hosted convention and the slot/param consistency rule.
 
 ## Worked example — IAB display (flexible multi-format, multi-size)
 
@@ -1842,7 +1844,7 @@ By design, v2 doesn't introduce new vocabulary for things AdCP already handles o
 
 ### Channels covered by sibling refinement (no new canonical)
 
-The 15 canonicals cover display, seller-rendered stateful display, coordinated placements, video, audio, native in-feed, retail-media, AI-surface, and responsive-creative archetypes. Several channels look like they want their own canonical but don't — they're covered by **sibling refinement**: the same canonical's `asset_source`, `params.slots`, or `applies_to_channels` axis handles the difference.
+The canonicals cover display, seller-rendered stateful display, coordinated placements, video, audio, native in-feed, retail-media, AI-surface, and responsive-creative archetypes. Several channels look like they want their own canonical but don't — they're covered by **sibling refinement**: the same canonical's `asset_source`, `params.slots`, or `applies_to_channels` axis handles the difference.
 
 - **Linear / addressable TV** — `video_hosted` + `applies_to_channels: ["linear_tv"]`. Asset is still a video file with size/codec/duration constraints. The GRP/spot transaction model and addressable household targeting are media-buy + measurement concerns, not creative-format concerns.
 - **OOH / DOOH** — `image` (or `video_hosted`) + `applies_to_channels: ["dooh"]`. Asset is still a still image (or short video) with size constraints. Location-keyed measurement (Geopath, COMMB) belongs on `sync_event_sources` / `event_log`, not on the format.

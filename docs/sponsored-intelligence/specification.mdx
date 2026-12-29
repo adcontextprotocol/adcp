@@ -183,10 +183,11 @@ This is a boundary contract. AdCP does not inspect hidden model reasoning, stand
 
 SI sessions progress through the following states. Terminal states (`complete`, `terminated`) allow no further messages.
 
+{/* schema-values: enums/si-session-status.json */}
 | State | Description |
 |-------|-------------|
 | `active` | Session is in progress and accepting messages |
-| `pending_handoff` | Brand agent is requesting handoff to a commerce or external flow |
+| `pending_handoff` | Brand agent is requesting handoff to a commerce or external flow; host should process the handoff object |
 | `complete` | Session ended normally after successful conversation or handoff |
 | `terminated` | Session was ended due to timeout, error, policy violation, or explicit host/user action |
 
@@ -315,13 +316,14 @@ Hosts MUST include:
 
 #### Termination Reasons
 
-| Reason | Resulting State | Description |
-|--------|----------------|-------------|
-| `handoff_transaction` | `complete` | User proceeding to purchase; brand agent SHOULD return `acp_handoff` data |
-| `handoff_complete` | `complete` | Conversation completed successfully |
-| `user_exit` | `terminated` | User ended the session |
-| `session_timeout` | `terminated` | Session timed out due to inactivity |
-| `host_terminated` | `terminated` | Host ended the session (policy/error) |
+{/* schema-values: sponsored-intelligence/si-terminate-session-request.json#/properties/reason/enum */}
+| Reason | Description | Resulting State |
+|--------|-------------|----------------|
+| `handoff_transaction` | The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data. | `complete` |
+| `handoff_complete` | The conversation concluded naturally and successfully. | `complete` |
+| `user_exit` | The user explicitly ended the session. | `terminated` |
+| `session_timeout` | The session timed out after a period of inactivity. | `terminated` |
+| `host_terminated` | The host ended the session for policy or error reasons. | `terminated` |
 
 #### Handoff Data
 
@@ -366,14 +368,15 @@ All SI implementations MUST support `conversational` modality.
 
 The following components MUST be renderable by all compliant hosts:
 
+{/* schema-values: sponsored-intelligence/si-capabilities.json#/properties/components/properties/standard/items/enum */}
 | Component | Purpose |
 |-----------|---------|
-| `text` | Conversational message |
-| `link` | URL with label |
-| `image` | Single image |
-| `product_card` | Product display with CTA |
-| `carousel` | Array of cards/images |
-| `action_button` | CTA that triggers callback |
+| `text` | Conversational message. |
+| `link` | URL with a label. |
+| `image` | Single image. |
+| `product_card` | Product display with a call to action. |
+| `carousel` | Array of cards or images. |
+| `action_button` | Call to action that triggers a callback. |
 
 #### Extension Components
 

@@ -228,7 +228,7 @@ Each entry in `identities` is a `{user_token, uid_type, attestation?}` triple:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `user_token` | string | Yes | Opaque token from an identity provider (ID5, LiveRamp, UID2) or publisher-generated. Buyer may map to internal identity graph but cannot reverse to PII. |
-| `uid_type` | enum | Yes | Type of user identifier: `uid2`, `rampid`, `id5`, `euid`, `pairid`, `maid`, `hashed_email`, `publisher_first_party`, `world_id_nullifier`, `other`. Tells the buyer which identity graph to resolve against. See `uid-type` enum. |
+| `uid_type` | enum | Yes | Type of user identifier, one of the values of the `uid-type` enum. Tells the buyer which identity graph to resolve against. |
 | `attestation` | Attestation | No | **Experimental (`trusted_match.verified_identity`).** Verifiable proof *about* this identity (proof-of-personhood and/or age). The receiver MUST verify it and treat an unverifiable attestation as absent — never as asserted-true. See [Verified Identity Attestation](#verified-identity-attestation). |
 
 ### IdentityMatchResponse

@@ -12,5 +12,14 @@
     "retargeting",
     "signal",
     "unknown"
-  ]
+  ],
+  "enumDescriptions": {
+    "synced": "The buyer's first-party data, synced through sync_audiences. Targetable through the targeting overlay's audience_include and audience_exclude.",
+    "platform": "The seller's native segments, such as interest or behavioral segments. Informational; not targetable.",
+    "third_party": "Segments from an external data provider. Informational; not targetable.",
+    "lookalike": "Platform-generated expansion from a seed audience. Informational; not targetable.",
+    "retargeting": "Prior engagement captured by the seller's pixel or tag. Informational; not targetable.",
+    "signal": "A signal from get_signals. Targetable through signal_targeting_groups.",
+    "unknown": "Unclassified or unrecognized audience source. Informational; not targetable."
+  }
 }

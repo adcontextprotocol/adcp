@@ -19,7 +19,7 @@
     "live": "Currently airing or streaming right now",
     "postponed": "Was scheduled but delayed to a future date",
     "cancelled": "Will not happen",
-    "aired": "Already broadcast (live/linear content)",
-    "published": "Already released (on-demand content)"
+    "aired": "Already broadcast (live/linear content). Used for back-catalog and replay inventory.",
+    "published": "Already released (on-demand content). Used for on-demand catch-up inventory."
   }
 }

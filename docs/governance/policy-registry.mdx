@@ -149,12 +149,13 @@ The registry is a shared resource consumed by all governance domains:
 
 Each policy declares which governance sub-domains it applies to via `governance_domains`. This determines which types of governance agents can evaluate and declare the policy as a feature.
 
+{/* schema-values: enums/governance-domain.json */}
 | Domain | Description |
 |--------|-------------|
-| `campaign` | Campaign governance agents evaluate this policy during `check_governance` |
-| `property` | Property governance agents can declare this policy as a property feature |
-| `creative` | Creative governance agents can evaluate creatives against this policy |
-| `content_standards` | Content standards agents can create standards from this policy |
+| `campaign` | Campaign governance agents evaluate this policy during check_governance. |
+| `property` | Property governance agents can declare this policy as a property feature. |
+| `creative` | Creative governance agents can evaluate creatives against this policy. |
+| `content_standards` | Content standards agents can create standards from this policy. |
 
 For example, `eu_ai_act_article_50` has `governance_domains: ["creative", "content_standards"]` because it's about AI-generated content disclosure -- relevant to creative evaluation and content standards, but not to property or campaign-level governance.
 
@@ -345,17 +346,20 @@ Each attribute definition includes:
 
 ### Seeded attributes
 
-| Attribute | Regulatory Basis | Includes |
-|-----------|-----------------|----------|
-| `racial_ethnic_origin` | GDPR Article 9(1) | Race, ethnicity, national origin, tribal affiliation |
-| `political_opinions` | GDPR Article 9(1) | Party affiliation, voting patterns, political donations |
-| `religious_beliefs` | GDPR Article 9(1) | Religion, denomination, religious practice indicators |
-| `trade_union_membership` | GDPR Article 9(1) | Union membership, collective bargaining participation |
-| `health_data` | GDPR Article 9(1) | Medical conditions, prescriptions, health behaviors, disability |
-| `sex_life_sexual_orientation` | GDPR Article 9(1) | Sexual orientation, gender identity, relationship status indicators |
-| `genetic_data` | GDPR Article 9(1) | DNA profiles, genetic test results, hereditary conditions |
-| `biometric_data` | GDPR Article 9(1) | Fingerprints, facial geometry, voice prints, gait analysis |
-| `sex_gender` | Applicable campaign or seller policy | Sex- or gender-based audience classifications, including core `female`, `male`, and `non_binary` gender predicates; available in AdCP 3.3 |
+{/* schema-values: enums/restricted-attribute.json */}
+| Attribute | Description |
+|-----------|-------------|
+| `racial_ethnic_origin` | Race or ethnic origin. GDPR Article 9(1), US FHA/ECOA/EEOC protected class. Includes race, ethnicity, national origin, and tribal affiliation. |
+| `political_opinions` | Political opinions or affiliations. GDPR Article 9(1). EU DSA Article 26 prohibits targeting on this category. Includes party affiliation, voting patterns, and political donations. |
+| `religious_beliefs` | Religious or philosophical beliefs. GDPR Article 9(1), US FHA/EEOC protected class. Includes religion, denomination, and religious practice indicators. |
+| `trade_union_membership` | Trade union membership. GDPR Article 9(1). Includes union membership and collective bargaining participation. |
+| `health_data` | Health status, medical conditions, disability. GDPR Article 9(1), US ADA protected class. Includes inferred health data from behavioral signals. Also covers prescriptions and health behaviors. |
+| `sex_life_sexual_orientation` | Sex life or sexual orientation. GDPR Article 9(1). The registry definition includes sexual orientation, gender identity, and relationship status indicators. |
+| `genetic_data` | Genetic data. GDPR Article 9(1), US GINA. Includes DNA profiles, genetic test results, and hereditary conditions. |
+| `biometric_data` | Biometric data used for identification. GDPR Article 9(1). Includes fingerprints, facial geometry, voice prints, and gait analysis. |
+| `age` | A person's age or age range. US ADEA (40+) for employment, US FHA for housing, EU AVMSD for content-directed targeting. Restricted for regulated verticals. |
+| `familial_status` | Whether a household includes children under 18, a pregnant person, or a person seeking custody of a minor. US FHA protected class. |
+| `sex_gender` | Sex- or gender-based audience classifications. Core demographic gender targeting, including female, male, and non_binary, maps to this category. Distinct from sex life or sexual orientation; the applicable campaign or seller policy determines restrictions. Experimental in AdCP 3.3 as part of media_buy.gender_targeting; the 3.2 enum is unchanged. |
 
 The new core `demographics.gender` predicate maps to `sex_gender` for structural matching, independently of whether execution uses native seller controls or signals. A signal carrying `demographic_predicate.gender` MUST declare `sex_gender` in `restricted_attributes`; a signal with both age and gender predicates MUST declare both corresponding attributes. The core predicate alone does not imply sex life or sexual orientation.
 

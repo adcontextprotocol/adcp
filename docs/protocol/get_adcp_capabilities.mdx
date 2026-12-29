@@ -134,14 +134,15 @@ Optional since AdCP 3.3. Reports which AdCP SDKs the deployed agent uses and whi
 
 Components are independent; lifecycle handling does not imply SDK authentication or transport:
 
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/implementation/properties/sdks/items/properties/components/items/enum */}
 | Component | What the deployed agent uses from the SDK |
 |---|---|
 | `types` | Build-time AdCP type imports. These may be erased before runtime. |
 | `schema_validation` | Enforced runtime validation of requests and final serialized responses against the SDK's unmodified AdCP schema constraints. Request-only, warning-only, or logging-only validation does not qualify. |
 | `transport` | Inbound protocol framing, dispatch, and response serialization. |
 | `authentication` | Caller authentication. Account authorization remains a separate obligation. |
-| `signing` | Message signing and signature verification. Claim both when both apply to the advertised task paths. |
-| `lifecycle` | Domain state-transition enforcement and asynchronous task lifecycle handling. Claim both when both apply to the advertised task paths. |
+| `signing` | Message signing and signature verification. The SDK must supply both where both apply to the advertised task paths. |
+| `lifecycle` | Domain state-transition enforcement and asynchronous task lifecycle handling. The SDK must supply both where both apply to the advertised task paths. |
 | `idempotency` | Mutating-request replay protection. |
 | `webhooks` | Notification envelopes, delivery, and retries. |
 
@@ -752,6 +753,7 @@ AdCP 3.2 sellers use `lifecycle_tools` to advertise any supported subset of `get
 
 When `lifecycle_tools` includes `refine_proposals`, `proposal_refinement` optionally advertises which typed revision dimensions the seller can parse and mechanically validate:
 
+{/* schema-keys: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/proposal_refinement/properties/supported_dimensions/items/enum */}
 | Dimension | Request field | Deterministic check |
 |---|---|---|
 | `total_budget` | `constraints.total_budget` | Compare the inclusive range and currency with `commercial_terms.total_budget`. |
@@ -1327,12 +1329,14 @@ Subdivision inclusion and exclusion are declared independently through `geo_regi
 
 **geo_metros** specifies which metro classification systems are supported:
 
+{/* schema-values: enums/metro-system.json */}
 | System           | Description                                        |
 | ---------------- | -------------------------------------------------- |
-| `nielsen_dma`    | Nielsen DMA codes (US market, e.g., `501` for NYC) |
-| `uk_itl1`        | UK ITL Level 1 regions                             |
-| `uk_itl2`        | UK ITL Level 2 regions                             |
-| `eurostat_nuts2` | Eurostat NUTS Level 2 regions (EU)                 |
+| `nielsen_dma` | Nielsen designated market areas (DMAs) in the US. Example codes: 501 (New York), 602 (Chicago). |
+| `uk_itl1` | UK ITL Level 1 regions. Example codes: UKC (North East), UKD (North West). |
+| `uk_itl2` | UK ITL Level 2 sub-regions. Example codes: UKC1 (Tees Valley), UKD3 (Greater Manchester). |
+| `eurostat_nuts2` | Eurostat NUTS Level 2 statistical regions in the EU. Example codes: DE11 (Stuttgart), FR10 (Ile-de-France). |
+| `custom` | Publisher-defined areas, with publisher-specific codes. |
 
 **geo_postal_areas** specifies which country-local postal code systems are supported. The preferred shape is keyed by ISO 3166-1 alpha-2 country, with each country listing supported systems:
 

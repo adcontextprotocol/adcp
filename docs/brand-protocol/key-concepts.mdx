@@ -53,12 +53,13 @@ sequenceDiagram
 
 The protocol supports Keller's brand architecture models:
 
-| Type | Description | Example |
+{/* schema-values: brand.json#/definitions/keller_type/enum */}
+| Type | Description |
 |------|-------------|---------|
-| `master` | Primary brand of house | Nike for Nike, Inc. |
-| `sub_brand` | Carries parent name | Nike SB |
-| `endorsed` | Independent identity, backed by parent | Air Jordan "by Nike" |
-| `independent` | Operates separately | Converse under Nike, Inc. |
+| `master` | Primary brand of the house, for example Acme for Acme Corp. |
+| `sub_brand` | Carries the parent brand name, for example Acme Sport. |
+| `endorsed` | Independent identity, endorsed and backed by the parent, for example Summit "by Acme". |
+| `independent` | Operates separately from the house, for example Nova Brands under Acme Corp. |
 
 ## Example: house portfolio
 

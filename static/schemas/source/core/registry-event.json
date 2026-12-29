@@ -78,7 +78,7 @@
   },
   "oneOf": [
     {
-      "description": "property.created - a new property_rid was assigned.",
+      "description": "A new property_rid was assigned.",
       "properties": {
         "event_type": { "type": "string", "const": "property.created" },
         "entity_type": { "type": "string", "const": "property" },
@@ -95,7 +95,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "property.updated - classification, identifiers, or metadata changed.",
+      "description": "Classification, identifiers, or metadata changed.",
       "properties": {
         "event_type": { "type": "string", "const": "property.updated" },
         "entity_type": { "type": "string", "const": "property" },
@@ -112,7 +112,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "property.merged - one property_rid became an alias of another.",
+      "description": "One property_rid became an alias of another.",
       "properties": {
         "event_type": { "type": "string", "const": "property.merged" },
         "entity_type": { "type": "string", "const": "property" },
@@ -141,7 +141,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "property.stale - a property has aged out of active resolution.",
+      "description": "A property has aged out of active resolution. It failed re-crawl validation.",
       "properties": {
         "event_type": { "type": "string", "const": "property.stale" },
         "entity_type": { "type": "string", "const": "property" },
@@ -159,7 +159,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "property.reactivated - a stale property was resolved again.",
+      "description": "A stale property was resolved again. It passed re-crawl validation.",
       "properties": {
         "event_type": { "type": "string", "const": "property.reactivated" },
         "entity_type": { "type": "string", "const": "property" },
@@ -179,7 +179,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "collection.created - a new collection_rid was assigned.",
+      "description": "A new collection_rid was assigned.",
       "properties": {
         "event_type": { "type": "string", "const": "collection.created" },
         "entity_type": { "type": "string", "const": "collection" },
@@ -196,7 +196,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "collection.updated - collection metadata or distribution identifiers changed.",
+      "description": "Collection metadata, distribution identifiers, or registry-computed carriage corroboration changed.",
       "properties": {
         "event_type": { "type": "string", "const": "collection.updated" },
         "entity_type": { "type": "string", "const": "collection" },
@@ -213,7 +213,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "collection.merged - one collection_rid became an alias of another.",
+      "description": "One collection_rid became an alias of another.",
       "properties": {
         "event_type": { "type": "string", "const": "collection.merged" },
         "entity_type": { "type": "string", "const": "collection" },
@@ -242,7 +242,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "collection.removed - a collection is no longer visible in the publisher's authoritative catalog.",
+      "description": "A collection is no longer visible in the publisher's authoritative catalog.",
       "properties": {
         "event_type": { "type": "string", "const": "collection.removed" },
         "entity_type": { "type": "string", "const": "collection" },
@@ -262,7 +262,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.discovered - a new agent appeared in crawled registry data.",
+      "description": "A new agent appeared in crawled registry data. Its agent_url appeared in a publisher's adagents.json authorization graph; this does not imply the agent is listed in /api/registry/agents.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.discovered" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -279,7 +279,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.removed - an agent no longer appears in any crawled adagents.json authorization graph.",
+      "description": "An agent no longer appears in any crawled adagents.json authorization graph.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.removed" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -300,7 +300,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.profile_updated - an agent inventory profile changed.",
+      "description": "An agent inventory profile changed.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.profile_updated" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -320,7 +320,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.compliance_changed - an agent verification or compliance heartbeat changed status.",
+      "description": "An agent verification or compliance heartbeat changed status.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.compliance_changed" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -329,7 +329,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.verification_earned - an agent earned an AAO Verified badge.",
+      "description": "An agent earned an AAO Verified badge.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.verification_earned" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -357,7 +357,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "agent.verification_lost - an agent lost an AAO Verified badge.",
+      "description": "An agent lost an AAO Verified badge.",
       "properties": {
         "event_type": { "type": "string", "const": "agent.verification_lost" },
         "entity_type": { "type": "string", "const": "agent" },
@@ -381,7 +381,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "publisher.adagents_discovered - the crawler found a publisher adagents.json file and projected it into the registry.",
+      "description": "The crawler found a publisher adagents.json file and projected it into the registry.",
       "properties": {
         "event_type": { "type": "string", "const": "publisher.adagents_discovered" },
         "entity_type": { "type": "string", "const": "publisher" },
@@ -390,7 +390,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "publisher.adagents_changed - the registry crawler detected a semantic change anywhere in a publisher adagents.json document, including formats-only or placements-only revisions. Transport metadata such as $schema and last_updated does not trigger this event by itself.",
+      "description": "The registry crawler detected a semantic change anywhere in a publisher adagents.json document, including formats-only or placements-only revisions. Transport metadata such as $schema and last_updated does not trigger this event by itself. The payload includes changed_fields, format_count, and placement_count on events emitted under 3.2 and later.",
       "properties": {
         "event_type": { "type": "string", "const": "publisher.adagents_changed" },
         "entity_type": { "type": "string", "const": "publisher" },
@@ -419,7 +419,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "authorization.granted - an agent became authorized for a publisher or scoped inventory slice.",
+      "description": "An agent became authorized for a publisher or scoped inventory slice.",
       "properties": {
         "event_type": { "type": "string", "const": "authorization.granted" },
         "entity_type": { "type": "string", "const": "authorization" },
@@ -428,7 +428,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "authorization.revoked - an agent authorization is no longer visible in the effective registry set.",
+      "description": "An agent authorization is no longer visible in the effective registry set.",
       "properties": {
         "event_type": { "type": "string", "const": "authorization.revoked" },
         "entity_type": { "type": "string", "const": "authorization" },
@@ -437,7 +437,7 @@
       "required": ["event_type"]
     },
     {
-      "description": "authorization.modified - an authorization row remained visible, but externally visible metadata changed.",
+      "description": "An authorization row remained visible, but externally visible metadata changed, including rotation of signing_keys.",
       "properties": {
         "event_type": { "type": "string", "const": "authorization.modified" },
         "entity_type": { "type": "string", "const": "authorization" },

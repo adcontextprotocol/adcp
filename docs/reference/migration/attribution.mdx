@@ -70,12 +70,14 @@ The `Duration` type is shared across frequency caps, attribution windows, and ot
 }
 ```
 
+{/* schema-values: core/duration.json#/properties/unit/enum */}
 | Unit | Meaning |
 |------|---------|
-| `minutes` | Clock minutes |
-| `hours` | Clock hours |
-| `days` | Calendar days |
-| `campaign` | Full campaign flight (interval must be `1`) |
+| `seconds` | Clock seconds, for sub-minute precision. |
+| `minutes` | Clock minutes. |
+| `hours` | Clock hours. |
+| `days` | Calendar days. |
+| `campaign` | The full campaign flight. `interval` must be 1. |
 
 ---
 

@@ -47,6 +47,7 @@ The authenticated caller must be the seller audience on the original intent. `se
 
 `evidence_type` must match the commercial claim:
 
+{/* schema-keys: governance/report-plan-adjustment-request.json#/properties/adjustment_type/enum */}
 | `adjustment_type` | Required `evidence_type` |
 |---|---|
 | `decommitment` | `decommitment_agreement` |
@@ -106,6 +107,7 @@ For actions cancelled before any delivery occurs, the seller first submits a [`c
 }
 ```
 
+{/* schema-keys: governance/report-plan-adjustment-request.json#/properties/adjustment_type/enum */}
 | Verified type | Economic `net_cost` | Headroom in `gross_commitment` | Headroom in `verified_net_cost` |
 |---|---:|---:|---:|
 | `decommitment` | Reduced | Restored | Restored |

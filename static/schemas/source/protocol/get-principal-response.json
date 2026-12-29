@@ -15,6 +15,7 @@
       "oneOf": [
         {
           "title": "Current principal configuration",
+          "description": "The caller has standing configuration. Returns `principal_id`, the deprecated `principal_kind` (always `buyer_agent` for a bound agent), `configuration_version`, and complete credential-free configuration state.",
           "type": "object",
           "properties": {
             "kind": {
@@ -75,6 +76,7 @@
         },
         {
           "title": "Recognized principal without standing configuration",
+          "description": "The caller maps to an existing durable principal record but has no standing configuration. Returns `principal_id` and the deprecated `principal_kind`, with no configuration or version.",
           "type": "object",
           "properties": {
             "kind": {
@@ -105,6 +107,7 @@
         },
         {
           "title": "Unconfigured principal",
+          "description": "Stable authentication succeeded, but the caller has no durable principal record. Carries `kind`, and `relationship` when an application is in progress.",
           "type": "object",
           "properties": {
             "kind": {
@@ -123,6 +126,7 @@
         },
         {
           "title": "Failed principal read",
+          "description": "The read could not be served. Carries only structured errors, never identifiers or state.",
           "type": "object",
           "properties": {
             "kind": {

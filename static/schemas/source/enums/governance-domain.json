@@ -4,5 +4,11 @@
   "title": "Governance Domain",
   "description": "Governance sub-domains that a registry policy applies to. Used to indicate which types of governance agents can evaluate this policy.",
   "type": "string",
-  "enum": ["campaign", "property", "creative", "content_standards"]
+  "enum": ["campaign", "property", "creative", "content_standards"],
+  "enumDescriptions": {
+    "campaign": "Campaign governance agents evaluate this policy during check_governance.",
+    "property": "Property governance agents can declare this policy as a property feature.",
+    "creative": "Creative governance agents can evaluate creatives against this policy.",
+    "content_standards": "Content standards agents can create standards from this policy."
+  }
 }

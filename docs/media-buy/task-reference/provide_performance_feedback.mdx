@@ -103,14 +103,15 @@ The nested `metric.vendor` identifies who defines the metric. It can differ from
 
 `baseline` names what `performance_index = 1.0` represents:
 
+{/* schema-values: enums/performance-baseline.json */}
 | Value              | Meaning                                                             |
 | ------------------ | ------------------------------------------------------------------- |
-| `campaign_target`  | Target or expectation for this buy or package.                      |
-| `control_group`    | Buyer- or measurement-provider-defined counterfactual control.      |
-| `seller_history`   | Historical performance for this seller or subject.                  |
-| `buyer_portfolio`  | Buyer-side portfolio benchmark.                                     |
-| `market_benchmark` | External market or category benchmark.                              |
-| `other`            | Another producer-defined baseline described in the linked evidence. |
+| `campaign_target` | The target or expectation for this buy or package. |
+| `control_group` | A buyer- or measurement-provider-defined counterfactual control. |
+| `seller_history` | Historical performance for this seller or subject. |
+| `buyer_portfolio` | A buyer-side portfolio benchmark. |
+| `market_benchmark` | An external market or category benchmark. |
+| `other` | Another producer-defined baseline, described in the linked evidence. |
 
 The producer does not need to disclose the raw baseline value. For ratio-compatible metrics, compact-contract producers (baseline present) MUST use `observed / baseline` for higher-is-better measures and `baseline / observed` for lower-is-better measures such as CPA. In both cases values above `1.0` mean better performance.
 

@@ -62,8 +62,11 @@ Buyers express intent through actions; the seller declares the actions available
 
 The mapping is normative — sellers and SDKs MUST use this table to translate between request fields and action identifiers so the surface is consistent across implementations. Machine-readable bindings live in `media-buy-valid-action.json#/enumMetadata` for legacy values and `core/media-buy-available-action-id.json#/enumMetadata` for structured-only actions such as `update_media_buy_frequency_cap`.
 
+{/* schema-keys: core/media-buy-available-action-id.json#/anyOf */}
 | Action | update_media_buy fields | Notes |
 |--------|-------------------------|-------|
+| `update_creative_start_policy` | `packages[].start_requires_all_creatives_approved` | AdCP 3.3 structured-only operational control before package enablement. Routed to [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy); `update_media_buy` does not carry this field. Separate from creative assignment mutation. |
+| `report_media_buy_issue` | None: routed to the [`report_media_buy_issue`](/docs/media-buy/task-reference/report_media_buy_issue) task | Advertised in `available_actions[]` with `task: "report_media_buy_issue"` and `mode: "seller_managed"`. |
 | `pause` | `paused: true` |  |
 | `resume` | `paused: false` |  |
 | `cancel` | `canceled: true`, `cancellation_reason` | Irreversible |
@@ -79,13 +82,16 @@ The mapping is normative — sellers and SDKs MUST use this table to translate b
 | `update_pacing` | `pacing`, `packages[].pacing`, `budget_cap_timezone` | Media-buy pacing controls aggregate spend; package pacing is subordinate. A cap-timezone change begins at the next existing day boundary. |
 | `update_bidding` | `bidding`, `packages[].bidding` | Replaces or clears complete authored bidding blocks. The seller validates every resulting effective package policy before mutation. |
 | `update_frequency_caps` | `packages[].targeting_overlay.frequency_cap` | Update independent package counters. |
-| `update_media_buy_frequency_cap` | `frequency_cap` | Replace or clear the shared root cap. Changes do not reset its counter. |
 | `replace_creative` | `packages[].creatives[]` swap (assignments unchanged) | Distinct AM workflow from changing assignment set |
 | `update_creative_assignments` | `packages[].creative_assignments` | Which creatives go where |
-| `update_creative_start_policy` | `packages[].start_requires_all_creatives_approved` | AdCP 3.3 structured-only operational control before package enablement. Routed to [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy); `update_media_buy` does not carry this field. Separate from creative assignment mutation. |
 | `remove_creative` | Creative omitted from `packages[].creatives[]` and/or `packages[].creative_assignments` on a replacement payload | Both arrays use replacement semantics, so removal is expressed by sending the desired post-state with the creative absent (no explicit delete primitive in 3.x). Time-sensitive; sellers SHOULD support self_serve removal even when add/swap require approval |
 | `add_packages` | `new_packages[]` |  |
 | `remove_packages` | `packages[].canceled: true` |  |
+| `update_budget` | `total_budget`, `budget_allocation`, `packages[].budget`, `packages[].min_spend_target` | Coarse legacy action, removed in 4.0. Rolls up `increase_budget`, `decrease_budget`, `reallocate_budget`, and `update_budget_allocation`. |
+| `update_dates` | `start_time`, `end_time`, `packages[].start_time`, `packages[].end_time` | Coarse legacy action, removed in 4.0. Rolls up `extend_flight`, `shorten_flight`, and `update_flight_dates`. |
+| `update_packages` | `packages[]` | Coarse legacy action, removed in 4.0. Rolls up `update_targeting`, `update_pacing`, `update_bidding`, `update_frequency_caps`, `reallocate_budget`, and `remove_packages`. |
+| `sync_creatives` | `packages[].creatives`, `packages[].creative_assignments` | Coarse legacy action, removed in 4.0. Rolls up `replace_creative`, `update_creative_assignments`, and `remove_creative`. |
+| `update_media_buy_frequency_cap` | `frequency_cap` | Replace or clear the shared root cap. Changes do not reset its counter. |
 
 The direction-of-change actions (`extend_flight` / `shorten_flight`, `increase_budget` / `decrease_budget` / `reallocate_budget`) share their `update_fields` paths; the action is determined by comparing the requested value against the buy's current state, not by which field is set. Server-side dispatch enforcement MUST diff request-vs-current to pick the right action and reject with `ACTION_NOT_ALLOWED` if the resolved action is not in the buy's `available_actions[]`.
 
@@ -97,12 +103,13 @@ The coarse legacy actions (`update_budget`, `update_dates`, `update_packages`, [
 
 Each entry in `available_actions[]` carries a singular `mode` (resolved against the buy's current state). Package-scoped entries such as `update_frequency_caps` may carry `applicable_package_ids`; omission means every relevant package. On the product-level `allowed_actions[]` template the field is `modes[]` (plural) because a product can offer multiple conditional modes (e.g. `self_serve` within tolerances, escalating to `requires_approval` outside).
 
+{/* schema-values: enums/canonical-media-buy-action-mode.json */}
 | Mode | Meaning |
 |------|---------|
-| `self_serve` | Seller honors the request synchronously |
-| `conditional_self_serve` | Auto-approves within tolerances, escalates outside them (programmatic guaranteed pattern) |
-| `seller_managed` | Seller-controlled asynchronous handling. The buyer sees the declared SLA and completion result, not the seller's internal automation or review process. |
-| `requires_approval` | Legacy 3.x spelling for an asynchronous seller decision. New proposal terms use `seller_managed`. |
+| `self_serve` | The declared task completes synchronously without approval. |
+| `conditional_self_serve` | The declared task completes synchronously inside seller tolerances and may become asynchronous outside them. Auto-approves within tolerances and escalates outside them, the programmatic guaranteed pattern. |
+| `seller_managed` | The seller processes the action through the standard async lifecycle. The internal use of people, models, queues, or other controls is intentionally opaque. The buyer sees the declared SLA and the completion result. |
+| `requires_approval` | Legacy 3.x mode indicating an approval-dependent async path. New proposal-bound terms SHOULD use seller_managed so they do not expose an internal implementation. |
 
 Buyer SDKs MUST branch on `mode` to decide whether to expect a synchronous response, conditional handling, or an asynchronous approval callback. Requotes are not modeled as an action mode in 3.1; sellers return [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when a requested update exceeds the current quoted envelope.
 

@@ -19,6 +19,12 @@
     "rotation_mode": {
       "type": "string",
       "enum": ["weighted", "even", "sequential", "random"],
+      "enumDescriptions": {
+        "weighted": "Select proportionally by weight. Omitted weights are equal; weight 0 pauses an assignment. This is the default when rotation_mode is omitted.",
+        "even": "Balance delivery across eligible assignments without buyer-supplied weights.",
+        "sequential": "Cycle through sequence_position in ascending order within each group. Every assignment requires a position.",
+        "random": "Make an independent uniform selection from the eligible assignments."
+      },
       "description": "Package-scoped rotation policy repeated on assignment rows for wire compatibility. Omission means weighted, preserving existing weight behavior. Every assignment in a package MUST resolve to the same effective mode: weighted uses relative weights; even balances delivery across eligible assignments; sequential cycles through sequence_position in ascending order within each group; random makes an independent uniform selection from eligible assignments. Sellers MUST reject conflicting effective modes rather than choose one by array order."
     },
     "group_id": {

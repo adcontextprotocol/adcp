@@ -9,5 +9,11 @@
     "ad_request",
     "tracker_pixel",
     "tracker_script"
-  ]
+  ],
+  "enumDescriptions": {
+    "clickthrough": "User-click destination: a landing page or an ad-tech redirector.",
+    "ad_request": "Invokes a third-party display creative endpoint at impression time. Not a tracker or a click destination.",
+    "tracker_pixel": "Fires an HTTP GET and expects a 1×1 pixel or a 204 response: impression, event, and third-party trackers.",
+    "tracker_script": "Loads as a `<script>` tag: measurement SDKs, such as OMID verification and native event trackers using `method: 2`."
+  }
 }

@@ -153,12 +153,13 @@ The summary provides raw counts - consumers calculate rates as needed:
 
 ### Validation Statuses
 
+{/* schema-values: property/validation-result.json#/properties/status/enum */}
 | Status | Meaning |
 |--------|---------|
-| `compliant` | Identifier is in the resolved property list |
-| `non_compliant` | Identifier is NOT in the resolved property list |
-| `not_covered` | Identifier recognized but governance agent has no data for it |
-| `unidentified` | Identifier type not resolvable by this agent |
+| `compliant` | The identifier is in the resolved property list. |
+| `non_compliant` | The identifier is not in the resolved property list. |
+| `not_covered` | The identifier is recognized, but the governance agent has no data for it. |
+| `unidentified` | The identifier type is not resolvable by this governance agent. |
 
 ## Understanding not_covered vs unidentified
 
