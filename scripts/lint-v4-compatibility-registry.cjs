@@ -59,8 +59,10 @@
  *                           is still declared there without `deprecated`
  *                           and `x-removed-in: "5.0.0"` (kept only in
  *                           documents read without version negotiation).
- *   rename_duplicate        an old name at one 3.3 site, or a new name at one
- *                           4.0 site, appears in more than one entry.
+ *   rename_duplicate        an old name at one 3.3 site appears in more than
+ *                           one entry, or two old names at one 3.3 site get
+ *                           the same new name at one 4.0 site. Several 3.3
+ *                           sites may map to one 4.0 site.
  *   rename_vector_missing   a vector file is missing or is not a non-empty
  *                           JSON array, or no instance in the 3.3 file
  *                           carries an old name.
@@ -429,13 +431,21 @@ function checkRenames(registry, { schemaDir, repoRoot, sourceDir, renameBaseline
     if (!entry.vector.startsWith(`v4-renames/${entry.issue}/`)) fail('vector must sit under the entry issue');
     if (!nonEmptyString(entry.site_3_3) || !nonEmptyString(entry.site_4_0)) return;
 
+    // An old name has one new name. Several 3.3 sites may collapse into one
+    // 4.0 site, but two old names at one 3.3 site never share a new name.
     for (const [oldName, newName] of pairs) {
       const oldKey = `${entry.site_3_3} ${kind}:${oldName}`;
-      const newKey = `${entry.site_4_0} ${kind}:${newName}`;
-      if (seenOld.has(oldKey)) errors.push(`rename_duplicate: ${where} and ${seenOld.get(oldKey)} both rename ${oldName} at ${entry.site_3_3}`);
-      if (seenNew.has(newKey)) errors.push(`rename_duplicate: ${where} and ${seenNew.get(newKey)} both rename to ${newName} at ${entry.site_4_0}`);
-      seenOld.set(oldKey, where);
-      seenNew.set(newKey, where);
+      const newKey = `${entry.site_3_3} ${entry.site_4_0} ${kind}:${newName}`;
+      const prior = seenOld.get(oldKey);
+      if (prior && prior.newName === newName && prior.site_4_0 === entry.site_4_0) {
+        errors.push(`rename_duplicate: ${where} and ${prior.where} both rename ${oldName} at ${entry.site_3_3}`);
+      } else if (prior) {
+        errors.push(`rename_duplicate: ${where} and ${prior.where} give ${oldName} at ${entry.site_3_3} different new names`);
+      } else if (seenNew.has(newKey)) {
+        errors.push(`rename_duplicate: ${where} and ${seenNew.get(newKey)} rename two names at ${entry.site_3_3} to ${newName} at ${entry.site_4_0}`);
+      }
+      if (!prior) seenOld.set(oldKey, { where, newName, site_4_0: entry.site_4_0 });
+      if (!seenNew.has(newKey)) seenNew.set(newKey, where);
     }
 
     const before = resolveSite(bundle, entry.site_3_3);
