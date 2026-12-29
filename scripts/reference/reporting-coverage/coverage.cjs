@@ -651,7 +651,10 @@ function expectedSubscriptionPeriods(input) {
     if (offering.available_from !== undefined) changeSet.add(instant(offering.available_from, 'available_from'));
     if (offering.withdrawn_at !== undefined) changeSet.add(instant(offering.withdrawn_at, 'withdrawn_at'));
   }
-  const changes = [...changeSet].filter(t => t <= ctx.hi).sort((a, b) => a - b);
+  const changes = [...changeSet].sort((a, b) => a - b);
+  // Validate applicable cutovers independently of now, without adding future
+  // schedules or their time zones to the enumerated result.
+  const futureCtx = { ...ctx, schedules: new Map(), zonesUsed: new Set() };
 
   const rows = [];
   const seenBuys = new Set();
@@ -664,7 +667,11 @@ function expectedSubscriptionPeriods(input) {
     const packageConfirmed = new Map(buy.packages.map(pkg => [pkg.package_id, packageConfirmedAt(buy, pkg)]));
     const flightAt = flightTimeline(buy);
 
-    const sides = changes.map(t => ({ t, side: sideAt(t, ctx, buy) }));
+    const sides = [];
+    for (const t of changes) {
+      if (t <= ctx.hi) sides.push({ t, side: sideAt(t, ctx, buy) });
+      else sideAt(t, futureCtx, buy);
+    }
     const floors = []; // per side: Map offering_id -> first instant its periods may start
     sides.forEach(({ t, side }, index) => {
       floors.push(new Map());

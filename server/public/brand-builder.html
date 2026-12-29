@@ -1401,7 +1401,7 @@
                 <div style="display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-3);">
                   <div style="display: flex; align-items: center; gap: var(--space-2);">
                     <label style="font-size: var(--text-xs); font-weight: var(--font-medium); color: var(--text-secondary); white-space: nowrap;">Import as</label>
-                    <select id="import-relationship" style="font-size: var(--text-xs); padding: var(--space-1) var(--space-2);" title="owned = your direct property, direct = your direct sales path, delegated = you manage their monetization, ad_network = you sell as exchange/SSP">
+                    <select id="import-relationship" style="font-size: var(--text-xs); padding: var(--space-1) var(--space-2);" title="owned = your property, direct = the owner makes the sales decisions, delegated = you make them and sell the inventory as the owner's, ad_network = you sell it inside your own offer">
                       <option value="delegated" selected>Delegated</option>
                       <option value="owned">Owned</option>
                       <option value="direct">Direct</option>
@@ -2529,7 +2529,7 @@
               <option value="streaming_audio" ${prop.type === 'streaming_audio' ? 'selected' : ''}>Streaming Audio</option>
             </select>
             <input type="text" value="${escapeHtml(prop.identifier)}" placeholder="${prop.type === 'website' ? 'example.com' : 'com.example.app'}" oninput="updateSingleBrandProperty(${i}, 'identifier', this.value)" />
-            <select onchange="updateSingleBrandProperty(${i}, 'relationship', this.value)" title="owned = your property, direct = your sales path, delegated = you manage their monetization, ad_network = you sell as exchange/SSP">
+            <select onchange="updateSingleBrandProperty(${i}, 'relationship', this.value)" title="owned = your property, direct = the owner makes the sales decisions, delegated = you make them and sell the inventory as the owner's, ad_network = you sell it inside your own offer">
               <option value="owned" ${(!prop.relationship || prop.relationship === 'owned') ? 'selected' : ''}>Owned</option>
               <option value="direct" ${prop.relationship === 'direct' ? 'selected' : ''}>Direct</option>
               <option value="delegated" ${prop.relationship === 'delegated' ? 'selected' : ''}>Delegated</option>
@@ -3280,7 +3280,7 @@
                     <option value="podcast" ${prop.type === 'podcast' ? 'selected' : ''}>Podcast</option>
                   </select>
                   <input type="text" value="${escapeHtml(prop.identifier)}" placeholder="${prop.type === 'website' ? 'example.com' : 'com.example.app'}" oninput="updateProperty(${brand.id}, ${i}, 'identifier', this.value)" />
-                  <select onchange="updateProperty(${brand.id}, ${i}, 'relationship', this.value)" title="owned = your property, direct = your sales path, delegated = you manage their monetization, ad_network = you sell as exchange/SSP">
+                  <select onchange="updateProperty(${brand.id}, ${i}, 'relationship', this.value)" title="owned = your property, direct = the owner makes the sales decisions, delegated = you make them and sell the inventory as the owner's, ad_network = you sell it inside your own offer">
                     <option value="owned" ${(!prop.relationship || prop.relationship === 'owned') ? 'selected' : ''}>Owned</option>
                     <option value="direct" ${prop.relationship === 'direct' ? 'selected' : ''}>Direct</option>
                     <option value="delegated" ${prop.relationship === 'delegated' ? 'selected' : ''}>Delegated</option>
