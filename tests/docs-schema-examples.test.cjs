@@ -132,3 +132,154 @@ test('illustrative blocks and blocks without a schema pass', (t) => {
   const result = run(dir, '--check');
   assert.equal(result.status, 0, result.output);
 });
+
+// Value tables: a marker above a markdown table renders its rows from a
+// schema value list. Each failing vector breaks one rule.
+
+const COLOR = {
+  $id: '/schemas/demo/color.json',
+  type: 'string',
+  enum: ['red', 'green', 'blue', 'black'],
+  enumDescriptions: {
+    red: 'Warm. Stops traffic.',
+    green: 'Go.',
+    blue: 'Cold | calm, as in `{ "sky": true }` and {braces}.',
+    black: 'No light.',
+  },
+};
+const SIZE = {
+  $id: '/schemas/demo/size.json',
+  oneOf: [
+    { const: 'small', description: 'Fits a pocket.' },
+    { const: 'medium', description: 'Fits a bag.' },
+    { const: 'large', description: 'Fits a car.' },
+    { const: 'huge', description: 'Fits nowhere.' },
+  ],
+};
+const COLOR_ROWS = [
+  '| `red` | Warm. Stops traffic. |',
+  '| `green` | Go. |',
+  '| `blue` | Cold \\| calm, as in `{ "sky": true }` and \\{braces\\}. |',
+  '| `black` | No light. |',
+];
+
+function tableFixture(t, page, file = 'page.mdx') {
+  const dir = fixture(t, '# Empty\n');
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'color.json'), JSON.stringify(COLOR, null, 2));
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'size.json'), JSON.stringify(SIZE, null, 2));
+  fs.mkdirSync(path.dirname(path.join(dir, 'docs', file)), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'docs', file), page);
+  return dir;
+}
+
+const table = (marker, header, rows) =>
+  [...(marker ? [marker] : []), header, '|---|---|', ...rows, ''].join('\n');
+
+test('a schema-values table renders each value with its schema description', (t) => {
+  const stale = table('{/* schema-values: demo/color.json */}', '| Color | Meaning |', ['| `red` | Warm. |']);
+  const dir = tableFixture(t, stale);
+
+  const check = run(dir, '--check');
+  assert.equal(check.status, 1);
+  assert.match(check.output, /page\.mdx:2: stale; the table differs from demo\/color\.json/);
+  assert.equal(page(dir), stale, '--check must not write');
+
+  assert.equal(run(dir).status, 0);
+  assert.equal(page(dir), table('{/* schema-values: demo/color.json */}', '| Color | Meaning |', COLOR_ROWS));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /and 1 tables from schema value lists/);
+});
+
+test('a schema-values table takes const branches and their descriptions', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/size.json#/oneOf */}', '| Size | Meaning |', []));
+  assert.equal(run(dir).status, 0);
+  assert.match(page(dir), /\| `small` \| Fits a pocket\. \|\n\| `medium` \| Fits a bag\. \|/);
+});
+
+test('a value without a schema description fails a schema-values table', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/color.json */}', '| Color | Meaning |', COLOR_ROWS));
+  const schema = path.join(dir, 'schemas', 'demo', 'color.json');
+  const undescribed = { ...COLOR, enumDescriptions: { ...COLOR.enumDescriptions } };
+  delete undescribed.enumDescriptions.green;
+  fs.writeFileSync(schema, JSON.stringify(undescribed, null, 2));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: `green` has no description in demo\/color\.json/);
+});
+
+test('page columns keep their cells and follow the schema order', (t) => {
+  const rows = ['| `blue` | x | sky |', '| `red` | x | fire |', '| `black` | x | night |', '| `green` | x | grass |'];
+  const dir = tableFixture(t, table('{/* schema-values: demo/color.json */}', '| Color | Meaning | Seen in |', rows));
+  assert.equal(run(dir).status, 0);
+  assert.equal(
+    page(dir),
+    table('{/* schema-values: demo/color.json */}', '| Color | Meaning | Seen in |', [
+      '| `red` | Warm. Stops traffic. | fire |',
+      '| `green` | Go. | grass |',
+      '| `blue` | Cold \\| calm, as in `{ "sky": true }` and \\{braces\\}. | sky |',
+      '| `black` | No light. | night |',
+    ]),
+  );
+});
+
+test('a table with page columns fails when a value has no row', (t) => {
+  const rows = ['| `red` | fire |', '| `green` | grass |', '| `blue` | sky |'];
+  const dir = tableFixture(t, table('{/* schema-keys: demo/color.json */}', '| Color | Seen in |', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: no row for `black` of demo\/color\.json/);
+});
+
+test('a row for a value the list lacks fails', (t) => {
+  const rows = ['| `red` | fire |', '| `green` | grass |', '| `blue` | sky |', '| `black` | night |', '| `pink` | candy |'];
+  const dir = tableFixture(t, table('{/* schema-keys: demo/color.json */}', '| Color | Seen in |', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: `pink` is not a value of demo\/color\.json/);
+});
+
+test('a first cell that holds more than one value fails', (t) => {
+  const rows = ['| `red` / `green` | warm or go |', '| `blue` | sky |', '| `black` | night |'];
+  const dir = tableFixture(t, table('{/* schema-keys: demo/color.json */}', '| Color | Seen in |', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: each row's first cell is one value in backticks; found "`red` \/ `green`"/);
+});
+
+test('a table marker that is not directly above a table fails', (t) => {
+  const dir = tableFixture(t, `{/* schema-values: demo/color.json */}\n\nSome prose.\n\n${table(null, '| Color | Meaning |', COLOR_ROWS)}`);
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:1: schema-values marker is not directly above a table/);
+});
+
+test('a table marker that names no value list fails', (t) => {
+  const dir = tableFixture(t, table('{/* schema-values: demo/thing.json#/examples */}', '| Color | Meaning |', COLOR_ROWS));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: demo\/thing\.json#\/examples names neither an enum nor a list of const branches/);
+});
+
+test('an unbound table that restates a schema list fails', (t) => {
+  const dir = tableFixture(t, table(null, '| Color | Meaning |', COLOR_ROWS.slice(0, 4)));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:1: the table restates demo\/color\.json; render it with \{\/\* schema-values: demo\/color\.json \*\/\}/);
+});
+
+test('subsets, tables in code fences, release notes and generated pages are not restatements', (t) => {
+  const subset = table(null, '| Tone | Meaning |', ['| `one` | a |', '| `two` | b |', '| `three` | c |', '| `four` | d |']);
+  const fenced = `\`\`\`markdown\n${table(null, '| Color | Meaning |', COLOR_ROWS)}\`\`\`\n`;
+  const dir = tableFixture(t, `${subset}\n${fenced}`);
+  const tone = { $id: '/schemas/demo/tone.json', type: 'string', enum: ['one', 'two', 'three', 'four', 'five', 'six'] };
+  fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'tone.json'), JSON.stringify(tone, null, 2));
+  fs.mkdirSync(path.join(dir, 'docs', 'reference'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'docs', 'reference', 'whats-new-in-1-0.mdx'), table(null, '| Color | Meaning |', COLOR_ROWS));
+  fs.writeFileSync(
+    path.join(dir, 'docs', 'generated.mdx'),
+    `{/* This file is generated by scripts/make-colors.mjs. */}\n\n${table(null, '| Color | Meaning |', COLOR_ROWS)}`,
+  );
+  const result = run(dir, '--check');
+  assert.equal(result.status, 0, result.output);
+});
