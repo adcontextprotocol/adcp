@@ -132,7 +132,7 @@ asyncio.run(main())
 | `audience_id` | string | Yes | Buyer's identifier for this audience. Used to reference the audience in targeting overlays. |
 | `name` | string | No | Human-readable name for this audience |
 | `description` | string | No | Human-readable description of this audience's composition or purpose (e.g., 'High-value customers who purchased in the last 90 days'). |
-| `audience_type` | `crm` \| `suppression` \| `lookalike_seed` | No | Intended use for this audience. 'crm': target these users. 'suppression': exclude these users from delivery. 'lookalike_seed': use as a seed for the seller's lookalike modeling. Sellers may handle audiences differently based on type (e.g., suppression lists bypass minimum size requirements on some platforms). |
+| `audience_type` | `crm` \| `suppression` \| `lookalike_seed` | No | Intended use for this audience. Sellers may handle audiences differently based on type (e.g., suppression lists bypass minimum size requirements on some platforms). |
 | `tags` | string[] | No | Buyer-defined tags for organizing and filtering audiences (e.g., 'holiday_2026', 'high_ltv'). Tags are stored by the seller and returned in discovery-only calls. |
 | `add` | Audience Member[]; at least 1 item | No | Members to add to this audience. Hashed before sending — normalize emails to lowercase+trim, phones to E.164. |
 | `remove` | Audience Member[]; at least 1 item | No | Members to remove from this audience. If the same identifier appears in both add and remove in a single request, remove takes precedence. |
@@ -203,7 +203,7 @@ The final per-audience `audiences` array lands on the task completion artifact, 
 | `name` | Name of the audience |
 | `platform_id` | Platform-specific ID assigned to the audience by the seller's ad platform. Introduced in AdCP 3.3. When reporting a platform identifier in 3.3 and later 3.x responses, sellers MUST emit both platform_id and the deprecated seller_id alias with identical values. Buyers MUST prefer platform_id and fall back to seller_id only when platform_id is absent. This identifies the object on the platform, not the seller. Added in 3.3. |
 | `seller_id` | Deprecated in AdCP 3.3. Alias for platform_id, retained throughout 3.x; removal is no earlier than AdCP 4.0 and subject to the deprecation policy. When both fields are present, their values MUST be identical. Buyers MUST prefer platform_id and fall back to this field only when platform_id is absent. This remains the object's platform identifier, never the seller's identity. |
-| `action` | Action taken for this audience. 'status' is present when action is created, updated, or unchanged. 'status' is absent when action is deleted or failed. |
+| `action` | Action taken for this audience. |
 | `status` | Matching status. Present when action is created, updated, or unchanged; absent when action is deleted or failed. |
 | `uploaded_count` | Number of members submitted in this sync operation (delta, not cumulative). In discovery-only calls (no audiences array), this is 0. |
 | `total_uploaded_count` | Cumulative number of members uploaded across all syncs for this audience. Compare with matched_count to calculate match rate (matched_count / total_uploaded_count). Populated when the seller tracks cumulative upload counts. |

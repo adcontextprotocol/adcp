@@ -580,7 +580,12 @@
             "basis": {
               "type": "string",
               "enum": ["fixed", "estimated_units", "cpm_deferred"],
-              "description": "`fixed` = per-format flat pricing (cost_low == cost_high, exact). `estimated_units` = generative per_unit where the seller projects a unit range (band reflects the uncertainty in seconds/images/tokens). `cpm_deferred` = CPM-priced; build-time cost is 0 and cost accrues at serve time (mirrors the vendor_cost:0 CPM convention)."
+              "enumDescriptions": {
+                "fixed": "Per-format flat pricing (cost_low == cost_high, exact).",
+                "estimated_units": "Generative per_unit where the seller projects a unit range (band reflects the uncertainty in seconds/images/tokens).",
+                "cpm_deferred": "CPM-priced; build-time cost is 0 and cost accrues at serve time (mirrors the vendor_cost:0 CPM convention)."
+              },
+              "description": "How the cost band was derived."
             },
             "per_leaf": {
               "type": "array",

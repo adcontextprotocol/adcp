@@ -11,10 +11,15 @@
       "properties": {
         "execution_modes": {
           "type": "array",
-          "description": "Ways this product can execute canonical age intent. continuous_bounds accepts canonical predicates whose explicit integer bounds fall between min_supported_age and max_supported_age, inclusive; omitted bounds additionally require the corresponding supports_unbounded_min or supports_unbounded_max flag. enumerated_intervals accepts exact unions of the declared intervals; signals resolves through signals carrying authoritative demographic_predicate metadata.",
+          "description": "Ways this product can execute canonical age intent.",
           "items": {
             "type": "string",
-            "enum": ["continuous_bounds", "enumerated_intervals", "signals"]
+            "enum": ["continuous_bounds", "enumerated_intervals", "signals"],
+            "enumDescriptions": {
+              "continuous_bounds": "Accepts canonical predicates whose explicit integer bounds fall between min_supported_age and max_supported_age, inclusive; omitted bounds additionally require the corresponding supports_unbounded_min or supports_unbounded_max flag.",
+              "enumerated_intervals": "Accepts exact unions of the declared intervals.",
+              "signals": "Resolves through signals carrying authoritative demographic_predicate metadata."
+            }
           },
           "minItems": 1,
           "uniqueItems": true
@@ -41,8 +46,13 @@
         },
         "unknown_handling": {
           "type": "string",
-          "description": "How this product handles people whose age is unavailable. selectable honors either include_unknown value; always_excluded supports only false; always_included supports only true. A seller MUST reject a request incompatible with this declaration rather than silently changing it.",
-          "enum": ["selectable", "always_excluded", "always_included"]
+          "description": "How this product handles people whose age is unavailable. A seller MUST reject a request incompatible with this declaration rather than silently changing it.",
+          "enum": ["selectable", "always_excluded", "always_included"],
+          "enumDescriptions": {
+            "selectable": "Honors either include_unknown value.",
+            "always_excluded": "Supports only include_unknown false.",
+            "always_included": "Supports only include_unknown true."
+          }
         },
         "supported_bases": {
           "type": "array",
@@ -181,7 +191,12 @@
             "always_excluded",
             "always_included"
           ],
-          "description": "Unstated/unknown gender: selectable allows either include_unknown value; always_excluded only false; always_included only true. MUST reject incompatible requests.",
+          "enumDescriptions": {
+            "selectable": "Allows either include_unknown value.",
+            "always_excluded": "Only include_unknown false.",
+            "always_included": "Only include_unknown true."
+          },
+          "description": "How this product handles unstated/unknown gender. MUST reject incompatible requests.",
           "x-status": "experimental",
           "x-added-in": "3.3.0"
         }

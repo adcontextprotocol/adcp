@@ -51,7 +51,14 @@
                   "deleted",
                   "failed"
                 ],
-                "description": "Action taken for this audience. 'status' is present when action is created, updated, or unchanged. 'status' is absent when action is deleted or failed."
+                "enumDescriptions": {
+                  "created": "'status' is present.",
+                  "updated": "'status' is present.",
+                  "unchanged": "'status' is present.",
+                  "deleted": "'status' is absent.",
+                  "failed": "'status' is absent."
+                },
+                "description": "Action taken for this audience."
               },
               "status": {
                 "$ref": "/schemas/enums/audience-status.json",
@@ -101,7 +108,7 @@
                   "properties": {
                     "id_type": {
                       "$ref": "/schemas/enums/match-id-type.json",
-                      "description": "Identifier type. Combines hashed PII types (hashed_email, hashed_phone) with universal ID types (rampid, uid2, maid, etc.)."
+                      "description": "Identifier type."
                     },
                     "submitted": {
                       "type": "integer",

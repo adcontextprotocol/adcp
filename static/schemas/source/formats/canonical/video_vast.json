@@ -66,11 +66,15 @@
     "creative_type": {
       "type": "string",
       "enum": ["linear", "nonlinear", "either"],
-      "description": "Required VAST creative class: `linear` (in-stream Linear), `nonlinear` (NonLinearAds overlay-class), or `either`. Supersedes `linear_required`; when both are present `creative_type` wins, and validators treat `linear_required: true` with no `creative_type` as `linear`."
+      "description": "Required VAST creative class. Supersedes `linear_required`; when both are present `creative_type` wins, and validators treat `linear_required: true` with no `creative_type` as `linear`.",
+      "enumDescriptions": {
+        "linear": "In-stream Linear.",
+        "nonlinear": "NonLinearAds overlay-class."
+      }
     },
     "ctv_ad_experience": {
       "$ref": "/schemas/enums/ctv-ad-experience.json",
-      "description": "CTV experience this option is eligible to serve. On video_vast only `pause`, `screensaver`, `overlay`, `squeezeback`, and `in_scene` are valid (`menu` routes to native_in_feed or sponsored_placement), and `creative_type` MUST be `nonlinear`. Because VAST places `<InteractiveCreativeFile>` only under Linear `<MediaFiles>`, `simid_supported` MUST NOT be true on any of these NonLinear profiles. Per-experience floors: `overlay` and `squeezeback` require a 10s minimum duration; `in_scene` requires a 3s minimum brand-exposure duration and forbids interactivity (`vpaid_enabled` MUST NOT be true); `pause` has no duration floor and ends on viewer or device action."
+      "description": "CTV experience this option is eligible to serve. This schema's `if`/`then` sets the experiences valid on video_vast (`menu` routes to native_in_feed or sponsored_placement), and `creative_type` MUST be `nonlinear`. Because VAST places `<InteractiveCreativeFile>` only under Linear `<MediaFiles>`, `simid_supported` MUST NOT be true on any of these NonLinear profiles. Per-experience duration floors are in `x-adcp-validation.verifier_constraints.ctv_duration_floors`; `in_scene` requires a 3s minimum brand-exposure duration and forbids interactivity (`vpaid_enabled` MUST NOT be true)."
     },
     "motion_level": {
       "$ref": "/schemas/enums/motion-level.json",

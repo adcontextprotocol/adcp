@@ -99,7 +99,12 @@
         "batch",
         "variant"
       ],
-      "description": "Preview mode. 'single' previews one creative manifest. 'batch' previews multiple creatives in one call. 'variant' replays a post-flight variant by ID."
+      "enumDescriptions": {
+        "single": "Previews one creative manifest.",
+        "batch": "Previews multiple creatives in one call.",
+        "variant": "Replays a post-flight variant by ID."
+      },
+      "description": "Preview mode."
     },
     "creative_manifest": {
       "$ref": "/schemas/core/creative-manifest.json",

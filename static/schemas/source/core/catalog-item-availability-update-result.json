@@ -35,7 +35,12 @@
     "status": {
       "type": "string",
       "enum": ["applied", "unchanged", "failed"],
-      "description": "applied means the requested overlay transition completed, including replacement or removal of an existing expires_at; unchanged means the item was already in the requested buyer-availability state with the same expiry; failed means no transition was applied."
+      "enumDescriptions": {
+        "applied": "The requested overlay transition completed, including replacement or removal of an existing expires_at.",
+        "unchanged": "The item was already in the requested buyer-availability state with the same expiry.",
+        "failed": "No transition was applied."
+      },
+      "description": "Outcome of the requested availability transition for this item."
     },
     "availability": {
       "type": "string",

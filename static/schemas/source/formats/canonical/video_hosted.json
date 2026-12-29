@@ -57,8 +57,26 @@
     },
     "video_codecs": {
       "type": "array",
-      "items": { "type": "string", "enum": ["h264", "h265", "vp8", "vp9", "av1", "prores", "mpeg2", "avc_intra", "xavc"] },
-      "description": "Accepted video codecs. `mpeg2`, `avc_intra`, and `xavc` are broadcast mezzanine codec families: `mpeg2` covers MPEG-2 video (typically 4:2:2 in broadcast delivery, as in XDCAM HD422), `avc_intra` is AVC-Intra (H.264 intra-only), and `xavc` is XAVC (H.264 Intra / Long GOP). These are distinct from `h264`: a product that accepts `h264` does not thereby accept them. Wrapper is declared via `containers` and bitrate via the bitrate fields; chroma subsampling and profile are not encoded in the slug. The `mpeg2`, `avc_intra`, and `xavc` values were added in AdCP 3.3."
+      "items": {
+        "type": "string",
+        "enum": [
+          "h264",
+          "h265",
+          "vp8",
+          "vp9",
+          "av1",
+          "prores",
+          "mpeg2",
+          "avc_intra",
+          "xavc"
+        ],
+        "enumDescriptions": {
+          "mpeg2": "MPEG-2 video (typically 4:2:2 in broadcast delivery, as in XDCAM HD422). Broadcast mezzanine codec family, distinct from `h264`: a product that accepts `h264` does not thereby accept it. Added in AdCP 3.3.",
+          "avc_intra": "AVC-Intra (H.264 intra-only). Broadcast mezzanine codec family, distinct from `h264`: a product that accepts `h264` does not thereby accept it. Added in AdCP 3.3.",
+          "xavc": "XAVC (H.264 Intra / Long GOP). Broadcast mezzanine codec family, distinct from `h264`: a product that accepts `h264` does not thereby accept it. Added in AdCP 3.3."
+        }
+      },
+      "description": "Accepted video codecs. Wrapper is declared via `containers` and bitrate via the bitrate fields; chroma subsampling and profile are not encoded in the slug."
     },
     "audio_codecs": {
       "type": "array",
@@ -91,7 +109,12 @@
         "standard": {
           "type": "string",
           "enum": ["ebu_r128", "atsc_a85", "custom"],
-          "description": "Loudness standard the requirement follows. `ebu_r128` is EBU R 128 (Europe), `atsc_a85` is ATSC A/85 (US), `custom` is a seller-defined requirement carried by the numeric fields."
+          "description": "Loudness standard the requirement follows.",
+          "enumDescriptions": {
+            "ebu_r128": "EBU R 128 (Europe).",
+            "atsc_a85": "ATSC A/85 (US).",
+            "custom": "A seller-defined requirement carried by the numeric fields."
+          }
         }
       },
       "minProperties": 1,

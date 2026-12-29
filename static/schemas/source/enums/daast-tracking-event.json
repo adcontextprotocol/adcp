@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/daast-tracking-event.json",
   "title": "DAAST Tracking Event",
-  "description": "Tracking events for audio ads. Aligned to the IAB DAAST 1.1 `Tracking@event` enumeration from §3.2.1.7 of the spec (creativeView, start, firstQuartile, midpoint, thirdQuartile, complete, mute, unmute, pause, rewind, resume, skip, progress) — plus `close` (referenced descriptively in DAAST 1.1 §3.2.4.2 contrasting it with `skip`), and AdCP-flattened representations of the `Impression`, `Error`, and click elements (`<Impression>`, `<Error>`, and the click children of `<AdInteractions>`) so a single declared list can cover everything a measurement vendor wants to track. `viewable` / `notViewable` / `viewUndetermined` and `measurableImpression` / `viewableImpression` are AdCP extensions for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element). DAAST 1.1 audio-incompatible video events are deliberately omitted: no `loaded`, `playerExpand` / `playerCollapse`, `fullscreen` / `exitFullscreen`, `acceptInvitation`, `adExpand` / `adCollapse`, `minimize`, `overlayViewDuration`, or `interactiveStart`.",
+  "description": "Tracking events for audio ads. Aligned to the IAB DAAST 1.1 `Tracking@event` enumeration from §3.2.1.7 of the spec — plus `close`, and AdCP-flattened representations of the `Impression`, `Error`, and click elements (`<Impression>`, `<Error>`, and the click children of `<AdInteractions>`) so a single declared list can cover everything a measurement vendor wants to track. Each value's description gives its source; the AdCP extensions carry OM-SDK Audio measurability signals. DAAST 1.1 audio-incompatible video events are deliberately omitted: no `loaded`, `playerExpand` / `playerCollapse`, `fullscreen` / `exitFullscreen`, `acceptInvitation`, `adExpand` / `adCollapse`, `minimize`, `overlayViewDuration`, or `interactiveStart`.",
   "type": "string",
   "enum": [
     "impression",
@@ -28,5 +28,30 @@
     "viewUndetermined",
     "measurableImpression",
     "viewableImpression"
-  ]
+  ],
+  "enumDescriptions": {
+    "impression": "AdCP-flattened representation of the `<Impression>` element.",
+    "creativeView": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "start": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "firstQuartile": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "midpoint": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "thirdQuartile": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "complete": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "mute": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "unmute": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "pause": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "resume": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "rewind": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "skip": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "progress": "DAAST 1.1 `Tracking@event` value (§3.2.1.7).",
+    "clickTracking": "AdCP-flattened representation of a click child of `<AdInteractions>`.",
+    "customClick": "AdCP-flattened representation of a click child of `<AdInteractions>`.",
+    "close": "Referenced descriptively in DAAST 1.1 §3.2.4.2, contrasting it with `skip`.",
+    "error": "AdCP-flattened representation of the `<Error>` element.",
+    "viewable": "AdCP extension for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element).",
+    "notViewable": "AdCP extension for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element).",
+    "viewUndetermined": "AdCP extension for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element).",
+    "measurableImpression": "AdCP extension for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element).",
+    "viewableImpression": "AdCP extension for OM-SDK Audio measurability signals (DAAST 1.1 itself does not define a `<ViewableImpression>` element)."
+  }
 }

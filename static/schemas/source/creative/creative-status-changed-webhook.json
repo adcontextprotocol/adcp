@@ -73,7 +73,13 @@
             "approved",
             "suspended"
           ],
-          "description": "Prior status — restricted to the states from which a seller/system-initiated transition can fire. For initial review outcomes the prior status is `pending_review`; for processing outcomes it is `processing`; for seller re-review, post-approval revocation, recoverable suspension, and seller-initiated archive it is `approved`; for recovery from a dependency/authorization outage or terminal escalation after a suspension it is `suspended`."
+          "enumDescriptions": {
+            "processing": "The prior status for processing outcomes.",
+            "pending_review": "The prior status for initial review outcomes.",
+            "approved": "The prior status for seller re-review, post-approval revocation, recoverable suspension, and seller-initiated archive.",
+            "suspended": "The prior status for recovery from a dependency/authorization outage or terminal escalation after a suspension."
+          },
+          "description": "Prior status — restricted to the states from which a seller/system-initiated transition can fire."
         },
         "to": {
           "$ref": "/schemas/enums/creative-status.json",

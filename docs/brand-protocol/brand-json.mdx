@@ -465,7 +465,7 @@ The house object represents the corporate entity:
 | `domain` | string | Yes | The house's domain where brand.json is hosted |
 | `name` | string; at least 1 character | Yes | Primary display name of the house |
 | `names` | object[] | No | Localized house names including legal name, stock symbol, etc. |
-| `architecture` | `branded_house` \| `house_of_brands` \| `hybrid` | No | Brand architecture model: branded_house (Google), house_of_brands (P&G), hybrid (Nike) |
+| `architecture` | `branded_house` \| `house_of_brands` \| `hybrid` | No | Brand architecture model. |
 | `agents` | object[] | No | House-level agents that apply to all brands unless overridden at the brand level |
 | `data_subject_contestation` | Data Subject Contestation | No | House-level fallback contestation contact. Governance agents resolve in order: brand.data_subject_contestation → house.data_subject_contestation → missing (critical finding when human review required). |
 | `identity_relying_parties` | Identity Relying Party[] | No | Verified-identity relying parties this house/entity operates, so a buyer can verify that a forwarded TMP identity attestation's relying_party_id genuinely belongs to this entity (provenance) rather than being replayed under another owner. For network-as-RP, the network publishes its own relying_party_id here. See specs/tmp-verified-identity-attestation.md. |

@@ -16,7 +16,7 @@
     },
     "event_type": {
       "allOf": [{ "$ref": "/schemas/enums/event-type.json" }],
-      "description": "The conversion event type that triggers billing (e.g., purchase, lead, app_install)"
+      "description": "The conversion event type that triggers billing."
     },
     "custom_event_name": {
       "type": "string",

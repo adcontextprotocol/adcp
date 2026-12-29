@@ -172,7 +172,13 @@
         "orientation": {
           "type": "string",
           "enum": ["square", "horizontal", "vertical", "stacked"],
-          "description": "Logo aspect ratio orientation. square: ~1:1, horizontal: wide, vertical: tall, stacked: vertically arranged elements"
+          "enumDescriptions": {
+            "square": "~1:1.",
+            "horizontal": "Wide.",
+            "vertical": "Tall.",
+            "stacked": "Vertically arranged elements."
+          },
+          "description": "Logo aspect ratio orientation."
         },
         "background": {
           "type": "string",
@@ -187,7 +193,14 @@
         "variant": {
           "type": "string",
           "enum": ["primary", "secondary", "icon", "wordmark", "full-lockup"],
-          "description": "Logo variant type. primary: main logo, secondary: alternative, icon: symbol only, wordmark: text only, full-lockup: complete logo"
+          "enumDescriptions": {
+            "primary": "Main logo.",
+            "secondary": "Alternative.",
+            "icon": "Symbol only.",
+            "wordmark": "Text only.",
+            "full-lockup": "Complete logo."
+          },
+          "description": "Logo variant type."
         },
         "tags": {
           "type": "array",
@@ -728,7 +741,12 @@
         "architecture": {
           "type": "string",
           "enum": ["branded_house", "house_of_brands", "hybrid"],
-          "description": "Brand architecture model: branded_house (Google), house_of_brands (P&G), hybrid (Nike)"
+          "enumDescriptions": {
+            "branded_house": "Example: Google.",
+            "house_of_brands": "Example: P&G.",
+            "hybrid": "Example: Nike."
+          },
+          "description": "Brand architecture model."
         },
         "agents": {
           "$ref": "#/definitions/agents",
@@ -1742,7 +1760,7 @@
             "consolidation": "Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
             "other": "A reason the other values do not capture. Free-text rationale belongs in `note`."
           },
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions; each value's description gives its cache handling. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -1775,7 +1793,16 @@
         "redirect_reason": {
           "type": "string",
           "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "enumDescriptions": {
+            "acquisition": "The owning entity was acquired, for example when one parent organization buys another. The target is in transition: consumers SHOULD shorten cache TTL until it is stable, because many fields may move.",
+            "divestiture": "The owning entity was spun out or sold off, so the ownership chain is new. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "rebrand": "The brand or house was renamed or repositioned. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "regional": "A regional or localized domain points to the main house. A stable redirect: standard caching applies.",
+            "legacy": "An old domain redirects to the canonical one. A stable redirect: standard caching applies.",
+            "consolidation": "Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "other": "A reason the other values do not capture. Free-text rationale belongs in `note`."
+          },
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions; each value's description gives its cache handling. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",

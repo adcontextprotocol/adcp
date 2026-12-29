@@ -119,7 +119,7 @@
     },
     "verdict": {
       "$ref": "/schemas/enums/governance-decision.json",
-      "description": "Governance verdict: approved | denied | conditions. Renamed from `status` in 3.1 to free the top-level `status` key for the envelope task-status (TaskStatus) under MCP flat-on-the-wire serialization. The enum values are unchanged; only the property name moved."
+      "description": "Governance verdict. Renamed from `status` in 3.1 to free the top-level `status` key for the envelope task-status (TaskStatus) under MCP flat-on-the-wire serialization. The enum values are unchanged; only the property name moved."
     },
     "check_type": {
       "type": "string",

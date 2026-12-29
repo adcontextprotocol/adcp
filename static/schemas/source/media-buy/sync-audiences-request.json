@@ -50,7 +50,12 @@
               "suppression",
               "lookalike_seed"
             ],
-            "description": "Intended use for this audience. 'crm': target these users. 'suppression': exclude these users from delivery. 'lookalike_seed': use as a seed for the seller's lookalike modeling. Sellers may handle audiences differently based on type (e.g., suppression lists bypass minimum size requirements on some platforms)."
+            "enumDescriptions": {
+              "crm": "Target these users.",
+              "suppression": "Exclude these users from delivery.",
+              "lookalike_seed": "Use as a seed for the seller's lookalike modeling."
+            },
+            "description": "Intended use for this audience. Sellers may handle audiences differently based on type (e.g., suppression lists bypass minimum size requirements on some platforms)."
           },
           "tags": {
             "type": "array",

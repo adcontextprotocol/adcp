@@ -30,7 +30,7 @@
     },
     "channels": {
       "type": "array",
-      "description": "Advertising channels this product is sold as. Products inherit from their properties' supported_channels but may narrow the scope. For example, a product covering YouTube properties might be sold as ['ctv'] even though those properties support ['olv', 'social', 'ctv']. Optional in 3.x: sellers SHOULD explicitly declare at least one channel on every product, and existing property-based inheritance remains unchanged. Buyers should request channels in a fields projection before classification; omission from an unrequested projection does not establish an absent seller declaration. Creative formats and seller-wide capabilities do not independently declare product channels.",
+      "description": "Advertising channels this product is sold as. Products inherit from their properties' supported_channels but may narrow the scope. For example, a product covering YouTube properties might be sold as ['ctv'] even though those properties support more channels. Optional in 3.x: sellers SHOULD explicitly declare at least one channel on every product, and existing property-based inheritance remains unchanged. Buyers should request channels in a fields projection before classification; omission from an unrequested projection does not establish an absent seller declaration. Creative formats and seller-wide capabilities do not independently declare product channels.",
       "items": {
         "$ref": "/schemas/enums/channels.json"
       },
@@ -91,7 +91,7 @@
     },
     "social_placement_surfaces": {
       "type": "array",
-      "description": "Declared social-placement surfaces that may be included in this product, distinguishing the in-app surface where social placements render (feed, stories, short_video, explore, or search). Use on social products when buyers need to distinguish feed, story, short-video, and discovery surfaces. Aggregate products and ad-network products MAY declare multiple values. When `placements[]` also carry `social_placement_surfaces`, this product-level array SHOULD be the union of the placement-level declarations the seller may deliver under the product. This is seller-declared discovery metadata, not independent verification of inventory quality or delivery context.",
+      "description": "Declared social-placement surfaces that may be included in this product, distinguishing the in-app surface where social placements render. Use on social products when buyers need to distinguish these surfaces. Aggregate products and ad-network products MAY declare multiple values. When `placements[]` also carry `social_placement_surfaces`, this product-level array SHOULD be the union of the placement-level declarations the seller may deliver under the product. This is seller-declared discovery metadata, not independent verification of inventory quality or delivery context.",
       "items": {
         "$ref": "/schemas/enums/social-placement-surface.json"
       },
@@ -279,7 +279,7 @@
     },
     "catalog_types": {
       "type": "array",
-      "description": "Catalog types this product supports for catalog-driven campaigns. A sponsored product listing declares [\"product\"], a job board declares [\"job\", \"offering\"]. Buyers match synced catalogs to products via this field.",
+      "description": "Catalog types this product supports for catalog-driven campaigns. Buyers match synced catalogs to products via this field.",
       "items": {
         "$ref": "/schemas/enums/catalog-type.json"
       },
@@ -376,10 +376,15 @@
         },
         "supported_targets": {
           "type": "array",
-          "description": "Target kinds available for event goals on this product. Values match target.kind on the optimization goal. cost_per: target cost per conversion event. per_ad_spend: target return on ad spend (requires value_field on event sources). maximize_value: maximize total conversion value without a specific ratio target (requires value_field). Only these target kinds are accepted — goals with unlisted target kinds will be rejected. A goal without a target implicitly maximizes conversion count within budget — no declaration needed for that mode. When omitted, buyers can still set target-less event goals.",
+          "description": "Target kinds available for event goals on this product. Values match target.kind on the optimization goal. Only these target kinds are accepted — goals with unlisted target kinds will be rejected. A goal without a target implicitly maximizes conversion count within budget — no declaration needed for that mode. When omitted, buyers can still set target-less event goals.",
           "items": {
             "type": "string",
-            "enum": ["cost_per", "per_ad_spend", "maximize_value"]
+            "enum": ["cost_per", "per_ad_spend", "maximize_value"],
+            "enumDescriptions": {
+              "cost_per": "Target cost per conversion event.",
+              "per_ad_spend": "Target return on ad spend (requires value_field on event sources).",
+              "maximize_value": "Maximize total conversion value without a specific ratio target (requires value_field)."
+            }
           },
           "minItems": 1
         },

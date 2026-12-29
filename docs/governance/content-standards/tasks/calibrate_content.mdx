@@ -127,7 +127,7 @@ An artifact represents content context where ad placements occur - identified by
 {/* schema-fields: content-standards/calibrate-content-response.json#/oneOf/0 */}
 | Field | Required | Description |
 |-------|----------|-------------|
-| `verdict` | Yes | Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns that include warning and unevaluated states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791). |
+| `verdict` | Yes | Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns with more states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791). |
 | `confidence` | No | Model confidence in the verdict (0-1) |
 | `explanation` | No | Detailed natural language explanation of the decision |
 | `features` | No | Per-feature breakdown with explanations. Mirrors validate_content_delivery feature shape so calibration loops can correlate against production verdicts by policy_id. |

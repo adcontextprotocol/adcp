@@ -18,7 +18,13 @@
     "period": {
       "type": "string",
       "enum": ["night", "month", "year", "one_time"],
-      "description": "Billing period. 'night' for hotel rates, 'month' or 'year' for salaries and rentals, 'one_time' for purchase prices. Omit when the period is obvious from context (e.g., a vehicle price is always one-time)."
+      "enumDescriptions": {
+        "night": "For hotel rates.",
+        "month": "For salaries and rentals.",
+        "year": "For salaries and rentals.",
+        "one_time": "For purchase prices."
+      },
+      "description": "Billing period. Omit when the period is obvious from context (e.g., a vehicle price is always one-time)."
     }
   },
   "required": ["amount", "currency"],

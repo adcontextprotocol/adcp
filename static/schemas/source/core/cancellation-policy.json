@@ -24,7 +24,13 @@
         "type": {
           "type": "string",
           "enum": ["percent_remaining", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "enumDescriptions": {
+            "percent_remaining": "Percentage of remaining committed spend, which is the booked budget not yet delivered.",
+            "full_commitment": "Buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full.",
+            "fixed_fee": "Flat monetary amount.",
+            "none": "No financial fee (cancellation with notice is free)."
+          },
+          "description": "Fee calculation method."
         },
         "rate": {
           "type": "number",

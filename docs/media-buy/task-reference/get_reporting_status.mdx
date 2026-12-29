@@ -174,10 +174,10 @@ seller policy. The content digests do not cover that classification.
 {/* schema-values: enums/reporting-health.json */}
 | Health | Meaning |
 | --- | --- |
-| `healthy` | Due obligations in the queried active scope are current and automated delivery is working. |
+| `healthy` | Due obligations in the queried active scope are current and automated delivery is working. In aggregate precedence it ranks below action_required and delayed. |
 | `waiting` | No obligation in the queried active scope is due yet. |
-| `delayed` | At least one obligation is late but remains within the seller's declared automated recovery path, or — for a caller-scoped Reliable Reporting view only — an authenticated consumer's received status was made stale by a seller restatement and is still inside its bounded re-read grace window. In the second case nothing is late; treat the two causes separately when building a seller-lateness SLA view, and read issues[].code to tell them apart. |
-| `action_required` | A delivery, SLA, retry, or immediate readable-evidence receipt-reconciliation boundary was crossed and at least one structured human action is supplied. It also applies when a Reconciled Billing receipt is missing or rejected, or when the authenticated buyer reports that seller-healthy reporting is omitted, missing, unreadable, or contradictory. issues[] supplies the human action, and a human on the issue's named responsible_party must act. |
+| `delayed` | At least one obligation is late but remains within the seller's declared automated recovery path, or — for a caller-scoped Reliable Reporting view only — an authenticated consumer's received status was made stale by a seller restatement and is still inside its bounded re-read grace window. In the second case nothing is late; treat the two causes separately when building a seller-lateness SLA view, and read issues[].code to tell them apart. In aggregate precedence it ranks below action_required and above healthy. |
+| `action_required` | A delivery, SLA, retry, or immediate readable-evidence receipt-reconciliation boundary was crossed and at least one structured human action is supplied. It also applies when a Reconciled Billing receipt is missing or rejected, or when the authenticated buyer reports that seller-healthy reporting is omitted, missing, unreadable, or contradictory. issues[] supplies the human action, and a human on the issue's named responsible_party must act. In aggregate precedence it ranks above delayed and healthy. It also applies immediately when a readable consumer-receipt revision or adjustment lacks an accepted current receipt; Reliable Reporting defines no separate receipt SLA. |
 | `complete` | The queried scope is closed, retained coverage is complete, and every obligation over its configured covered denominator has its configured required finality plus an authoritative readable revision. For a Core (API-delivered) obligation, that revision is published and retained per status_retention_days; a managed-delivery obligation also requires a verified readable materialization. Obligations configured for consumer reconciliation also have an accepted receipt for the current revision. This delivery state does not replace the separate coverage.status claim. |
 
 Aggregate precedence is `action_required` before `delayed` before `healthy`.
@@ -679,9 +679,9 @@ a `1.2` offering serves 3.3 callers only.
 {/* schema-values: core/reporting-report-definition.json#/properties/contract_version/enum */}
 | `contract_version` | Adds |
 |---|---|
-| `1.0` | The preceding experimental managed-reporting contract, kept for compatibility. |
-| `1.1` | Immutable official closes with adjustments_only correction semantics for Reliable Reporting 1.0: restatement_policy.official_correction_mode is adjustments_only. |
-| `1.2` | Added in 3.3. Every 1.1 rule, plus a required package_id dimension on media-buy definitions (definitions whose dimensions include media_buy_id) and code-valued geography dimensions. |
+| `1.0` | The preceding experimental managed-reporting contract, kept for compatibility. Remains accepted unchanged. |
+| `1.1` | Immutable official closes with adjustments_only correction semantics for Reliable Reporting 1.0: restatement_policy.official_correction_mode is adjustments_only. Remains accepted unchanged. |
+| `1.2` | Added in 3.3. Every 1.1 rule, plus a required package_id dimension on media-buy definitions (definitions whose dimensions include media_buy_id) and code-valued geography dimensions. Callers pinned below 3.3 do not accept it, so a 1.2 definition serves 3.3 callers only. |
 
 At `1.2`, a definition whose rows are scoped to a media buy MUST name that
 dimension `media_buy_id`, not a seller-native name, and a definition whose

@@ -4,7 +4,7 @@
   "title": "Proposal Disposition",
   "x-status": "experimental",
   "x-added-in": "3.3.0",
-  "description": "Seller-tracked lifecycle disposition of one immutable proposal snapshot, returned by list_proposals next to the unchanged snapshot. Distinct from proposal_status (draft, committed, accepted), which is part of the snapshot and never changes after issue. Sellers MUST keep a snapshot readable through list_proposals while it is available and for at least 30 days after it becomes accepted, declined, expired, or withdrawn; after that, get_media_buys remains the record for accepted terms. Experimental (media_buy.open_opportunities).",
+  "description": "Seller-tracked lifecycle disposition of one immutable proposal snapshot, returned by list_proposals next to the unchanged snapshot. Distinct from proposal_status, which is part of the snapshot and never changes after issue. Sellers MUST keep a snapshot readable through list_proposals while it is available and for at least 30 days after its disposition leaves available; after that, get_media_buys remains the record for accepted terms. Experimental (media_buy.open_opportunities).",
   "type": "string",
   "enum": ["available", "accepted", "declined", "expired", "withdrawn"],
   "enumDescriptions": {

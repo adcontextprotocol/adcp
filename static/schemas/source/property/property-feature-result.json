@@ -30,7 +30,12 @@
     "coverage_status": {
       "type": "string",
       "enum": ["covered", "not_covered", "pending"],
-      "description": "Whether this property is covered by this governance agent: covered (has data), not_covered (not measured), pending (measurement in progress)"
+      "enumDescriptions": {
+        "covered": "Has data.",
+        "not_covered": "Not measured.",
+        "pending": "Measurement in progress."
+      },
+      "description": "Whether this property is covered by this governance agent."
     },
     "last_evaluated": {
       "$ref": "/schemas/core/timestamp.json",

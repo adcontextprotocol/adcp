@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/reporting-frequency.json",
   "title": "Reporting Frequency",
-  "description": "Available frequencies for delivery reports and metrics updates. Weekly and quarterly match audience-currency publication cycles in measured channels (e.g. weekly OOH/radio increments, quarterly circulation updates); post_campaign is a single report after the flight ends. Buy-side agents MUST treat a product's declared frequencies as an optimization-eligibility gate: a buyer MUST NOT make mid-flight optimization decisions against metrics whose declared cadence is quarterly or post_campaign — such data describes a period that has closed, and optimizing on it means acting on a model of the channel that is false at decision time.",
+  "description": "Available frequencies for delivery reports and metrics updates. Buy-side agents MUST treat a product's declared frequencies as an optimization-eligibility gate; each value's description says when its metrics MUST NOT drive mid-flight optimization.",
   "type": "string",
   "enum": [
     "hourly",
@@ -11,5 +11,12 @@
     "monthly",
     "quarterly",
     "post_campaign"
-  ]
+  ],
+  "enumDescriptions": {
+    "daily": "In get_media_buy_delivery time_granularity, when the in-scope packages span more than one reporting timezone, the seller MUST return VALIDATION_ERROR.",
+    "weekly": "Matches audience-currency publication cycles in measured channels (e.g. weekly OOH/radio increments). In get_media_buy_delivery time_granularity, when the in-scope packages span more than one reporting timezone, the seller MUST return VALIDATION_ERROR.",
+    "monthly": "In get_media_buy_delivery time_granularity, when the in-scope packages span more than one reporting timezone, the seller MUST return VALIDATION_ERROR.",
+    "quarterly": "Matches audience-currency publication cycles in measured channels (e.g. quarterly circulation updates). In get_media_buy_delivery time_granularity, when the in-scope packages span more than one reporting timezone, the seller MUST return VALIDATION_ERROR. A buyer MUST NOT make mid-flight optimization decisions against metrics whose declared cadence is quarterly — such data describes a period that has closed, and optimizing on it means acting on a model of the channel that is false at decision time.",
+    "post_campaign": "A single report after the flight ends. A buyer MUST NOT make mid-flight optimization decisions against metrics whose declared cadence is post_campaign — such data describes a period that has closed, and optimizing on it means acting on a model of the channel that is false at decision time."
+  }
 }

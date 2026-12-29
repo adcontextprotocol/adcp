@@ -14,12 +14,12 @@
     "published"
   ],
   "enumDescriptions": {
-    "scheduled": "Confirmed, will happen as planned",
-    "tentative": "May not happen (e.g., playoff Game 7 depends on Game 6)",
-    "live": "Currently airing or streaming right now",
+    "scheduled": "Confirmed, will happen as planned. In installment_status, metrics on a scheduled row are expectations, not delivery.",
+    "tentative": "May not happen (e.g., playoff Game 7 depends on Game 6). In installment_status, metrics on a tentative row are expectations, not delivery.",
+    "live": "Currently airing or streaming right now. A delivery status: available_installment_statuses need not list it.",
     "postponed": "Was scheduled but delayed to a future date",
-    "cancelled": "Will not happen",
-    "aired": "Already broadcast (live/linear content). Used for back-catalog and replay inventory.",
-    "published": "Already released (on-demand content). Used for on-demand catch-up inventory."
+    "cancelled": "Will not happen. In installment_status, a cancelled row carries no delivery metrics: it omits impressions, and spend reflects only what the accepted terms bill. A seller that declares cancelled in available_installment_statuses MUST report a sold installment that will not run as cancelled rather than drop the row.",
+    "aired": "Already broadcast (live/linear content). Used for back-catalog and replay inventory. A delivery status: available_installment_statuses need not list it.",
+    "published": "Already released (on-demand content). Used for on-demand catch-up inventory. A delivery status: available_installment_statuses need not list it."
   }
 }

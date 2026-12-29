@@ -16,7 +16,12 @@
     "adjustment_state": {
       "type": "string",
       "enum": ["reported", "verified", "disputed"],
-      "description": "reported has seller evidence but no buyer decision; verified was accepted by the plan owner; disputed was rejected by the plan owner. Only verified records can affect net cost or headroom."
+      "enumDescriptions": {
+        "reported": "Has seller evidence but no buyer decision.",
+        "verified": "Was accepted by the plan owner. Only verified records can affect net cost or headroom.",
+        "disputed": "Was rejected by the plan owner."
+      },
+      "description": "Review state of the adjustment record."
     },
     "adjustment_type": {
       "type": "string",

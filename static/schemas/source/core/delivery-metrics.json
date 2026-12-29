@@ -168,7 +168,12 @@
         "kind": {
           "type": "string",
           "enum": ["cumulative", "period", "rolling"],
-          "description": "Window semantics. `cumulative` — uniques since campaign start; the value is the total unique count to date and MUST NOT be summed across rows (each later row supersedes the earlier value). `period` — uniques within a single non-overlapping reporting period (e.g., a daily snapshot for a specific calendar day). Adjacent `period` rows do not share audiences by construction, but the same person MAY appear across multiple periods, so MUST NOT be summed across rows to compute campaign reach. `rolling` — uniques within a trailing window ending at the row's reporting timestamp (e.g., trailing-7-day reach). Adjacent rolling rows overlap and MUST NOT be summed; each row's value stands alone."
+          "enumDescriptions": {
+            "cumulative": "Uniques since campaign start; the value is the total unique count to date and MUST NOT be summed across rows (each later row supersedes the earlier value).",
+            "period": "Uniques within a single non-overlapping reporting period (e.g., a daily snapshot for a specific calendar day). Adjacent `period` rows do not share audiences by construction, but the same person MAY appear across multiple periods, so MUST NOT be summed across rows to compute campaign reach.",
+            "rolling": "Uniques within a trailing window ending at the row's reporting timestamp (e.g., trailing-7-day reach). Adjacent rolling rows overlap and MUST NOT be summed; each row's value stands alone."
+          },
+          "description": "Window semantics."
         },
         "period": {
           "allOf": [{ "$ref": "/schemas/core/duration.json" }],
@@ -414,7 +419,13 @@
                     "id_type": {
                       "type": "string",
                       "enum": ["geopath", "route_frame", "plant_face", "other"],
-                      "description": "Identifier scheme: geopath (US Geopath Spot ID), route_frame (UK Route frame ID), plant_face (the operator's own panel number — the identifier both sides of a direct contract know), other (markets without a listed scheme). New schemes ship as enum additions in minors."
+                      "enumDescriptions": {
+                        "geopath": "US Geopath Spot ID.",
+                        "route_frame": "UK Route frame ID.",
+                        "plant_face": "The operator's own panel number — the identifier both sides of a direct contract know.",
+                        "other": "Markets without a listed scheme."
+                      },
+                      "description": "Identifier scheme. New schemes ship as enum additions in minors."
                     }
                   },
                   "required": ["id", "id_type"],

@@ -98,7 +98,7 @@ Returns financial data for the account. Only the required fields are guaranteed;
 | `spend` | No | Spend summary for the period |
 | `credit` | No | Credit status. Present for credit-based accounts (payment_terms like net_30). |
 | `balance` | No | Prepay balance. Present for prepay accounts. |
-| `payment_status` | No | Overall payment status. current: all obligations met. past_due: one or more invoices overdue. suspended: account suspended due to payment issues. |
+| `payment_status` | No | Overall payment status. |
 | `payment_terms` | No | Payment terms in effect for this account |
 | `invoices` | No | Recent invoices. Sellers may limit the number returned, except that a seller listing invoice in account.change_feed.resource_types MUST return every invoice with a retained change record. |
 | `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |

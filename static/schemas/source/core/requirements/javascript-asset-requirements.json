@@ -13,7 +13,12 @@
     "module_type": {
       "type": "string",
       "enum": ["script", "module", "iife"],
-      "description": "Required JavaScript module format. 'script' = classic script, 'module' = ES modules, 'iife' = immediately invoked function expression"
+      "enumDescriptions": {
+        "script": "Classic script.",
+        "module": "ES modules.",
+        "iife": "Immediately invoked function expression."
+      },
+      "description": "Required JavaScript module format."
     },
     "strict_mode_required": {
       "type": "boolean",

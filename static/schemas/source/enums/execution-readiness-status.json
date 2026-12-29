@@ -12,11 +12,11 @@
     "unknown"
   ],
   "enumDescriptions": {
-    "ready": "Exactly one suitable resource (for a connection, the one the seller would use is connected). Does not waive binding: for `event_source` and `catalog` the buyer still binds `resolved.resource_id`.",
-    "setup_required": "No suitable resource, or the connection is `missing`, `pending`, `expired`, or `revoked`. The buyer can fix it (`sync_event_sources`, `sync_catalogs`, `authorization_url`).",
-    "selection_required": "Several suitable resources; the buyer chooses one from `candidates[]` and binds it.",
-    "input-required": "The seller cannot discover a suitable resource; the buyer supplies one on the request, such as an inline catalog.",
-    "unknown": "The seller could not read the account's resources. Distinct from `setup_required`; the product may be runnable. `unknown_reason` says what to do."
+    "ready": "Exactly one suitable resource (for a connection, the one the seller would use is connected). Does not waive binding: for `event_source` and `catalog` the buyer still binds `resolved.resource_id`. For `downstream_connection`, derived from `connection_state.status` `connected` or `not_required`. Product rollup rank 5: the rollup when no requirement reports a lower-ranked status.",
+    "setup_required": "No suitable resource, or the connection is `missing`, `pending`, `expired`, or `revoked`. The buyer can fix it (`sync_event_sources`, `sync_catalogs`, `authorization_url`). Product rollup rank 1 (most blocking).",
+    "selection_required": "Several suitable resources; the buyer chooses one from `candidates[]` and binds it. Applies only to `event_source` and `catalog`. Product rollup rank 3.",
+    "input-required": "The seller cannot discover a suitable resource; the buyer supplies one on the request, such as an inline catalog. Applies only to `event_source` and `catalog`. Product rollup rank 2.",
+    "unknown": "The seller could not read the account's resources. Distinct from `setup_required`; the product may be runnable. `unknown_reason` says what to do. For `downstream_connection`, derived from `connection_state.status` `unknown`. Product rollup rank 4."
   },
   "x-status": "experimental",
   "x-added-in": "3.3.0"

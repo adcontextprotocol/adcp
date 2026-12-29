@@ -43,7 +43,7 @@
         },
         "media_buy_status": {
           "$ref": "/schemas/enums/media-buy-status.json",
-          "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state, a buyer-actionable readiness axis independent of seller commitment (see confirmed_at); top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
+          "description": "Initial media buy status; never a terminal status. This field carries the media buy lifecycle state, a buyer-actionable readiness axis independent of seller commitment (see confirmed_at); top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
         },
         "confirmed_at": {
           "anyOf": [

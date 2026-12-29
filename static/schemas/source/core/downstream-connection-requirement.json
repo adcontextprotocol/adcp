@@ -37,7 +37,12 @@
     "status": {
       "type": "string",
       "enum": ["connected", "missing", "pending", "expired", "revoked", "not_required", "unknown"],
-      "description": "Current seller-observed state for this downstream connection when known. Product declarations MAY omit status or use `unknown`; AUTHORIZATION_REQUIRED details SHOULD use `missing`, `expired`, or `revoked` for the connection that blocked the call."
+      "enumDescriptions": {
+        "missing": "A blocking state.",
+        "expired": "A blocking state.",
+        "revoked": "A blocking state."
+      },
+      "description": "Current seller-observed state for this downstream connection when known. Product declarations MAY omit status or use `unknown`; AUTHORIZATION_REQUIRED details SHOULD use a blocking state (marked in the value descriptions) for the connection that blocked the call."
     },
     "connection_id": {
       "type": "string",

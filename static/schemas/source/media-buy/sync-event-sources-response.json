@@ -116,7 +116,12 @@
                   "archived",
                   "failed"
                 ],
-                "description": "Action taken for this event source. `archived` reports a source newly archived by an `archived: true` request item. Undoing an archive reports `updated`. Archiving an already archived source, or undoing an archive on an active one, reports `unchanged`. Sellers return `archived` only to callers that sent `archived`. An archived source that this call did not change, such as in a discovery-only call, reports `unchanged`."
+                "enumDescriptions": {
+                  "updated": "Undoing an archive reports `updated`.",
+                  "unchanged": "Archiving an already archived source, or undoing an archive on an active one, reports `unchanged`. An archived source that this call did not change, such as in a discovery-only call, reports `unchanged`.",
+                  "archived": "Reports a source newly archived by an `archived: true` request item. Sellers return `archived` only to callers that sent `archived`."
+                },
+                "description": "Action taken for this event source."
               },
               "archived": {
                 "type": "boolean",

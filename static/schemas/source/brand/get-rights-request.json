@@ -46,7 +46,7 @@
     },
     "right_type": {
       "$ref": "/schemas/enums/right-type.json",
-      "description": "Filter by type of rights (talent, music, stock_media, etc.)"
+      "description": "Filter by type of rights."
     },
     "include_excluded": {
       "type": "boolean",

@@ -110,7 +110,7 @@ Typically 2-10 seconds. The agent may perform compatibility checks against the b
 | `buyer_brand` | Brand Reference | No | The buyer's brand. The agent fetches the buyer's brand.json for compatibility filtering (e.g., dietary conflicts, competitor exclusions). |
 | `countries` | string[]; at most 256 items | No | Countries where rights are needed (ISO 3166-1 alpha-2). Filters to rights available in these markets. |
 | `brand_id` | string; at most 255 characters | No | Search within a specific brand's rights. If omitted, searches across the agent's full roster. |
-| `right_type` | Right Type | No | Filter by type of rights (talent, music, stock_media, etc.) |
+| `right_type` | Right Type | No | Filter by type of rights. |
 | `include_excluded` | boolean; default `false` | No | Include filtered-out results in the excluded array with reasons. Defaults to false. |
 | `pagination` | Pagination Request | No | Pagination parameters for large result sets |
 | `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |

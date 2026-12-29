@@ -16,7 +16,18 @@
     "variable_type": {
       "type": "string",
       "enum": ["text", "image", "video", "audio", "url", "number", "boolean", "color", "date"],
-      "description": "Data type of the variable. Each type represents a semantic content slot: text (headlines, body copy), image/video/audio (media URLs), url (clickthrough or tracking URLs), number (prices, counts), boolean (conditional flags like show_discount or is_raining), color (hex color values), date (ISO 8601 date-time for countdowns and offer expirations)."
+      "enumDescriptions": {
+        "text": "Headlines, body copy.",
+        "image": "Media URLs.",
+        "video": "Media URLs.",
+        "audio": "Media URLs.",
+        "url": "Clickthrough or tracking URLs.",
+        "number": "Prices, counts.",
+        "boolean": "Conditional flags like show_discount or is_raining.",
+        "color": "Hex color values.",
+        "date": "ISO 8601 date-time for countdowns and offer expirations."
+      },
+      "description": "Data type of the variable. Each type represents a semantic content slot."
     },
     "default_value": {
       "type": "string",

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/pixel-tracking-event.json",
   "title": "Pixel Tracking Event",
-  "description": "Closed AdCP event vocabulary for renderer-fired pixel trackers. Impression and viewability values through `viewable_video_50` map to IAB OpenRTB Native event tracker types 1-4. `audible_video_complete` is an AdCP-defined first-class event, not an assigned IAB Native event type; Native reserves 500+ for exchange-specific use. `start`, `first_quartile`, `midpoint`, `third_quartile` and `complete` (added in 3.3.0) are AdCP-defined playback events with the same meaning as the VAST events of the same name, spelled in snake_case to match this enum; they apply to formats with a playback timeline (`video_hosted`, `audio_hosted`) and are ignored on formats without one, like `viewable_video_50`. `click` represents Native click trackers and `custom` is the explicit adopter-defined extension point.",
+  "description": "Closed AdCP event vocabulary for renderer-fired pixel trackers. Each value's description gives its IAB OpenRTB Native event tracker type or says that AdCP defines it.",
   "type": "string",
   "enum": [
     "impression",
@@ -19,17 +19,17 @@
     "custom"
   ],
   "enumDescriptions": {
-    "impression": "Fires when the ad is served (IAB Native event type 1).",
+    "impression": "Fires when the ad is served (IAB Native event type 1). Covers both `imptrackers[]` and `jstracker` from the IAB shape, distinguished by `method`.",
     "viewable_mrc_50": "IAB MRC viewable: 50% of pixels in view for at least 1 second (IAB Native event type 2).",
     "viewable_mrc_100": "IAB MRC viewable: 100% of pixels in view for at least 1 second (IAB Native event type 3).",
     "viewable_video_50": "Video viewable: 50% of pixels in view for at least 2 seconds; audio not required (IAB Native event type 4). Ignored on formats with no playback timeline.",
-    "audible_video_complete": "AdCP-defined: the creative played to 100% completion with audio on. The audio-on variant of `complete`.",
-    "start": "Playback of the creative begins. Same meaning as VAST `start`. Added in 3.3.0.",
-    "first_quartile": "25% of the creative's duration has played. Same meaning as VAST `firstQuartile`. Added in 3.3.0.",
-    "midpoint": "50% of the creative's duration has played. Same meaning as VAST `midpoint`. Added in 3.3.0.",
-    "third_quartile": "75% of the creative's duration has played. Same meaning as VAST `thirdQuartile`. Added in 3.3.0.",
-    "complete": "The creative played to the end, whether or not audio was on. Same meaning as VAST `complete`; `audible_video_complete` is the audio-on variant. Added in 3.3.0.",
-    "click": "Fires when the user clicks the creative (IAB Native click trackers).",
-    "custom": "Adopter-defined event; MUST also set `custom_event_name`."
+    "audible_video_complete": "AdCP-defined: the creative played to 100% completion with audio on. The audio-on variant of `complete`. Meaningful on non-VAST video formats where audible-complete is measured but VAST `<TrackingEvents>` is not the wire format; VAST formats use `vast_tracker` with `vast_event: complete` plus a separate audible tracker instead. Not an assigned IAB Native event type; Native reserves 500+ for exchange-specific use.",
+    "start": "Playback of the creative begins. Same meaning as VAST `start`. Added in 3.3.0. A playback event. Spelled in snake_case to match this enum. Applies to formats with a playback timeline (`video_hosted`, `audio_hosted`) and is ignored on formats without one.",
+    "first_quartile": "25% of the creative's duration has played. Same meaning as VAST `firstQuartile`. Added in 3.3.0. A playback event. Spelled in snake_case to match this enum. Applies to formats with a playback timeline (`video_hosted`, `audio_hosted`) and is ignored on formats without one.",
+    "midpoint": "50% of the creative's duration has played. Same meaning as VAST `midpoint`. Added in 3.3.0. A playback event. Spelled in snake_case to match this enum. Applies to formats with a playback timeline (`video_hosted`, `audio_hosted`) and is ignored on formats without one.",
+    "third_quartile": "75% of the creative's duration has played. Same meaning as VAST `thirdQuartile`. Added in 3.3.0. A playback event. Spelled in snake_case to match this enum. Applies to formats with a playback timeline (`video_hosted`, `audio_hosted`) and is ignored on formats without one.",
+    "complete": "The creative played to the end, whether or not audio was on. Same meaning as VAST `complete`; `audible_video_complete` is the audio-on variant. Added in 3.3.0. A playback event. Spelled in snake_case to match this enum. Applies to formats with a playback timeline (`video_hosted`, `audio_hosted`) and is ignored on formats without one.",
+    "click": "Fires when the user clicks the creative (IAB Native click trackers, `link.clicktrackers[]`).",
+    "custom": "Adopter-defined event for anything not in the standardized enum; MUST also set `custom_event_name`. It can represent Native's exchange-specific 500+ range or another qualified vendor event without assigning an IAB numeric identity. The explicit adopter-defined extension point."
   }
 }

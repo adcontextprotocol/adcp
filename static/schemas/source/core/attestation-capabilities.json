@@ -29,10 +29,15 @@
     },
     "supported_delivery_methods": {
       "type": "array",
-      "description": "Credential delivery paths this evaluator supports. credential_uri resolves an HTTPS credential URI from the presentation; issuer_credential_id combines issuer, credential_id, and an evaluator-published resolver_id; embedded accepts an inline credential.",
+      "description": "Credential delivery paths this evaluator supports.",
       "items": {
         "type": "string",
-        "enum": ["credential_uri", "issuer_credential_id", "embedded"]
+        "enum": ["credential_uri", "issuer_credential_id", "embedded"],
+        "enumDescriptions": {
+          "credential_uri": "Resolves an HTTPS credential URI from the presentation.",
+          "issuer_credential_id": "Combines issuer, credential_id, and an evaluator-published resolver_id.",
+          "embedded": "Accepts an inline credential."
+        }
       },
       "minItems": 1,
       "uniqueItems": true

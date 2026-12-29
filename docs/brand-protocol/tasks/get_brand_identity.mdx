@@ -243,7 +243,7 @@ The response mirrors the brand.json brand definition, extended with dynamic data
 | `names` | object[] | Yes | Localized brand names with BCP 47 locale code keys (e.g., 'en_US', 'fr_CA'). Bare language codes ('en') are accepted as wildcards for backwards compatibility. |
 | `description` | string | No | Brand description |
 | `industries` | string[]; at least 1 item | No | Brand industries. |
-| `keller_type` | `master` \| `sub_brand` \| `endorsed` \| `independent` | No | Brand architecture type: master (primary brand of house), sub_brand (carries parent name), endorsed (independent identity backed by parent), independent (operates separately) |
+| `keller_type` | `master` \| `sub_brand` \| `endorsed` \| `independent` | No | Brand architecture type. |
 | `logos` | object[] | No | Brand logos. Public callers get standard logos; authorized callers also receive high-res variants. Shape matches brand.json logo definition. |
 | `colors` | object | No | Brand color palette. Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form that 3.x and brand.json accept (#8477); brand.json keeps it until 5.0. |
 | `fonts` | object | No | Brand typography. Each key is a role name (e.g., 'primary', 'secondary') referenced by type_scale entries. Values are either a CSS font-family string or a structured object with family name and font files. Shape matches brand.json fonts definition. |

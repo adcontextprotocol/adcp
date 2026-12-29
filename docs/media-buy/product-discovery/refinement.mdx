@@ -150,7 +150,7 @@ A request-scoped entry:
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `scope` | `"request"` | Yes | Echoes scope 'request' from the corresponding refine entry. |
-| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | How the seller handled the ask. |
 | `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
 
 A product-scoped entry:
@@ -160,7 +160,7 @@ A product-scoped entry:
 |---|---|---|---|
 | `scope` | `"product"` | Yes | Echoes scope 'product' from the corresponding refine entry. |
 | `product_id` | string | Yes | Echoes product_id from the corresponding refine entry. |
-| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | How the seller handled the ask. |
 | `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
 
 A proposal-scoped entry:
@@ -170,7 +170,7 @@ A proposal-scoped entry:
 |---|---|---|---|
 | `scope` | `"proposal"` | Yes | Echoes scope 'proposal' from the corresponding refine entry. |
 | `proposal_id` | string | Yes | Echoes proposal_id from the corresponding refine entry. |
-| `status` | `applied` \| `partial` \| `unable` | Yes | 'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why. |
+| `status` | `applied` \| `partial` \| `unable` | Yes | How the seller handled the ask. |
 | `notes` | string | No | Seller explanation of what was done, what couldn't be done, or why. Recommended when status is 'partial' or 'unable'. |
 
 ```json

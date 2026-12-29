@@ -93,7 +93,7 @@
     },
     "status": {
       "$ref": "/schemas/enums/creative-status.json",
-      "description": "For generative creatives: set to 'approved' to finalize, 'rejected' to request regeneration with updated assets/message. Omit for non-generative creatives (system will set based on processing state)."
+      "description": "For generative creatives: set to 'approved' to finalize, 'rejected' to request regeneration with updated assets/message. Omit for non-generative creatives (the system sets it as it processes the creative)."
     },
     "weight": {
       "type": "number",

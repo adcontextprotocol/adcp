@@ -48,7 +48,7 @@
           },
           "value_type": {
             "$ref": "/schemas/enums/signal-value-type.json",
-            "description": "The data type of this signal's values (binary, categorical, numeric)"
+            "description": "The data type of this signal's values."
           },
           "categories": {
             "type": "array",
@@ -78,7 +78,7 @@
           },
           "signal_type": {
             "$ref": "/schemas/enums/signal-catalog-type.json",
-            "description": "Commercial/provenance type of signal (marketplace, custom, owned)"
+            "description": "Commercial/provenance type of signal."
           },
           "data_provider": {
             "type": "string",
@@ -99,7 +99,7 @@
             "$ref": "/schemas/enums/signal-status.json",
             "x-status": "experimental",
             "x-added-in": "3.3.0",
-            "description": "Construction readiness of this signal: 'processing' (still being built, for example a custom or lookalike segment derived from a seed audience), 'ready', or 'failed'. Absent means 'ready', so agents that do not build segments on demand are unchanged. Agents MUST NOT report is_live: true or return an activation_key for a signal that is not 'ready'. Buyers SHOULD NOT call activate_signal for, or target in create_media_buy, a signal whose signal_status is 'processing' or 'failed'. Agents that emit 'processing' or 'failed' and return wholesale_feed_version MUST change it when a signal's signal_status changes; the rule binds only agents that emit those values. Distinct from the response's top-level status discriminator. Experimental (x-status: experimental): part of the signals.signal_lifecycle surface — agents that emit signal_status MUST list signals.signal_lifecycle in experimental_features. Per docs/reference/experimental-status, this surface MAY change between 3.x releases with notice. See docs/signals/tasks/get_signals for the re-read and Submitted-arm rules."
+            "description": "Construction readiness of this signal. Absent means 'ready', so agents that do not build segments on demand are unchanged. Agents MUST NOT report is_live: true or return an activation_key for a signal that is not 'ready'. Buyers SHOULD NOT call activate_signal for, or target in create_media_buy, a signal whose signal_status is not 'ready'. Agents that emit any value other than 'ready' and return wholesale_feed_version MUST change it when a signal's signal_status changes; the rule binds only agents that emit those values. Distinct from the response's top-level status discriminator. Experimental (x-status: experimental): part of the signals.signal_lifecycle surface — agents that emit signal_status MUST list signals.signal_lifecycle in experimental_features. Per docs/reference/experimental-status, this surface MAY change between 3.x releases with notice. See docs/signals/tasks/get_signals for the re-read and Submitted-arm rules."
           },
           "source_audience_id": {
             "type": "string",
@@ -171,7 +171,12 @@
               "pricing",
               "wholesale_feed"
             ],
-            "description": "'signals': not all matching signals were returned. 'pricing': signals returned but pricing is absent or unconfirmed. 'wholesale_feed': in wholesale mode, full feed enumeration could not complete within the agent's limits."
+            "enumDescriptions": {
+              "signals": "Not all matching signals were returned.",
+              "pricing": "Signals returned but pricing is absent or unconfirmed.",
+              "wholesale_feed": "In wholesale mode, full feed enumeration could not complete within the agent's limits."
+            },
+            "description": "Which part of the response is incomplete."
           },
           "description": {
             "type": "string",

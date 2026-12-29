@@ -16,7 +16,7 @@
     },
     "type": {
       "$ref": "/schemas/enums/catalog-type.json",
-      "description": "Catalog type. Structural types: 'offering' (AdCP Offering objects), 'product' (ecommerce entries), 'inventory' (stock per location), 'store' (physical locations), 'promotion' (deals and pricing). Vertical types: 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination', 'app' — each with an industry-specific item schema."
+      "description": "Catalog type: a structural type or a vertical type with an industry-specific item schema."
     },
     "url": {
       "type": "string",

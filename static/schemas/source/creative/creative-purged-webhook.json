@@ -59,7 +59,7 @@
     },
     "reason_code": {
       "$ref": "/schemas/enums/creative-event-reason-code.json",
-      "description": "Categorical reason for the purge. Typical values: `retention_expired`, `legal_erasure`, `takedown_request`. Receivers MUST treat unknown reason codes as forward-compatible additions."
+      "description": "Categorical reason for the purge. Receivers MUST treat unknown reason codes as forward-compatible additions."
     },
     "reason_detail": {
       "type": "string",

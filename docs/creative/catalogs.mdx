@@ -214,7 +214,7 @@ interface Catalog {
 |-------|------|----------|-------------|
 | `catalog_id` | string | No | Buyer's identifier for this catalog. Required when syncing via sync_catalogs, where it matches existing catalogs for upsert. When used in creatives, references a previously synced catalog on the account. |
 | `name` | string | No | Human-readable name for this catalog (e.g., 'Summer Products 2025', 'Amsterdam Store Locations'). |
-| `type` | Catalog Type | Yes | Catalog type. Structural types: 'offering' (AdCP Offering objects), 'product' (ecommerce entries), 'inventory' (stock per location), 'store' (physical locations), 'promotion' (deals and pricing). Vertical types: 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination', 'app' — each with an industry-specific item schema. |
+| `type` | Catalog Type | Yes | Catalog type: a structural type or a vertical type with an industry-specific item schema. |
 | `url` | string (uri) | No | URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. Mutually exclusive with items. |
 | `feed_format` | Feed Format | No | Format of the external feed at url. Required when url points to a non-AdCP feed (e.g., Google Merchant Center XML, Meta Product Catalog). Omit for offering-type catalogs where the feed is native AdCP JSON. |
 | `update_frequency` | Update Frequency | No | How often the platform should re-fetch the feed from url. Only applicable when url is provided. Platforms may use this as a hint for polling schedules. |

@@ -309,7 +309,7 @@
     },
     "phase": {
       "$ref": "/schemas/enums/governance-phase.json",
-      "description": "The phase of an execution-shaped governed action. Ignored for intent-shaped tool+payload requests. 'purchase': initial commitment; 'modification': update to an existing commitment; 'delivery': periodic delivery reporting. Defaults to purchase if omitted. planned_delivery.media_buy_id is optional for purchase and required for modification/delivery.",
+      "description": "The phase of an execution-shaped governed action. Ignored for intent-shaped tool+payload requests. Defaults to purchase if omitted. planned_delivery.media_buy_id is optional for purchase and required for every other phase.",
       "default": "purchase"
     },
     "planned_delivery": {
@@ -421,7 +421,12 @@
                 "platform",
                 "custom"
               ],
-              "description": "Population baseline used for index calculation. 'census': national census or equivalent population data. 'platform': the seller's active user base. 'custom': a custom baseline defined by the seller (describe in baseline_description)."
+              "enumDescriptions": {
+                "census": "National census or equivalent population data.",
+                "platform": "The seller's active user base.",
+                "custom": "A custom baseline defined by the seller (describe in baseline_description)."
+              },
+              "description": "Population baseline used for index calculation."
             },
             "baseline_description": {
               "type": "string",

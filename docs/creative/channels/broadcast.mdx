@@ -150,7 +150,7 @@ The codec slugs name codec families, not recording formats or profiles. `avc_int
 | `target_lufs` | Target integrated loudness in LUFS/LKFS, measured per ITU-R BS.1770 (typical: -23 for EBU R128, -24 for ATSC A/85). Negative values. |
 | `tolerance_db` | Permitted deviation from `target_lufs` in dB (LU) (typical: 0.5 for EBU R128, 2 for ATSC A/85). |
 | `max_true_peak_dbfs` | Maximum true-peak level in dBTP/dBFS (typical: -1 for EBU R128, -2 for ATSC A/85). |
-| `standard` | Loudness standard the requirement follows. `ebu_r128` is EBU R 128 (Europe), `atsc_a85` is ATSC A/85 (US), `custom` is a seller-defined requirement carried by the numeric fields. |
+| `standard` | Loudness standard the requirement follows. |
 
 The three numeric fields carry the same semantics as `loudness_lufs`, `loudness_tolerance_db`, and `true_peak_dbfs` on [`audio_hosted`](/docs/creative/channels/audio). `standard` labels the requirement; the numeric fields are what the receiver checks, and `standard` alone does not imply numeric values. Declare all three numeric fields when the requirement is to be checked.
 

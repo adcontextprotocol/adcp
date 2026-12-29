@@ -84,8 +84,15 @@
     },
     "NL": {
       "type": "array",
-      "description": "Dutch postal systems: pc4 is the four-digit postcode area, 1000 to 9999 (1012, 3511); full is the full postcode: four digits, a space, two upper-case letters (1012 AB, 3511 LX). postal_code is deprecated in favour of full.",
-      "items": { "enum": ["pc4", "full", "postal_code", "custom"] },
+      "description": "Dutch postal systems.",
+      "items": {
+        "enum": ["pc4", "full", "postal_code", "custom"],
+        "enumDescriptions": {
+          "pc4": "The four-digit postcode area, 1000 to 9999 (1012, 3511).",
+          "full": "The full postcode: four digits, a space, two upper-case letters (1012 AB, 3511 LX).",
+          "postal_code": "Deprecated in favour of full."
+        }
+      },
       "minItems": 1,
       "uniqueItems": true
     },

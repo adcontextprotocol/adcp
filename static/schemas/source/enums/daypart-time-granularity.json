@@ -6,7 +6,7 @@
   "type": "string",
   "enum": ["hour", "quarter_hour", "minute"],
   "enumDescriptions": {
-    "hour": "Whole hours: start_time and end_time on HH:00 only, or start_hour and end_hour. The default when time_granularity is omitted.",
+    "hour": "Whole hours: start_time and end_time on HH:00 only, or start_hour and end_hour. The default when time_granularity is omitted. The legacy daypart_targets: true form also means hour.",
     "quarter_hour": "Quarter hours: start_time and end_time on HH:00, HH:15, HH:30, or HH:45.",
     "minute": "Any minute: start_time and end_time on any HH:MM."
   },

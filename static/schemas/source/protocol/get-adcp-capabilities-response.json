@@ -922,7 +922,7 @@
                   },
                   "components": {
                     "type": "array",
-                    "description": "Server-side components supplied by this SDK across the advertised task paths where each component applies. types covers build-time AdCP type imports; schema_validation covers enforced runtime validation of requests and final serialized responses against the SDK's unmodified AdCP schema constraints; request-only, warning-only, or logging-only validation does not qualify; transport covers inbound protocol framing, dispatch, and response serialization; authentication covers caller authentication; signing covers message signing and signature verification; lifecycle covers domain state-transition enforcement and asynchronous task lifecycle handling; idempotency covers mutating-request replay protection; webhooks covers notification envelopes, delivery, and retries. List only components actually integrated, not everything the SDK package offers. Omitted components have no claimed SDK coverage; omission does not mean the feature is unsupported or necessarily custom. Each listed component requires all of its applicable responsibilities across those task paths; inapplicable responsibilities do not require implementation. If SDK coverage varies across task paths, omit the component from this agent-wide declaration. An empty components array reports SDK use without claiming agent-wide coverage, for example when SDK signing is used on only some routes. Wrappers and model subclasses may claim schema_validation only when the SDK's unmodified protocol checks remain enforced on requests and final serialized responses after any transformations.",
+                    "description": "Server-side components supplied by this SDK across the advertised task paths where each component applies. List only components actually integrated, not everything the SDK package offers. Omitted components have no claimed SDK coverage; omission does not mean the feature is unsupported or necessarily custom. Each listed component requires all of its applicable responsibilities across those task paths; inapplicable responsibilities do not require implementation. If SDK coverage varies across task paths, omit the component from this agent-wide declaration. An empty components array reports SDK use without claiming agent-wide coverage, for example when SDK signing is used on only some routes. Wrappers and model subclasses may claim schema_validation only when the SDK's unmodified protocol checks remain enforced on requests and final serialized responses after any transformations.",
                     "items": {
                       "type": "string",
                       "enum": [
@@ -1548,7 +1548,7 @@
         },
         "supported_billing": {
           "type": "array",
-          "description": "Billing models this seller supports. operator: seller invoices the operator (agency or brand buying direct). agent: agent consolidates billing. advertiser: seller invoices the advertiser directly, even when a different operator places orders on their behalf. When the buyer calls sync_accounts, it must pass one of these values. A lazy-provisioning seller may omit sync_accounts only when billing can be resolved unambiguously from this capability or the authenticated agent's onboarding defaults.",
+          "description": "Billing models this seller supports. When the buyer calls sync_accounts, it must pass one of these values. A lazy-provisioning seller may omit sync_accounts only when billing can be resolved unambiguously from this capability or the authenticated agent's onboarding defaults.",
           "items": {
             "$ref": "/schemas/enums/billing-party.json"
           },
@@ -1720,14 +1720,19 @@
                 },
                 "supported_changes": {
                   "type": "array",
-                  "description": "Identity changes the seller accepts. operator_unit_name covers display-name-only reconciliation within the current operator. operator_unit covers adding, removing, or changing the stable unit id within the current operator and also implies name updates. operator covers an inter-entity operator-domain handoff and encompasses the entire replacement operator identity, including any simultaneous unit addition, removal, or change; a seller need not also advertise operator_unit for that cross-operator replacement.",
+                  "description": "Identity changes the seller accepts.",
                   "items": {
                     "type": "string",
                     "enum": [
                       "operator_unit_name",
                       "operator_unit",
                       "operator"
-                    ]
+                    ],
+                    "enumDescriptions": {
+                      "operator_unit_name": "Display-name-only reconciliation within the current operator.",
+                      "operator_unit": "Adding, removing, or changing the stable unit id within the current operator; also implies name updates.",
+                      "operator": "An inter-entity operator-domain handoff; encompasses the entire replacement operator identity, including any simultaneous unit addition, removal, or change. A seller need not also advertise operator_unit for that cross-operator replacement."
+                    }
                   },
                   "minItems": 1,
                   "uniqueItems": true
@@ -1842,10 +1847,19 @@
         },
         "buying_modes": {
           "type": "array",
-          "description": "Buying modes this seller supports on get_products. When present, this lists every mode the seller accepts; when absent, it is treated as ['brief']. A seller that declares it without 'brief' answers a get_products request that carries a brief with UNSUPPORTED_FEATURE (recovery: correctable). If it also does not list request_proposals in media_buy.lifecycle_tools, it does not declare supports_proposals: true. Buyers read this before sending a brief. 'brief' is semantic discovery driven by the brief. 'wholesale' (raw wholesale product feed enumeration — caller omits brief and the seller returns the full priced product feed, paginated) is opt-in and SHOULD be declared explicitly so buyers can probe before issuing wholesale calls. 'refine' lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them. Sellers MAY declare ['brief', 'wholesale'] to signal wholesale support; absent declaration is treated as ['brief'] for wholesale-feed probing purposes and sellers MAY return INVALID_REQUEST for wholesale calls they do not support. Symmetric with signals.discovery_modes.",
+          "description": "Buying modes this seller supports on get_products. When present, this lists every mode the seller accepts; when absent, it is treated as ['brief']. A seller that declares it without 'brief' answers a get_products request that carries a brief with UNSUPPORTED_FEATURE (recovery: correctable). If it also does not list request_proposals in media_buy.lifecycle_tools, it does not declare supports_proposals: true. Buyers read this before sending a brief. Sellers MAY declare ['brief', 'wholesale'] to signal wholesale support; absent declaration is treated as ['brief'] for wholesale-feed probing purposes and sellers MAY return INVALID_REQUEST for wholesale calls they do not support. Symmetric with signals.discovery_modes.",
           "items": {
             "type": "string",
-            "enum": ["brief", "wholesale", "refine"]
+            "enum": [
+              "brief",
+              "wholesale",
+              "refine"
+            ],
+            "enumDescriptions": {
+              "brief": "Semantic discovery driven by the brief.",
+              "wholesale": "Raw wholesale product feed enumeration — caller omits brief and the seller returns the full priced product feed, paginated. Opt-in; SHOULD be declared explicitly so buyers can probe before issuing wholesale calls.",
+              "refine": "Lets buyers iterate on prior products/proposals and is also the vehicle for finalizing draft proposals when the seller returns them."
+            }
           },
           "minItems": 1,
           "uniqueItems": true,
@@ -1879,10 +1893,29 @@
           "properties": {
             "supported_dimensions": {
               "type": "array",
-              "description": "Typed revision dimensions the seller can parse and validate. An empty list authoritatively means ask-only refinement with no typed dimensions. total_budget, cpm, impressions, and flight cover the same-named constraints keys; product_changes covers product_changes; installment_changes (experimental, media_buy.installment_refinement) covers installment_changes; alternatives covers alternatives.count; criteria covers structured discovery criteria. Free-text ask interpretation is competence, not a capability declared here.",
+              "description": "Typed revision dimensions the seller can parse and validate. An empty list authoritatively means ask-only refinement with no typed dimensions. Free-text ask interpretation is competence, not a capability declared here.",
               "items": {
                 "type": "string",
-                "enum": ["total_budget", "cpm", "impressions", "flight", "product_changes", "installment_changes", "alternatives", "criteria"]
+                "enum": [
+                  "total_budget",
+                  "cpm",
+                  "impressions",
+                  "flight",
+                  "product_changes",
+                  "installment_changes",
+                  "alternatives",
+                  "criteria"
+                ],
+                "enumDescriptions": {
+                  "total_budget": "Covers the same-named constraints key.",
+                  "cpm": "Covers the same-named constraints key.",
+                  "impressions": "Covers the same-named constraints key.",
+                  "flight": "Covers the same-named constraints key.",
+                  "product_changes": "Covers product_changes.",
+                  "installment_changes": "Experimental (media_buy.installment_refinement). Covers installment_changes.",
+                  "alternatives": "Covers alternatives.count.",
+                  "criteria": "Covers structured discovery criteria."
+                }
               },
               "uniqueItems": true
             },
@@ -2032,10 +2065,19 @@
         },
         "propagation_surfaces": {
           "type": "array",
-          "description": "Where this seller surfaces dependency-resource impairments (creative suspended/rejected post-approval, audience suspended, catalog item withdrawn, event source insufficient, property depublished) to buyers. Non-exclusive: a seller mirroring impairments on both the buy snapshot AND firing webhooks declares `[\"snapshot\", \"webhook\"]` (the common case for premium guaranteed sellers). Each value names one surface where buyers can observe an impairment:\n\n- **`snapshot`** — seller propagates resource transitions into `media_buy.health` and `media_buy.impairments[]` on the next `get_media_buys` read. The `impairment.coherence` compliance assertion grades this surface; storyboards that exercise it (`media_buy_seller/dependency_impairment`, `media_buy_seller/dependency_impairment_cardinality`) require `\"snapshot\"` to be declared, else they grade `not_applicable`.\n- **`webhook`** — seller fires `notification-type: impairment` webhooks (configured via `push_notification_config`). Sellers declaring `\"webhook\"` MUST satisfy the persistent-channel webhook contract for the impairment event type. A seller declaring `[\"webhook\"]` without `\"snapshot\"` is webhook-only — buyers reconcile state from the push channel alone, and snapshot-coherence storyboards grade `not_applicable`.\n- **`out_of_band`** — seller propagates via channels outside the AdCP protocol surface entirely (email to trafficker, separate dashboard, partner-specific notification feed). Long-tail and enterprise-bundled platforms commonly use this when impairment workflows are managed in human channels. Sellers declaring only `[\"out_of_band\"]` are not graded by snapshot or webhook compliance — their bar is the offline agreement, not a protocol assertion. If a seller has impairment data in their API under a non-AdCP field name (a mapping gap, not truly out-of-band), they SHOULD document the mapping rather than declare `out_of_band` — the spec's gap, not the seller's posture, is what `out_of_band` legitimately covers.\n\nDefault: `[\"snapshot\"]` when absent (preserves the existing snapshot-coherence contract for sellers that don't declare). Empty array `[]` is invalid (`minItems: 1`) — omit the field to inherit the default rather than declaring no surfaces. Pick the surfaces that honestly describe where buyers will see impairments on this agent. Mixing is normative — `[\"snapshot\", \"webhook\"]` is the documented common case; `[\"snapshot\", \"webhook\", \"out_of_band\"]` is valid for sellers that ship all three surfaces (rare but legal). See lifecycle.mdx § Compliance for the per-surface contract.",
+          "description": "Where this seller surfaces dependency-resource impairments (creative suspended/rejected post-approval, audience suspended, catalog item withdrawn, event source insufficient, property depublished) to buyers. Non-exclusive: a seller mirroring impairments on both the buy snapshot AND firing webhooks declares `[\"snapshot\", \"webhook\"]` (the common case for premium guaranteed sellers). Each value names one surface where buyers can observe an impairment; its description gives the per-surface contract.\n\nDefault: `[\"snapshot\"]` when absent (preserves the existing snapshot-coherence contract for sellers that don't declare). Empty array `[]` is invalid (`minItems: 1`) — omit the field to inherit the default rather than declaring no surfaces. Pick the surfaces that honestly describe where buyers will see impairments on this agent. Mixing is normative — `[\"snapshot\", \"webhook\"]` is the documented common case; declaring every surface is valid for sellers that ship all of them (rare but legal). See lifecycle.mdx § Compliance for the per-surface contract.",
           "items": {
             "type": "string",
-            "enum": ["snapshot", "webhook", "out_of_band"]
+            "enum": [
+              "snapshot",
+              "webhook",
+              "out_of_band"
+            ],
+            "enumDescriptions": {
+              "snapshot": "Seller propagates resource transitions into `media_buy.health` and `media_buy.impairments[]` on the next `get_media_buys` read. The `impairment.coherence` compliance assertion grades this surface; storyboards that exercise it (`media_buy_seller/dependency_impairment`, `media_buy_seller/dependency_impairment_cardinality`) require `\"snapshot\"` to be declared, else they grade `not_applicable`.",
+              "webhook": "Seller fires `notification-type: impairment` webhooks (configured via `push_notification_config`). Sellers declaring `\"webhook\"` MUST satisfy the persistent-channel webhook contract for the impairment event type. A seller declaring `[\"webhook\"]` without `\"snapshot\"` is webhook-only — buyers reconcile state from the push channel alone, and snapshot-coherence storyboards grade `not_applicable`.",
+              "out_of_band": "Seller propagates via channels outside the AdCP protocol surface entirely (email to trafficker, separate dashboard, partner-specific notification feed). Long-tail and enterprise-bundled platforms commonly use this when impairment workflows are managed in human channels. Sellers declaring only `[\"out_of_band\"]` are not graded by snapshot or webhook compliance — their bar is the offline agreement, not a protocol assertion. If a seller has impairment data in their API under a non-AdCP field name (a mapping gap, not truly out-of-band), they SHOULD document the mapping rather than declare `out_of_band` — the spec's gap, not the seller's posture, is what `out_of_band` legitimately covers."
+            }
           },
           "uniqueItems": true,
           "minItems": 1,
@@ -3130,7 +3172,12 @@
               "type": {
                 "type": "string",
                 "enum": ["binary", "quantitative", "categorical"],
-                "description": "Data type: 'binary' for yes/no, 'quantitative' for numeric scores, 'categorical' for enum values"
+                "description": "Data type.",
+                "enumDescriptions": {
+                  "binary": "Yes/no.",
+                  "quantitative": "Numeric scores.",
+                  "categorical": "Enum values."
+                }
               },
               "range": {
                 "type": "object",
@@ -3185,7 +3232,12 @@
               "type": {
                 "type": "string",
                 "enum": ["binary", "quantitative", "categorical"],
-                "description": "Data type: 'binary' for yes/no, 'quantitative' for numeric scores, 'categorical' for enum values"
+                "description": "Data type.",
+                "enumDescriptions": {
+                  "binary": "Yes/no.",
+                  "quantitative": "Numeric scores.",
+                  "categorical": "Enum values."
+                }
               },
               "range": {
                 "type": "object",
@@ -3364,7 +3416,7 @@
         },
         "assignment_operations": {
           "type": "array",
-          "description": "The sync_creatives assignment_operations this agent accepts. The list is exact: the agent accepts every listed operation and rejects any other with UNSUPPORTED_FEATURE, applying nothing, since the request is atomic. Buyers MUST NOT send an operation that is not listed. Absent from a response served at 3.3 or later: the agent accepts none, and buyers MUST NOT send assignment_operations. A response served at an earlier release cannot carry this field, so there its absence declares nothing. An agent that declares live_updates MUST list replace, the swap its CREATIVE_LIVE_UPDATE_UNSUPPORTED recovery relies on. A seller that exposes buy_products or accept_proposal (lists either in media_buy.lifecycle_tools) and declares has_creative_library: true MUST list assign in a response served at 3.3 or later, because the compact lifecycle assigns creatives only through assignment_operations. Listing merge requires has_creative_library: true and stable_creative_ids: true. supports_assignment_merge: true requires merge in this list; a seller that lists merge SHOULD also set that flag, and where they disagree, this list governs.",
+          "description": "The sync_creatives assignment_operations this agent accepts. The list is exact: the agent accepts every listed operation and rejects any other with UNSUPPORTED_FEATURE, applying nothing, since the request is atomic. Buyers MUST NOT send an operation that is not listed. Absent from a response served at 3.3 or later: the agent accepts none, and buyers MUST NOT send assignment_operations. A response served at an earlier release cannot carry this field, so there its absence declares nothing. A seller that exposes buy_products or accept_proposal (lists either in media_buy.lifecycle_tools) and declares has_creative_library: true MUST list assign in a response served at 3.3 or later, because the compact lifecycle assigns creatives only through assignment_operations. Operation descriptions give further listing rules.",
           "x-adcp-validation": {
             "verifier_constraints": {
               "compact_lifecycle_assign": {
@@ -3376,7 +3428,16 @@
           },
           "items": {
             "type": "string",
-            "enum": ["assign", "unassign", "replace", "merge"]
+            "enum": [
+              "assign",
+              "unassign",
+              "replace",
+              "merge"
+            ],
+            "enumDescriptions": {
+              "replace": "An agent that declares live_updates MUST list replace, the swap its CREATIVE_LIVE_UPDATE_UNSUPPORTED recovery relies on.",
+              "merge": "Listing merge requires has_creative_library: true and stable_creative_ids: true. supports_assignment_merge: true requires merge in this list; a seller that lists merge SHOULD also set that flag, and where they disagree, this list governs."
+            }
           },
           "minItems": 1,
           "uniqueItems": true,
@@ -3560,10 +3621,19 @@
               },
               "operations": {
                 "type": "array",
-                "description": "Creative operations this capability supports. `build` means the agent can produce a conforming manifest via build_creative; `validate` means it can evaluate inputs against the declaration; `preview` means it can render a preview. New 3.2 producers MUST emit this field so buyers and registries can distinguish producers, validators, and renderers without probing tasks. Consumers interpret omission from a legacy 3.x entry as `[\"build\"]`.",
+                "description": "Creative operations this capability supports. New 3.2 producers MUST emit this field so buyers and registries can distinguish producers, validators, and renderers without probing tasks. Consumers interpret omission from a legacy 3.x entry as `[\"build\"]`.",
                 "items": {
                   "type": "string",
-                  "enum": ["build", "validate", "preview"]
+                  "enum": [
+                    "build",
+                    "validate",
+                    "preview"
+                  ],
+                  "enumDescriptions": {
+                    "build": "The agent can produce a conforming manifest via build_creative.",
+                    "validate": "The agent can evaluate inputs against the declaration.",
+                    "preview": "The agent can render a preview."
+                  }
                 },
                 "minItems": 1,
                 "uniqueItems": true,
@@ -3846,7 +3916,12 @@
         "covers_content_digest": {
           "type": "string",
           "enum": ["required", "forbidden", "either"],
-          "description": "Policy for content-digest coverage in request signatures. In AdCP 3.2 and later, an agent with request_signing.supported=true MUST explicitly emit 'required': every accepted signature on a request with a body covers content-digest, and a body-unbound signature is rejected with request_signature_components_incomplete. Omission retains the legacy effective default of 'either' only for a 3.0/3.1 response; 3.2 responses require this field explicitly. 'either' and 'forbidden' are deprecated legacy 3.0/3.1 postures retained only for version negotiation with pre-3.2 peers; they MUST NOT be advertised as a 3.2 signing posture and are removed in 4.0. A shared endpoint MUST select the verifier policy from trusted endpoint configuration and negotiated capabilities before dispatch, never from an unbound request-body version field."
+          "description": "Policy for content-digest coverage in request signatures. Omission retains the legacy effective default of 'either' only for a 3.0/3.1 response; 3.2 responses require this field explicitly. Each value's description gives the versions it is valid in. A shared endpoint MUST select the verifier policy from trusted endpoint configuration and negotiated capabilities before dispatch, never from an unbound request-body version field.",
+          "enumDescriptions": {
+            "required": "In AdCP 3.2 and later, an agent with request_signing.supported=true MUST explicitly emit 'required': every accepted signature on a request with a body covers content-digest, and a body-unbound signature is rejected with request_signature_components_incomplete.",
+            "forbidden": "Deprecated legacy 3.0/3.1 posture retained only for version negotiation with pre-3.2 peers; MUST NOT be advertised as a 3.2 signing posture and is removed in 4.0.",
+            "either": "Deprecated legacy 3.0/3.1 posture retained only for version negotiation with pre-3.2 peers; MUST NOT be advertised as a 3.2 signing posture and is removed in 4.0."
+          }
         },
         "required_for": {
           "type": "array",
@@ -4409,7 +4484,7 @@
         },
         "event_types": {
           "type": "array",
-          "description": "Wholesale feed webhook event types this agent can emit. Sales agents emit product.* events and MUST expose list_products or the deprecated 3.x wholesale get_products compatibility path. Signals agents emit signal.* events and MUST support wholesale get_signals. wholesale_feed.bulk_change requires at least one corresponding repair path. collection_card.updated, collection_card.removed and collection_catalog.bulk_change (experimental) require list_collections, so listing any of them requires media_buy.collection_catalog in experimental_features; buyers MUST NOT register them with a seller that does not list them here, and sellers reject undeclared types.",
+          "description": "Wholesale feed webhook event types this agent can emit. Sales agents emit product.* events and MUST expose list_products or the deprecated 3.x wholesale get_products compatibility path. Signals agents emit signal.* events and MUST support wholesale get_signals. wholesale_feed.bulk_change requires at least one corresponding repair path. collection_card.* and collection_catalog.* events (experimental) require list_collections, so listing any of them requires media_buy.collection_catalog in experimental_features; buyers MUST NOT register them with a seller that does not list them here, and sellers reject undeclared types.",
           "items": {
             "type": "string",
             "enum": [

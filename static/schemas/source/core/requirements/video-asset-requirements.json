@@ -44,9 +44,14 @@
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["mp4", "webm", "mov", "avi", "mkv", "3gp", "mpeg", "m4v"]
+        "enum": ["mp4", "webm", "mov", "avi", "mkv", "3gp", "mpeg", "m4v"],
+        "enumDescriptions": {
+          "3gp": "Added in AdCP 3.3.",
+          "mpeg": "Added in AdCP 3.3. An MPEG-1 or MPEG-2 program stream (`video/mpeg`), not an MPEG transport stream.",
+          "m4v": "Added in AdCP 3.3."
+        }
       },
-      "description": "Accepted video container formats. The `3gp`, `mpeg`, and `m4v` values were added in AdCP 3.3. `mpeg` is an MPEG-1 or MPEG-2 program stream (`video/mpeg`), not an MPEG transport stream."
+      "description": "Accepted video container formats."
     },
     "codecs": {
       "type": "array",
@@ -115,7 +120,7 @@
         "type": "string",
         "enum": ["aac", "pcm", "ac3", "eac3", "mp3", "opus", "vorbis", "flac"]
       },
-      "description": "Accepted audio codecs (e.g., ['aac', 'pcm', 'ac3'])"
+      "description": "Accepted audio codecs."
     },
     "audio_sample_rates": {
       "type": "array",

@@ -40,7 +40,14 @@
         "adjusted",
         "window_update"
       ],
-      "description": "Type of webhook notification (only present in webhook deliveries): scheduled = regular periodic update, final = campaign completed, delayed = data not yet available, adjusted = resending period with corrected data (same window), window_update = resending period with a wider measurement window (e.g., C3 superseding live, C7 superseding C3)"
+      "enumDescriptions": {
+        "scheduled": "Regular periodic update.",
+        "final": "Campaign completed.",
+        "delayed": "Data not yet available.",
+        "adjusted": "Resending period with corrected data (same window).",
+        "window_update": "Resending period with a wider measurement window (e.g., C3 superseding live, C7 superseding C3)."
+      },
+      "description": "Type of webhook notification (only present in webhook deliveries)."
     },
     "partial_data": {
       "type": "boolean",
@@ -125,7 +132,7 @@
           },
           "status": {
             "type": "string",
-            "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). In webhook context, the status may also be reporting_delayed (data temporarily unavailable) or failed. `pending` is accepted as a legacy alias for pending_start.",
+            "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status.",
             "enum": [
               "pending_creatives",
               "pending_start",
@@ -137,7 +144,12 @@
               "canceled",
               "failed",
               "reporting_delayed"
-            ]
+            ],
+            "enumDescriptions": {
+              "pending": "Accepted as a legacy alias for pending_start.",
+              "failed": "In webhook context, the status may also be failed.",
+              "reporting_delayed": "Data temporarily unavailable. In webhook context, the status may also be reporting_delayed."
+            }
           },
           "expected_availability": {
             "$ref": "/schemas/core/timestamp.json",
@@ -212,7 +224,7 @@
                     },
                     "pricing_model": {
                       "$ref": "/schemas/enums/pricing-model.json",
-                      "description": "The pricing model used for this package (e.g., cpm, cpcv, cpp). Indicates how the package is billed and which metrics are most relevant for optimization."
+                      "description": "The pricing model used for this package. Indicates how the package is billed and which metrics are most relevant for optimization."
                     },
                     "rate": {
                       "type": "number",
@@ -420,7 +432,7 @@
                             "properties": {
                               "device_type": {
                                 "$ref": "/schemas/enums/device-type.json",
-                                "description": "Device form factor (desktop, mobile, tablet, ctv, dooh, unknown)"
+                                "description": "Device form factor."
                               }
                             },
                             "required": [
@@ -505,7 +517,7 @@
                               },
                               "audience_source": {
                                 "$ref": "/schemas/enums/audience-source.json",
-                                "description": "Origin of the audience segment (synced, platform, third_party, lookalike, retargeting, signal, unknown)"
+                                "description": "Origin of the audience segment."
                               },
                               "signal_ref": {
                                 "$ref": "/schemas/core/signal-ref.json",
@@ -764,7 +776,7 @@
                                 "x-added-in": "3.3.0",
                                 "$ref": "/schemas/enums/spot-status.json",
                                 "x-status": "experimental",
-                                "description": "Lifecycle status of this row. Absent means aired, which preserves AdCP 3.2 behavior. A scheduled row later becomes aired (same spot_id) or preempted. A makegood row is a separate airing, with its own spot_id, that carries replaces_spot_id; a planned replacement is a scheduled row that already carries it. Sellers declare the statuses they report in supports_spot_breakdown.available_statuses; a status not declared there is not reported, which is different from no spot having that status."
+                                "description": "Lifecycle status of this row. Absent means aired, which preserves AdCP 3.2 behavior. Sellers declare the statuses they report in supports_spot_breakdown.available_statuses; a status not declared there is not reported, which is different from no spot having that status."
                               },
                               "aired_at": {
                                 "$ref": "/schemas/core/timestamp.json",

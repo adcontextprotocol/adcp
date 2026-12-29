@@ -76,7 +76,18 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Identifier type. 'url' for web pages, 'url_hash' for URL-addressable content the publisher prefers not to share directly (buyer matches against pre-crawled index), 'eidr' for film/TV (EIDR DOI), 'gracenote' for music/TV (Gracenote TMS ID), 'isrc' for music recordings (International Standard Recording Code), 'gtin' for products (Global Trade Item Number — UPC, EAN, ISBN-13), 'rss_guid' for podcast episodes (RSS GUID), 'isbn' for books, 'custom' for publisher-defined identifiers.",
+            "description": "Identifier type.",
+            "enumDescriptions": {
+              "url": "For web pages.",
+              "url_hash": "For URL-addressable content the publisher prefers not to share directly (buyer matches against pre-crawled index).",
+              "eidr": "For film/TV (EIDR DOI).",
+              "gracenote": "For music/TV (Gracenote TMS ID).",
+              "isrc": "For music recordings (International Standard Recording Code).",
+              "gtin": "For products (Global Trade Item Number — UPC, EAN, ISBN-13).",
+              "rss_guid": "For podcast episodes (RSS GUID).",
+              "isbn": "For books.",
+              "custom": "For publisher-defined identifiers."
+            },
             "enum": [
               "url",
               "url_hash",

@@ -45,7 +45,12 @@
     "fanout_mode": {
       "type": "string",
       "enum": ["per_item", "multi_item_in_creative", "single_item"],
-      "description": "How items map to delivery: per_item = one ad per catalog item; multi_item_in_creative = composed multi-item ad (Pinterest Collection, Snap Collection); single_item = one ad showing one item."
+      "description": "How items map to delivery.",
+      "enumDescriptions": {
+        "per_item": "One ad per catalog item.",
+        "multi_item_in_creative": "Composed multi-item ad (Pinterest Collection, Snap Collection).",
+        "single_item": "One ad showing one item."
+      }
     },
     "required_catalog_fields": {
       "type": "array",
@@ -65,11 +70,17 @@
       "type": "string",
       "enum": ["buyer_uploaded", "seller_pre_rendered_from_brief", "seller_human_designed", "agent_synthesized"],
       "default": "buyer_uploaded",
-      "description": "How each per-item creative is produced. Covers the same production-source axis as `asset_source` on `image` / `video_hosted` / `audio_hosted` but with a 4-value subset — drops `publisher_host_recorded` because it's audio-specific and doesn't apply to retail-media catalog placements. SDK codegen MAY share a base enum and narrow per-canonical, or emit two distinct enums; either way the wire values overlap exactly for the 4 retained values. `buyer_uploaded` (default, current Amazon/Criteo/CitrusAd pattern): the buyer's catalog already contains rendered assets per item; the seller composes the placement using those assets. (\"Uploaded\" reads slightly off for catalog-keyed items where the buyer didn't actively upload bytes — the catalog ingestion already supplied them — but the semantic is the same: rendered bytes are buyer-supplied, not seller-produced.) `seller_pre_rendered_from_brief`: the buyer ships a brief plus the catalog reference; the seller renders one creative per catalog item from the brief at sync_creatives time. `seller_human_designed`: seller's design team produces per-item renders manually. `agent_synthesized`: AI synthesis pipeline produces per-item renders; pair with `synthesis_nondeterministic: true` for Veo/Sora-class generative video applied per item. Captures the multi-output generative pattern (1 brief × N catalog items → N rendered creatives) under the existing canonical without requiring a separate canonical. Distinct from `fanout_mode`, which describes how items map to delivery slots after rendering."
+      "description": "How each per-item creative is produced. Covers the same production-source axis as `asset_source` on `image` / `video_hosted` / `audio_hosted` but with a subset — drops `publisher_host_recorded` because it's audio-specific and doesn't apply to retail-media catalog placements. SDK codegen MAY share a base enum and narrow per-canonical, or emit two distinct enums; either way the wire values overlap exactly for the retained values. Captures the multi-output generative pattern (1 brief × N catalog items → N rendered creatives) under the existing canonical without requiring a separate canonical. Distinct from `fanout_mode`, which describes how items map to delivery slots after rendering.",
+      "enumDescriptions": {
+        "buyer_uploaded": "Default, current Amazon/Criteo/CitrusAd pattern: the buyer's catalog already contains rendered assets per item; the seller composes the placement using those assets. (\"Uploaded\" reads slightly off for catalog-keyed items where the buyer didn't actively upload bytes — the catalog ingestion already supplied them — but the semantic is the same: rendered bytes are buyer-supplied, not seller-produced.)",
+        "seller_pre_rendered_from_brief": "The buyer ships a brief plus the catalog reference; the seller renders one creative per catalog item from the brief at sync_creatives time.",
+        "seller_human_designed": "Seller's design team produces per-item renders manually.",
+        "agent_synthesized": "AI synthesis pipeline produces per-item renders; pair with `synthesis_nondeterministic: true` for Veo/Sora-class generative video applied per item."
+      }
     },
     "ctv_ad_experience": {
       "$ref": "/schemas/enums/ctv-ad-experience.json",
-      "description": "CTV experience this option serves. On `sponsored_placement`: `menu` (sponsored app/content tiles and rows whose assets derive from a catalog listing — Fire-TV-tile pattern), `squeezeback`, and `in_scene` (seller-composited brand integrations produced from the catalog/brief rather than a buyer wire creative). Asset-bundle menu heroes route to `native_in_feed`."
+      "description": "CTV experience this option serves. This schema's `if`/`then` sets the experiences valid on `sponsored_placement`: sponsored app/content tiles and rows whose assets derive from a catalog listing (Fire-TV-tile pattern), and seller-composited brand integrations produced from the catalog/brief rather than a buyer wire creative. Asset-bundle menu heroes route to `native_in_feed`."
     }
   },
   "x-adcp-validation": {

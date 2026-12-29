@@ -143,7 +143,7 @@
               },
               "event_type": {
                 "$ref": "/schemas/enums/event-type.json",
-                "description": "Event type to include from this source (e.g., purchase, lead, app_install, refund)"
+                "description": "Event type to include from this source."
               },
               "custom_event_name": {
                 "type": "string",

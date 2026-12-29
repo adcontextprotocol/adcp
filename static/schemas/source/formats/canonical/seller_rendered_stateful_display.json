@@ -58,7 +58,12 @@
           "anchoring": {
             "type": "string",
             "enum": ["inline", "sticky_top", "sticky_bottom", "overlay", "fullscreen_overlay", "underlay"],
-            "description": "`underlay` renders the canvas beneath page content, which scrolls over it (IAB New Ad Portfolio underlay class: skins, reveal units). Transitions into `overlay`/`fullscreen_overlay` states SHOULD be user-initiated; non-user-action entries emit LEAN policy warnings."
+            "description": "Where the state's canvas sits relative to page content.",
+            "enumDescriptions": {
+              "overlay": "Transitions into a state with this anchoring SHOULD be user-initiated; non-user-action entries emit LEAN policy warnings.",
+              "fullscreen_overlay": "Transitions into a state with this anchoring SHOULD be user-initiated; non-user-action entries emit LEAN policy warnings.",
+              "underlay": "Renders the canvas beneath page content, which scrolls over it (IAB New Ad Portfolio underlay class: skins, reveal units)."
+            }
           },
           "slot_bindings": {
             "type": "array",
@@ -184,7 +189,12 @@
           "trigger": {
             "type": "string",
             "enum": ["timer", "in_view_timer", "scroll_threshold", "scroll_progress", "user_action", "media_event"],
-            "description": "Cause of the transition. `timer` counts from state entry; `in_view_timer` counts viewable time in the current state (industry auto-collapse is N seconds in view). `media_event` fires on `video_main` playback milestones. The outcome is expressed separately by `to_state_id`."
+            "description": "Cause of the transition. The outcome is expressed separately by `to_state_id`.",
+            "enumDescriptions": {
+              "timer": "Counts from state entry.",
+              "in_view_timer": "Counts viewable time in the current state (industry auto-collapse is N seconds in view).",
+              "media_event": "Fires on `video_main` playback milestones."
+            }
           },
           "input": {
             "type": "string",
@@ -307,7 +317,12 @@
       "type": "string",
       "enum": ["required", "optional", "none"],
       "default": "required",
-      "description": "Destination policy. `required` (default): manifest MUST supply `landing_page_url`. `optional`: click-optional units (in-feed brand units) may omit it. `none`: unit is non-clickable; manifests MUST NOT supply `landing_page_url` or `state_click_urls`. Per-state overrides via `state_click_urls` entries carrying `state_id`; `landing_page_url` is the fallback for unlisted states."
+      "description": "Destination policy. Per-state overrides via `state_click_urls` entries carrying `state_id`; `landing_page_url` is the fallback for unlisted states.",
+      "enumDescriptions": {
+        "required": "Default: manifest MUST supply `landing_page_url`.",
+        "optional": "Click-optional units (in-feed brand units) may omit `landing_page_url`.",
+        "none": "Unit is non-clickable; manifests MUST NOT supply `landing_page_url` or `state_click_urls`."
+      }
     },
     "user_controls": {
       "type": "object",

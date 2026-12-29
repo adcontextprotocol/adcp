@@ -54,7 +54,13 @@
     "issue_state": {
       "type": "string",
       "enum": ["open", "acknowledged", "resolved", "waived"],
-      "description": "Optional seller-maintained lifecycle for this issue_id. open is the default when omitted. acknowledged means a human on responsible_party has taken it up but the condition persists. resolved means the underlying condition no longer holds; a recurrence uses a new issue_id. waived means the parties agreed off-protocol to disregard this exact issue even though its underlying condition may still hold. Only open and acknowledged issues appear in issues[]; retiring an issue removes it from the projection rather than publishing it at resolved or waived, so a reader that treats a nonempty issues[] as degradation stays correct. A CONSUMER_STATUS_MISMATCH waiver follows the bilateral, exact-scope requirements in consumer_mismatch_lifecycle."
+      "enumDescriptions": {
+        "open": "The default when omitted. Appears in issues[].",
+        "acknowledged": "A human on responsible_party has taken it up but the condition persists. Appears in issues[].",
+        "resolved": "The underlying condition no longer holds; a recurrence uses a new issue_id. Never published in issues[]: retiring an issue removes it from the projection rather than publishing it in this state, so a reader that treats a nonempty issues[] as degradation stays correct.",
+        "waived": "The parties agreed off-protocol to disregard this exact issue even though its underlying condition may still hold. A CONSUMER_STATUS_MISMATCH waiver follows the bilateral, exact-scope requirements in consumer_mismatch_lifecycle. Never published in issues[]: retiring an issue removes it from the projection rather than publishing it in this state, so a reader that treats a nonempty issues[] as degradation stays correct."
+      },
+      "description": "Optional seller-maintained lifecycle for this issue_id."
     },
     "external_ref": {
       "type": "string",

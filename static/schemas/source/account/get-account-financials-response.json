@@ -116,7 +116,12 @@
             "past_due",
             "suspended"
           ],
-          "description": "Overall payment status. current: all obligations met. past_due: one or more invoices overdue. suspended: account suspended due to payment issues."
+          "enumDescriptions": {
+            "current": "All obligations met.",
+            "past_due": "One or more invoices overdue.",
+            "suspended": "Account suspended due to payment issues."
+          },
+          "description": "Overall payment status."
         },
         "payment_terms": {
           "$ref": "/schemas/enums/payment-terms.json",

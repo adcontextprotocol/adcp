@@ -55,7 +55,12 @@
       "type": "string",
       "enum": ["linear", "non_linear", "companion"],
       "default": "linear",
-      "description": "Which VAST creative element this tracker scopes to — `linear` for `<Linear>/<TrackingEvents>`, `non_linear` for `<NonLinearAds>/<TrackingEvents>`, `companion` for `<CompanionAds>/<Companion>/<TrackingEvents>`. Defaults to `linear`. Existing 3.x assets remain structurally permissive; a tracker execution contract applies the standards-valid event/target matrix when matching a creative to a product."
+      "enumDescriptions": {
+        "linear": "Scopes the tracker to `<Linear>/<TrackingEvents>`.",
+        "non_linear": "Scopes the tracker to `<NonLinearAds>/<TrackingEvents>`.",
+        "companion": "Scopes the tracker to `<CompanionAds>/<Companion>/<TrackingEvents>`."
+      },
+      "description": "Which VAST creative element this tracker scopes to. Defaults to `linear`. Existing 3.x assets remain structurally permissive; a tracker execution contract applies the standards-valid event/target matrix when matching a creative to a product."
     },
     "provenance": {
       "$ref": "/schemas/core/provenance.json",

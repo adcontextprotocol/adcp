@@ -60,7 +60,7 @@
     },
     "production_quality": {
       "$ref": "/schemas/enums/production-quality.json",
-      "description": "Production quality tier. Seller-declared. Maps to OpenRTB content.prodq (professional=1, prosumer=2, ugc=3)."
+      "description": "Production quality tier. Seller-declared. Maps to OpenRTB content.prodq; the value descriptions give each code."
     },
     "talent": {
       "type": "array",

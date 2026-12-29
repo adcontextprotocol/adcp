@@ -44,7 +44,7 @@ When the user interacts with a UI element:
 | `response` | object | Brand agent's response |
 | `mcp_resource_uri` | string; at most 2048 characters | MCP resource URI for hosts with MCP Apps support (e.g., ui://si/session-abc123) |
 | `sponsored_context` | SI Sponsored Context | Declaration for sponsored context carried by this brand-agent response. Hosts MUST either honor the declared context_use and disclosure_obligation or reject the context before presenting, comparing, or otherwise using it. |
-| `session_status` | SI Session Status | Current session status. On a successful response, one of: active, pending_handoff, or complete. Terminated sessions return error codes (SESSION_NOT_FOUND or SESSION_TERMINATED) instead of a success response. |
+| `session_status` | SI Session Status | Current session status. A successful response never carries terminated: terminated sessions return error codes (SESSION_NOT_FOUND or SESSION_TERMINATED) instead of a success response. |
 | `handoff` | object | Handoff request when session_status is pending_handoff |
 | `errors` | Error[]; at most 100 items | Errors during message handling |
 | `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |

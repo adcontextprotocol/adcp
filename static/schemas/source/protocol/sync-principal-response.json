@@ -24,7 +24,12 @@
             "action": {
               "type": "string",
               "enum": ["updated", "unchanged", "cleared"],
-              "description": "Persisted outcome for the submitted sections, computed solely against the caller's own prior state. cleared applies only when every submitted section was []; any other change is updated; unchanged means no submitted section differed."
+              "description": "Persisted outcome for the submitted sections, computed solely against the caller's own prior state.",
+              "enumDescriptions": {
+                "updated": "Any change other than cleared.",
+                "unchanged": "No submitted section differed.",
+                "cleared": "Applies only when every submitted section was []."
+              }
             },
             "dry_run": {
               "type": "boolean",

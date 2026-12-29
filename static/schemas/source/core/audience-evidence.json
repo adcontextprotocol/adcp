@@ -43,7 +43,7 @@
     "unit": {
       "type": "string",
       "enum": ["fraction", "ratio", "count"],
-      "description": "composition uses fraction in [0,1], index uses ratio, and reach_estimate uses count."
+      "description": "Unit of value. The schema's conditional rules (allOf if/then on relationship) fix the unit for each relationship."
     },
     "baseline": {
       "type": "object",

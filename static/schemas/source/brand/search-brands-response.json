@@ -100,7 +100,13 @@
             "endorsed",
             "independent"
           ],
-          "description": "Brand architecture type: master (primary brand of house), sub_brand (carries parent name), endorsed (independent identity backed by parent), independent (operates separately)"
+          "enumDescriptions": {
+            "master": "Primary brand of house.",
+            "sub_brand": "Carries parent name.",
+            "endorsed": "Independent identity backed by parent.",
+            "independent": "Operates separately."
+          },
+          "description": "Brand architecture type."
         },
         "logos": {
           "type": "array",

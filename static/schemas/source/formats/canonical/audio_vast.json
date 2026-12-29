@@ -16,7 +16,7 @@
       "items": { "$ref": "/schemas/enums/vast-version.json" },
       "minItems": 1,
       "uniqueItems": true,
-      "description": "VAST audio versions accepted by this product format option. Standardized audio support begins at VAST 4.1; listing 2.0, 3.0, or 4.0 explicitly declares seller-supported legacy audio interoperability rather than standards-conformant VAST audio. The asset declares exactly one vast_version; compatibility requires membership in this set and the seller-wide execution set."
+      "description": "VAST audio versions accepted by this product format option. Standardized audio support begins at VAST 4.1; listing an earlier version explicitly declares seller-supported legacy audio interoperability rather than standards-conformant VAST audio. The asset declares exactly one vast_version; compatibility requires membership in this set and the seller-wide execution set."
     },
     "vast_version": {
       "$ref": "/schemas/enums/vast-version.json",

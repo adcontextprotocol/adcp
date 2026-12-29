@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/available-metric.json",
   "title": "Available Metric",
-  "description": "Standard delivery and performance metrics available for reporting. Most values name flat numeric fields of `core/delivery-metrics.json`. Leaf identities address a single numeric value nested inside an object-shaped metric so it can be declared, committed, aggregated, and sorted individually: `quartile_25`/`quartile_50`/`quartile_75`/`quartile_100` resolve to `quartile_data.q1_views`–`q4_views`, and `viewable_rate`/`viewable_impressions`/`measurable_impressions`/`viewed_seconds` resolve to the same-named fields of `viewability`. Structured nested identities `viewed_seconds_percentiles` and `viewed_seconds_histogram` make the corresponding optional distribution carriers discoverable, committable, and requestable, but not aggregatable or sortable. The nested object or array remains the canonical carrier — nested identities never introduce duplicate flat response fields. Container tokens such as `viewability`, `quartile_data`, `dooh_metrics`, and `time_based_views` declare their documented nested surface. **Container subsumption applies only to numeric leaves**: `viewability` subsumes `viewable_rate`, `viewable_impressions`, `measurable_impressions`, and `viewed_seconds`; `quartile_data` subsumes `quartile_25`, `quartile_50`, `quartile_75`, and `quartile_100`. This rule applies to capability declaration, `required_metrics` filtering, format `reported_metrics` intersection, and `requested_metrics` selection. Optional structured identities MUST be declared explicitly: `viewability` alone does not satisfy `viewed_seconds_percentiles` or `viewed_seconds_histogram`. Requesting any nested identity selects its canonical carrier in the response. A nested identity declaration does not imply sibling values or the carrier's non-metric fields.",
+  "description": "Standard delivery and performance metrics available for reporting. Most values name flat numeric fields of `core/delivery-metrics.json`. Leaf identities address a single numeric value nested inside an object-shaped metric so it can be declared, committed, aggregated, and sorted individually; each leaf identity's description names the nested field it resolves to and the container that subsumes it. Structured nested identities make the corresponding optional distribution carriers discoverable, committable, and requestable, but not aggregatable or sortable. The nested object or array remains the canonical carrier — nested identities never introduce duplicate flat response fields. Container tokens declare their documented nested surface. **Container subsumption applies only to numeric leaves**: a container subsumes the leaf identities that resolve into it. This rule applies to capability declaration, `required_metrics` filtering, format `reported_metrics` intersection, and `requested_metrics` selection. Optional structured identities MUST be declared explicitly: a container alone does not satisfy them. Requesting any nested identity selects its canonical carrier in the response. A nested identity declaration does not imply sibling values or the carrier's non-metric fields.",
   "type": "string",
   "enum": [
     "impressions",
@@ -56,5 +56,21 @@
     "foot_traffic",
     "conversion_lift",
     "brand_search_lift"
-  ]
+  ],
+  "enumDescriptions": {
+    "viewability": "Container token: declares its documented nested surface.",
+    "viewable_rate": "Leaf identity: resolves to `viewability.viewable_rate`. Subsumed by the `viewability` container.",
+    "viewable_impressions": "Leaf identity: resolves to `viewability.viewable_impressions`. Subsumed by the `viewability` container.",
+    "measurable_impressions": "Leaf identity: resolves to `viewability.measurable_impressions`. Subsumed by the `viewability` container.",
+    "viewed_seconds": "Leaf identity: resolves to `viewability.viewed_seconds`. Subsumed by the `viewability` container.",
+    "viewed_seconds_percentiles": "Structured nested identity: makes the corresponding optional distribution carrier discoverable, committable, and requestable, but not aggregatable or sortable. MUST be declared explicitly: `viewability` alone does not satisfy it.",
+    "viewed_seconds_histogram": "Structured nested identity: makes the corresponding optional distribution carrier discoverable, committable, and requestable, but not aggregatable or sortable. MUST be declared explicitly: `viewability` alone does not satisfy it.",
+    "quartile_data": "Container token: declares its documented nested surface.",
+    "quartile_25": "Leaf identity: resolves to `quartile_data.q1_views`. Subsumed by the `quartile_data` container.",
+    "quartile_50": "Leaf identity: resolves to `quartile_data.q2_views`. Subsumed by the `quartile_data` container.",
+    "quartile_75": "Leaf identity: resolves to `quartile_data.q3_views`. Subsumed by the `quartile_data` container.",
+    "quartile_100": "Leaf identity: resolves to `quartile_data.q4_views`. Subsumed by the `quartile_data` container.",
+    "time_based_views": "Container token: declares its documented nested surface.",
+    "dooh_metrics": "Container token: declares its documented nested surface."
+  }
 }

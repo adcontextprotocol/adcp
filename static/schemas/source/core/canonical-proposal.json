@@ -32,7 +32,7 @@
     "base_media_buy_revision": { "type": "integer", "minimum": 1 },
     "proposal_status": {
       "$ref": "/schemas/enums/proposal-status.json",
-      "description": "draft is indicative and unreserved; committed has firm terms with inventory reserved until expires_at; accepted is the historical snapshot attached to a MediaBuy."
+      "description": "Lifecycle status of this proposal snapshot."
     },
     "accepted_at": { "$ref": "/schemas/core/timestamp.json" },
     "expires_at": {

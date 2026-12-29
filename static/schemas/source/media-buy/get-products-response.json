@@ -161,7 +161,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -192,7 +197,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -224,7 +234,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -257,7 +272,14 @@
               "proposals",
               "wholesale_feed"
             ],
-            "description": "'products': not all inventory sources were searched. 'pricing': products returned but pricing is absent or unconfirmed. 'forecast': products returned but forecast data is absent. 'proposals': proposals were not generated or are incomplete. 'wholesale_feed': in wholesale mode, full feed enumeration could not complete in the time budget — symmetric with get_signals' 'wholesale_feed' scope so sellers have a precise way to declare wholesale-incomplete on the products surface."
+            "enumDescriptions": {
+              "products": "Not all inventory sources were searched.",
+              "pricing": "Products returned but pricing is absent or unconfirmed.",
+              "forecast": "Products returned but forecast data is absent.",
+              "proposals": "Proposals were not generated or are incomplete.",
+              "wholesale_feed": "In wholesale mode, full feed enumeration could not complete in the time budget — symmetric with get_signals' 'wholesale_feed' scope so sellers have a precise way to declare wholesale-incomplete on the products surface."
+            },
+            "description": "Which part of the response is incomplete."
           },
           "description": {
             "type": "string",
@@ -290,7 +312,12 @@
             "any",
             "approximate"
           ],
-          "description": "How `excluded_by[*].count` values are computed across multiple filters. `only`: counts products that would have been included if not for THIS filter alone (deterministic; the right value for 'which filter killed my result set' triage — recommended when feasible). `any`: counts products excluded by ANY filter (so multiple filters' counts may overlap and sum to more than `total_candidates`). `approximate`: sellers SHOULD use this when their pipeline can't cleanly attribute exclusions to a single filter. Buyers SHOULD inspect `semantics` before doing arithmetic on counts."
+          "enumDescriptions": {
+            "only": "Counts products that would have been included if not for THIS filter alone (deterministic; the right value for 'which filter killed my result set' triage — recommended when feasible).",
+            "any": "Counts products excluded by ANY filter (so multiple filters' counts may overlap and sum to more than `total_candidates`).",
+            "approximate": "Sellers SHOULD use this when their pipeline can't cleanly attribute exclusions to a single filter."
+          },
+          "description": "How `excluded_by[*].count` values are computed across multiple filters. Buyers SHOULD inspect `semantics` before doing arithmetic on counts."
         },
         "total_candidates": {
           "type": "integer",
