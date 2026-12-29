@@ -276,7 +276,7 @@ test('subsets, tables in code fences, past-release pages and generated pages are
   fs.writeFileSync(path.join(dir, 'schemas', 'demo', 'tone.json'), JSON.stringify(tone, null, 2));
   fs.mkdirSync(path.join(dir, 'docs', 'reference'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'docs', 'reference', 'migration'), { recursive: true });
-  for (const name of ['whats-new-in-1-0.mdx', 'migration/prerelease-upgrades.mdx', 'migration/1-0-to-1-1.mdx']) {
+  for (const name of ['whats-new-in-1-0.mdx', 'release-notes.mdx', 'migration/prerelease-upgrades.mdx', 'migration/1-0-to-1-1.mdx']) {
     fs.writeFileSync(path.join(dir, 'docs', 'reference', name), table(null, '| Color | Meaning |', COLOR_ROWS));
   }
   fs.writeFileSync(
@@ -421,6 +421,26 @@ test('a field an allOf entry requires for given values shows the condition in th
   assert.match(page(dir), /\| `total` \| When `kind` is `buy`, `renew`, or `refund` \|/);
   assert.match(page(dir), /\| `note` \| No \|/);
   assert.match(page(dir), /\| `kind` \| Yes \|/);
+});
+
+test('an unbound table that lists part of an object\'s properties fails', (t) => {
+  // Two of three names are properties of a four-property object: under 80% both ways.
+  const rows = ['| `account_id` | a |', '| `tags` | b |', '| `notes` | c |'];
+  const dir = fieldFixture(t, fieldTable(null, '| Field | Description |', '|---|---|', rows));
+  const result = run(dir, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:1: `account_id`, `tags` are properties of demo\/account\.json#; render the table with \{\/\* schema-fields: demo\/account\.json# \*\/\}, or fields=account_id,tags for a deliberate subset/);
+});
+
+test('fields= renders a deliberate subset in schema order and rejects a name the object lacks', (t) => {
+  const subset = fieldTable('{/* schema-fields: demo/account.json# fields=color,account_id */}', '| Field | Description |', '|---|---|', []);
+  const dir = fieldFixture(t, subset);
+  assert.equal(run(dir).status, 0);
+  assert.equal(page(dir), fieldTable('{/* schema-fields: demo/account.json# fields=color,account_id */}', '| Field | Description |', '|---|---|', ['| `account_id` | Seller-assigned id. |', '| `color` | Display color. |']));
+  const wrong = fieldFixture(t, fieldTable('{/* schema-fields: demo/account.json# fields=account_id,owner */}', '| Field | Description |', '|---|---|', []));
+  const result = run(wrong, '--check');
+  assert.equal(result.status, 1);
+  assert.match(result.output, /page\.mdx:2: fields= names `owner`, not a property of demo\/account\.json#/);
 });
 
 test('a metadata option renders an enumMetadata entry as a column', (t) => {
