@@ -12,44 +12,23 @@
       "properties": {
         "creative_id": {
           "type": "string",
-          "description": "Creative identifier matching the creative assignment. Absent on a row grouped by creative_name (reporting_dimensions.creative.group_by); creative_ids carries the combined identities there instead.",
+          "description": "Creative identifier matching the creative assignment",
           "x-entity": "creative"
         },
         "creative_name": {
           "type": "string",
-          "description": "Optional human-readable creative name current when the report is generated. Convenience metadata only: names may change and buyers MUST use creative_id as the stable identity. Required, and the grouping key, on a row grouped by creative_name."
-        },
-        "creative_ids": {
-          "type": "array",
-          "items": { "type": "string", "x-entity": "creative" },
-          "minItems": 1,
-          "maxItems": 50,
-          "x-added-in": "4.0.0",
-          "description": "Present only on a row grouped by creative_name: the creative_id values this row combines, capped at 50. May be fewer than creative_count when the true count exceeds the cap."
-        },
-        "creative_count": {
-          "type": "integer",
-          "minimum": 1,
-          "x-added-in": "4.0.0",
-          "description": "Present only on a row grouped by creative_name: the exact number of distinct creative_id values combined into this row, even when creative_ids is capped below it."
+          "description": "Optional human-readable creative name current when the report is generated. Convenience metadata only: names may change and buyers MUST use creative_id as the stable identity."
         },
         "weight": {
           "type": "number",
-          "description": "Observed delivery share for this creative within the package during the reporting period, expressed as a percentage (0-100). Reflects actual delivery distribution, not a configured setting. Not meaningful on a row grouped by creative_name, which combines several creatives; sellers omit it there.",
+          "description": "Observed delivery share for this creative within the package during the reporting period, expressed as a percentage (0-100). Reflects actual delivery distribution, not a configured setting.",
           "minimum": 0,
           "maximum": 100
         }
       },
-      "required": ["spend"],
-      "oneOf": [
-        {
-          "required": ["creative_id"],
-          "not": { "required": ["creative_ids", "creative_count"] }
-        },
-        {
-          "required": ["creative_name", "creative_ids", "creative_count"],
-          "not": { "required": ["creative_id"] }
-        }
+      "required": [
+        "creative_id",
+        "spend"
       ]
     }
   ]

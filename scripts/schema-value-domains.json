@@ -514,6 +514,7 @@
         "core/collection.json#/properties/related_collections/items/properties/collection_id",
         "core/creative-asset.json#/properties/creative_id",
         "core/creative-assignment.json#/properties/creative_id",
+        "core/creative-delivery-metrics-by-name.json#/allOf/1/properties/creative_ids/items",
         "core/creative-delivery-metrics.json#/allOf/1/properties/creative_id",
         "core/creative-localization-readback.json#/properties/default_locale_variant_id",
         "core/creative-localization-readback.json#/properties/locale_fallbacks/items/properties/locale_variant_id",

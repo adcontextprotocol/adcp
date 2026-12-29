@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/creative-delivery-metrics-by-name.json",
+  "title": "Creative Delivery Metrics By Name",
+  "description": "Delivery metrics row combining every creative within a package that shares one creative_name (reporting_dimensions.creative.group_by: creative_name). A separate shape from core/creative-delivery-metrics.json rather than a variant of it, so every row has exactly one meaning: this one is always a combined row, never mixed with a single-creative row's fields.",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/delivery-metrics.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "creative_name": {
+          "type": "string",
+          "description": "The shared human-readable creative name this row combines. The grouping key for this row: buyers MUST NOT treat it as a stable identity, since names may change — creative_ids carries the combined identities."
+        },
+        "creative_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "x-entity": "creative"
+          },
+          "minItems": 1,
+          "maxItems": 50,
+          "description": "The creative_id values this row combines, capped at 50. May be fewer than creative_count when the true count exceeds the cap."
+        },
+        "creative_count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The exact number of distinct creative_id values combined into this row, even when creative_ids is capped below it."
+        }
+      },
+      "required": ["creative_name", "creative_ids", "creative_count", "spend"]
+    }
+  ]
+}
