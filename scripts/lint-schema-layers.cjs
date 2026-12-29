@@ -67,6 +67,7 @@ const {
   countBy,
   isSchema,
   loadSchemaTree,
+  parseSchemaRef,
   readArg,
   runCli,
   toPosix,
@@ -107,46 +108,22 @@ function byString(a, b) {
 // ---------------------------------------------------------------------------
 // Refs
 
-const ADCP_HOSTS = new Set(['adcontextprotocol.org', 'www.adcontextprotocol.org']);
-const SCHEMA_VERSION_SEGMENT = /^\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//;
-
 /**
- * Maps a ref base or `$id` to a schema-relative path. Returns null for refs
- * outside the AdCP schema tree (other hosts). Version-pinned and `latest`
- * paths map to the same source file.
- */
-function normalizeSchemaPath(value) {
-  let normalized = value;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(normalized)) {
-    let parsed;
-    try {
-      parsed = new URL(normalized);
-    } catch {
-      return null;
-    }
-    if (!/^https?:$/.test(parsed.protocol) || !ADCP_HOSTS.has(parsed.hostname)) return null;
-    normalized = parsed.pathname;
-  }
-  normalized = normalized.replace(SCHEMA_VERSION_SEGMENT, '/schemas/');
-  normalized = normalized.replace(/^\/schemas\//, '');
-  return normalized.replace(/^\.\//, '');
-}
-
-/**
- * Resolves a ref to a schema file. Returns null for same-document refs and
- * refs outside the AdCP schema tree, `{ target, fragment }` when it resolves,
- * and `{ unresolved: true }` when it points into the tree but no file matches.
+ * Resolves a ref to a schema file with schema-convention-lint.cjs's
+ * parseSchemaRef, the normalizer every schema lint shares. Returns null for
+ * same-document refs and refs outside the AdCP schema tree, `{ target,
+ * fragment }` when it resolves, and `{ unresolved: true }` when it points into
+ * the tree but no file matches. A version-pinned ref resolves to the source
+ * file at the same path: a pinned ref is still a dependency.
  */
 function resolveRefTarget(ref, fromPath, tree) {
   const hashIndex = ref.indexOf('#');
   const base = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
   const fragment = hashIndex === -1 ? '' : ref.slice(hashIndex + 1);
   if (!base) return null;
-  const key = base.startsWith('.')
-    ? toPosix(path.posix.normalize(path.posix.join(path.posix.dirname(fromPath), base)))
-    : normalizeSchemaPath(base);
-  if (!key) return null;
-  const document = tree.byPath.get(key);
+  const parsed = parseSchemaRef(base, fromPath);
+  if (!parsed) return null;
+  const document = tree.byPath.get(parsed.path);
   return document ? { target: document.relativePath, fragment } : { unresolved: true };
 }
 

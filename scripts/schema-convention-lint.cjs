@@ -109,11 +109,64 @@ function resolvePointer(root, fragment) {
   return current;
 }
 
+// The hosts that serve the AdCP schema tree, and the release segment a
+// published path may carry (`/schemas/latest/`, `/schemas/3.2.1/`,
+// `/schemas/v3/`).
+const ADCP_HOSTS = new Set(['adcontextprotocol.org', 'www.adcontextprotocol.org']);
+const SCHEMA_VERSION_SEGMENT = /^\/schemas\/(latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//;
+
 /**
- * Resolves a `$ref` from `fromDocument`: `/schemas/<path>`, `/schemas/latest/`
- * and `https://adcontextprotocol.org/schemas/<path>` refs, relative refs and
- * local `#/...` refs. A ref pinned to a release (`/schemas/3.2.1/...`) or to
- * another origin resolves to null.
+ * Maps a `$id` or the document part of a `$ref` to a path relative to the
+ * schema tree. The one normalizer every schema lint uses:
+ *
+ *   https://adcontextprotocol.org/schemas/<path>       -> <path>
+ *   https://www.adcontextprotocol.org/schemas/<path>   -> <path>
+ *   /schemas/latest/<path>, /schemas/<release>/<path>  -> <path>, with the release
+ *   ./<path>, ../<path> and bare <path>                -> relative to `fromPath`
+ *
+ * Returns `{ path, release }`, where `release` is the pinned release
+ * (`'3.2.1'`) or null, or returns null for a location outside the tree: another
+ * host or scheme, a URL with credentials or a query, or an absolute path
+ * outside `/schemas/`.
+ */
+function parseSchemaRef(value, fromPath = null) {
+  if (typeof value !== 'string' || value === '') return null;
+  let normalized = value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(normalized)) {
+    let parsed;
+    try {
+      parsed = new URL(normalized);
+    } catch {
+      return null;
+    }
+    if (!/^https?:$/.test(parsed.protocol) || !ADCP_HOSTS.has(parsed.hostname)) return null;
+    if (parsed.username || parsed.password || parsed.search) return null;
+    normalized = parsed.pathname;
+  }
+  if (normalized.startsWith('/')) {
+    if (!normalized.startsWith('/schemas/')) return null;
+    const segment = SCHEMA_VERSION_SEGMENT.exec(normalized);
+    const release = segment && segment[1] !== 'latest' ? segment[1] : null;
+    const rest = segment ? normalized.slice(segment[0].length) : normalized.slice('/schemas/'.length);
+    return { path: path.posix.normalize(rest), release };
+  }
+  const dir = fromPath ? path.posix.dirname(fromPath) : '.';
+  return { path: path.posix.normalize(path.posix.join(dir, normalized)), release: null };
+}
+
+/** The tree-relative path of a `$id` or `$ref` document part, or null (see parseSchemaRef). */
+function normalizeSchemaPath(value, fromPath = null) {
+  const parsed = parseSchemaRef(value, fromPath);
+  return parsed ? parsed.path : null;
+}
+
+/**
+ * Resolves a `$ref` from `fromDocument` against `tree` (loadSchemaTree's
+ * result): any form parseSchemaRef accepts, and local `#/...` refs. A ref
+ * pinned to a release resolves to the source file at the same path, and the
+ * result names the release, so each lint decides what a pinned ref means to it.
+ * Returns `{ document, node, fragment, release }`, or null when the ref leaves
+ * the tree or names no file or node.
  */
 function resolveRef(ref, fromDocument, tree) {
   if (typeof ref !== 'string') return null;
@@ -121,22 +174,16 @@ function resolveRef(ref, fromDocument, tree) {
   const base = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
   const fragment = hashIndex === -1 ? '' : ref.slice(hashIndex);
   let document = fromDocument;
+  let release = null;
   if (base) {
-    // Match the origin with its path slash, so a host that only starts with it stays foreign.
-    let key = base.startsWith(`${SCHEMA_ORIGIN}/`) ? base.slice(SCHEMA_ORIGIN.length) : base;
-    if (/^[a-z][a-z0-9+.-]*:/i.test(key)) return null;
-    if (key.startsWith('/schemas/')) {
-      key = key.replace(/^\/schemas\/(?:latest\/)?/, '');
-    } else if (!key.startsWith('/')) {
-      key = path.posix.normalize(path.posix.join(path.posix.dirname(fromDocument.relativePath), key));
-    } else {
-      return null;
-    }
-    document = tree.byPath.get(key);
+    const parsed = parseSchemaRef(base, fromDocument ? fromDocument.relativePath : null);
+    if (!parsed) return null;
+    release = parsed.release;
+    document = tree.byPath.get(parsed.path);
   }
   if (!document) return null;
   const node = resolvePointer(document.schema, fragment);
-  return node === undefined ? null : { document, node, fragment };
+  return node === undefined ? null : { document, node, fragment, release };
 }
 
 /**
@@ -294,16 +341,20 @@ function runCli({ name, defaultBaselinePath, baselineComment, fixHint, lint, arg
 }
 
 module.exports = {
+  ADCP_HOSTS,
   DEFAULT_SCHEMAS_DIR,
   REPO_ROOT,
   SCHEMA_ARRAY_KEYS,
   SCHEMA_MAP_KEYS,
   SCHEMA_ORIGIN,
   SCHEMA_SINGLE_KEYS,
+  SCHEMA_VERSION_SEGMENT,
   countBy,
   escapePointerToken,
   isSchema,
   loadSchemaTree,
+  normalizeSchemaPath,
+  parseSchemaRef,
   ratchet,
   readArg,
   readBaseline,

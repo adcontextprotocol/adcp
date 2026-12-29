@@ -93,6 +93,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { normalizeSchemaPath: sharedNormalizeSchemaPath } = require('./schema-convention-lint.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
@@ -319,33 +320,18 @@ function readGitFiles(repoRoot, ref, prefix) {
   return files;
 }
 
-const ADCP_HOSTS = new Set(['adcontextprotocol.org', 'www.adcontextprotocol.org']);
-const VERSION_SEGMENT = /^\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//;
 const RELEASE_SEGMENT = /\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//g;
 
 /**
- * Maps a `$id` or the file part of a `$ref` to a tree-relative path. Returns
- * null for locations outside the AdCP schema tree.
+ * Maps a `$id` or the file part of a `$ref` to a tree-relative path with
+ * schema-convention-lint.cjs's normalizer, which every schema lint shares; a
+ * release segment is dropped, since released trees pin their own refs. An
+ * empty file part names the current document. Returns null for locations
+ * outside the AdCP schema tree.
  */
 function normalizeSchemaPath(value, fromKey = null) {
   if (!value) return fromKey;
-  let normalized = value;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(normalized)) {
-    let parsed;
-    try {
-      parsed = new URL(normalized);
-    } catch {
-      return null;
-    }
-    if (!/^https?:$/.test(parsed.protocol) || !ADCP_HOSTS.has(parsed.hostname)) return null;
-    normalized = parsed.pathname;
-  }
-  if (normalized.startsWith('/')) {
-    if (!normalized.startsWith('/schemas/')) return null;
-    return normalized.replace(VERSION_SEGMENT, '/schemas/').replace(/^\/schemas\//, '');
-  }
-  const dir = fromKey ? path.posix.dirname(fromKey) : '.';
-  return path.posix.normalize(path.posix.join(dir, normalized));
+  return sharedNormalizeSchemaPath(value, fromKey);
 }
 
 // Parsed schemas by their text without release segments. Released trees
