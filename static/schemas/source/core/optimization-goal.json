@@ -11,7 +11,7 @@
       "type": "object",
       "description": "Optimize for a seller-tracked delivery metric. No event source required — the seller tracks these natively.",
       "properties": {
-        "kind": { "type": "string", "const": "metric" },
+        "kind": { "type": "string", "const": "metric", "description": "Goal kind discriminator." },
         "metric": {
           "type": "string",
           "enum": ["clicks", "views", "completed_views", "viewed_seconds", "viewable_rate", "attention_seconds", "attention_score", "engagements", "follows", "saves", "profile_visits", "reach"],
@@ -83,7 +83,7 @@
             {
               "type": "object",
               "deprecated": true,
-              "description": "DEPRECATED legacy target cost per unit of the metric. Normalize to package.bidding.cost_per with strength target while retaining this goal as the objective.",
+              "description": "DEPRECATED legacy target cost per unit of the metric, in the buy currency. Normalize to package.bidding.cost_per with strength target while retaining this goal as the objective.",
               "properties": {
                 "kind": { "type": "string", "const": "cost_per" },
                 "value": { "type": "number", "exclusiveMinimum": 0, "description": "Target cost per metric unit in the buy currency" }

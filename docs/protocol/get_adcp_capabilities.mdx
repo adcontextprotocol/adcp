@@ -637,15 +637,21 @@ AdCP leaves contract, credit, and credential issuance to the seller's own system
 
 So `open` delivers a verified identity, sandbox access, and joining a billing relationship that already exists. Agent-billed accounts and new commercial relationships still go through the seller's application.
 
-**Requirement kinds** (`enums/agent-onboarding-requirement-kind.json`, extensible). Each kind applies in one direction:
+**Requirement kinds** (`enums/agent-onboarding-requirement-kind.json`, extensible). Each kind applies in one direction, which its description names:
 
-| Kind | Direction | Meaning |
-|---|---|---|
-| `grant` | seller gating a buyer | A demand-side delegation chain authorizes the buyer agent to act for the account's brand, evaluated as [Grants in trust records](/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental) describes. |
-| `billing_entity` | seller gating a buyer | The buyer supplies a billing entity on `sync_accounts`. |
-| `contract` | seller gating a buyer | A signed agreement exists; details at `url`. |
-| `credit_application` | seller gating a buyer | A credit application completed at `url`, or later through `sync_accounts` `setup.url`. |
-| `aao_verified`, `storyboard`, `sandbox`, `experimental_feature` | buyer gating a seller | Used in a buyer's own posture (`core/buyer-onboarding-posture.json`), published only in the buyer's trust.json at `profiles.adcp.onboarding`, on its agent entry or as a record default, with the same three modes read from the buyer's side: a seller badge (`role`, optional `verification_modes`, `verified_specialisms`, `adcp_version`, the badge token's own claim names), a passed storyboard (`id`), `account.sandbox: true`, or a listed feature (`id`). |
+{/* schema-values: enums/agent-onboarding-requirement-kind.json */}
+| Kind | Meaning |
+|---|---|
+| `grant` | Seller gating a buyer. A demand-side delegation chain authorizes the buyer agent to act for the account's brand, evaluated as docs/building/by-layer/L2/accounts-and-agents.mdx §Grants in trust records describes (DR-0025). |
+| `billing_entity` | Seller gating a buyer. The buyer supplies a billing entity (core/business-entity.json) on sync_accounts. |
+| `contract` | Seller gating a buyer. A signed agreement exists; details at url. |
+| `credit_application` | Seller gating a buyer. A credit application is completed at url, or later through sync_accounts setup.url. |
+| `aao_verified` | Buyer gating a seller. The seller holds an AgenticAdvertising.org Verified badge; role is required, and verification_modes, verified_specialisms, and adcp_version narrow it. The field names are the badge token's own claim names (docs/building/verification/aao-verified.mdx). |
+| `storyboard` | Buyer gating a seller. The seller passes the named storyboard (id). |
+| `sandbox` | Buyer gating a seller. The seller declares account.sandbox: true. |
+| `experimental_feature` | Buyer gating a seller. The seller lists the named feature id (id) in experimental_features. |
+
+Kinds where a buyer gates a seller appear only in a buyer's own posture (`core/buyer-onboarding-posture.json`), published in the buyer's trust.json at `profiles.adcp.onboarding`, on its agent entry or as a record default. The modes are the same, read from the buyer's side.
 
 A kind used in the wrong direction is ignored. An unknown kind falls back to `message` and `url`.
 
