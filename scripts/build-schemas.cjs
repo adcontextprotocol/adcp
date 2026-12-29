@@ -3163,7 +3163,6 @@ async function main() {
 }
 
 module.exports = {
-  classifyRequestMutating,
   MCP_ROLE_PROFILE_TOOLS,
   mcpRoleProfileTools,
   mcpRoleProfileCompatibilityScope,
