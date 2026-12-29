@@ -94,12 +94,12 @@
     "not_declared_to_router_scope": "Modern routed Slack Bolt profiles only"
   },
   "prompt": {
-    "rules_bytes": 158430,
+    "rules_bytes": 158301,
     "tool_reference_bytes": 40541,
     "complete_offline_tool_reference_bytes": 42589,
     "response_style_bytes": 9513,
-    "system_prompt_bytes": 208498,
-    "system_prompt_sha256": "8cca79fb3294acd2b5d274d1c425651fa6cd2dcebb8d8e1ffb99f2e2a2fdaaa9"
+    "system_prompt_bytes": 208369,
+    "system_prompt_sha256": "1b1a0af64ba07b0f498e12a5bed9799b54f357c2583275540985fba62fecd7fd"
   },
   "catalog": {
     "missing_runtime_tool_count": 0,
@@ -237,7 +237,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 24792,
+      "wire_schema_bytes": 24772,
       "tool_reference_bytes": 6157,
       "tool_reference_sha256": "fe1ff193bf1d76fe9ce5e8cd0fae7346feab6181648dd83bca54b619f0bb7c03",
       "overridden_tool_count": 0,
@@ -278,7 +278,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "72797edb266c5688d07bd08f242c17bcc62e317351ab2324d94919dd21ce2268",
-      "wire_schema_sha256": "00253e3ff2f19929de60abb2d914c4a0af95f3e3fe49ad383b8076fa178a28ab",
+      "wire_schema_sha256": "fe3baf9be999af56237f16ef82f48a3dce126ac583132ea8590da58cb7f597e2",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -477,7 +477,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22499,
+      "wire_schema_bytes": 22479,
       "tool_reference_bytes": 6089,
       "tool_reference_sha256": "2dedd93f34bb8bb96a840a2650e817f7f883931785541ffec854710e6ef68489",
       "overridden_tool_count": 0,
@@ -516,7 +516,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "a9e974b90b45f7a06c5f20a790efe7b1b48c32b69e1a546e1d30531a3a617a1a",
-      "wire_schema_sha256": "f6440a41f9a66135dac9dfb70cdcd0938071233062b8c54937eeff50774a4187",
+      "wire_schema_sha256": "c1490c47a57016cd1aa5dc4e5ef7b44291f082b172d39f5d569373c67d8c4a8f",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -711,7 +711,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22026,
+      "wire_schema_bytes": 22006,
       "tool_reference_bytes": 6071,
       "tool_reference_sha256": "0b4deb055a3bce155afee2c10f5ffa3679c5f7d61ddcf120bb4f38db95e51b2e",
       "overridden_tool_count": 0,
@@ -749,7 +749,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "eed0a10dcfdbee85651bda5b9b62b053f900f289f076d804758e827d1c6f37fc",
-      "wire_schema_sha256": "041c9603ee1df4dc902d6135f2ff14abbffd23c4c6f1a788a124bd8ed4e76673",
+      "wire_schema_sha256": "65f4a334c7ad8be03a99a224a365ebeaba1ba21afe46f9ec2adff0f23ad03a63",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -942,7 +942,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22026,
+      "wire_schema_bytes": 22006,
       "tool_reference_bytes": 6071,
       "tool_reference_sha256": "0b4deb055a3bce155afee2c10f5ffa3679c5f7d61ddcf120bb4f38db95e51b2e",
       "overridden_tool_count": 0,
@@ -980,7 +980,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "eed0a10dcfdbee85651bda5b9b62b053f900f289f076d804758e827d1c6f37fc",
-      "wire_schema_sha256": "041c9603ee1df4dc902d6135f2ff14abbffd23c4c6f1a788a124bd8ed4e76673",
+      "wire_schema_sha256": "65f4a334c7ad8be03a99a224a365ebeaba1ba21afe46f9ec2adff0f23ad03a63",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -1382,7 +1382,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 24792,
+      "wire_schema_bytes": 24772,
       "tool_reference_bytes": 6157,
       "tool_reference_sha256": "fe1ff193bf1d76fe9ce5e8cd0fae7346feab6181648dd83bca54b619f0bb7c03",
       "overridden_tool_count": 0,
@@ -1423,7 +1423,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "72797edb266c5688d07bd08f242c17bcc62e317351ab2324d94919dd21ce2268",
-      "wire_schema_sha256": "00253e3ff2f19929de60abb2d914c4a0af95f3e3fe49ad383b8076fa178a28ab",
+      "wire_schema_sha256": "fe3baf9be999af56237f16ef82f48a3dce126ac583132ea8590da58cb7f597e2",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -2145,7 +2145,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10900,
+      "wire_schema_bytes": 10880,
       "tool_reference_bytes": 5041,
       "tool_reference_sha256": "90476e3b3516fa008b3063f2d55126f0c4622dfce286824afe3e33917711c10d",
       "overridden_tool_count": 0,
@@ -2166,7 +2166,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "ecd5015062feb97397c759e03480c2fc6f9ef58425774b7f88d6793fc51a261a",
-      "wire_schema_sha256": "ebeda7ff191c17da8cf6bfe887434b2103cd83f8ad41c2be31076dc4209f4787"
+      "wire_schema_sha256": "58dd2881203be735caa47fe2dd8d5e931167227f491bfbd0cdf0ece8ecfa475d"
     },
     {
       "id": "slack_bolt:admin_dm:routed:admin_group_membership",
@@ -2190,7 +2190,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10806,
+      "wire_schema_bytes": 10786,
       "tool_reference_bytes": 5017,
       "tool_reference_sha256": "2388dc80f99651611a2695a01e1caaba5a3fe4d36cb4f74ef9c5443dc96b3664",
       "overridden_tool_count": 0,
@@ -2210,7 +2210,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "47db1de6135e646a948a53018f4edc8c974d39573961f5f74cf110c620b28b7d",
-      "wire_schema_sha256": "35657ed42c580cd2c2dc4daf1084d493b5211bcc4e016862345c30fd01f9ef24"
+      "wire_schema_sha256": "50ff113fca9e79595a001de7e04ea23e230af4501498f4dab7b059dfd0861bfa"
     },
     {
       "id": "slack_bolt:admin_dm:routed:admin_group_structure",
@@ -3315,7 +3315,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10295,
+      "wire_schema_bytes": 10275,
       "tool_reference_bytes": 5255,
       "tool_reference_sha256": "fd71bca33c484bb3fb934c9486a18fc1e274917ff3cc95ef90e177e47326bb7c",
       "overridden_tool_count": 0,
@@ -3335,7 +3335,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "64a3330edea439fa8fb9fdacd1f81a66133cc4f256e7f2ac470bb5f2eea00ffb",
-      "wire_schema_sha256": "743d17439cd02f2a27396e2f980a1fd02f0c443deb2f0db371446968ba31b857"
+      "wire_schema_sha256": "7df1e744e0751e72fa03adb4dbe971ff3b465b5e14c6c3d3fca4440e7c3326a4"
     },
     {
       "id": "slack_bolt:admin_dm:routed:community_group_full_participation",
@@ -3359,7 +3359,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 13540,
+      "wire_schema_bytes": 13520,
       "tool_reference_bytes": 5366,
       "tool_reference_sha256": "b749062fe5be6a24e2d97f9299b3264bcbd84aef9c6fbabc470dc4e186a41e3a",
       "overridden_tool_count": 0,
@@ -3386,7 +3386,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "1761c6fb6a24457352ea873f301ed6c24757cb0a4fed773919c1371fb343d70c",
-      "wire_schema_sha256": "e745b92a2a058757d9d1e409bad9566ce45c79e66021a336c2fd9cd8ba92e0b9",
+      "wire_schema_sha256": "0cd153ffe65f58597216d5015f2a7d6ecd71c86c236bd3334dd8b2a1bb608874",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -3411,7 +3411,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10662,
+      "wire_schema_bytes": 10642,
       "tool_reference_bytes": 5288,
       "tool_reference_sha256": "60f5f1015a0888599dcff1c673ebe02a5e83258c2d048256843f2a9c791188fa",
       "overridden_tool_count": 0,
@@ -3431,7 +3431,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "c6cf0f8155798e253cad3ac0be806ac43f96ca1259a860e19d265dc255d15d91",
-      "wire_schema_sha256": "9db7b4099352ca575a356383173612a87fbd1731c5e503d09136ad3603acf27c"
+      "wire_schema_sha256": "8d802052ea154636fdc31da4f30dedd90e6f796d879a062ae64822b45d796691"
     },
     {
       "id": "slack_bolt:admin_dm:routed:content",
@@ -5251,7 +5251,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10900,
+      "wire_schema_bytes": 10880,
       "tool_reference_bytes": 5041,
       "tool_reference_sha256": "90476e3b3516fa008b3063f2d55126f0c4622dfce286824afe3e33917711c10d",
       "overridden_tool_count": 0,
@@ -5272,7 +5272,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "ecd5015062feb97397c759e03480c2fc6f9ef58425774b7f88d6793fc51a261a",
-      "wire_schema_sha256": "ebeda7ff191c17da8cf6bfe887434b2103cd83f8ad41c2be31076dc4209f4787"
+      "wire_schema_sha256": "58dd2881203be735caa47fe2dd8d5e931167227f491bfbd0cdf0ece8ecfa475d"
     },
     {
       "id": "slack_bolt:admin_working_group:admin_group_membership",
@@ -5296,7 +5296,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10806,
+      "wire_schema_bytes": 10786,
       "tool_reference_bytes": 5017,
       "tool_reference_sha256": "2388dc80f99651611a2695a01e1caaba5a3fe4d36cb4f74ef9c5443dc96b3664",
       "overridden_tool_count": 0,
@@ -5316,7 +5316,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "47db1de6135e646a948a53018f4edc8c974d39573961f5f74cf110c620b28b7d",
-      "wire_schema_sha256": "35657ed42c580cd2c2dc4daf1084d493b5211bcc4e016862345c30fd01f9ef24"
+      "wire_schema_sha256": "50ff113fca9e79595a001de7e04ea23e230af4501498f4dab7b059dfd0861bfa"
     },
     {
       "id": "slack_bolt:admin_working_group:admin_group_structure",
@@ -5943,7 +5943,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40379,
       "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
       "overridden_tool_count": 11,
@@ -6174,7 +6174,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -6745,7 +6745,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10295,
+      "wire_schema_bytes": 10275,
       "tool_reference_bytes": 5255,
       "tool_reference_sha256": "fd71bca33c484bb3fb934c9486a18fc1e274917ff3cc95ef90e177e47326bb7c",
       "overridden_tool_count": 0,
@@ -6765,7 +6765,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "64a3330edea439fa8fb9fdacd1f81a66133cc4f256e7f2ac470bb5f2eea00ffb",
-      "wire_schema_sha256": "743d17439cd02f2a27396e2f980a1fd02f0c443deb2f0db371446968ba31b857"
+      "wire_schema_sha256": "7df1e744e0751e72fa03adb4dbe971ff3b465b5e14c6c3d3fca4440e7c3326a4"
     },
     {
       "id": "slack_bolt:admin_working_group:community_group_full_participation",
@@ -6789,7 +6789,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 13540,
+      "wire_schema_bytes": 13520,
       "tool_reference_bytes": 5366,
       "tool_reference_sha256": "b749062fe5be6a24e2d97f9299b3264bcbd84aef9c6fbabc470dc4e186a41e3a",
       "overridden_tool_count": 0,
@@ -6816,7 +6816,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "1761c6fb6a24457352ea873f301ed6c24757cb0a4fed773919c1371fb343d70c",
-      "wire_schema_sha256": "e745b92a2a058757d9d1e409bad9566ce45c79e66021a336c2fd9cd8ba92e0b9",
+      "wire_schema_sha256": "0cd153ffe65f58597216d5015f2a7d6ecd71c86c236bd3334dd8b2a1bb608874",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -6841,7 +6841,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10662,
+      "wire_schema_bytes": 10642,
       "tool_reference_bytes": 5288,
       "tool_reference_sha256": "60f5f1015a0888599dcff1c673ebe02a5e83258c2d048256843f2a9c791188fa",
       "overridden_tool_count": 0,
@@ -6861,7 +6861,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "c6cf0f8155798e253cad3ac0be806ac43f96ca1259a860e19d265dc255d15d91",
-      "wire_schema_sha256": "9db7b4099352ca575a356383173612a87fbd1731c5e503d09136ad3603acf27c"
+      "wire_schema_sha256": "8d802052ea154636fdc31da4f30dedd90e6f796d879a062ae64822b45d796691"
     },
     {
       "id": "slack_bolt:admin_working_group:content",
@@ -8327,7 +8327,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22499,
+      "wire_schema_bytes": 22479,
       "tool_reference_bytes": 6089,
       "tool_reference_sha256": "2dedd93f34bb8bb96a840a2650e817f7f883931785541ffec854710e6ef68489",
       "overridden_tool_count": 0,
@@ -8366,7 +8366,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "a9e974b90b45f7a06c5f20a790efe7b1b48c32b69e1a546e1d30531a3a617a1a",
-      "wire_schema_sha256": "f6440a41f9a66135dac9dfb70cdcd0938071233062b8c54937eeff50774a4187",
+      "wire_schema_sha256": "c1490c47a57016cd1aa5dc4e5ef7b44291f082b172d39f5d569373c67d8c4a8f",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -9421,7 +9421,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8002,
+      "wire_schema_bytes": 7982,
       "tool_reference_bytes": 5187,
       "tool_reference_sha256": "d0e9bd5129bd8760c05e98f921ccc95426fe90e70d6aef554bd686fdfcfa5d0e",
       "overridden_tool_count": 0,
@@ -9439,7 +9439,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "3ee5d15eafe1c588bced75166f704e89aab43275266d8b47ba666388fa23ca6d",
-      "wire_schema_sha256": "df63d6fd395cf19acf04212a86e6f017d21801bf89a1fd13cdf1488f0e991679"
+      "wire_schema_sha256": "8077819e1d967fdb27a9e0cc32ca18b6fbe00cb83a3b7b054097cfff861c9fa4"
     },
     {
       "id": "slack_bolt:member_dm:routed:community_group_full_participation",
@@ -9463,7 +9463,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 11247,
+      "wire_schema_bytes": 11227,
       "tool_reference_bytes": 5298,
       "tool_reference_sha256": "80fe2d2700902546fe5e83a4dabb0972bd02912c7f3e4a4c30b3d63a7f11c144",
       "overridden_tool_count": 0,
@@ -9488,7 +9488,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "d84555d6b82afdd6959fa75186599e3cb0eb59ba7ef4fc9bdc342620712cf0f9",
-      "wire_schema_sha256": "23f519cf63cf92e41183131c60e30587cd7809627864cb4f6a6c7e0fc396ea74",
+      "wire_schema_sha256": "c384eb57ef1f6b16a5e4dd18495110d433d4ae81f51a9d1b96411b295ca8adec",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -9513,7 +9513,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8369,
+      "wire_schema_bytes": 8349,
       "tool_reference_bytes": 5220,
       "tool_reference_sha256": "24ab86bf1679054829bd2cd425f87f559118fa501aaaebd060429615a876d5a5",
       "overridden_tool_count": 0,
@@ -9531,7 +9531,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "93da32ba816b1c3678855eacc260dadf902727d23ccb7c524d29e132b1b31551",
-      "wire_schema_sha256": "6783b521c6665b4ae2e51a99d16dbc0a09776486e1be4d69f905d8092c700cc9"
+      "wire_schema_sha256": "190e7b3533951c3d45ee29dc48b75fc86dafd1e439f24445cfac04ce579f6c17"
     },
     {
       "id": "slack_bolt:member_dm:routed:content",
@@ -11214,7 +11214,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10900,
+      "wire_schema_bytes": 10880,
       "tool_reference_bytes": 5041,
       "tool_reference_sha256": "90476e3b3516fa008b3063f2d55126f0c4622dfce286824afe3e33917711c10d",
       "overridden_tool_count": 0,
@@ -11235,7 +11235,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "ecd5015062feb97397c759e03480c2fc6f9ef58425774b7f88d6793fc51a261a",
-      "wire_schema_sha256": "ebeda7ff191c17da8cf6bfe887434b2103cd83f8ad41c2be31076dc4209f4787"
+      "wire_schema_sha256": "58dd2881203be735caa47fe2dd8d5e931167227f491bfbd0cdf0ece8ecfa475d"
     },
     {
       "id": "slack_bolt:private_channel_admin:admin_group_membership",
@@ -11259,7 +11259,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10806,
+      "wire_schema_bytes": 10786,
       "tool_reference_bytes": 5017,
       "tool_reference_sha256": "2388dc80f99651611a2695a01e1caaba5a3fe4d36cb4f74ef9c5443dc96b3664",
       "overridden_tool_count": 0,
@@ -11279,7 +11279,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "47db1de6135e646a948a53018f4edc8c974d39573961f5f74cf110c620b28b7d",
-      "wire_schema_sha256": "35657ed42c580cd2c2dc4daf1084d493b5211bcc4e016862345c30fd01f9ef24"
+      "wire_schema_sha256": "50ff113fca9e79595a001de7e04ea23e230af4501498f4dab7b059dfd0861bfa"
     },
     {
       "id": "slack_bolt:private_channel_admin:admin_group_structure",
@@ -11906,7 +11906,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40379,
       "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
       "overridden_tool_count": 11,
@@ -12137,7 +12137,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -12708,7 +12708,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10295,
+      "wire_schema_bytes": 10275,
       "tool_reference_bytes": 5255,
       "tool_reference_sha256": "fd71bca33c484bb3fb934c9486a18fc1e274917ff3cc95ef90e177e47326bb7c",
       "overridden_tool_count": 0,
@@ -12728,7 +12728,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "64a3330edea439fa8fb9fdacd1f81a66133cc4f256e7f2ac470bb5f2eea00ffb",
-      "wire_schema_sha256": "743d17439cd02f2a27396e2f980a1fd02f0c443deb2f0db371446968ba31b857"
+      "wire_schema_sha256": "7df1e744e0751e72fa03adb4dbe971ff3b465b5e14c6c3d3fca4440e7c3326a4"
     },
     {
       "id": "slack_bolt:private_channel_admin:community_group_full_participation",
@@ -12752,7 +12752,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 13540,
+      "wire_schema_bytes": 13520,
       "tool_reference_bytes": 5366,
       "tool_reference_sha256": "b749062fe5be6a24e2d97f9299b3264bcbd84aef9c6fbabc470dc4e186a41e3a",
       "overridden_tool_count": 0,
@@ -12779,7 +12779,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "1761c6fb6a24457352ea873f301ed6c24757cb0a4fed773919c1371fb343d70c",
-      "wire_schema_sha256": "e745b92a2a058757d9d1e409bad9566ce45c79e66021a336c2fd9cd8ba92e0b9",
+      "wire_schema_sha256": "0cd153ffe65f58597216d5015f2a7d6ecd71c86c236bd3334dd8b2a1bb608874",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -12804,7 +12804,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10662,
+      "wire_schema_bytes": 10642,
       "tool_reference_bytes": 5288,
       "tool_reference_sha256": "60f5f1015a0888599dcff1c673ebe02a5e83258c2d048256843f2a9c791188fa",
       "overridden_tool_count": 0,
@@ -12824,7 +12824,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "c6cf0f8155798e253cad3ac0be806ac43f96ca1259a860e19d265dc255d15d91",
-      "wire_schema_sha256": "9db7b4099352ca575a356383173612a87fbd1731c5e503d09136ad3603acf27c"
+      "wire_schema_sha256": "8d802052ea154636fdc31da4f30dedd90e6f796d879a062ae64822b45d796691"
     },
     {
       "id": "slack_bolt:private_channel_admin:content",
@@ -14515,7 +14515,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 134426,
+      "wire_schema_bytes": 134406,
       "tool_reference_bytes": 35731,
       "tool_reference_sha256": "86f1bdcae1b000fdd32f5bbcf1d21c55c5edaee1cf9ff9483f7e65641e4d68c7",
       "overridden_tool_count": 11,
@@ -14680,7 +14680,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "9052b3eed416dc212756329cd4b31b2b0a90da22fc8eb6d93b45923df728e62a",
-      "wire_schema_sha256": "f1eb78393b130feb444ccfacd88e051d357db0ab239893707bfabcb826abcef2",
+      "wire_schema_sha256": "c35016ea6ecf6ecbfae67e045e3fef7df6ec63bcc85b46442bf21f2f8dfe2cec",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -15227,7 +15227,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8002,
+      "wire_schema_bytes": 7982,
       "tool_reference_bytes": 5187,
       "tool_reference_sha256": "d0e9bd5129bd8760c05e98f921ccc95426fe90e70d6aef554bd686fdfcfa5d0e",
       "overridden_tool_count": 0,
@@ -15245,7 +15245,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "3ee5d15eafe1c588bced75166f704e89aab43275266d8b47ba666388fa23ca6d",
-      "wire_schema_sha256": "df63d6fd395cf19acf04212a86e6f017d21801bf89a1fd13cdf1488f0e991679"
+      "wire_schema_sha256": "8077819e1d967fdb27a9e0cc32ca18b6fbe00cb83a3b7b054097cfff861c9fa4"
     },
     {
       "id": "slack_bolt:private_channel_member:community_group_full_participation",
@@ -15269,7 +15269,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 11247,
+      "wire_schema_bytes": 11227,
       "tool_reference_bytes": 5298,
       "tool_reference_sha256": "80fe2d2700902546fe5e83a4dabb0972bd02912c7f3e4a4c30b3d63a7f11c144",
       "overridden_tool_count": 0,
@@ -15294,7 +15294,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "d84555d6b82afdd6959fa75186599e3cb0eb59ba7ef4fc9bdc342620712cf0f9",
-      "wire_schema_sha256": "23f519cf63cf92e41183131c60e30587cd7809627864cb4f6a6c7e0fc396ea74",
+      "wire_schema_sha256": "c384eb57ef1f6b16a5e4dd18495110d433d4ae81f51a9d1b96411b295ca8adec",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -15319,7 +15319,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8369,
+      "wire_schema_bytes": 8349,
       "tool_reference_bytes": 5220,
       "tool_reference_sha256": "24ab86bf1679054829bd2cd425f87f559118fa501aaaebd060429615a876d5a5",
       "overridden_tool_count": 0,
@@ -15337,7 +15337,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "93da32ba816b1c3678855eacc260dadf902727d23ccb7c524d29e132b1b31551",
-      "wire_schema_sha256": "6783b521c6665b4ae2e51a99d16dbc0a09776486e1be4d69f905d8092c700cc9"
+      "wire_schema_sha256": "190e7b3533951c3d45ee29dc48b75fc86dafd1e439f24445cfac04ce579f6c17"
     },
     {
       "id": "slack_bolt:private_channel_member:content",
@@ -16463,7 +16463,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 24792,
+      "wire_schema_bytes": 24772,
       "tool_reference_bytes": 6157,
       "tool_reference_sha256": "fe1ff193bf1d76fe9ce5e8cd0fae7346feab6181648dd83bca54b619f0bb7c03",
       "overridden_tool_count": 0,
@@ -16504,7 +16504,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "72797edb266c5688d07bd08f242c17bcc62e317351ab2324d94919dd21ce2268",
-      "wire_schema_sha256": "00253e3ff2f19929de60abb2d914c4a0af95f3e3fe49ad383b8076fa178a28ab",
+      "wire_schema_sha256": "fe3baf9be999af56237f16ef82f48a3dce126ac583132ea8590da58cb7f597e2",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -17226,7 +17226,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10900,
+      "wire_schema_bytes": 10880,
       "tool_reference_bytes": 5041,
       "tool_reference_sha256": "90476e3b3516fa008b3063f2d55126f0c4622dfce286824afe3e33917711c10d",
       "overridden_tool_count": 0,
@@ -17247,7 +17247,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "ecd5015062feb97397c759e03480c2fc6f9ef58425774b7f88d6793fc51a261a",
-      "wire_schema_sha256": "ebeda7ff191c17da8cf6bfe887434b2103cd83f8ad41c2be31076dc4209f4787"
+      "wire_schema_sha256": "58dd2881203be735caa47fe2dd8d5e931167227f491bfbd0cdf0ece8ecfa475d"
     },
     {
       "id": "slack_bolt:private_mention_admin:routed:admin_group_membership",
@@ -17271,7 +17271,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10806,
+      "wire_schema_bytes": 10786,
       "tool_reference_bytes": 5017,
       "tool_reference_sha256": "2388dc80f99651611a2695a01e1caaba5a3fe4d36cb4f74ef9c5443dc96b3664",
       "overridden_tool_count": 0,
@@ -17291,7 +17291,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "47db1de6135e646a948a53018f4edc8c974d39573961f5f74cf110c620b28b7d",
-      "wire_schema_sha256": "35657ed42c580cd2c2dc4daf1084d493b5211bcc4e016862345c30fd01f9ef24"
+      "wire_schema_sha256": "50ff113fca9e79595a001de7e04ea23e230af4501498f4dab7b059dfd0861bfa"
     },
     {
       "id": "slack_bolt:private_mention_admin:routed:admin_group_structure",
@@ -18396,7 +18396,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10295,
+      "wire_schema_bytes": 10275,
       "tool_reference_bytes": 5255,
       "tool_reference_sha256": "fd71bca33c484bb3fb934c9486a18fc1e274917ff3cc95ef90e177e47326bb7c",
       "overridden_tool_count": 0,
@@ -18416,7 +18416,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "64a3330edea439fa8fb9fdacd1f81a66133cc4f256e7f2ac470bb5f2eea00ffb",
-      "wire_schema_sha256": "743d17439cd02f2a27396e2f980a1fd02f0c443deb2f0db371446968ba31b857"
+      "wire_schema_sha256": "7df1e744e0751e72fa03adb4dbe971ff3b465b5e14c6c3d3fca4440e7c3326a4"
     },
     {
       "id": "slack_bolt:private_mention_admin:routed:community_group_full_participation",
@@ -18440,7 +18440,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 13540,
+      "wire_schema_bytes": 13520,
       "tool_reference_bytes": 5366,
       "tool_reference_sha256": "b749062fe5be6a24e2d97f9299b3264bcbd84aef9c6fbabc470dc4e186a41e3a",
       "overridden_tool_count": 0,
@@ -18467,7 +18467,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "1761c6fb6a24457352ea873f301ed6c24757cb0a4fed773919c1371fb343d70c",
-      "wire_schema_sha256": "e745b92a2a058757d9d1e409bad9566ce45c79e66021a336c2fd9cd8ba92e0b9",
+      "wire_schema_sha256": "0cd153ffe65f58597216d5015f2a7d6ecd71c86c236bd3334dd8b2a1bb608874",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -18492,7 +18492,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10662,
+      "wire_schema_bytes": 10642,
       "tool_reference_bytes": 5288,
       "tool_reference_sha256": "60f5f1015a0888599dcff1c673ebe02a5e83258c2d048256843f2a9c791188fa",
       "overridden_tool_count": 0,
@@ -18512,7 +18512,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "c6cf0f8155798e253cad3ac0be806ac43f96ca1259a860e19d265dc255d15d91",
-      "wire_schema_sha256": "9db7b4099352ca575a356383173612a87fbd1731c5e503d09136ad3603acf27c"
+      "wire_schema_sha256": "8d802052ea154636fdc31da4f30dedd90e6f796d879a062ae64822b45d796691"
     },
     {
       "id": "slack_bolt:private_mention_admin:routed:content",
@@ -19769,7 +19769,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22499,
+      "wire_schema_bytes": 22479,
       "tool_reference_bytes": 6089,
       "tool_reference_sha256": "2dedd93f34bb8bb96a840a2650e817f7f883931785541ffec854710e6ef68489",
       "overridden_tool_count": 0,
@@ -19808,7 +19808,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "a9e974b90b45f7a06c5f20a790efe7b1b48c32b69e1a546e1d30531a3a617a1a",
-      "wire_schema_sha256": "f6440a41f9a66135dac9dfb70cdcd0938071233062b8c54937eeff50774a4187",
+      "wire_schema_sha256": "c1490c47a57016cd1aa5dc4e5ef7b44291f082b172d39f5d569373c67d8c4a8f",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -20863,7 +20863,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8002,
+      "wire_schema_bytes": 7982,
       "tool_reference_bytes": 5187,
       "tool_reference_sha256": "d0e9bd5129bd8760c05e98f921ccc95426fe90e70d6aef554bd686fdfcfa5d0e",
       "overridden_tool_count": 0,
@@ -20881,7 +20881,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "3ee5d15eafe1c588bced75166f704e89aab43275266d8b47ba666388fa23ca6d",
-      "wire_schema_sha256": "df63d6fd395cf19acf04212a86e6f017d21801bf89a1fd13cdf1488f0e991679"
+      "wire_schema_sha256": "8077819e1d967fdb27a9e0cc32ca18b6fbe00cb83a3b7b054097cfff861c9fa4"
     },
     {
       "id": "slack_bolt:private_mention_member:routed:community_group_full_participation",
@@ -20905,7 +20905,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 11247,
+      "wire_schema_bytes": 11227,
       "tool_reference_bytes": 5298,
       "tool_reference_sha256": "80fe2d2700902546fe5e83a4dabb0972bd02912c7f3e4a4c30b3d63a7f11c144",
       "overridden_tool_count": 0,
@@ -20930,7 +20930,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "d84555d6b82afdd6959fa75186599e3cb0eb59ba7ef4fc9bdc342620712cf0f9",
-      "wire_schema_sha256": "23f519cf63cf92e41183131c60e30587cd7809627864cb4f6a6c7e0fc396ea74",
+      "wire_schema_sha256": "c384eb57ef1f6b16a5e4dd18495110d433d4ae81f51a9d1b96411b295ca8adec",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -20955,7 +20955,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8369,
+      "wire_schema_bytes": 8349,
       "tool_reference_bytes": 5220,
       "tool_reference_sha256": "24ab86bf1679054829bd2cd425f87f559118fa501aaaebd060429615a876d5a5",
       "overridden_tool_count": 0,
@@ -20973,7 +20973,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "93da32ba816b1c3678855eacc260dadf902727d23ccb7c524d29e132b1b31551",
-      "wire_schema_sha256": "6783b521c6665b4ae2e51a99d16dbc0a09776486e1be4d69f905d8092c700cc9"
+      "wire_schema_sha256": "190e7b3533951c3d45ee29dc48b75fc86dafd1e439f24445cfac04ce579f6c17"
     },
     {
       "id": "slack_bolt:private_mention_member:routed:content",
@@ -22606,7 +22606,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8134,
+      "wire_schema_bytes": 8114,
       "tool_reference_bytes": 4955,
       "tool_reference_sha256": "3b6fc79f5405f85c4ac8fdc11c84447805d178349630465015dee92f2e5b58bd",
       "overridden_tool_count": 0,
@@ -22624,7 +22624,7 @@
         "list_committee_leaders"
       ],
       "ordered_tool_names_sha256": "1a7e4053773341480e40bf3d5719a92149f41f6907cec6255826c72ca8eaee71",
-      "wire_schema_sha256": "301046e51eb80c89e404fb842b8cc40aee29ca38aa395f93433fdf641eef586a"
+      "wire_schema_sha256": "de0e2461ed03b1f91872cbeead572f64e870655aa782432d94ac0e5bfea2ce7d"
     },
     {
       "id": "slack_bolt:public_channel_admin:admin_group_membership",
@@ -22648,7 +22648,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8040,
+      "wire_schema_bytes": 8020,
       "tool_reference_bytes": 4931,
       "tool_reference_sha256": "4321359f37138d0ebc6423ecb922349c8f8e18e39e8b3603f85ec36c8bcfb1e9",
       "overridden_tool_count": 0,
@@ -22665,7 +22665,7 @@
         "remove_working_group_member"
       ],
       "ordered_tool_names_sha256": "26d7f34d6d73328f9c1b0408f02126cf96b685e649f7d79c8f0b19b4b3549933",
-      "wire_schema_sha256": "3a052a0c6730de5ed3d9ec10ae09ed3b93dff4148ec6e38ca6b65949bd7aa42e"
+      "wire_schema_sha256": "7fbd562a03e02e8a63c1833cd9b019dc4a811117871b8673ef9258396c50e1b2"
     },
     {
       "id": "slack_bolt:public_channel_admin:admin_group_structure",
@@ -23255,7 +23255,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 164193,
+      "wire_schema_bytes": 164173,
       "tool_reference_bytes": 39037,
       "tool_reference_sha256": "3027551ef1cb14e96a9f7e48fb55ee1526a82a6b2dbe76701b7877fda4697a2b",
       "overridden_tool_count": 11,
@@ -23469,7 +23469,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "2e00c4c22c4e8bf5855f5ce7daf7845cf71801389a2c6b6f3f0a1f82c16beb56",
-      "wire_schema_sha256": "62faa65b105b7fed30c54d0a3afbd61c7dc9eeae0ee7239a0f238144642853f3",
+      "wire_schema_sha256": "2e554141d0111070994a96a9d1ea5c7140ed25697a620b795d083169728203e1",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -24004,7 +24004,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 7529,
+      "wire_schema_bytes": 7509,
       "tool_reference_bytes": 5169,
       "tool_reference_sha256": "7979ad04e414e4d0b5820b1bcc018ace6fdb91f99b097931f121fd412e9733a0",
       "overridden_tool_count": 0,
@@ -24021,7 +24021,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "67006919d0b798ffaa5ca4f122f24c3da494739d1a46c338f1a213602eff4613",
-      "wire_schema_sha256": "7a84ee9f38964c9897d0647a2c7ec06ed928b859a86c049311aac7e04c75e0ec"
+      "wire_schema_sha256": "2be00283efe40deef9651e03f717c22b5e4cd0d26dc5d80388b6734d6d5c0a99"
     },
     {
       "id": "slack_bolt:public_channel_admin:community_group_full_participation",
@@ -24045,7 +24045,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10774,
+      "wire_schema_bytes": 10754,
       "tool_reference_bytes": 5280,
       "tool_reference_sha256": "8d42100ab1d95a9ff7a1084dc8354ff6a9d9d8c69e59a101145549f0f3805b04",
       "overridden_tool_count": 0,
@@ -24069,7 +24069,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "91bf1372e425f64e3d7e018308e3e3e3c2fb10bc4e878920e102732ac79d3568",
-      "wire_schema_sha256": "a8eeb535afa689782a282718b50515c92978a6dfcd3f1fdc37f1e596426aebde",
+      "wire_schema_sha256": "3cc48d3af187e7fd409ec32986dbb6a3b55a488e94b0bc3ab7f9fd86922dd326",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -24094,7 +24094,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 7896,
+      "wire_schema_bytes": 7876,
       "tool_reference_bytes": 5202,
       "tool_reference_sha256": "06a5b1eac15d2f65297dec374b827aba8ec714819f23209aa3197c5bee1e2f47",
       "overridden_tool_count": 0,
@@ -24111,7 +24111,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "091f7471f4f5e96ea8f786003041f2595bd379c6a3bd7af4ee5616a838faf2f8",
-      "wire_schema_sha256": "3467942c43f92342fd39978dce5f5fc06b7c8fa357e4c307819bacd69bb2575a"
+      "wire_schema_sha256": "bd7b6d53292bd2d602f74eb495dc0b7b7b2bc39137069f0b988254d41aa69b7e"
     },
     {
       "id": "slack_bolt:public_channel_admin:content",
@@ -25704,7 +25704,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 131153,
+      "wire_schema_bytes": 131133,
       "tool_reference_bytes": 34859,
       "tool_reference_sha256": "665e824afa7c27b745f7fcf414b1d5188b8aef6530fcb400079a97a6d70982f4",
       "overridden_tool_count": 11,
@@ -25864,7 +25864,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "f379a084a6410c744dd492a778c4735a6d3330785bdfe101f514dd189be48bf6",
-      "wire_schema_sha256": "8d65325ac92a9e034f9ed359c8410e45537f41bfe255869ff3c5429deb6f5f86",
+      "wire_schema_sha256": "e9b2ae0b4506330824b54bb4ce8730ae7b3c1e9c9d656c22492b325cf95a9e24",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -26399,7 +26399,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 7529,
+      "wire_schema_bytes": 7509,
       "tool_reference_bytes": 5169,
       "tool_reference_sha256": "7979ad04e414e4d0b5820b1bcc018ace6fdb91f99b097931f121fd412e9733a0",
       "overridden_tool_count": 0,
@@ -26416,7 +26416,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "67006919d0b798ffaa5ca4f122f24c3da494739d1a46c338f1a213602eff4613",
-      "wire_schema_sha256": "7a84ee9f38964c9897d0647a2c7ec06ed928b859a86c049311aac7e04c75e0ec"
+      "wire_schema_sha256": "2be00283efe40deef9651e03f717c22b5e4cd0d26dc5d80388b6734d6d5c0a99"
     },
     {
       "id": "slack_bolt:public_channel_member:community_group_full_participation",
@@ -26440,7 +26440,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10774,
+      "wire_schema_bytes": 10754,
       "tool_reference_bytes": 5280,
       "tool_reference_sha256": "8d42100ab1d95a9ff7a1084dc8354ff6a9d9d8c69e59a101145549f0f3805b04",
       "overridden_tool_count": 0,
@@ -26464,7 +26464,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "91bf1372e425f64e3d7e018308e3e3e3c2fb10bc4e878920e102732ac79d3568",
-      "wire_schema_sha256": "a8eeb535afa689782a282718b50515c92978a6dfcd3f1fdc37f1e596426aebde",
+      "wire_schema_sha256": "3cc48d3af187e7fd409ec32986dbb6a3b55a488e94b0bc3ab7f9fd86922dd326",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -26489,7 +26489,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 7896,
+      "wire_schema_bytes": 7876,
       "tool_reference_bytes": 5202,
       "tool_reference_sha256": "06a5b1eac15d2f65297dec374b827aba8ec714819f23209aa3197c5bee1e2f47",
       "overridden_tool_count": 0,
@@ -26506,7 +26506,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "091f7471f4f5e96ea8f786003041f2595bd379c6a3bd7af4ee5616a838faf2f8",
-      "wire_schema_sha256": "3467942c43f92342fd39978dce5f5fc06b7c8fa357e4c307819bacd69bb2575a"
+      "wire_schema_sha256": "bd7b6d53292bd2d602f74eb495dc0b7b7b2bc39137069f0b988254d41aa69b7e"
     },
     {
       "id": "slack_bolt:public_channel_member:content",
@@ -31815,7 +31815,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40379,
       "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
       "overridden_tool_count": 11,
@@ -32046,7 +32046,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32139,7 +32139,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40379,
       "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
       "overridden_tool_count": 11,
@@ -32370,7 +32370,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32463,7 +32463,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40506,
       "tool_reference_sha256": "a5dd0947915ea29698a6e99c6b81c40506eb9e7663c531176e47521bd149a659",
       "overridden_tool_count": 11,
@@ -32694,7 +32694,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -32786,7 +32786,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40379,
       "tool_reference_sha256": "e29d9ad879206c971e260e8e9b2d5d622e22a6912c64b971d63b695a847a4c89",
       "overridden_tool_count": 11,
@@ -33017,7 +33017,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -33111,7 +33111,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 176866,
+      "wire_schema_bytes": 176846,
       "tool_reference_bytes": 40541,
       "tool_reference_sha256": "8fe3961f518611ffdaa6232f859ecce925d5c025720ac62b0d1d6e2dbcef7e0c",
       "overridden_tool_count": 11,
@@ -33342,7 +33342,7 @@
         "save_learner_feedback"
       ],
       "ordered_tool_names_sha256": "ffd97c28755c02acca5bd0e8b405d6cc8d6543c91e5d002bf5725aab1deb7c86",
-      "wire_schema_sha256": "da906c4b3e4e4a4108233c35fa127fdbaa468d1e6202b916d6efa041800850d4",
+      "wire_schema_sha256": "a8ecd544a414e761d49fc8f3a7af90dd79599b12eb098f7540e4ea802796ad26",
       "target_exception_category": "synthetic_all_sets_maximum"
     },
     {
@@ -33364,7 +33364,7 @@
       "maximum_provider_tool_names": [],
       "maximum_provider_tool_wire_bytes": 2,
       "maximum_provider_tool_wire_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "wire_schema_bytes": 23657,
+      "wire_schema_bytes": 23637,
       "tool_reference_bytes": 5796,
       "tool_reference_sha256": "b158ad6a1fe8c1b2319cb055811193d742374f066473cb053e72ae48ca6c7453",
       "overridden_tool_count": 0,
@@ -33402,7 +33402,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "406479222ce57005fb81249d4095ed0217de2f9a43d21462cdb722b385d6b948",
-      "wire_schema_sha256": "9fc04592730458e91984570c9d73f2900df1ea36367ea51425b971620b530a13",
+      "wire_schema_sha256": "5be51b05fd8488634ce5816aa6e7e5c4fb4bb464a0e5d1e6797f266aa68b7311",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -33572,7 +33572,7 @@
       "maximum_provider_tool_names": [],
       "maximum_provider_tool_wire_bytes": 2,
       "maximum_provider_tool_wire_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "wire_schema_bytes": 21364,
+      "wire_schema_bytes": 21344,
       "tool_reference_bytes": 5728,
       "tool_reference_sha256": "3a4ac7a72653f778e92d4eec7985cd2afbda5a796dcbd507e63ae38cfe3d188d",
       "overridden_tool_count": 0,
@@ -33608,7 +33608,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "4c6e5ff8e0162e9c70d85f6198820b878495c2d33fead84c657fbb96b3cc3906",
-      "wire_schema_sha256": "3de03ab2d78240db5686d209e522de08592c410ba077739a63b1fcdf19507de9",
+      "wire_schema_sha256": "269d54f2a179fff01e08a79f54befebd4802b82e1c2e403977a6d2c13bb10e68",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -33768,7 +33768,7 @@
       "maximum_provider_tool_names": [],
       "maximum_provider_tool_wire_bytes": 2,
       "maximum_provider_tool_wire_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-      "wire_schema_bytes": 17751,
+      "wire_schema_bytes": 17731,
       "tool_reference_bytes": 7712,
       "tool_reference_sha256": "327b31c9445865d03ff6b18cdcd8770a85d1475890ab1da754b11374bb5e414c",
       "overridden_tool_count": 0,
@@ -33798,7 +33798,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "a9c96a273b3ad8d2497f18e39a7f0fd7888610e9a420fa76634d559a25654117",
-      "wire_schema_sha256": "ff4a3d7d5421fc3e723d26a074bff1f8c20aa5c2434f64082c264ba7c004bb64",
+      "wire_schema_sha256": "595ea1bc721661e0628ebfbf61c82c2efd920f2316810b03afb71809458288c3",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -34283,7 +34283,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 24792,
+      "wire_schema_bytes": 24772,
       "tool_reference_bytes": 6157,
       "tool_reference_sha256": "fe1ff193bf1d76fe9ce5e8cd0fae7346feab6181648dd83bca54b619f0bb7c03",
       "overridden_tool_count": 0,
@@ -34324,7 +34324,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "72797edb266c5688d07bd08f242c17bcc62e317351ab2324d94919dd21ce2268",
-      "wire_schema_sha256": "00253e3ff2f19929de60abb2d914c4a0af95f3e3fe49ad383b8076fa178a28ab",
+      "wire_schema_sha256": "fe3baf9be999af56237f16ef82f48a3dce126ac583132ea8590da58cb7f597e2",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -34918,7 +34918,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10900,
+      "wire_schema_bytes": 10880,
       "tool_reference_bytes": 5041,
       "tool_reference_sha256": "90476e3b3516fa008b3063f2d55126f0c4622dfce286824afe3e33917711c10d",
       "overridden_tool_count": 0,
@@ -34939,7 +34939,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "ecd5015062feb97397c759e03480c2fc6f9ef58425774b7f88d6793fc51a261a",
-      "wire_schema_sha256": "ebeda7ff191c17da8cf6bfe887434b2103cd83f8ad41c2be31076dc4209f4787"
+      "wire_schema_sha256": "58dd2881203be735caa47fe2dd8d5e931167227f491bfbd0cdf0ece8ecfa475d"
     },
     {
       "id": "web_chat:authenticated_admin:routed:admin_group_membership",
@@ -34959,7 +34959,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10806,
+      "wire_schema_bytes": 10786,
       "tool_reference_bytes": 5017,
       "tool_reference_sha256": "2388dc80f99651611a2695a01e1caaba5a3fe4d36cb4f74ef9c5443dc96b3664",
       "overridden_tool_count": 0,
@@ -34979,7 +34979,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "47db1de6135e646a948a53018f4edc8c974d39573961f5f74cf110c620b28b7d",
-      "wire_schema_sha256": "35657ed42c580cd2c2dc4daf1084d493b5211bcc4e016862345c30fd01f9ef24"
+      "wire_schema_sha256": "50ff113fca9e79595a001de7e04ea23e230af4501498f4dab7b059dfd0861bfa"
     },
     {
       "id": "web_chat:authenticated_admin:routed:admin_group_structure",
@@ -35992,7 +35992,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10295,
+      "wire_schema_bytes": 10275,
       "tool_reference_bytes": 5255,
       "tool_reference_sha256": "fd71bca33c484bb3fb934c9486a18fc1e274917ff3cc95ef90e177e47326bb7c",
       "overridden_tool_count": 0,
@@ -36012,7 +36012,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "64a3330edea439fa8fb9fdacd1f81a66133cc4f256e7f2ac470bb5f2eea00ffb",
-      "wire_schema_sha256": "743d17439cd02f2a27396e2f980a1fd02f0c443deb2f0db371446968ba31b857"
+      "wire_schema_sha256": "7df1e744e0751e72fa03adb4dbe971ff3b465b5e14c6c3d3fca4440e7c3326a4"
     },
     {
       "id": "web_chat:authenticated_admin:routed:community_group_full_participation",
@@ -36032,7 +36032,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 13540,
+      "wire_schema_bytes": 13520,
       "tool_reference_bytes": 5366,
       "tool_reference_sha256": "b749062fe5be6a24e2d97f9299b3264bcbd84aef9c6fbabc470dc4e186a41e3a",
       "overridden_tool_count": 0,
@@ -36059,7 +36059,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "1761c6fb6a24457352ea873f301ed6c24757cb0a4fed773919c1371fb343d70c",
-      "wire_schema_sha256": "e745b92a2a058757d9d1e409bad9566ce45c79e66021a336c2fd9cd8ba92e0b9",
+      "wire_schema_sha256": "0cd153ffe65f58597216d5015f2a7d6ecd71c86c236bd3334dd8b2a1bb608874",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -36080,7 +36080,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 10662,
+      "wire_schema_bytes": 10642,
       "tool_reference_bytes": 5288,
       "tool_reference_sha256": "60f5f1015a0888599dcff1c673ebe02a5e83258c2d048256843f2a9c791188fa",
       "overridden_tool_count": 0,
@@ -36100,7 +36100,7 @@
         "resolve_escalation"
       ],
       "ordered_tool_names_sha256": "c6cf0f8155798e253cad3ac0be806ac43f96ca1259a860e19d265dc255d15d91",
-      "wire_schema_sha256": "9db7b4099352ca575a356383173612a87fbd1731c5e503d09136ad3603acf27c"
+      "wire_schema_sha256": "8d802052ea154636fdc31da4f30dedd90e6f796d879a062ae64822b45d796691"
     },
     {
       "id": "web_chat:authenticated_admin:routed:content",
@@ -37504,7 +37504,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 22499,
+      "wire_schema_bytes": 22479,
       "tool_reference_bytes": 6089,
       "tool_reference_sha256": "2dedd93f34bb8bb96a840a2650e817f7f883931785541ffec854710e6ef68489",
       "overridden_tool_count": 0,
@@ -37543,7 +37543,7 @@
         "manage_committee_topics"
       ],
       "ordered_tool_names_sha256": "a9e974b90b45f7a06c5f20a790efe7b1b48c32b69e1a546e1d30531a3a617a1a",
-      "wire_schema_sha256": "f6440a41f9a66135dac9dfb70cdcd0938071233062b8c54937eeff50774a4187",
+      "wire_schema_sha256": "c1490c47a57016cd1aa5dc4e5ef7b44291f082b172d39f5d569373c67d8c4a8f",
       "target_exception_category": "bounded_multi_domain_plan"
     },
     {
@@ -38454,7 +38454,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8002,
+      "wire_schema_bytes": 7982,
       "tool_reference_bytes": 5187,
       "tool_reference_sha256": "d0e9bd5129bd8760c05e98f921ccc95426fe90e70d6aef554bd686fdfcfa5d0e",
       "overridden_tool_count": 0,
@@ -38472,7 +38472,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "3ee5d15eafe1c588bced75166f704e89aab43275266d8b47ba666388fa23ca6d",
-      "wire_schema_sha256": "df63d6fd395cf19acf04212a86e6f017d21801bf89a1fd13cdf1488f0e991679"
+      "wire_schema_sha256": "8077819e1d967fdb27a9e0cc32ca18b6fbe00cb83a3b7b054097cfff861c9fa4"
     },
     {
       "id": "web_chat:authenticated_member:routed:community_group_full_participation",
@@ -38492,7 +38492,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 11247,
+      "wire_schema_bytes": 11227,
       "tool_reference_bytes": 5298,
       "tool_reference_sha256": "80fe2d2700902546fe5e83a4dabb0972bd02912c7f3e4a4c30b3d63a7f11c144",
       "overridden_tool_count": 0,
@@ -38517,7 +38517,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "d84555d6b82afdd6959fa75186599e3cb0eb59ba7ef4fc9bdc342620712cf0f9",
-      "wire_schema_sha256": "23f519cf63cf92e41183131c60e30587cd7809627864cb4f6a6c7e0fc396ea74",
+      "wire_schema_sha256": "c384eb57ef1f6b16a5e4dd18495110d433d4ae81f51a9d1b96411b295ca8adec",
       "target_exception_category": "explicit_multi_step_workflow"
     },
     {
@@ -38538,7 +38538,7 @@
       ],
       "maximum_provider_tool_wire_bytes": 52,
       "maximum_provider_tool_wire_sha256": "41862a9288a9f94aa80bd76a6d113c5217ffb3b495e3b96e9ab3db014d52b275",
-      "wire_schema_bytes": 8369,
+      "wire_schema_bytes": 8349,
       "tool_reference_bytes": 5220,
       "tool_reference_sha256": "24ab86bf1679054829bd2cd425f87f559118fa501aaaebd060429615a876d5a5",
       "overridden_tool_count": 0,
@@ -38556,7 +38556,7 @@
         "capture_learning"
       ],
       "ordered_tool_names_sha256": "93da32ba816b1c3678855eacc260dadf902727d23ccb7c524d29e132b1b31551",
-      "wire_schema_sha256": "6783b521c6665b4ae2e51a99d16dbc0a09776486e1be4d69f905d8092c700cc9"
+      "wire_schema_sha256": "190e7b3533951c3d45ee29dc48b75fc86dafd1e439f24445cfac04ce579f6c17"
     },
     {
       "id": "web_chat:authenticated_member:routed:content",
@@ -39600,13 +39600,13 @@
       "prompt_catalog_tools_missing_runtime": -2,
       "always_available_tools": -13,
       "tool_reference_bytes": -3252,
-      "system_prompt_bytes": 6467,
+      "system_prompt_bytes": 6338,
       "maximum_slack_member_tools": -114,
       "maximum_slack_admin_tools": -181,
       "maximum_slack_public_tools": -3,
       "maximum_slack_member_schema_bytes": -90012,
       "maximum_slack_admin_schema_bytes": -129677,
-      "maximum_slack_public_schema_bytes": 4076,
+      "maximum_slack_public_schema_bytes": 4056,
       "web_anonymous_tools": 0,
       "web_authenticated_admin_tools": -202
     }
@@ -39791,11 +39791,11 @@
       }
     },
     "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-    "profile_contract_sha256": "6357d12fd6fa5a46c37a09fcf56ab0c764e568a12ee3cd7ba53e3c6748c3e1d3",
+    "profile_contract_sha256": "6a46a78e2d7ea157ff98dc81fbfdb32bbe492e60d5bdec9f6a73fc7db4276df1",
     "status": "within_budget"
   },
   "profile_contract": {
     "profile_ids_sha256": "5c4b3378b3d01fbcf75aeb0a40a6b83f460060fbc3e7ec37dc8444647d804faa",
-    "profile_contract_sha256": "6357d12fd6fa5a46c37a09fcf56ab0c764e568a12ee3cd7ba53e3c6748c3e1d3"
+    "profile_contract_sha256": "6a46a78e2d7ea157ff98dc81fbfdb32bbe492e60d5bdec9f6a73fc7db4276df1"
   }
 }

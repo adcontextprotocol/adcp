@@ -46,7 +46,10 @@ test('literal auction buys reach pricing admission over official MCP without dis
   const mcp = new Client({ name: 'storyboard-bid-buyer', version: '1' });
   await mcp.connect(clientTransport);
   onTestFinished(async () => { await mcp.close(); await server.close(); });
+  // A client that names no release speaks DEFAULT_ADCP_VERSION, which this seller
+  // does not serve while the SDK generates its types from a 4.0 prerelease.
   const buyer = AgentClient.fromMCPClient(mcp, {
+    adcpVersion: ADCP_VERSION,
     validateFeatures: false,
     validation: { requests: 'off', responses: 'off' },
   });

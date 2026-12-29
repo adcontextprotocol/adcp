@@ -67,6 +67,7 @@ import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_RE
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
 import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { legacyHmacFallbackForServedRelease } from '../webhook-signing-capability.js';
 import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
 import { redactConflictEnvelopeInBody } from '../conflict-envelope.js';
@@ -1786,7 +1787,7 @@ function projectTenantCapabilities(
         }
       }
     }
-    projectWholesaleCapabilities(structured, tenantId, storyboardCompat);
+    projectWholesaleCapabilities(structured, tenantId, storyboardCompat?.version === '3.0' ? '3.0' : servedVersion, storyboardCompat);
     // Experimental 3.3 collection cards, catalog and brand links (#8181).
     if (storyboardCompat?.version !== '3.0') projectCollectionCapabilities(structured, tenantId, servedVersion);
     // Every tenant, last: withhold fields added after the served release
@@ -1818,6 +1819,7 @@ function projectWholesaleCapabilities(
     identity?: Record<string, unknown>;
   },
   tenantId: string,
+  servedVersion: string,
   storyboardCompat?: TrainingContext['storyboardCompat'],
 ): void {
   const addBrandIdentity = (): void => {
@@ -1835,7 +1837,7 @@ function projectWholesaleCapabilities(
       supported: true,
       profile: 'adcp/webhook-signing/v1',
       algorithms: [...SELLER_WEBHOOK_SIGNING_ALGORITHMS],
-      legacy_hmac_fallback: true,
+      legacy_hmac_fallback: legacyHmacFallbackForServedRelease(servedVersion),
       delivery_retry_horizon_seconds: 86400,
     };
   };

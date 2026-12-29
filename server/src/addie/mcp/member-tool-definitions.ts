@@ -27,13 +27,13 @@ export const MEMBER_TOOLS: AddieTool[] = [
   {
     name: 'get_working_group',
     description:
-      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to get the full member list with names, org, and email (admins only for private groups).',
+      'Get details about a specific working group including its description, leaders, member count, and recent posts. Use the group slug (URL-friendly name). Pass include_members: true to list the members this person may see (everyone, for admins and group leaders).',
     usage_hints: 'use for "tell me about X group", "who is in the Kitchen Cabinet", "list members of X committee/council/chapter"',
     input_schema: {
       type: 'object',
       properties: {
         slug: { type: 'string', description: 'Working group slug' },
-        include_members: { type: 'boolean', description: 'Return full member list with name, org, and email (default: false)' },
+        include_members: { type: 'boolean', description: 'List the members this person may see (default: false)' },
       },
       required: ['slug'],
     },

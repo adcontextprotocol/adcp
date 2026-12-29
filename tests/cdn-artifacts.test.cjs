@@ -129,6 +129,16 @@ function awsStub() {
       record();
       console.log(JSON.stringify({ Contents: contents,
         CommonPrefixes: [...common].sort().map(Prefix => ({ Prefix })) }));
+    } else if (operation === 'delete-objects') {
+      const payload = JSON.parse(fs.readFileSync(value('--delete').replace('file://', ''), 'utf8'));
+      const deletes = payload.Objects.map(object => object.Key);
+      fs.appendFileSync(process.env.AWS_TEST_LOG, JSON.stringify({ args, uploads, deletes }) + '\n');
+      if (process.env.AWS_TEST_DELETE_ERROR) {
+        console.log(JSON.stringify({ Errors: [{ Key: deletes[0], Code: 'AccessDenied' }] }));
+        return;
+      }
+      for (const key of deletes) delete objects[`s3://${value('--bucket')}/${key}`];
+      fs.writeFileSync(process.env.AWS_TEST_OBJECTS, JSON.stringify(objects));
     } else throw Error(`Unexpected s3api operation: ${operation}`);
     return;
   }
@@ -167,6 +177,9 @@ function awsStub() {
   }
   if (operation === 'sync' || args.includes('--recursive')) visit(source);
   else upload(source);
+  // Pruning compares the bucket with what this run has just uploaded.
+  for (const stored of uploads) if (stored.key !== process.env.AWS_TEST_LOSE_UPLOAD) objects[stored.key] = stored;
+  if (uploads.length) fs.writeFileSync(process.env.AWS_TEST_OBJECTS, JSON.stringify(objects));
   record();
 }
 
@@ -328,7 +341,7 @@ function publish(dir, flags = [], extraEnv = {}) {
     if (version) execFileSync(REAL_GIT, ['checkout', '--detach', release.testedSha], { cwd: dir, stdio: 'pipe' });
   }
   const calls = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map(JSON.parse);
-  return { stdout, calls, uploads: calls.flatMap(call => call.uploads) };
+  return { stdout, calls, uploads: calls.flatMap(call => call.uploads), deletes: calls.flatMap(call => call.deletes ?? []) };
 }
 
 // What a `--version VERSION` publication writes: every committed file of that
@@ -625,4 +638,68 @@ test('version-scoped publication refuses an untracked compliance file before AWS
   write(`dist/compliance/${version}/untracked.jsonl`, 'untracked');
   assert.throws(() => publish(dir, ['--version', version, '--skip-latest']), /Uncommitted publication file/);
   assert.equal(fs.readFileSync(path.join(dir, 'aws.jsonl'), 'utf8'), '');
+});
+
+// Schemas removed from main must stop being served at /schemas/latest/, and
+// nothing else in the bucket may ever be deleted by a routine deploy.
+const STALE = 's3://test-bucket/schemas/latest/enums/removed.json';
+function pruneFixture(t, { built = 30, extra = [STALE] } = {}) {
+  const context = fixture(t);
+  const objectsFile = path.join(context.dir, 'objects.json');
+  for (let i = 0; i < built; i++) context.write(`dist/schemas/latest/core/kept-${i}.json`, '{}');
+  const objects = JSON.parse(fs.readFileSync(objectsFile, 'utf8'));
+  for (const key of extra) objects[key] = { key, body: '', contentType: 'x', cacheControl: 'x' };
+  fs.writeFileSync(objectsFile, JSON.stringify(objects));
+  return { ...context, bucket: () => JSON.parse(fs.readFileSync(objectsFile, 'utf8')) };
+}
+
+test('routine deploy deletes only removed schemas/latest files, after every upload', t => {
+  const protectedKeys = ['schemas/3.1.1/enums/removed.json', 'schemas/latest.json', 'schemas/latest-old/a.json',
+    'schemas/latest/notes.txt', 'compliance/latest/removed.json', 'protocol/latest.tgz.old'].map(key => `s3://test-bucket/${key}`);
+  const { dir, bucket } = pruneFixture(t, { extra: [STALE, 's3://test-bucket/schemas/latest/tmp/odd "name" é.json', ...protectedKeys] });
+  const result = publish(dir, ['--latest-only']);
+  assert.deepEqual(result.deletes, ['schemas/latest/enums/removed.json', 'schemas/latest/tmp/odd "name" é.json']);
+  const after = bucket();
+  for (const key of protectedKeys) assert.ok(Object.hasOwn(after, key), key);
+  assert.ok(Object.hasOwn(after, 's3://test-bucket/schemas/latest/core/kept-0.json'));
+  const lastUpload = result.calls.findLastIndex(call => call.uploads.length);
+  assert.ok(result.calls.findIndex(call => call.deletes) > lastUpload);
+  assert.equal(publish(dir, ['--latest-only']).deletes.length, 0, 'a second run has nothing to delete');
+});
+
+test('versioned publication and dry runs never delete', t => {
+  const { dir, bucket } = pruneFixture(t);
+  const version = VERSIONS.at(-1);
+  if (FENCED_PUBLICATION) assert.equal(publish(dir, ['--version', version, '--skip-latest']).deletes.length, 0);
+  assert.match(publish(dir, ['--latest-only', '--dry-run']).stdout, /Would delete schemas\/latest/);
+  const preview = publish(dir, ['--latest-only', '--aws-dry-run']);
+  assert.match(preview.stdout, /schemas\/latest\/enums\/removed\.json/);
+  assert.equal(preview.deletes.length, 0);
+  assert.ok(Object.hasOwn(bucket(), STALE));
+});
+
+test('an implausibly large deletion removes nothing and warns without failing the deploy', t => {
+  const extra = Array.from({ length: 10 }, (_, i) => `s3://test-bucket/schemas/latest/gone-${i}.json`);
+  const { dir, bucket } = pruneFixture(t, { extra });
+  const result = publish(dir, ['--latest-only']);
+  assert.match(result.stdout, /::warning::10 of \d+ files/);
+  assert.equal(result.deletes.length, 0);
+  assert.ok(extra.every(key => Object.hasOwn(bucket(), key)));
+});
+
+test('an incomplete upload or a storage error stops the prune and fails the deploy', t => {
+  const { dir, bucket } = pruneFixture(t);
+  assert.throws(() => publish(dir, ['--latest-only'], { AWS_TEST_LOSE_UPLOAD: 's3://test-bucket/schemas/latest/core/kept-3.json' }),
+    /not in the bucket/);
+  assert.ok(Object.hasOwn(bucket(), STALE));
+  assert.throws(() => publish(dir, ['--latest-only'], { AWS_TEST_DELETE_ERROR: '1' }), /R2 deletion errors/);
+});
+
+test('the prune planner refuses keys outside schemas/latest and partial listings', () => {
+  const { planPrune } = require('../scripts/plan-latest-schema-prune.cjs');
+  const local = new Set(['schemas/latest/index.json']);
+  const listing = keys => ({ Contents: keys.map(Key => ({ Key })) });
+  assert.throws(() => planPrune({ listing: listing(['schemas/latest/index.json', 'schemas/4.0.0/index.json']), local }), /outside/);
+  assert.throws(() => planPrune({ listing: { ...listing(['schemas/latest/index.json']), IsTruncated: true }, local }), /Incomplete/);
+  assert.throws(() => planPrune({ listing: listing([]), local: new Set() }), /no schemas\/latest\/index\.json/);
 });

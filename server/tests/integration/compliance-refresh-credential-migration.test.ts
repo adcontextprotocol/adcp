@@ -19,6 +19,7 @@ import { authorizeComplianceRefresh } from '../../src/services/compliance-refres
 
 const original = readFileSync(new URL('../../src/db/migrations/571_agent_compliance_refresh_requests.sql', import.meta.url), 'utf8');
 const correction = readFileSync(new URL('../../src/db/migrations/599_compliance_refresh_authenticated_credential.sql', import.meta.url), 'utf8');
+const epochCorrection = readFileSync(new URL('../../src/db/migrations/650_compliance_refresh_epoch_fingerprint.sql', import.meta.url), 'utf8');
 const connectionString = process.env.DATABASE_URL || 'postgresql://adcp:localdev@localhost:5432/adcp_test';
 const admin = new Pool({ connectionString });
 const contract = "SELECT set_config('adcp.compliance_refresh_writer_contract', 'authenticated-credential-v1', true)";
@@ -79,11 +80,11 @@ describe('compliance refresh authenticated credential migration', () => {
     return { id, agentUrl };
   }
 
-  async function migrate(client?: PoolClient): Promise<void> {
+  async function migrate(client?: PoolClient, sql = correction): Promise<void> {
     const own = client ?? await pool.connect();
     try {
       await own.query('BEGIN');
-      await own.query(correction);
+      await own.query(sql);
       await own.query('COMMIT');
     } catch (error) {
       await own.query('ROLLBACK');
@@ -98,6 +99,36 @@ describe('compliance refresh authenticated credential migration', () => {
       requestedByUserId: 'user-exact', requestedByAuthWorkosUserId: 'user-exact',
       authorizationFingerprint: '', triggeredBy: 'manual', requesterLimit: 1 });
   }
+
+  it('accepts epoch fingerprints on a database that applied the first form of 599', async () => {
+    await migrate();
+    // Migration 599 as first applied: "credential:number", with no "epoch:".
+    await pool.query(`ALTER TABLE agent_compliance_refresh_requests
+      DROP CONSTRAINT agent_compliance_refresh_authenticated_credential,
+      ADD CONSTRAINT agent_compliance_refresh_authenticated_credential CHECK (
+        authorization_fingerprint IN ('', '__unproven__')
+        OR substring(authorization_fingerprint FROM char_length(requested_by_auth_workos_user_id) + 2)
+          ~ '^[1-9][0-9]{0,18}$')`);
+    const stale = randomUUID();
+    await pool.query(`INSERT INTO agent_compliance_refresh_requests
+      (id, agent_url, requester_type, requested_by_user_id, requested_by_auth_workos_user_id,
+       authorization_fingerprint, triggered_by, test_session_id)
+      VALUES ($1, 'https://stale.example.test/mcp', 'user', 'user-exact', 'user-exact',
+        'user-exact:2', 'manual', 'stale-form')`, [stale]);
+    await pool.query("INSERT INTO authorization_epochs VALUES ('user-exact', 3)");
+    const recheck = () => db.createOrGetActive({ id: randomUUID(), agentUrl: 'https://recheck.example.test/mcp',
+      ownerOrgId: null, requesterType: 'user', requestedByUserId: 'user-exact',
+      requestedByAuthWorkosUserId: 'user-exact', authorizationFingerprint: 'user-exact:epoch:3',
+      triggeredBy: 'manual' });
+    await expect(recheck()).rejects.toMatchObject({
+      code: '23514', constraint: 'agent_compliance_refresh_authenticated_credential',
+    });
+
+    await migrate(undefined, epochCorrection);
+
+    expect((await recheck()).request).toMatchObject({ status: 'queued', authorization_fingerprint: 'user-exact:epoch:3' });
+    expect(await db.getById(stale)).toMatchObject({ status: 'failed', last_error_code: 'authorization_revoked' });
+  });
 
   it('marks real legacy histories unproven, rejects pending jobs, and allows fresh resubmission', async () => {
     const queued = await legacy('queued');
