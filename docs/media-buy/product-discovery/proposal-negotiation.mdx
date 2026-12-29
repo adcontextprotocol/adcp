@@ -324,7 +324,7 @@ An honest refusal that produces no draft uses the same response envelope but no 
 
 For every returned proposal:
 
-1. Take the signed members of `commercial_terms` as received: the members `signed_fields` names, plus `signed_fields` itself, or every member when `signed_fields` is absent. Reject the proposal if `signed_fields` names a member the terms don't carry, or isn't sorted. Recompute `sha256:base64url(SHA-256(JCS(signed members)))` using RFC 8785 JSON Canonicalization Scheme bytes. Never compute it over a re-serialized parsed model, which can drop members the model does not declare.
+1. Take the signed members of `commercial_terms` as received: the members `signed_fields` names, plus `signed_fields` itself, or every member when `signed_fields` is absent. Reject the proposal if `signed_fields` names a member the terms don't carry, leaves out a member they carry that your release of `commercial-terms.json` defines, or isn't sorted. The sender's side is the mirror rule: a party that sends terms MUST list in `signed_fields` every member they carry that its own release defines. So the only members left off are ones the sender's release doesn't define. Recompute `sha256:base64url(SHA-256(JCS(signed members)))` using RFC 8785 JSON Canonicalization Scheme bytes. Never compute it over a re-serialized parsed model, which can drop members the model does not declare.
 2. Compare the recomputed digest byte-for-byte with `terms_digest`.
 3. Verify `parent_proposal_id` equals `source_proposal_id`.
 4. Re-evaluate budgets, fixed rates, impression totals, flight bounds, product membership, and structured criteria from `commercial_terms`.

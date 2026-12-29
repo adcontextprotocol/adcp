@@ -145,12 +145,13 @@
         { "contains": { "const": "start_time" } },
         { "contains": { "const": "end_time" } }
       ],
-      "description": "Names of the top-level members of these terms that terms_digest covers, as HTTP Message Signatures (RFC 9421) list their covered components. The party that computes terms_digest sets it. Every name is a member present in these terms, and the names are sorted in ascending order of their UTF-8 bytes, so equal terms always produce equal digests. signed_fields is always signed and never names itself. terms_digest is computed over the object that holds exactly the named members and signed_fields, so a party can add or drop a member that is not named without changing the digest. Absent, every member is signed. A party that receives terms whose signed_fields names a member the terms do not carry, or is not sorted, MUST NOT accept them.",
+      "description": "Names of the top-level members of these terms that terms_digest covers, as HTTP Message Signatures (RFC 9421) list their covered components. The party that computes terms_digest sets it. Every name is a member present in these terms, and the names are sorted in ascending order of their UTF-8 bytes, so equal terms always produce equal digests. signed_fields is always signed and never names itself. terms_digest is computed over the object that holds exactly the named members and signed_fields, so a party can add or drop a member that is not named without changing the digest. Absent, every member is signed. A party that sends terms MUST list in signed_fields every member they carry that its own release of this schema defines. A party that receives terms whose signed_fields names a member the terms do not carry, leaves out a member they carry that this schema defines, or is not sorted, MUST NOT accept them. So the only members left off are ones the sender's release does not define.",
       "x-adcp-validation": {
         "spec": "docs/media-buy/product-discovery/proposal-negotiation.mdx#3-verify-terms-independently",
         "verifier_constraints": {
           "signed_fields_present": "every_name_is_a_member_of_these_terms",
           "signed_fields_order": "ascending_utf8_bytes",
+          "signed_fields_complete": "every_member_present_that_this_schema_defines_is_named",
           "on_violation": "reject_proposal"
         }
       }

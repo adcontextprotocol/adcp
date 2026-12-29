@@ -2,8 +2,11 @@
  * Commercial terms are open in 4.0, and signed_fields lists the members
  * terms_digest covers (DR-0040, adcp#8756 kickoff 2026-12-09).
  *
+ * The vectors live in static/compliance/source/test-vectors/signed-fields/.
  * Each invalid vector is the baseline plus one change and fails for exactly
- * one reason: the schema or the reference checker in helpers/terms-digest.cjs.
+ * one reason. The reasons come from the schema's errors and from the
+ * reference checker in helpers/terms-digest.cjs; together they must name
+ * exactly the vector's fault.
  */
 'use strict';
 
@@ -13,9 +16,13 @@ const path = require('node:path');
 const { describe, it, before } = require('node:test');
 const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
-const { signedFieldsFaults, termsDigest } = require('./helpers/terms-digest.cjs');
+const { definedMembers, signedFieldsFaults, termsDigest } = require('./helpers/terms-digest.cjs');
 
 const SCHEMAS = path.join(__dirname, '..', 'static', 'schemas', 'source');
+const VECTORS = JSON.parse(fs.readFileSync(
+  path.join(__dirname, '..', 'static', 'compliance', 'source', 'test-vectors', 'signed-fields', 'vectors.json'),
+  'utf8',
+));
 const readSchema = (uri) => JSON.parse(fs.readFileSync(path.join(SCHEMAS, uri.replace(/^\/schemas\//, '')), 'utf8'));
 
 const unsigned = () => ({
@@ -45,7 +52,6 @@ before(async () => {
   validate = await ajv.compileAsync(readSchema('/schemas/media-buy/commercial-terms.json'));
 });
 
-const valid = (terms) => validate(terms) && signedFieldsFaults(terms).length === 0;
 
 describe('the terms are open', () => {
   it('accepts a member no release defines, at the top level and inside a purchase', () => {
@@ -60,33 +66,62 @@ describe('the terms are open', () => {
   });
 });
 
+// A schema error on signed_fields, mapped by its schema path to the rule it
+// enforces: a failed `contains` (and the per-item misses Ajv reports under it)
+// is a required member left off, `items/not` is the list naming itself.
+// Any other error becomes its own reason, so it breaks the single-fault check.
+function schemaFault(error) {
+  if (!error.schemaPath.startsWith('#/properties/signed_fields/')) return undefined;
+  if (error.schemaPath.includes('/contains')) return 'omits_carried_defined_member';
+  if (error.schemaPath.includes('/items/not')) return 'names_itself';
+  if (error.keyword === 'uniqueItems') return 'repeats_name';
+  return undefined;
+}
+
+function reasons(terms) {
+  const found = new Set();
+  if (!validate(terms)) {
+    for (const error of validate.errors) {
+      found.add(schemaFault(error) || `schema ${error.keyword} at ${error.instancePath || '/'}`);
+    }
+  }
+  for (const fault of signedFieldsFaults(terms)) found.add(fault.code);
+  return [...found];
+}
+
+function changedMembers(terms, base) {
+  const names = new Set([...Object.keys(terms), ...Object.keys(base)]);
+  return [...names].filter((name) => JSON.stringify(terms[name]) !== JSON.stringify(base[name]));
+}
+
 describe('signed_fields vectors', () => {
-  it('baseline is valid', () => {
-    assert.equal(validate(baseline()), true, JSON.stringify(validate.errors));
-    assert.deepEqual(signedFieldsFaults(baseline()), []);
-  });
+  const baseline = VECTORS.valid.find((vector) => vector.id === 'baseline').terms;
 
-  it('terms without signed_fields are valid, and every member is signed', () => {
-    assert.equal(valid(unsigned()), true);
-  });
-
-  const invalid = {
-    'omits a member the schema requires (purchases)': (t) => { t.signed_fields = ['brand', 'end_time', 'start_time', 'total_budget']; },
-    'names itself': (t) => { t.signed_fields = ['brand', 'end_time', 'purchases', 'signed_fields', 'start_time', 'total_budget']; },
-    'repeats a name': (t) => { t.signed_fields = ['brand', 'end_time', 'purchases', 'start_time', 'start_time', 'total_budget']; },
-    'names a member the terms do not carry': (t) => { t.signed_fields = ['brand', 'end_time', 'pacing', 'purchases', 'start_time', 'total_budget']; },
-    'is not sorted': (t) => { t.signed_fields = ['brand', 'purchases', 'end_time', 'start_time', 'total_budget']; },
-  };
-  for (const [name, mutate] of Object.entries(invalid)) {
-    it(`rejects signed_fields that ${name}`, () => {
-      const terms = baseline();
-      mutate(terms);
-      const schemaOk = validate(terms);
-      const faults = signedFieldsFaults(terms);
-      assert.equal(schemaOk && faults.length === 0, false);
-      assert.equal(Number(!schemaOk) + Number(faults.length > 0), 1, 'exactly one layer refuses it');
+  for (const vector of VECTORS.valid) {
+    it(`accepts ${vector.id} and reproduces its digest`, () => {
+      assert.deepEqual(reasons(vector.terms), []);
+      assert.equal(termsDigest(vector.terms), vector.terms_digest);
     });
   }
+
+  it('the defined-member check reads the schema, so change_terms is a member this release defines', () => {
+    assert.ok(definedMembers().includes('change_terms'));
+    assert.ok(!definedMembers().includes('signed_fields'));
+  });
+
+  for (const vector of VECTORS.invalid) {
+    it(`refuses ${vector.id} for exactly one reason: ${vector.fault}`, () => {
+      assert.ok(vector.fault in VECTORS.faults, `${vector.fault} is a documented fault`);
+      assert.equal(changedMembers(vector.terms, baseline).length, 1, 'one change from the baseline');
+      assert.deepEqual(reasons(vector.terms), [vector.fault]);
+    });
+  }
+
+  it('listing the carried member repairs change-terms-unlisted', () => {
+    const terms = structuredClone(VECTORS.invalid.find((vector) => vector.id === 'change-terms-unlisted').terms);
+    terms.signed_fields = [...terms.signed_fields, 'change_terms'].sort();
+    assert.deepEqual(reasons(terms), []);
+  });
 });
 
 describe('terms_digest over the signed members', () => {
