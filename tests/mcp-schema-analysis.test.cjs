@@ -122,13 +122,20 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // core/brand-kit-font-files.json); enums/nl-postal-system.json (#9592) is
   // reached too: +62 instances, +9 unique, +9 repeated: 1,553, 396 and 271.
   // Merged with #9180 after main's 8dbbcecadc: the cancellation policy on
-  // compact products and accepted purchases (#9796) is reached from two inputs
-  // (+2 instances, +1 unique, +1 repeated), and the brand_kit_override color
-  // value references core/hex-color-list.json, the array-only list
-  // get_brand_identity colors take in 4.0 (+7, +1, +1): 1,562, 398 and 273.
-  assert.equal(report.definition_instances, 1562);
-  assert.equal(report.unique_definitions, 398);
-  assert.equal(report.repeated_definitions, 273);
+  // compact products and accepted purchases (#9796) gives buy_products a dated
+  // window, so core/datetime-range.json, until then reached only from
+  // provide_performance_feedback, becomes a shared definition (+2 instances,
+  // +1 unique, +1 repeated), and the brand_kit_override color value references
+  // core/hex-color-list.json, the array-only list get_brand_identity colors
+  // take in 4.0 (+7, +1, +1): 1,562, 398 and 273.
+  // Merged with #9180 after main's ccaa8aa6ef: 4.0 removes the legacy webhook
+  // authentication block (#8662) and with it core/webhook-authentication.json,
+  // core/webhook-auth-schemes.json, enums/auth-scheme.json and
+  // core/auth-credential.json from every webhook registration (-32 instances,
+  // -4 unique, -4 repeated): 1,530, 394 and 269.
+  assert.equal(report.definition_instances, 1530);
+  assert.equal(report.unique_definitions, 394);
+  assert.equal(report.repeated_definitions, 269);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -258,7 +265,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 398);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 394);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
