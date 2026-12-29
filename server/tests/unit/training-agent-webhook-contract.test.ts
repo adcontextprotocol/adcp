@@ -9,7 +9,7 @@ import {
   TOOL_TO_PROTOCOL,
   TOOL_TO_TASK_TYPE,
 } from '../../src/training-agent/webhooks.js';
-import { servedProtocol } from '../../src/training-agent/protocol-spelling.js';
+import { respellTaskRecordProtocols, servedProtocol } from '../../src/training-agent/protocol-spelling.js';
 import {
   flushDirtySessions,
   runWithSessionContext,
@@ -53,6 +53,15 @@ describe('training-agent completion webhook contract', () => {
     expect(servedProtocol('media_buy', '3.3')).toBe('media-buy');
     expect(servedProtocol('media_buy', undefined)).toBe('media-buy');
     expect(servedProtocol('signals', '4.0')).toBe('signals');
+  });
+
+  it('respells SDK task records only for 4.x callers', () => {
+    const record = { protocol: 'media-buy', error: { details: { protocol: 'sponsored-intelligence' } }, tasks: [{ domain: 'media-buy' }, { domain: 'signals' }] };
+    const kept = structuredClone(record);
+    expect(respellTaskRecordProtocols(kept, '3.3')).toBe(false);
+    expect(kept).toEqual(record);
+    expect(respellTaskRecordProtocols(record, '4.0')).toBe(true);
+    expect(record).toEqual({ protocol: 'media_buy', error: { details: { protocol: 'sponsored_intelligence' } }, tasks: [{ domain: 'media_buy' }, { domain: 'signals' }] });
   });
 
   it('accepts update_rights callbacks now that its task type is routable', async () => {
