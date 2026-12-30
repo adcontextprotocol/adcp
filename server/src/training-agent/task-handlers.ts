@@ -14185,7 +14185,11 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
   // The served schema tree is 4.0's, which removes the single-object asset
   // slot (#8477). Every caller may still send that form, so validate the
   // array form and report each issue at the path the caller sent.
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', withArrayAssetSlots(schemaValue));
+  const result = await validateProtocolSchema(
+    '/schemas/core/creative-manifest.json',
+    withArrayAssetSlots(schemaValue),
+    { adcp3BrandDomain: true },
+  );
   return result.errors.map(issue => ({
     rule: 'schema',
     field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
