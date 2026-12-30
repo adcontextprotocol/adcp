@@ -306,6 +306,11 @@ test('a training-agent process serving a creative33 request and a retained-previ
 // Meta-tests: the trace helper and the edge classification
 // ---------------------------------------------------------------------------
 
+// The CommonJS files a repo module would reach, resolved through the SDK's
+// public CommonJS entry: require() from this .cjs file picks the CJS build.
+const CJS_TESTING_ENTRY = require.resolve('@adcp/sdk/testing');
+const CJS_SCHEMA_LOADER = path.join(path.dirname(CJS_TESTING_ENTRY), '..', 'validation', 'schema-loader.js');
+
 test('trace meta-test: a createRequire of @adcp/sdk/testing is reported as a CommonJS edge', async (t) => {
   const { result, edges } = await runTraced(t, evalModule([
     "import { createRequire } from 'node:module';",
@@ -316,20 +321,20 @@ test('trace meta-test: a createRequire of @adcp/sdk/testing is reported as a Com
   // Only our edge is reported. The CJS entry's own require()s of further CJS
   // files are the SDK's module graph and stay out of the report.
   assert.ok(edges.some((e) => e.build === 'cjs' && !outsideSdk(e)), 'expected SDK-internal CommonJS edges in the trace');
-  assert.deepEqual(cjsEdgesFromOutsideSdk(edges),
-    ['[eval1]: "@adcp/sdk/testing" -> node_modules/@adcp/sdk/dist/lib/testing/index.js']);
+  assert.deepEqual(cjsEdgesFromOutsideSdk(edges), [`[eval1]: "@adcp/sdk/testing" -> ${shortName(CJS_TESTING_ENTRY)}`]);
   assert.throws(() => assertOurCodeLoadsOnlyEsm(edges), /our code loads the CommonJS @adcp\/sdk build \(1\)/);
 });
 
 test('trace meta-test: a require of the CJS schema loader by path is reported as a CommonJS edge', async (t) => {
   const { result, edges } = await runTraced(t, evalModule([
     "import { createRequire } from 'node:module';",
-    "createRequire(import.meta.url)('./node_modules/@adcp/sdk/dist/lib/validation/schema-loader.js');",
+    `createRequire(import.meta.url)(${JSON.stringify(CJS_SCHEMA_LOADER)});`,
   ].join('\n')), {});
 
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(cjsEdgesFromOutsideSdk(edges),
-    ['[eval1]: "./node_modules/@adcp/sdk/dist/lib/validation/schema-loader.js" -> node_modules/@adcp/sdk/dist/lib/validation/schema-loader.js']);
+  assert.ok(fs.existsSync(CJS_SCHEMA_LOADER), CJS_SCHEMA_LOADER);
+  const loader = shortName(CJS_SCHEMA_LOADER);
+  assert.deepEqual(cjsEdgesFromOutsideSdk(edges), [`[eval1]: ${JSON.stringify(loader)} -> ${loader}`]);
   assert.throws(() => assertOurCodeLoadsOnlyEsm(edges), /our code loads the CommonJS @adcp\/sdk build \(1\)/);
 });
 
