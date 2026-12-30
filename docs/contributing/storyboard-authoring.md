@@ -250,6 +250,9 @@ checks them, and the runner blocks a request that breaks them:
   `list_creative_formats`, `list_transformers`), and `preview_creative` with an
   inline manifest. A request that uses a stored catalog cannot omit it: give each
   catalog its own `items` or `url`, and no `catalog_id`.
+- A `property_list_reference` check also sends requests without an account. Its
+  `denied_list_id` must be a `$context` value captured from `list.list_id` of an
+  earlier `create_property_list` step.
 - A task that accepts no account, such as `request_account`, `sync_plans`,
   `log_event` or `get_principal`, cannot appear. If you need one, keep
   `requires: [controller]` and seed the accounts.
