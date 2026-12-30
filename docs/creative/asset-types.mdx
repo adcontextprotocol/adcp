@@ -191,7 +191,7 @@ A slot can be `click_tracker` (purpose) and accept a `tracker_pixel` (mechanism)
 
 #### Manifest-side: `url_type` (mechanism)
 
-`url_type` is required on every URL asset. This holds even where the slot already fixes the mechanism, such as `state_click_urls` (always `clickthrough`) or a `display_tag` `tag_url` (always `ad_request`). The valid values are:
+`url_type` is required on every URL asset. This holds even where the slot already fixes the mechanism, such as `state_click_urls` (always `clickthrough`), a `display_tag` `tag_url` (always `ad_request`) or `subtitle_file` (always `file`). The valid values are:
 
 | Value | Mechanism |
 |---|---|
@@ -199,6 +199,7 @@ A slot can be `click_tracker` (purpose) and accept a `tracker_pixel` (mechanism)
 | `ad_request` | Invokes a third-party display creative endpoint at impression time |
 | `tracker_pixel` | Fires HTTP GET, expects 1×1 pixel or 204 response (impression / event / 3P trackers) |
 | `tracker_script` | Loads as a `<script>` tag — measurement SDKs (OMID verification, native event trackers using `method: 2`) |
+| `file` | Downloads a file to use with the creative, such as WebVTT or SRT captions. Added in 4.0 |
 
 ```json
 {
@@ -207,6 +208,8 @@ A slot can be `click_tracker` (purpose) and accept a `tracker_pixel` (mechanism)
   "url": "https://track.brand.com/imp?cb={CACHEBUSTER}"
 }
 ```
+
+A document or preview link that a person opens is `clickthrough`, not `file`. Media with its own asset type (image, video, audio, zip) uses that type instead of a URL asset. `video` and `vast` assets can also carry captions in their own `captions_url` field.
 
 {/* Fallback table mirrors static/schemas/source/core/assets/url-asset.json top-level description. The schema description is the normative source for conformance tools — keep this table in sync if you edit either side. */}
 
@@ -219,7 +222,7 @@ AdCP 3.x senders may omit `url_type`. A receiver that accepts a 3.x payload with
 | `viewability_tracker` | `tracker_script` — OMID and equivalent verification SDKs **require** a `<script>` tag; firing them as a pixel produces no measurement |
 | `third_party_tracker` | **No safe fallback.** Mechanism is integration-specific (DV/IAS ship both pixel and script forms). Receivers MAY reject or warn. |
 
-Display ad-request URLs also have no role-based fallback. They need an explicit `url_type: "ad_request"`.
+Display ad-request URLs and files also have no role-based fallback. They need an explicit `url_type: "ad_request"` or `url_type: "file"`.
 
 If a 3.x payload has neither `url_type` nor a format-side `role`, receivers MUST NOT silently pick a mechanism — firing a clickthrough URL as a pixel (or vice versa) silently corrupts measurement and breaks the user flow. Receivers SHOULD reject the manifest.
 

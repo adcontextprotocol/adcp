@@ -141,8 +141,9 @@ checks:
     detection: "A URL asset has no url_type."
     fix: >-
       Send url_type on every URL asset: clickthrough, ad_request,
-      tracker_pixel or tracker_script, chosen by what the receiver does with
-      the URL. Keep accepting URL assets without it from 3.x senders.
+      tracker_pixel, tracker_script or file, chosen by what the receiver does
+      with the URL. file is new in 4.0, so omit url_type on a file URL sent
+      to a 3.x peer. Keep accepting URL assets without it from 3.x senders.
     observed_by:
       none:
         reason: >-

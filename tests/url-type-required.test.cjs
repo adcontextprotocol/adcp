@@ -20,9 +20,9 @@ const untyped = { asset_type: 'url', url: 'https://example.com/landing' };
 const typed = { ...untyped, url_type: 'clickthrough' };
 
 describe('url_type is required on URL assets', () => {
-  it('accepts each of the four mechanisms', async () => {
+  it('accepts each of the five mechanisms', async () => {
     const validate = await compile(URL_ASSET);
-    for (const url_type of ['clickthrough', 'ad_request', 'tracker_pixel', 'tracker_script']) {
+    for (const url_type of ['clickthrough', 'ad_request', 'tracker_pixel', 'tracker_script', 'file']) {
       assert.equal(validate({ ...untyped, url_type }), true, `${url_type}: ${JSON.stringify(validate.errors)}`);
     }
   });
@@ -55,6 +55,14 @@ describe('url_type is required on URL assets', () => {
     const manifestWith = (asset) => ({ format_kind: 'image', assets: { landing_page_url: [asset] } });
     assert.equal(manifest(manifestWith(typed)), true, JSON.stringify(manifest.errors));
     assert.equal(manifest(manifestWith(untyped)), false);
+  });
+
+  it('accepts a captions file typed as file', async () => {
+    const manifest = await compile('/schemas/core/creative-manifest.json');
+    const captions = { asset_type: 'url', url: 'https://cdn.example.com/spot.en.vtt' };
+    const manifestWith = (asset) => ({ format_kind: 'video_hosted', assets: { subtitle_file: [asset] } });
+    assert.equal(manifest(manifestWith({ ...captions, url_type: 'file' })), true, JSON.stringify(manifest.errors));
+    assert.equal(manifest(manifestWith(captions)), false);
   });
 
   it('does not reach tracker assets, format slot declarations or role requirements', async () => {

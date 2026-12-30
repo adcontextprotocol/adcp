@@ -3,7 +3,7 @@
   "$id": "/schemas/core/assets/url-asset.json",
   "title": "URL Asset",
   "$comment": "Fallback table is also rendered in docs/creative/asset-types.mdx (URL Asset section). Keep the two in sync — schema description is the normative source for conformance tools; mdx is the human-readable copy.",
-  "description": "URL reference asset. `url_type` is required: it declares the mechanism a receiver uses to invoke the URL (`clickthrough`, display `ad_request`, `tracker_pixel`, or `tracker_script`) and is distinct from the URL's purpose, which the format declares in `url-asset-requirements.role`. Every URL asset carries it, including in a slot whose format or name already fixes the mechanism (for example `state_click_urls` or `tag_url`). AdCP 3.x senders may omit it. A receiver that accepts a 3.x payload without `url_type` SHOULD fall back to the format's role: clickthrough/landing_page → `clickthrough`; impression_tracker/click_tracker → `tracker_pixel`; viewability_tracker → `tracker_script`; third_party_tracker and display ad requests have no safe fallback. When neither `url_type` nor a format-side role is available, the receiver MUST NOT silently pick a mechanism. VAST/DAAST tag URLs are not URL assets — use `asset_type: \"vast\"` or `asset_type: \"daast\"`.",
+  "description": "URL reference asset. `url_type` is required: it declares the mechanism a receiver uses to invoke the URL (`clickthrough`, display `ad_request`, `tracker_pixel`, `tracker_script`, or `file`) and is distinct from the URL's purpose, which the format declares in `url-asset-requirements.role`. Every URL asset carries it, including in a slot whose format or name already fixes the mechanism (for example `state_click_urls`, `tag_url` or `subtitle_file`). AdCP 3.x senders may omit it. A receiver that accepts a 3.x payload without `url_type` SHOULD fall back to the format's role: clickthrough/landing_page → `clickthrough`; impression_tracker/click_tracker → `tracker_pixel`; viewability_tracker → `tracker_script`; third_party_tracker, display ad requests and files have no role-based fallback. When neither `url_type` nor a format-side role is available, the receiver MUST NOT silently pick a mechanism. VAST/DAAST tag URLs are not URL assets — use `asset_type: \"vast\"` or `asset_type: \"daast\"`.",
   "type": "object",
   "properties": {
     "asset_type": {
@@ -17,7 +17,7 @@
     },
     "url_type": {
       "$ref": "/schemas/enums/url-asset-type.json",
-      "description": "Mechanism a receiver uses to invoke this URL: `clickthrough` for a user destination, `ad_request` for a third-party display creative request, `tracker_pixel` for an event HTTP request, or `tracker_script` for a script include."
+      "description": "Mechanism a receiver uses to invoke this URL: `clickthrough` for a user destination, `ad_request` for a third-party display creative request, `tracker_pixel` for an event HTTP request, `tracker_script` for a script include, or `file` for a file the receiver downloads, such as captions."
     },
     "macro_declarations": {
       "type": "array",

@@ -14,7 +14,7 @@ import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.j
 // #9463: 4.0 removes the single-object creative asset slot value (#8477). The
 // training agent accepts both forms from every caller. A caller served 4.x
 // gets every asset map as arrays; a 3.x caller, or one with no served
-// version, gets exactly what it got before.
+// version, gets exactly what it got before, less the 4.0-only url_type "file".
 
 type Result = Record<string, any>;
 const THREE_X = ['3.2', '3.3', undefined];
@@ -51,6 +51,21 @@ describe('creative asset maps at the served release', () => {
     }
     const arraysOnly = { creatives: [{ assets: { image_main: [image] } }] };
     expect(assetMapsForServedRelease(arraysOnly, '4.0')).toBe(arraysOnly);
+  });
+
+  it('leaves url_type off a file URL for 3.x and keeps it from 4.0, without touching the input', () => {
+    const captions = { asset_type: 'url', url: 'https://cdn.example/spot.en.vtt' };
+    const typed = { ...captions, url_type: 'file' };
+    const result = { creatives: [{ assets: { subtitle_file: typed, landing_page_url: [click] } }] };
+    for (const version of THREE_X) {
+      expect(assetMapsForServedRelease(result, version).creatives[0].assets)
+        .toEqual({ subtitle_file: captions, landing_page_url: [click] });
+    }
+    for (const version of FOUR_X) {
+      expect(assetMapsForServedRelease(result, version).creatives[0].assets)
+        .toEqual({ subtitle_file: [typed], landing_page_url: [click] });
+    }
+    expect(result.creatives[0].assets.subtitle_file).toBe(typed);
   });
 
   it('validates any caller\'s manifest in the array form and reports the path it sent', () => {

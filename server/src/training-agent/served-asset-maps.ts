@@ -6,7 +6,9 @@
  *
  * Handlers accept both forms from every caller and store what the buyer sent.
  * A response served at 4.x carries each single-object slot as a one-item
- * array. A 3.x caller, or one with no served version, gets the map unchanged.
+ * array. A 3.x caller, or one with no served version, gets the map unchanged,
+ * except that `url_type: "file"`, which 3.x schemas do not list (#2986), is
+ * left off.
  */
 
 import { servesReleaseBefore, TRAINING_AGENT_CURRENT_ADCP_VERSION } from './types.js';
@@ -80,13 +82,35 @@ function project(value: unknown): unknown {
   return out ?? value;
 }
 
+/** `value` without `url_type: "file"` on URL assets, copying only what changes. */
+function withoutFileUrlType(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const out = value.map(withoutFileUrlType);
+    return out.some((item, index) => item !== value[index]) ? out : value;
+  }
+  if (!isRecord(value)) return value;
+  if (value.asset_type === 'url' && value.url_type === 'file') {
+    const { url_type: _fileUrlType, ...rest } = value;
+    return rest;
+  }
+  let out: Json | undefined;
+  for (const [key, item] of Object.entries(value)) {
+    const projected = withoutFileUrlType(item);
+    if (projected !== item) {
+      out ??= { ...value };
+      out[key] = projected;
+    }
+  }
+  return out ?? value;
+}
+
 /**
  * `result` with every creative asset map in the 4.x shape when the caller is
  * served 4.x. Copies only what it changes, so stored session state is never
- * mutated; a 3.x or unversioned caller gets `result` itself.
+ * mutated; a 3.x or unversioned caller gets `result` without `url_type: "file"`.
  */
 export function assetMapsForServedRelease<T>(result: T, servedAdcpVersion: string | undefined): T {
-  if (!servesArrayAssetSlots(servedAdcpVersion)) return result;
+  if (!servesArrayAssetSlots(servedAdcpVersion)) return withoutFileUrlType(result) as T;
   return project(result) as T;
 }
 
