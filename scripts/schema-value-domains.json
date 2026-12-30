@@ -437,6 +437,7 @@
         "collection/get-collection-list-request.json#/properties/list_id",
         "collection/get-collection-list-response.json#/properties/collections/items/properties/collection_id",
         "collection/update-collection-list-request.json#/properties/list_id",
+        "compliance/comply-test-controller-request.json#/properties/account/properties/account_id",
         "compliance/comply-test-controller-request.json#/properties/params/properties/account_id",
         "compliance/comply-test-controller-request.json#/properties/params/properties/catalog_generation",
         "compliance/comply-test-controller-request.json#/properties/params/properties/catalog_id",
