@@ -683,7 +683,7 @@ phases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-mobile.png", state_id: "expanded", breakpoint_id: "mobile", width: 320, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-desktop.png", state_id: "collapsed", breakpoint_id: "desktop", width: 640, height: 70 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-mobile.png", state_id: "collapsed", breakpoint_id: "mobile", width: 320, height: 70 }
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_seller_rendered_stateful_display" }
         validations:
@@ -713,7 +713,7 @@ phases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-desktop.png", state_id: "expanded", breakpoint_id: "desktop", width: 641, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-mobile.png", state_id: "expanded", breakpoint_id: "mobile", width: 320, height: 210 }
                 - { asset_type: "image", url: "https://cdn.acme.example/collapsed-desktop.png", state_id: "collapsed", breakpoint_id: "desktop", width: 640, height: 70 }
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_seller_rendered_stateful_display" }
         validations:
@@ -750,7 +750,7 @@ phases:
               headline: [{ asset_type: "text", content: "Gear up for the trail" }]
               cta: [{ asset_type: "text", content: "Shop now" }]
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/hero.png", width: 640, height: 210 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_components_mode_display" }
         validations:
@@ -777,7 +777,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               logo: [{ asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
               state_canvases:
                 - { asset_type: "image", url: "https://cdn.acme.example/expanded-desktop.png", state_id: "expanded", breakpoint_id: "desktop", width: 640, height: 210 }
           targets:
@@ -807,7 +807,7 @@ phases:
             assets:
               layered_source: [{ asset_type: "zip", url: "https://cdn.acme.example/leaderboard-source.zip" }]
               font_files: [{ asset_type: "zip", url: "https://cdn.acme.example/licensed-fonts.zip" }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_layered_source_display" }
         validations:
@@ -835,7 +835,7 @@ phases:
             assets:
               state_canvases:
                 - { asset_type: "image", url: "https://cdn.acme.example/reveal-mobile.png", state_id: "only_state", breakpoint_id: "mobile", width: 375, height: 600 }
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_fluid_rendered_canvases" }
         validations:
@@ -871,7 +871,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               video_main: [{ asset_type: "video", url: "https://cdn.acme.example/topscroll.mp4", width: 1080, height: 1920, duration_ms: 6000 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_single_state_reveal" }
         validations:
@@ -898,7 +898,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/only-state.png", width: 640, height: 210 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_single_state_with_transitions" }
         validations:
@@ -926,7 +926,7 @@ phases:
             assets:
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/expanded.png", width: 640, height: 210 }]
               logo: [{ asset_type: "image", url: "https://cdn.acme.example/logo.png", width: 200, height: 200 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_timer_cycle" }
         validations:
@@ -953,7 +953,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/overlay.png", width: 640, height: 480 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_bad_undismissable_overlay" }
         validations:
@@ -980,7 +980,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/base.png", width: 300, height: 250 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_lean_policy_warning" }
         validations:
@@ -1011,7 +1011,7 @@ phases:
           manifest:
             format_kind: "seller_rendered_stateful_display"
             assets:
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
               custom_script: [{ asset_type: "javascript", content: "document.write('unbounded');" }]
           targets:
             - { kind: "product", id: "premium_bad_javascript_slot_override" }
@@ -1039,7 +1039,7 @@ phases:
             format_kind: "seller_rendered_stateful_display"
             assets:
               imagery: [{ asset_type: "image", url: "https://cdn.acme.example/non-clickable.png", width: 300, height: 250 }]
-              landing_page_url: [{ asset_type: "url", url: "https://acmeoutdoor.example/launch" }]
+              landing_page_url: [{ asset_type: "url", url_type: "clickthrough", url: "https://acmeoutdoor.example/launch" }]
           targets:
             - { kind: "product", id: "premium_clickthrough_none" }
         validations:
