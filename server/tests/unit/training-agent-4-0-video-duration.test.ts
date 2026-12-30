@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { handleValidateInput } from '../../src/training-agent/task-handlers.js';
+import { handleCreateMediaBuy, handleSyncCreatives, handleValidateInput } from '../../src/training-agent/task-handlers.js';
+import { buildCatalog } from '../../src/training-agent/product-factory.js';
 import { withVideoDurationStandIns } from '../../src/training-agent/served-asset-maps.js';
 import { clearSessions, runWithSessionContext, stopSessionCleanup } from '../../src/training-agent/state.js';
 import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.js';
@@ -49,5 +50,46 @@ describe('hosted video duration at the served release', () => {
     });
     expect(manifest.assets.cards[0].media).toBe(video);
     expect(video).not.toHaveProperty('duration_ms');
+  });
+
+  // A creative sent inline is new content, so the caller's release decides. A
+  // library creative may predate a 4.0 caller, so it is not refused for this.
+  it('requires it on an inline creative from a 4.x caller, not on a library creative it assigns', async () => {
+    const product = buildCatalog()[0].product as Record<string, any>;
+    const account = { brand: { domain: 'inline-video.example' }, operator: 'inline-video.example', sandbox: true };
+    const creative = {
+      creative_id: 'cr_component_video',
+      name: 'Component video',
+      format_kind: product.format_options[0].format_kind,
+      format_option_ref: { scope: 'product', format_option_id: product.format_options[0].format_option_id },
+      assets: {},
+      component_assets: { hero: { video_main: [video] } },
+    };
+    const issues = (version: string, pkg: Record<string, unknown>, syncFirst = false) => runWithSessionContext(async () => {
+      const ctx = (servedAdcpVersion: string): TrainingContext => ({ mode: 'open', servedAdcpVersion });
+      if (syncFirst) await handleSyncCreatives({ account, creatives: [creative] } as unknown as ToolArgs, ctx('3.3'));
+      const result = await handleCreateMediaBuy({
+        account,
+        brand: account.brand,
+        start_time: '2027-06-01T00:00:00Z',
+        end_time: '2027-07-01T00:00:00Z',
+        packages: [{
+          product_id: product.product_id,
+          pricing_option_id: product.pricing_options[0].pricing_option_id,
+          budget: 50000,
+          ...pkg,
+        }],
+      } as unknown as ToolArgs, ctx(version));
+      const text = JSON.stringify(result);
+      return { missingDuration: text.includes('duration_ms'), text };
+    });
+
+    expect((await issues('4.0', { creatives: [creative] })).missingDuration).toBe(true);
+    clearSessions();
+    expect((await issues('3.3', { creatives: [creative] })).missingDuration).toBe(false);
+    clearSessions();
+    const assigned = await issues('4.0', { creative_assignments: [{ creative_id: 'cr_component_video' }] }, true);
+    expect(assigned.missingDuration, assigned.text).toBe(false);
+    expect(assigned.text).not.toContain('CREATIVE_NOT_FOUND');
   });
 });

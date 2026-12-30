@@ -6,7 +6,9 @@
  *
  * Handlers accept both forms from every caller and store what the buyer sent.
  * A response served at 4.x carries each single-object slot as a one-item
- * array. A 3.x caller, or one with no served version, gets the map unchanged.
+ * array. A 3.x caller, or one with no served version, gets the map unchanged,
+ * except that `url_type: "file"`, which 3.x schemas do not list (#2986), is
+ * left off.
  */
 
 import { servesReleaseBefore, TRAINING_AGENT_CURRENT_ADCP_VERSION } from './types.js';
@@ -80,6 +82,28 @@ function project(value: unknown): unknown {
   return out ?? value;
 }
 
+/** `value` without `url_type: "file"` on URL assets, copying only what changes. */
+function withoutFileUrlType(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    const out = value.map(withoutFileUrlType);
+    return out.some((item, index) => item !== value[index]) ? out : value;
+  }
+  if (!isRecord(value)) return value;
+  if (value.asset_type === 'url' && value.url_type === 'file') {
+    const { url_type: _fileUrlType, ...rest } = value;
+    return rest;
+  }
+  let out: Json | undefined;
+  for (const [key, item] of Object.entries(value)) {
+    const projected = withoutFileUrlType(item);
+    if (projected !== item) {
+      out ??= { ...value };
+      out[key] = projected;
+    }
+  }
+  return out ?? value;
+}
+
 /**
  * A schema-validation copy of a 3.x manifest, as 4.0's schema tree can read it.
  * 4.0 requires `duration_ms` on hosted video assets (#5668), which 3.x callers
@@ -98,16 +122,35 @@ export function withVideoDurationStandIns<T>(value: T): T {
 /**
  * `result` with every creative asset map in the 4.x shape when the caller is
  * served 4.x. Copies only what it changes, so stored session state is never
- * mutated; a 3.x or unversioned caller gets `result` itself.
+ * mutated; a 3.x or unversioned caller gets `result` without `url_type: "file"`.
  */
 export function assetMapsForServedRelease<T>(result: T, servedAdcpVersion: string | undefined): T {
-  if (!servesArrayAssetSlots(servedAdcpVersion)) return result;
+  if (!servesArrayAssetSlots(servedAdcpVersion)) return withoutFileUrlType(result) as T;
   return project(result) as T;
 }
 
 /** `value` with every creative asset map in the 4.x shape, whatever the caller's release. */
 export function withArrayAssetSlots<T>(value: T): T {
   return project(value) as T;
+}
+
+/**
+ * AdCP 4.0 requires `url_type` on URL assets (#2986), and the served source
+ * schema is 4.0's. A caller before 4.0, or with no served version, may still
+ * omit it, so the copy that is schema-validated gets a placeholder. The
+ * placeholder is never stored, served, or read to pick a mechanism.
+ */
+export function withUrlTypeForSchemaValidation<T>(value: T, servedAdcpVersion: string | undefined): T {
+  if (!servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) return value;
+  const fill = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(fill);
+    if (!isRecord(item)) return item;
+    const out: Json = {};
+    for (const [key, child] of Object.entries(item)) out[key] = fill(child);
+    if (out.asset_type === 'url' && out.url_type === undefined) out.url_type = 'clickthrough';
+    return out;
+  };
+  return fill(value) as T;
 }
 
 /**

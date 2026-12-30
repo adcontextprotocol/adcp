@@ -30,6 +30,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | Check id | Issue | Applies to | Observed in |
 |---|---|---|---|
 | [`format_ids_removed_in_4_0`](#format_ids_removed_in_4_0) | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) | Sellers | `media_buy_seller` product discovery |
+| [`url_type_required_in_4_0`](#url_type_required_in_4_0) | [#2986](https://github.com/adcontextprotocol/adcp/issues/2986) | All agents | Not graded |
 | [`major_versions_removed_in_4_0`](#major_versions_removed_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
 | [`adcp_version_echo_required_in_4_0`](#adcp_version_echo_required_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
 | [`signed_requests_specialism_deprecated`](#signed_requests_specialism_deprecated) | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) | All agents | Notice on `signed_requests` |
@@ -56,6 +57,43 @@ In raw runner output, a check observed by a validation appears as a `validation_
 **Fix:** author canonical `format_options[]` on every product. The 4.0 product schema requires it. You can keep projecting `format_ids` for 3.x buyers. See [Canonical formats migration](/docs/creative/canonical-formats-migration).
 
 The check inspects every product in the `media_buy_seller` brief response, which returns up to five products. It uses the `all_fields_present` check kind; a runner that does not implement it reports the check as not observable.
+
+<a id="url_type_required_in_4_0"></a>
+### URL assets declare their mechanism
+
+**Check id:** `url_type_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a URL asset has no `url_type`.
+
+4.0 makes `url_type` required on every [URL asset](/docs/creative/asset-types#url-asset). This affects anyone who sends one: buyers in `sync_creatives`, inline creatives and `validate_input`, creative agents in the manifests they return, and sellers in product card collateral, proposal documents and sample creatives. A 4.0 receiver that validates rejects a URL asset without it.
+
+**Fix:** set the value from what the receiver does with the URL. Don't apply one default to all of them.
+
+| The URL is | `url_type` |
+|---|---|
+| A destination a person opens: landing page, click redirector, document or preview link | `clickthrough` |
+| A third-party display tag requested at impression time (`tag_url`) | `ad_request` |
+| An impression, click or event beacon | `tracker_pixel` |
+| A measurement script | `tracker_script` |
+| A file the receiver downloads, such as a captions file (`subtitle_file`) | `file` (new in 4.0) |
+
+The field is required even where the slot already fixes the answer, such as `state_click_urls`.
+
+```json
+{ "asset_type": "url", "url": "https://track.example.com/imp" }
+```
+
+becomes
+
+```json
+{ "asset_type": "url", "url_type": "tracker_pixel", "url": "https://track.example.com/imp" }
+```
+
+**Serving 3.x and 4.0:** send `url_type` now. `clickthrough`, `tracker_pixel` and `tracker_script` have been valid since 3.0. `ad_request` is new in 3.2, so a validating 3.0 or 3.1 peer rejects it; leave `url_type` off a `tag_url` you send to one. `file` is new in 4.0, so leave `url_type` off a file URL you send to any 3.x peer. Keep accepting URL assets without it from 3.x callers. Fall back to the format's `url-asset-requirements.role` as the [URL asset rules](/docs/creative/asset-types#url-asset) describe, and never guess the mechanism. The training agent accepts the older form from 3.x callers.
+
+The `@adcp/sdk` storyboard runner does not yet send `url_type` on the URL assets it builds for `$build_assets_from_format`. A 4.0 receiver that validates rejects those requests until the SDK sends it.
+
+The check is not graded. A run could see the URL assets an agent returns, but no check kind can require `url_type` on only those entries, and a seller run cannot observe what buyers send.
 
 <a id="major_versions_removed_in_4_0"></a>
 ### Capabilities declare release-precision versions
