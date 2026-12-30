@@ -81,6 +81,21 @@ function project(value: unknown): unknown {
 }
 
 /**
+ * A schema-validation copy of a 3.x manifest, as 4.0's schema tree can read it.
+ * 4.0 requires `duration_ms` on hosted video assets (#5668), which 3.x callers
+ * may omit, so each video asset without one gets a stand-in. Never store or
+ * return the result: the stand-in says nothing about the file.
+ */
+export function withVideoDurationStandIns<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(item => withVideoDurationStandIns(item)) as T;
+  if (!isRecord(value)) return value;
+  const out: Json = {};
+  for (const [key, item] of Object.entries(value)) out[key] = withVideoDurationStandIns(item);
+  if (out.asset_type === 'video' && out.duration_ms === undefined) out.duration_ms = 1;
+  return out as T;
+}
+
+/**
  * `result` with every creative asset map in the 4.x shape when the caller is
  * served 4.x. Copies only what it changes, so stored session state is never
  * mutated; a 3.x or unversioned caller gets `result` itself.

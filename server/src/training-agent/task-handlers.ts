@@ -143,7 +143,7 @@ import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
-import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withVideoDurationStandIns } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -14172,7 +14172,10 @@ function jsonPointerPath(pointer: string): Array<string | number> {
   });
 }
 
-async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['manifest']>): Promise<ValidateInputViolation[]> {
+async function validateManifestSchema(
+  manifest: NonNullable<ValidateInputArgs['manifest']>,
+  servedAdcpVersion: string | undefined,
+): Promise<ValidateInputViolation[]> {
   // WHATWG URL parsing accepts the Unicode full-stop variants as DNS label
   // separators, while AJV's URI format check does not. Normalize only the
   // schema-validation copy so the later URL safety checks still inspect the
@@ -14184,8 +14187,15 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
   ))) as typeof manifest;
   // The served schema tree is 4.0's, which removes the single-object asset
   // slot (#8477). Every caller may still send that form, so validate the
-  // array form and report each issue at the path the caller sent.
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', withArrayAssetSlots(schemaValue));
+  // array form and report each issue at the path the caller sent. It also
+  // requires a hosted video's duration_ms (#5668), which 3.x callers may omit.
+  const arrayForm = withArrayAssetSlots(schemaValue);
+  const result = await validateProtocolSchema(
+    '/schemas/core/creative-manifest.json',
+    servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)
+      ? withVideoDurationStandIns(arrayForm)
+      : arrayForm,
+  );
   return result.errors.map(issue => ({
     rule: 'schema',
     field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
@@ -15812,11 +15822,12 @@ async function validateProductTarget(
 async function validateCreativeForProduct(
   product: Product,
   manifest: CreativeManifest,
+  servedAdcpVersion: string | undefined,
 ): Promise<ValidateInputViolation[]> {
   if (manifest.format_kind !== 'seller_rendered_stateful_display'
     && manifest.format_kind !== 'coordinated_placements'
     && manifest.component_assets === undefined) return [];
-  const schemaViolations = await validateManifestSchema(manifest);
+  const schemaViolations = await validateManifestSchema(manifest, servedAdcpVersion);
   if (schemaViolations.length > 0) return schemaViolations;
   const target: ValidateInputTarget = { kind: 'product', id: product.product_id };
   const result = await validateProductTarget(target, manifest, product);
@@ -15846,10 +15857,11 @@ function missingFormatOptionRefViolation(
 async function validateAssignedCreative(
   product: Product,
   manifest: CreativeManifest,
+  servedAdcpVersion: string | undefined,
 ): Promise<ValidateInputViolation[]> {
   const routing = missingFormatOptionRefViolation(product, manifest);
   if (routing.length > 0) return routing;
-  return validateCreativeForProduct(product, manifest);
+  return validateCreativeForProduct(product, manifest, servedAdcpVersion);
 }
 
 function creativeValidationErrors(
@@ -15923,7 +15935,7 @@ export async function handleValidateInput(args: ToolArgs, ctx: TrainingContext):
   }
 
   const schemaViolations = [
-    ...await validateManifestSchema(req.manifest),
+    ...await validateManifestSchema(req.manifest, ctx.servedAdcpVersion),
     ...validateAssetUrls(req.manifest),
   ];
   if (schemaViolations.length > 0) {
@@ -17573,7 +17585,7 @@ async function handleCreateMediaBuyUnlocked(
       }
       const assignedManifest = session.creatives.get(creativeId)?.manifest;
       if (assignedManifest) {
-        const violations = await validateAssignedCreative(product, assignedManifest);
+        const violations = await validateAssignedCreative(product, assignedManifest, ctx.servedAdcpVersion);
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creative_assignments[${j}]`));
       }
       creativeAssignments.push(creativeId);
@@ -17588,7 +17600,7 @@ async function handleCreateMediaBuyUnlocked(
           : undefined;
         const manifest = normalizedCreativeManifest(creative, existingCreative, identity.identity);
         if (!manifest) continue;
-        const violations = await validateAssignedCreative(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest, ctx.servedAdcpVersion);
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creatives[${creativeIndex}]`));
       }
     }
@@ -19446,7 +19458,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
 
     if (candidateManifest) {
       if (requiresProductBoundManifestValidation || candidateManifest.component_assets !== undefined) {
-        const schemaViolations = await validateManifestSchema(candidateManifest);
+        const schemaViolations = await validateManifestSchema(candidateManifest, ctx.servedAdcpVersion);
         if (schemaViolations.length > 0) {
           results.push({
             creative_id: creativeId,
@@ -19463,7 +19475,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
           if (!pkg.creativeAssignments.includes(creativeId)) continue;
           const product = productValidationMap.get(pkg.productId);
           if (!product) continue;
-          assignedViolations.push(...await validateAssignedCreative(product, candidateManifest));
+          assignedViolations.push(...await validateAssignedCreative(product, candidateManifest, ctx.servedAdcpVersion));
         }
       }
       if (assignedViolations.length > 0) {
@@ -19626,7 +19638,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       const candidateManifest = stagedCreativeManifests.get(creativeId)
         ?? session.creatives.get(creativeId)?.manifest;
       if (product && candidateManifest) {
-        const violations = await validateAssignedCreative(product, candidateManifest);
+        const violations = await validateAssignedCreative(product, candidateManifest, ctx.servedAdcpVersion);
         if (violations.length > 0) {
           assignmentResults.push({
             creative_id: creativeId,
@@ -19662,7 +19674,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
         const manifest = stagedCreativeManifests.get(creativeId)
           ?? (session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId))?.manifest;
         if (!product || !manifest) return undefined;
-        const violations = await validateAssignedCreative(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest, ctx.servedAdcpVersion);
         return violations.length > 0
           ? `Creative ${creativeId} does not satisfy product ${product.product_id}: ${violations.map(v => v.rule).join(', ')}`
           : undefined;
@@ -20848,7 +20860,7 @@ async function handleUpdateMediaBuyUnlocked(
             : undefined;
           const manifest = normalizedCreativeManifest(inlineCreative, existingCreative, identity.identity);
           if (!manifest) continue;
-          const violations = await validateAssignedCreative(product, manifest);
+          const violations = await validateAssignedCreative(product, manifest, ctx.servedAdcpVersion);
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creatives[${creativeIndex}]`) };
           }
@@ -20885,7 +20897,7 @@ async function handleUpdateMediaBuyUnlocked(
         // checked as sent.
         const manifest = creativeValidationSession.creatives.get(cid)?.manifest;
         if (product && manifest) {
-          const violations = await validateRow(product, manifest);
+          const violations = await validateRow(product, manifest, ctx.servedAdcpVersion);
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creative_assignments`) };
           }

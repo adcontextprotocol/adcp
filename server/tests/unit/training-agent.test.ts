@@ -5498,7 +5498,7 @@ describe('validate_input handler: CTV experience profiles', () => {
       image_main: { asset_type: 'image', url: 'https://cdn.acme.example/pause.png', width: 1920, height: 1080 },
     },
     video_hosted: {
-      video_main: { asset_type: 'video', url: 'https://cdn.acme.example/screensaver.mp4', width: 1920, height: 1080 },
+      video_main: { asset_type: 'video', url: 'https://cdn.acme.example/screensaver.mp4', width: 1920, height: 1080, duration_ms: 20000 },
     },
     sponsored_placement: {
       source_catalog: { asset_type: 'catalog', type: 'product' },
@@ -5726,7 +5726,7 @@ describe('validate_input handler: CTV experience profiles', () => {
       focus_behavior: 'autoplay_muted',
     });
     const result = await validateCtvProduct(server, 'native_in_feed', seeded, {
-      video: { asset_type: 'video', url: 'https://cdn.acme.example/menu-hero.mp4', width: 1920, height: 1080 },
+      video: { asset_type: 'video', url: 'https://cdn.acme.example/menu-hero.mp4', width: 1920, height: 1080, duration_ms: 15000 },
     });
 
     const results = result.results as Array<Record<string, unknown>>;
