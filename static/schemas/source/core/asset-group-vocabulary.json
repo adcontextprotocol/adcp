@@ -224,7 +224,7 @@
     "subtitle_file": {
       "description": "Subtitle / closed-caption file for video assets.",
       "asset_type": "url",
-      "typical_use": "WebVTT or SRT URL paired with a `video` slot. Required by accessibility-strict products; recommended for most video formats.",
+      "typical_use": "WebVTT or SRT URL paired with a `video` slot, sent with `url_type: file`. Required by accessibility-strict products; recommended for most video formats.",
       "aliases": ["caption_file", "captions", "subtitles"]
     },
     "source_catalog": {
