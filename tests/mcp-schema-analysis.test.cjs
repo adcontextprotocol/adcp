@@ -72,8 +72,10 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // 4.0 removes the legacy webhook authentication block and
   // enums/auth-scheme.json (#8662), which every webhook registration reached
   // (-8 instances, -1 unique, -1 repeated).
-  assert.equal(report.definition_instances, 740);
-  assert.equal(report.unique_definitions, 198);
+  // get_media_buy_delivery package_ids (#9417) reaches the shared
+  // core/applicable-package-id.json definition (+1 instance, +1 unique).
+  assert.equal(report.definition_instances, 741);
+  assert.equal(report.unique_definitions, 199);
   assert.equal(report.repeated_definitions, 139);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
@@ -201,7 +203,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 198);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 199);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
