@@ -2,6 +2,12 @@
   "$comment": "Per-storyboard exceptions for lint-storyboard-validations-paths.cjs. Each entry MUST carry a `reason` explaining why the lint can't statically verify the path against the response schema or envelope. Re-review during spec changes.",
   "allowlist": [
     {
+      "file": "static/compliance/source/universal/capability-discovery.yaml",
+      "step": "get_capabilities",
+      "path": "webhook_signing.legacy_hmac_fallback",
+      "reason": "4.0 removes legacy_hmac_fallback (#8662). This advisory check (legacy_hmac_fallback_removed_in_4_0) still flags a 3.x agent that advertises it as true, and passes when it is absent or false."
+    },
+    {
       "file": "static/compliance/source/universal/reporting-core.yaml",
       "step": "exact_nonempty_page_one",
       "path": "reporting_materializations",

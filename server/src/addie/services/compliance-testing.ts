@@ -432,7 +432,7 @@ export async function comply(
   // An agent that echoes a newer release in the target's major has its
   // capabilities validated against that release by the SDK, using the hosted
   // roots withHostedComplianceOptions supplies (servedReleaseSchemaRoots).
-  const result = normalizeControllerPreflightGapVerdicts(redactHostedGovernanceSecrets(rawResult, mintedSecrets));
+  const result = normalizeStoryboardVerdicts(redactHostedGovernanceSecrets(rawResult, mintedSecrets));
   result.adcp_version ??= target.version;
   const notApplicableSpecialisms = markSpecialismsNotApplicableForTarget(result, target);
   if (overlayComplianceDir) restoreReleasedComplianceDirInFixCommands(result, overlayComplianceDir, target);
@@ -1525,9 +1525,57 @@ function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): Comp
   return normalized;
 }
 
+/** Runner verdict reasons that mean only "nothing required ran". */
+const NOTHING_EXECUTED = new Set(['no_executed_steps', 'required_phase_not_executed']);
+
+/**
+ * The runner fails a storyboard when no required step ran, even when every
+ * step was skipped because it does not apply: a capability-gated phase beside a
+ * step whose `requires_tool` the agent does not advertise. It reports that as an
+ * empty failed /storyboard row, which would read as a 0/1 failure. Drop the row
+ * only when every step is not_applicable and nothing else failed, so the
+ * storyboard grades untested.
+ */
+function dropNotApplicableStoryboardVerdicts(result: ComplianceResult): ComplianceResult {
+  const dropped = new Set<TrackResult['scenarios'][number]>();
+  const scenarios = (result.tracks ?? []).flatMap(track => track.scenarios);
+  for (const verdict of scenarios) {
+    const id = scenarioStoryboardIdForFallback(verdict.scenario);
+    if (!id || verdict.scenario !== `${id}/storyboard` || verdict.overall_passed !== false ||
+      !Array.isArray(verdict.steps) || verdict.steps.length !== 0) continue;
+    const reason = (verdict as { verdict_reason?: unknown }).verdict_reason;
+    if (typeof reason !== 'string' || !NOTHING_EXECUTED.has(reason)) continue;
+    const phases = scenarios.filter(scenario =>
+      scenario !== verdict && scenarioStoryboardIdForFallback(scenario.scenario) === id);
+    if (phases.length === 0 || phases.some(phase => phase.overall_passed !== true || !phase.steps?.length ||
+      phase.steps.some(step => classifyRunStep(result, String(phase.scenario), step) !== 'not_applicable'))) continue;
+    if ((result.failures ?? []).some(failure => !failure.storyboard_id || failure.storyboard_id === id)) continue;
+    const observations = [...(result.observations ?? []), ...result.tracks.flatMap(track => track.observations ?? [])];
+    if (observations.some(observation => observation.source?.code === 'storyboard-assertion-failed' &&
+      (!('storyboard_id' in observation.source) || !observation.source.storyboard_id ||
+        observation.source.storyboard_id === id))) continue;
+    dropped.add(verdict);
+  }
+  if (dropped.size === 0) return result;
+  const normalized = {
+    ...result,
+    tracks: result.tracks.map(track => ({
+      ...track,
+      scenarios: track.scenarios.filter(scenario => !dropped.has(scenario)),
+    })),
+  };
+  const context = pinnedStoryboardContexts.get(result);
+  if (context) pinnedStoryboardContexts.set(normalized, context);
+  return normalized;
+}
+
+function normalizeStoryboardVerdicts(result: ComplianceResult): ComplianceResult {
+  return dropNotApplicableStoryboardVerdicts(normalizeControllerPreflightGapVerdicts(result));
+}
+
 /** Reconcile SDK aggregates with the same structural policy as storyboard rows. */
 function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
-  result = normalizeControllerPreflightGapVerdicts(result);
+  result = normalizeStoryboardVerdicts(result);
   const tracks = result.tracks.map(track => {
     // Preserve legacy phase-only results, including their failure verdicts.
     if (!track.scenarios.some(scenario => scenario.steps?.length)) return track;
@@ -1691,7 +1739,7 @@ export function deriveStoryboardStatuses(
   result: ComplianceResult,
   storyboardIds?: string[],
 ): StoryboardStatusEntry[] {
-  result = normalizeControllerPreflightGapVerdicts(result);
+  result = normalizeStoryboardVerdicts(result);
   interface FirstFailure {
     stepId: string | null;
     title: string | null;

@@ -29,8 +29,8 @@ const read = (...p) => fs.readFileSync(path.join(ROOT, ...p), 'utf8');
 const security = read('docs/building/by-layer/L1/security.mdx');
 
 // The documented worst case. Update security.mdx with this number.
-const DOCUMENTED_WORST_CASE_BYTES = 111_004_814;
-const DOCUMENTED_OPEN_POSITIONS = 187;
+const DOCUMENTED_WORST_CASE_BYTES = 111_002_643;
+const DOCUMENTED_OPEN_POSITIONS = 186;
 
 const rows = bounds.coverage();
 const KEYWORD_BY_KIND = { array: 'maxItems', string: 'maxLength', map: 'maxProperties' };
