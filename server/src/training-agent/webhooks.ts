@@ -274,6 +274,8 @@ export async function emitDurableSellerManagedTaskWebhook(opts: {
   accountId: string;
   webhookTenantScope?: string;
   terminalAt: string;
+  /** The `adcp_version` of the request that started the task. */
+  adcpVersion?: unknown;
   result?: Record<string, unknown>;
   error?: { code: string; recovery?: string; message: string; field?: string; details?: Record<string, unknown> };
 }): Promise<void> {
@@ -292,7 +294,7 @@ export async function emitDurableSellerManagedTaskWebhook(opts: {
     operation_id: operationId,
     task_id: opts.taskId,
     task_type: 'control_media_buy',
-    protocol: 'media-buy',
+    protocol: servedProtocol('media_buy', opts.adcpVersion),
     status,
     timestamp: opts.terminalAt,
     ...(token !== undefined && { token }),

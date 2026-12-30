@@ -1650,6 +1650,7 @@ export class TrainingSalesPlatform
           accountId: job.accountId,
           webhookTenantScope: job.webhookTenantScope,
           terminalAt: job.terminalAt ?? job.updatedAt,
+          adcpVersion: job.request.adcp_version,
           ...(job.result && { result: job.result }),
           ...(job.error && { error: job.error }),
         }),
