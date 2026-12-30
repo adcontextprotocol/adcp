@@ -134,6 +134,24 @@ checks:
     removed_schema_sites:
       - "core/product.json#/properties/format_ids"
 
+  - id: url_type_required_in_4_0
+    issue: 2986
+    change: new_requirement
+    applies_to: [all_agents]
+    detection: "A URL asset has no url_type."
+    fix: >-
+      Send url_type on every URL asset: clickthrough, ad_request,
+      tracker_pixel or tracker_script, chosen by what the receiver does with
+      the URL. Keep accepting URL assets without it from 3.x senders.
+    observed_by:
+      none:
+        reason: >-
+          Not graded. A run could see URL assets an agent returns
+          (build_creative, list_creatives, product card reference assets), but
+          no check kind can require url_type on only the entries whose
+          asset_type is url, and buyers send most URL assets, which a seller
+          run cannot observe.
+
   - id: major_versions_removed_in_4_0
     issue: 3572
     change: removal

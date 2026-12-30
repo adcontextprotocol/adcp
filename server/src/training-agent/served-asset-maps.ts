@@ -96,6 +96,25 @@ export function withArrayAssetSlots<T>(value: T): T {
 }
 
 /**
+ * AdCP 4.0 requires `url_type` on URL assets (#2986), and the served source
+ * schema is 4.0's. A caller before 4.0, or with no served version, may still
+ * omit it, so the copy that is schema-validated gets a placeholder. The
+ * placeholder is never stored, served, or read to pick a mechanism.
+ */
+export function withUrlTypeForSchemaValidation<T>(value: T, servedAdcpVersion: string | undefined): T {
+  if (!servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) return value;
+  const fill = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(fill);
+    if (!isRecord(item)) return item;
+    const out: Json = {};
+    for (const [key, child] of Object.entries(item)) out[key] = fill(child);
+    if (out.asset_type === 'url' && out.url_type === undefined) out.url_type = 'clickthrough';
+    return out;
+  };
+  return fill(value) as T;
+}
+
+/**
  * A JSON path into `withArrayAssetSlots(manifest)`, mapped back onto the
  * manifest as the caller sent it: the item index a single-object slot gained
  * is dropped, so a 3.x caller's violation names the field it sent.
