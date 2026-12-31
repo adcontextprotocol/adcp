@@ -7,22 +7,29 @@
  * Permission model:
  * - Leaders can add/remove co-leaders to committees they lead
  * - Leaders can list leaders of committees they lead
+ * - Chapter leaders can list the members of chapters they lead (read-only)
  * - Leaders cannot manage committees they don't lead
  * - Leaders cannot remove themselves (must contact admin)
  */
 
 import { createLogger } from '../../logger.js';
+import { wrapUntrustedInput } from './untrusted-input.js';
 import type { MemberContext } from '../member-context.js';
 import { WorkingGroupDatabase } from '../../db/working-group-db.js';
 import { SlackDatabase } from '../../db/slack-db.js';
 import { getPool } from '../../db/client.js';
 import { invalidateWebAdminStatusCache } from './admin-tools.js';
 import { inviteToChannel } from '../../slack/client.js';
-import { COMMITTEE_LEADER_TOOLS } from './committee-leader-tool-definitions.js';
+import { CHAPTER_MEMBER_LIMIT, COMMITTEE_LEADER_TOOLS } from './committee-leader-tool-definitions.js';
 
 const logger = createLogger('committee-leader-tools');
 const wgDb = new WorkingGroupDatabase();
 const slackDb = new SlackDatabase();
+
+/** Member-controlled text, flattened so it cannot add lines or markup. */
+function plainLine(value: string): string {
+  return value.replace(/[\s`*_\[\]<>|#]+/g, ' ').trim().slice(0, 120);
+}
 
 export { COMMITTEE_LEADER_TOOLS };
 
@@ -149,7 +156,7 @@ export function createCommitteeLeaderToolHandlers(
       }
       return {
         allowed: false,
-        error: `You are not a leader of ${committee.name}. Only committee leaders can add or remove co-leaders.`,
+        error: `You are not a leader of ${committee.name}. Only committee leaders can do this.`,
       };
     }
 
@@ -340,6 +347,75 @@ Use add_committee_co_leader to add a co-leader.`;
     } catch (error) {
       logger.error({ error, committeeSlug }, 'Error listing committee leaders');
       return '❌ Failed to list committee leaders. Please try again.';
+    }
+  });
+
+  // ============================================
+  // LIST CHAPTER MEMBERS
+  // ============================================
+  handlers.set('list_chapter_members', async (input) => {
+    const committeeSlug = (input.committee_slug as string)?.trim();
+    if (!committeeSlug) {
+      return '❌ Please provide a committee_slug (e.g., "india-chapter").';
+    }
+
+    // Leadership of this chapter is checked on every call.
+    const permCheck = await checkUserLeadsCommittee(committeeSlug);
+    if (!permCheck.allowed) {
+      return `⚠️ ${permCheck.error}`;
+    }
+    const committee = permCheck.committee!;
+    if (committee.committee_type !== 'chapter') {
+      return `⚠️ ${committee.name} is not a chapter. Member lists are only available for chapters.`;
+    }
+    const offset = Math.max(0, Math.floor(Number(input.offset) || 0));
+
+    try {
+      const { rows } = await getPool().query<{
+        name: string | null;
+        org_name: string | null;
+        hidden: boolean;
+        interest_level: string | null;
+        total: string;
+      }>(
+        // A hidden profile's name (and a personal org's name, which is usually
+        // the person's) never leaves the database, so it cannot affect sort order.
+        `SELECT CASE WHEN u.is_public IS FALSE THEN NULL ELSE
+                  COALESCE(NULLIF(wgm.user_name, ''), NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''))
+                END AS name,
+                CASE WHEN u.is_public IS FALSE AND o.is_personal THEN 'Individual' ELSE o.name END AS org_name,
+                u.is_public IS FALSE AS hidden,
+                wgm.interest_level,
+                COUNT(*) OVER()::text AS total
+           FROM working_group_memberships wgm
+           LEFT JOIN users u ON u.workos_user_id = wgm.workos_user_id
+           LEFT JOIN organizations o
+             ON o.workos_organization_id = COALESCE(wgm.workos_organization_id, u.primary_organization_id)
+          WHERE wgm.working_group_id = $1 AND wgm.status = 'active'
+          ORDER BY name NULLS LAST, wgm.id
+          LIMIT $2 OFFSET $3`,
+        [committee.id, CHAPTER_MEMBER_LIMIT, offset],
+      );
+      const total = Number(rows[0]?.total ?? 0);
+      logger.info(
+        { committeeSlug, requestedBy: await getCurrentUserWorkosId(), returned: rows.length, total },
+        'Chapter member list read',
+      );
+      if (rows.length === 0) {
+        return offset > 0
+          ? `ℹ️ No more members in **${committee.name}** at offset ${offset}.`
+          : `ℹ️ **${committee.name}** has no members yet.`;
+      }
+      const untrusted = (value: string) => wrapUntrustedInput(plainLine(value), 120);
+      const lines = rows.map(row => `- ${row.hidden ? 'Hidden member' : untrusted(row.name ?? 'Unnamed member')}`
+        + ` | ${untrusted(row.org_name ?? 'No organization')}`
+        + ` | interest: ${row.interest_level ?? 'not set'}`);
+      const end = offset + rows.length;
+      const more = end < total ? `\n\nMore members: call again with offset ${end}.` : '';
+      return `## Members of ${committee.name} (${offset + 1}-${end} of ${total})\n\n${lines.join('\n')}${more}`;
+    } catch (error) {
+      logger.error({ error, committeeSlug }, 'Error listing chapter members');
+      return '❌ Failed to list chapter members. Please try again.';
     }
   });
 

@@ -143,10 +143,10 @@ describe.skipIf(SKIP)('comparison: local vs live reference agent', () => {
     {
       id: 'video_standard', label: 'video',
       liveAssets: {
-        video_file: { asset_type: 'video', url: 'https://example.com/video.mp4' },
+        video_file: { asset_type: 'video', url: 'https://example.com/video.mp4', duration_ms: 30000 },
       },
       localAssets: [
-        { asset_id: 'video_file', asset_type: 'video', url: 'https://example.com/video.mp4' },
+        { asset_id: 'video_file', asset_type: 'video', url: 'https://example.com/video.mp4', duration_ms: 30000 },
       ],
     },
     {

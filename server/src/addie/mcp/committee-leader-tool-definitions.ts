@@ -3,6 +3,8 @@
 // the handlers and their service, database and SDK dependencies.
 import type { AddieTool } from '../types.js';
 
+export const CHAPTER_MEMBER_LIMIT = 50;
+
 /**
  * Committee Leader Tool Definitions
  */
@@ -76,6 +78,19 @@ Works for working groups, councils, chapters, and industry gatherings.`,
           type: 'string',
           description: 'Committee slug (e.g., "india-chapter", "creative-wg", "ctv-council")',
         },
+      },
+      required: ['committee_slug'],
+    },
+  },
+  {
+    name: 'list_chapter_members',
+    description: `List members of a regional chapter you lead: name, organization and interest level. Read-only, ${CHAPTER_MEMBER_LIMIT} per page by name. Private: not available in public channels.`,
+    usage_hints: 'Chapter leaders asking who is in their chapter',
+    input_schema: {
+      type: 'object',
+      properties: {
+        committee_slug: { type: 'string', description: 'Chapter slug (e.g., "india-chapter")' },
+        offset: { type: 'number', description: 'Members to skip, for the next page (default 0)' },
       },
       required: ['committee_slug'],
     },
