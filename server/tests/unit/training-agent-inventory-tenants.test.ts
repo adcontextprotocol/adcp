@@ -811,7 +811,7 @@ describe('inventory tenants', () => {
       creative_id: id, name: `Banner ${id}`, format_id: formatId(format),
       assets: {
         image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width: 300, height: 250 },
-        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
     let key = 0;
@@ -930,7 +930,7 @@ describe('inventory tenants', () => {
         creative_id: id, name: `Canonical ${id}`, format_kind: 'image', ...(params && { params }),
         assets: {
           image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width, height },
-          click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+          click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
         },
       });
       const leaderboard = await sync({
@@ -4243,14 +4243,14 @@ describe('inventory tenants', () => {
       assets: {
         title: { asset_type: 'text', content: title },
         cta: { asset_type: 'text', content: 'SHOP_NOW' },
-        landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
     const image300 = (id: string) => ({
       creative_id: id, name: id, format_kind: 'image',
       assets: {
         image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width: 300, height: 250 },
-        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
 
@@ -4513,7 +4513,7 @@ describe('inventory tenants', () => {
       creative_id: id, name: id, format_kind: 'image', format_option_ref: ref,
       assets: {
         image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width, height },
-        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
     const video = (id: string, ref: Structured, durationMs: number) => ({
@@ -4624,7 +4624,7 @@ describe('inventory tenants', () => {
         assets: {
           title: { asset_type: 'text', content: 'Short title' },
           cta: { asset_type: 'text', content: 'SHOP_NOW' },
-          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
         },
       };
       const result = await sync(TOKEN_NATIVE, [creative]);
@@ -4677,7 +4677,7 @@ describe('inventory tenants', () => {
         assets: {
           title: { asset_type: 'text', content: 'Short title' },
           cta: { asset_type: 'text', content: 'SHOP_NOW' },
-          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
         },
       };
       const result = await sync(TOKEN_AMBIGUOUS, [creative]);
@@ -4719,7 +4719,7 @@ describe('inventory tenants', () => {
       creative_id: id, name: id, format_kind: 'image', ...(ref ? { format_option_ref: ref } : {}), ...extra,
       assets: {
         image: { asset_type: 'image', url: `https://cdn.inventory-buyer.example/${id}.png`, width, height },
-        click_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
     const native = (id: string, ref?: Structured) => ({
@@ -4727,7 +4727,7 @@ describe('inventory tenants', () => {
       assets: {
         title: { asset_type: 'text', content: 'Short title' },
         cta: { asset_type: 'text', content: 'SHOP_NOW' },
-        landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
       },
     });
     const product = (id: string) => ({ scope: 'product', format_option_id: id });
@@ -4837,7 +4837,7 @@ describe('inventory tenants', () => {
         assets: {
           title: [{ asset_type: 'text', content: title }],
           cta: [{ asset_type: 'text', content: cta }],
-          landing_page_url: { asset_type: 'url', url: 'https://inventory-buyer.example/landing' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://inventory-buyer.example/landing' },
         },
       });
       const badCta = await sync(TOKEN_NATIVE, [arrayNative('arr_bad_cta', 'Short', 'BUY_ME')]);

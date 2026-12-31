@@ -132,12 +132,12 @@ describe.skipIf(SKIP)('comparison: local vs live reference agent', () => {
       // Dict format for live agent
       liveAssets: {
         banner_image: { asset_type: 'image', url: 'https://placehold.co/300x250' },
-        click_url: { asset_type: 'url', url: 'https://example.com' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://example.com' },
       },
       // Array format for local agent
       localAssets: [
         { asset_id: 'banner_image', asset_type: 'image', url: 'https://placehold.co/300x250' },
-        { asset_id: 'click_url', asset_type: 'url', url: 'https://example.com' },
+        { asset_id: 'click_url', asset_type: 'url', url_type: 'clickthrough', url: 'https://example.com' },
       ],
     },
     {
