@@ -182,6 +182,25 @@ checks:
         storyboard: version_negotiation
         steps: [get_capabilities_with_version]
 
+  - id: portable_brand_domain_required_in_4_0
+    issue: 7443
+    change: new_requirement
+    applies_to: [all_agents]
+    detection: "A BrandRef or BrandKey domain is a single label, with no dot."
+    fix: >-
+      Send and store dotted brand domains only: the brand's real domain in
+      production, or a reserved name such as acme.example for test data. Keep
+      each label within 63 characters and the domain within 253. 4.0 rejects
+      a single label such as localhost, intranet or acme.
+    observed_by:
+      none:
+        reason: >-
+          Not graded. The domain is mostly sent by the buyer, and the suite
+          sends only dotted domains, so a brand reference a seller echoes back
+          is dotted too. A brand reference an agent writes itself could be
+          inspected where a response carries one, but the suite does not
+          check it.
+
   - id: signed_requests_specialism_deprecated
     issue: 3078
     change: removal

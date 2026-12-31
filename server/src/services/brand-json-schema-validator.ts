@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
+import { withAdcp3BrandDomain } from './adcp3-brand-domain.js';
 
 let cachedValidator: ValidateFunction | null = null;
 let cachedSchema: Record<string, unknown> | null = null;
@@ -35,7 +36,9 @@ function preloadRefs(ajv: Ajv): void {
       seen.add(ref);
       const referenced = JSON.parse(readFileSync(schemaPath(ref), 'utf8')) as Record<string, unknown>;
       if (typeof referenced.$id !== 'string') referenced.$id = ref;
-      ajv.addSchema(referenced, ref);
+      // brand.json is fetched without version negotiation, so a published 3.x
+      // document with a single-label brand domain stays valid here.
+      ajv.addSchema(withAdcp3BrandDomain(referenced), ref);
       visit(referenced);
     }
     Object.values(record).forEach(visit);

@@ -14191,6 +14191,7 @@ async function validateManifestSchema(
   const result = await validateProtocolSchema(
     '/schemas/core/creative-manifest.json',
     withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion),
+    { adcp3BrandDomain: true },
   );
   return result.errors.map(issue => ({
     rule: 'schema',
