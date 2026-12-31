@@ -1569,7 +1569,7 @@ Sellers and SDKs MUST normalize legacy named formats before comparing them to ca
 Two related checks use different directionality:
 
 - **Equivalence matching** answers whether two declarations identify the same underlying creative shape after normalization. `display_300x250` and `format_kind: "image"` with `width: 300` and `height: 250` are equivalent even though their wire identifiers differ.
-- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint. An under-specified request is not a wildcard for product gating.
+- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint — unless `dimension_semantics` resolves to `player_hint` (the `video_vast`/`audio_vast` default), in which case `width`/`height` are advisory only and are not enforced; `duration_ms_exact` and `duration_ms_range` are always enforced regardless of `dimension_semantics`. An under-specified request is not a wildcard for product gating.
 
 Range constraints use containment, not overlap. A range-based request satisfies a product only when every value the request permits falls within the product's accepted range; overlap alone is insufficient. An exact value, such as `duration_ms_exact`, satisfies a range when that exact value falls inside the accepted interval.
 
