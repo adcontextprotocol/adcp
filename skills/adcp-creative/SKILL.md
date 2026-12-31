@@ -109,6 +109,7 @@ Generate a creative from scratch or transform an existing creative to a differen
       }],
       "landing_page_url": [{
         "asset_type": "url",
+        "url_type": "clickthrough",
         "url": "https://mybrand.com/spring-sale"
       }]
     }
@@ -249,6 +250,7 @@ Manifests pair format specifications with actual assets:
     }],
     "clickthrough_url": [{
       "asset_type": "url",
+      "url_type": "clickthrough",
       "url": "https://brand.com/sale"
     }]
   }

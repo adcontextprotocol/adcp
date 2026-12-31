@@ -14,7 +14,7 @@ import type {
 } from './types';
 import { AAO_UA_VALIDATOR } from './config/user-agents.js';
 import { withSdkSafeTransport } from './utils/sdk-safe-fetch.js';
-import { assertValidBrandDomain } from './services/identifier-normalization.js';
+import { assertRegistrableBrandDomain, assertValidBrandDomain } from './services/identifier-normalization.js';
 import { getSandboxBrand } from './services/sandbox-brands.js';
 import { selectBrandEntry } from './services/brand-entry-selection.js';
 import {
@@ -230,15 +230,19 @@ export class BrandManager {
   // Cache for failed lookups (5 minutes, never longer than a resolution miss)
   private failedLookupCache: Cache<BrandValidationResult>;
   private observeRelationshipDeclaration: RelationshipDeclarationObserver;
+  private allowDevelopmentDomains: boolean;
 
   constructor(options: {
     observeRelationshipDeclaration?: RelationshipDeclarationObserver;
+    /** Admit the protocol's reserved dotted development names. Tests only. */
+    allowDevelopmentDomains?: boolean;
   } = {}) {
     this.validationCache = new Cache<BrandValidationResult>(BRAND_MANAGER_CACHE_TTL_SECONDS.origin / 60, BRAND_CACHE_MAX_ENTRIES);
     this.resolutionCache = new Cache<ResolvedBrand | null>(BRAND_MANAGER_CACHE_TTL_SECONDS.origin / 60, BRAND_CACHE_MAX_ENTRIES);
     this.failedLookupCache = new Cache<BrandValidationResult>(BRAND_MANAGER_CACHE_TTL_SECONDS.negative / 60, BRAND_FAILED_CACHE_MAX_ENTRIES);
     this.observeRelationshipDeclaration = options.observeRelationshipDeclaration
       ?? observeBrandRelationshipDeclaration;
+    this.allowDevelopmentDomains = options.allowDevelopmentDomains === true;
     // Some callers build a manager per request; sweep collected ones so the
     // registry cannot grow without bound between evictions.
     if (liveBrandManagers.size >= 256) {
@@ -521,6 +525,26 @@ export class BrandManager {
         url: '',
       };
       return invalidResult;
+    }
+    // The registrability rule applies where an origin is about to be fetched,
+    // not in normalizeLookupDomain: sandbox test-kit brands use `.example`
+    // names that resolveBrand answers without any fetch.
+    try {
+      assertRegistrableBrandDomain(normalizedDomain, {
+        allowDevelopmentDomains: this.allowDevelopmentDomains,
+      });
+    } catch {
+      return {
+        valid: false,
+        errors: [{
+          field: 'domain',
+          message: 'Domain is not a registrable production domain, so its brand.json is not fetched',
+          severity: 'error',
+        }],
+        warnings: [],
+        domain: normalizedDomain,
+        url: '',
+      };
     }
     const cacheKey = normalizedDomain;
 

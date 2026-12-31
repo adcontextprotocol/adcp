@@ -493,9 +493,11 @@ phases:
               assets:
                 impression_pixel:
                   - asset_type: "url"
+                    url_type: "tracker_pixel"
                     url: "https://track.acmeoutdoor.example/imp?sku={SKU}&gtin={GTIN}&mb={MEDIA_BUY_ID}"
                 click_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://track.acmeoutdoor.example/click?sku={SKU}"
 
           idempotency_key: "$generate:uuid_v4#sales_social_catalog_driven_dynamic_ads_sync_dpa_creative"
@@ -645,9 +647,11 @@ phases:
                     catalog_id: "sales_social_substitution_probe_v1"
                 impression_pixel:
                   - asset_type: "url"
+                    url_type: "tracker_pixel"
                     url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
                 click_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://track.acmeoutdoor.example/click?sku={SKU}"
 
           idempotency_key: "$generate:uuid_v4#sales_social_catalog_substitution_safety_sync_substitution_probe_creative"
@@ -694,9 +698,11 @@ phases:
                   catalog_id: "sales_social_substitution_probe_v1"
               impression_pixel:
                 - asset_type: "url"
+                  url_type: "tracker_pixel"
                   url: "https://track.acmeoutdoor.example/imp?sku={SKU}"
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://track.acmeoutdoor.example/click?sku={SKU}"
           account:
             brand:

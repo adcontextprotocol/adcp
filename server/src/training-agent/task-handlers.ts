@@ -165,7 +165,7 @@ import {
   slaWindow,
   TRANSFORMER_PARAM_FIELDS_RENAMED_IN_4_0,
 } from './served-field-renames.js';
-import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -14251,7 +14251,10 @@ function jsonPointerPath(pointer: string): Array<string | number> {
   });
 }
 
-async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['manifest']>): Promise<ValidateInputViolation[]> {
+async function validateManifestSchema(
+  manifest: NonNullable<ValidateInputArgs['manifest']>,
+  servedAdcpVersion: string | undefined,
+): Promise<ValidateInputViolation[]> {
   // WHATWG URL parsing accepts the Unicode full-stop variants as DNS label
   // separators, while AJV's URI format check does not. Normalize only the
   // schema-validation copy so the later URL safety checks still inspect the
@@ -14264,7 +14267,11 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
   // The served schema tree is 4.0's, which removes the single-object asset
   // slot (#8477). Every caller may still send that form, so validate the
   // array form and report each issue at the path the caller sent.
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', withArrayAssetSlots(schemaValue));
+  const result = await validateProtocolSchema(
+    '/schemas/core/creative-manifest.json',
+    withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion),
+    { adcp3BrandDomain: true },
+  );
   return result.errors.map(issue => ({
     rule: 'schema',
     field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
@@ -15902,7 +15909,9 @@ async function validateCreativeForProduct(
   if (manifest.format_kind !== 'seller_rendered_stateful_display'
     && manifest.format_kind !== 'coordinated_placements'
     && manifest.component_assets === undefined) return [];
-  const schemaViolations = await validateManifestSchema(manifest);
+  // A library creative is rechecked against the product here, possibly by a
+  // newer caller than the one that sent it, so url_type is not required again.
+  const schemaViolations = await validateManifestSchema(manifest, undefined);
   if (schemaViolations.length > 0) return schemaViolations;
   const target: ValidateInputTarget = { kind: 'product', id: product.product_id };
   const result = await validateProductTarget(target, manifest, product);
@@ -16009,7 +16018,7 @@ export async function handleValidateInput(args: ToolArgs, ctx: TrainingContext):
   }
 
   const schemaViolations = [
-    ...await validateManifestSchema(req.manifest),
+    ...await validateManifestSchema(req.manifest, ctx.servedAdcpVersion),
     ...validateAssetUrls(req.manifest),
   ];
   if (schemaViolations.length > 0) {
@@ -19548,7 +19557,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
 
     if (candidateManifest) {
       if (requiresProductBoundManifestValidation || candidateManifest.component_assets !== undefined) {
-        const schemaViolations = await validateManifestSchema(candidateManifest);
+        const schemaViolations = await validateManifestSchema(candidateManifest, ctx.servedAdcpVersion);
         if (schemaViolations.length > 0) {
           results.push({
             creative_id: creativeId,
@@ -22870,6 +22879,7 @@ function buildCanonicalImageAssets(formatId: string, dimensions: { w: number; h:
     },
     landing_page_url: {
       asset_type: 'url',
+      url_type: 'clickthrough',
       url: 'https://acmeoutdoor.example/trail-pro',
     },
   };

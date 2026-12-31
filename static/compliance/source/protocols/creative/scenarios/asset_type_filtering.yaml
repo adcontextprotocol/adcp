@@ -73,6 +73,7 @@ fixtures:
               post_url: "https://community.example/posts/trail-pro"
           landing_page_url:
             - asset_type: "url"
+              url_type: "clickthrough"
               url: "https://acmeoutdoor.example/trail-pro"
     - creative_id: "asset_filter_published_canonical"
       name: "Canonical published post"

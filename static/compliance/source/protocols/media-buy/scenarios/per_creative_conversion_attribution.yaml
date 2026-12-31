@@ -266,6 +266,7 @@ phases:
                     height: 250
                 click_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro?v=a"
             - creative_id: "creative_acme_2"
               name: "Acme Outdoor — Trail Pro display 300x250 (variant B)"
@@ -278,6 +279,7 @@ phases:
                     height: 250
                 click_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro?v=b"
           idempotency_key: "$generate:uuid_v4#per_creative_conversion_attribution_register_two_creatives_and_create_buy_sync_creatives"
         validations:
