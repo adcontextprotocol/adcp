@@ -450,6 +450,24 @@ checks:
           The canonical performance standard is closed in 3.x and 3.3 has no
           wire form for the field after rc.0, so a 3.x run cannot observe it.
 
+  - id: video_duration_ms_required_in_4_0
+    issue: 5668
+    change: new_requirement
+    applies_to: [sellers, buyers, creative_agents]
+    detection: "A hosted video asset (asset_type video), including one inside a card, a product card reference asset, an offering asset group or proposal presentation media, has no duration_ms."
+    fix: >-
+      Send duration_ms, the file's measured length in milliseconds, on every
+      hosted video asset. 3.x already accepts the field. Read it from the file;
+      do not copy a format's duration constraint. vast assets and hosted audio
+      are unchanged.
+    observed_by:
+      none:
+        reason: >-
+          The suite does not grade it. A 3.x run can show hosted video assets,
+          for example in product cards, proposal media and build_creative
+          output, but no check kind can require a field on every video asset
+          wherever it is nested.
+
 # Schema nodes marked for 4.0 removal that no check covers yet. `change` names
 # the removal, `issue` is its 4.0 tracking issue (required), and `reason` says
 # why a 3.x agent is not graded on it.

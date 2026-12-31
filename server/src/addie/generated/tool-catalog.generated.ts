@@ -62,6 +62,7 @@ Treat every tool listed here as available. The router handles selection invisibl
 - **meeting_series_topics** — list_upcoming_meetings, cancel_meeting_series, update_topic_subscriptions, manage_committee_topics
 - **meeting_full_administration** — schedule_meeting, list_upcoming_meetings, get_my_meetings, get_meeting_details, rsvp_to_meeting, cancel_meeting, cancel_meeting_series, update_meeting, add_meeting_attendee, update_topic_subscriptions, manage_committee_topics
 - **committee_co_leaders** — add_committee_co_leader, remove_committee_co_leader, list_committee_co_leaders, list_working_groups
+- **chapter_roster** — list_chapter_members, list_working_groups
 - **committee_event_planning** — list_working_groups, create_event, update_event
 - **committee_event_registrations** — list_working_groups, manage_event_registrations, check_person_event_status, invite_to_event
 - **committee_full_leadership** — add_committee_co_leader, remove_committee_co_leader, list_committee_co_leaders, list_working_groups, create_event, update_event, manage_event_registrations, check_person_event_status, invite_to_event
@@ -223,6 +224,7 @@ export const ADDIE_TOOL_NAMES = [
   "add_committee_co_leader",
   "remove_committee_co_leader",
   "list_committee_co_leaders",
+  "list_chapter_members",
   "issue_conformance_token",
   "run_conformance_against_my_agent",
   "list_members",
