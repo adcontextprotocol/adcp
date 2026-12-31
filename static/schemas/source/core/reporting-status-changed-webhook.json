@@ -3,7 +3,7 @@
   "$id": "/schemas/core/reporting-status-changed-webhook.json",
   "title": "Reporting Status Changed Webhook",
   "x-status": "experimental",
-  "description": "Account-anchored invalidation fired when a reporting obligation or configuration health state transitions in either direction — including purely clock-driven waiting-to-delayed and delayed-to-action_required transitions that no positive doorbell announces, and recovery back to healthy or complete. A seller SHOULD NOT fire it when the only health change is an empty first snapshot moving an obligation from waiting to healthy or complete (see x-adcp-validation.empty_first_snapshot). Valid in every reporting tier including Core: it names no destination or materialization. The payload is an invalidation signal carrying identifiers, the new health, and stable issue ids — never report rows or credentials. Receivers repair every fire, missed fire, and duplicate through get_reporting_status; push is optional in every tier and polling remains the authoritative recovery path.",
+  "description": "Account-anchored invalidation fired when a reporting obligation or configuration health state transitions in either direction — including purely clock-driven waiting-to-delayed and delayed-to-action_required transitions that no positive doorbell announces, and recovery back to healthy or complete. A seller SHOULD NOT fire it when the only health change is an empty first snapshot moving an obligation from waiting to healthy or complete (see x-adcp-validation.empty_first_snapshot). Valid in every reporting tier including Core: it names no destination or materialization. The payload is an invalidation signal carrying configuration identifiers, optional period duration, the new health, and stable issue ids — never report rows or credentials. Sellers SHOULD include period_duration for cadence routing; it remains optional for compatibility with existing producers. Receivers repair every fire, missed fire, and duplicate through get_reporting_status; push is optional in every tier and polling remains the authoritative recovery path.",
   "type": "object",
   "properties": {
     "idempotency_key": {
@@ -37,6 +37,10 @@
     },
     "feed_purpose": {
       "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose"
+    },
+    "period_duration": {
+      "$ref": "/schemas/core/reporting-period-duration.json",
+      "description": "ISO 8601 duration matched exactly against the offering's schedule.period_duration. Sellers SHOULD include this routing field."
     },
     "reporting_obligation_id": {
       "$ref": "/schemas/core/reporting-obligation-id.json",
@@ -99,6 +103,7 @@
       "delivery_config_id": "analytics-daily",
       "delivery_config_version": 1,
       "feed_purpose": "analytics",
+      "period_duration": "P1D",
       "reporting_obligation_id": "ob_01K4E2Q0V5T2C9XWJ7R4BAAA",
       "health": "delayed",
       "previous_health": "waiting",
