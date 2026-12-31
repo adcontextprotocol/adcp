@@ -19,6 +19,7 @@ describe('BrandManager caching', () => {
   let relationshipDeclarations: Map<string, number>;
 
   const createManager = () => new BrandManager({
+    allowDevelopmentDomains: true,
     observeRelationshipDeclaration: async (declaration) => {
       const key = [
         declaration.houseDomain.toLowerCase(),
@@ -107,6 +108,36 @@ describe('BrandManager caching', () => {
   });
 
   describe('validateDomain caching', () => {
+    it.each([
+      '1.2.3.4',
+      'co.uk',
+      'brand.unknown',
+      'brand.localhost',
+      'brand.local',
+      'brand.10.in-addr.arpa',
+      'acme.example',
+      'example.com',
+    ])('rejects non-production domain %s before network access', async (domain) => {
+      const productionManager = new BrandManager();
+      const result = await productionManager.validateDomain(domain);
+      expect(result.valid).toBe(false);
+      expect(result.errors[0]).toMatchObject({ field: 'domain' });
+      expect(await productionManager.resolveBrand(domain)).toBeNull();
+      expect(mockedSafeFetch).not.toHaveBeenCalled();
+    });
+
+    it.each(['nova-motors.com', 'hosted-grader.adcontextprotocol.org', 'github.io'])(
+      'still fetches the origin of %s',
+      async (domain) => {
+        mockedSafeFetch.mockResolvedValue({ status: 404, data: Buffer.from('') } as never);
+        await new BrandManager().validateDomain(domain);
+        expect(mockedSafeFetch).toHaveBeenCalledWith(
+          `https://${domain}/.well-known/brand.json`,
+          expect.anything(),
+        );
+      },
+    );
+
     it('caches successful validation results', async () => {
       const mockBrandJson = {
         $schema: 'https://adcontextprotocol.org/schemas/latest/brand.json',
@@ -1356,6 +1387,7 @@ describe('BrandManager caching', () => {
 
     it('fails closed when a missing effective_at cannot be durably observed', async () => {
       manager = new BrandManager({
+        allowDevelopmentDomains: true,
         observeRelationshipDeclaration: async () => {
           throw new Error('database unavailable');
         },
@@ -1374,6 +1406,7 @@ describe('BrandManager caching', () => {
     it('can evaluate explicit effective_at while durable storage is unavailable', async () => {
       const effectiveAt = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       manager = new BrandManager({
+        allowDevelopmentDomains: true,
         observeRelationshipDeclaration: async () => {
           throw new Error('database unavailable');
         },

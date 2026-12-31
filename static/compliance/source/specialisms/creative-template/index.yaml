@@ -189,6 +189,7 @@ phases:
                   height: 250
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/summer-sale"
               headline:
                 - asset_type: "text"
@@ -262,6 +263,7 @@ phases:
                   height: 250
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/summer-sale"
               headline:
                 - asset_type: "text"
@@ -326,6 +328,7 @@ phases:
                   height: 628
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/summer-sale"
               headline:
                 - asset_type: "text"
@@ -412,6 +415,7 @@ phases:
                   content: "narrator-warm"
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/summer-sale"
           target_capability_id: "audio_30s"
           account:

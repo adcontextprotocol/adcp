@@ -156,6 +156,7 @@ phases:
                     height: 628
                 click_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/summer-sale"
 
           idempotency_key: "$generate:uuid_v4#media_buy_seller_creative_reception_push_creatives_sync_creatives"
@@ -229,6 +230,7 @@ phases:
                   height: 628
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/summer-sale"
           output_format: "url"
           quality: "draft"
