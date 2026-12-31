@@ -1,3 +1,5 @@
+import { parse as parseDomain } from 'tldts';
+
 /**
  * Identifier normalization for the property catalog.
  *
@@ -30,8 +32,53 @@ const BRAND_DOMAIN_RE = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-
  * profile fields.
  */
 export function assertValidBrandDomain(canonical: string): void {
-  if (!BRAND_DOMAIN_RE.test(canonical) || canonical.length > 253) {
+  if (
+    !BRAND_DOMAIN_RE.test(canonical)
+    || canonical.length > 253
+    || canonical.split('.').some((label) => label.length > 63)
+  ) {
     throw new Error(`"${canonical}" is not a valid brand domain.`);
+  }
+}
+
+const DEVELOPMENT_DOMAIN_SUFFIXES = ['localhost', 'test', 'example', 'invalid'] as const;
+const DEVELOPMENT_DOMAIN_EXACT_NAMES = new Set(['example.com', 'example.net', 'example.org']);
+// IANA special-use names, listed so the decision does not depend on which of
+// them the public suffix library happens to flag.
+const SPECIAL_USE_DOMAIN_SUFFIXES = [
+  'alt', '6tisch.arpa', 'eap.arpa', 'eap-noob.arpa', 'home.arpa',
+  'in-addr.arpa', 'ip6.arpa', 'ipv4only.arpa', 'resolver.arpa', 'service.arpa',
+  'example', 'example.com', 'example.net', 'example.org', 'invalid', 'local',
+  'localhost', 'onion', 'test',
+] as const;
+
+/** Reserved dotted names a development caller may explicitly admit. */
+export function isDevelopmentBrandDomain(domain: string): boolean {
+  return DEVELOPMENT_DOMAIN_EXACT_NAMES.has(domain)
+    || DEVELOPMENT_DOMAIN_SUFFIXES.some((suffix) => domain.endsWith(`.${suffix}`));
+}
+
+/**
+ * Throw unless a syntactically valid domain is one a production resolver may
+ * fetch: registrable under an ICANN public suffix and not special-use.
+ *
+ * Only the ICANN section of the Public Suffix List is consulted. A name such
+ * as `github.io` is a private-section suffix, but it is also a real registered
+ * domain that can serve its own brand.json, so it stays resolvable.
+ */
+export function assertRegistrableBrandDomain(
+  canonical: string,
+  options: { allowDevelopmentDomains?: boolean } = {},
+): void {
+  assertValidBrandDomain(canonical);
+  if (options.allowDevelopmentDomains === true && isDevelopmentBrandDomain(canonical)) return;
+
+  const parsed = parseDomain(canonical, { extractHostname: false, detectSpecialUse: true });
+  const specialUse = SPECIAL_USE_DOMAIN_SUFFIXES.some(
+    (suffix) => canonical === suffix || canonical.endsWith(`.${suffix}`),
+  );
+  if (specialUse || parsed.isIp || parsed.isSpecialUse || !parsed.isIcann || !parsed.domain) {
+    throw new Error(`"${canonical}" is not a registrable production brand domain.`);
   }
 }
 
