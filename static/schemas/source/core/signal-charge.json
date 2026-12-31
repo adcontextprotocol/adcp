@@ -29,7 +29,7 @@
     },
     "charged": {
       "type": "boolean",
-      "description": "Whether this signal's fee was actually billed. false only under pricing_combination 'highest', for a comparable cpm option in the group that was not the highest selected; a non-comparable option (flat_fee, per_unit, custom, percent_of_media, or a cpm option in a currency-mixed group) is always charged regardless of pricing_combination."
+      "description": "Whether this signal's fee was actually billed. false only under pricing_combination 'highest', for a comparable cpm option in the group that was not the highest selected, or that tied for the highest but was not the first tied signal in package order; a non-comparable option (flat_fee, per_unit, custom, percent_of_media, or a cpm option in a currency-mixed group) is always charged regardless of pricing_combination."
     }
   },
   "required": ["signal_ref", "pricing_option_id", "charged"],
