@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/formats/canonical/video_vast.json",
   "title": "Canonical Format: VAST Video",
-  "description": "VAST-tag-delivered video creative. Slot: `vast_tag` (vast asset, URL or inline XML, VAST 2.x-4.x). Tracking model: VAST events inherent to the spec — `impression`, `firstQuartile`, `midpoint`, `thirdQuartile`, `complete`, `start`, `pause`, `resume`, `mute`, `unmute`, `expand`, `collapse`, `fullscreen`, `creativeView`, `clickTracking`, `error`. VPAID interactivity via `vpaid_enabled: true` flag. SIMID is carried by the first-class VAST 4.1+ `<InteractiveCreativeFile apiFramework=\"SIMID\">` element on Linear creatives. Orientation is a parameter (vertical / horizontal / square). Distinct from `video_hosted` (direct file with external tracking).",
+  "description": "VAST-tag-delivered video creative. Slot: `vast_tag` (vast asset, URL or inline XML, VAST 2.x-4.x). Tracking model: VAST events inherent to the spec — `impression`, `firstQuartile`, `midpoint`, `thirdQuartile`, `complete`, `start`, `pause`, `resume`, `mute`, `unmute`, `expand`, `collapse`, `fullscreen`, `creativeView`, `clickTracking`, `error`. VPAID interactivity via `vpaid_enabled: true` flag. SIMID is carried by the first-class VAST 4.1+ `<InteractiveCreativeFile apiFramework=\"SIMID\">` element on Linear creatives. Orientation is a parameter (vertical / horizontal / square). Distinct from `video_hosted` (direct file with external tracking). A VAST tag itself carries no width or height — the player picks a `<MediaFile>` rendition — so `min_width`/`max_width`/`min_height`/`max_height` below describe the player, not the creative; see `dimension_semantics` on the enclosing `/schemas/core/product-format-declaration.json` entry, which defaults to `player_hint` for this format_kind. Rendition-level size requirements, when a seller genuinely needs one, belong on `media_file_requirements`.",
   "properties": {
     "slots": {
       "default": [
@@ -54,10 +54,10 @@
       "minimum": 1,
       "description": "When set, duration must equal exactly this value. Takes precedence over `duration_ms_range` when both ship."
     },
-    "min_width": { "type": "integer", "minimum": 1, "description": "Minimum placement/player width in pixels. MediaFile rendition dimensions are declared in `media_file_requirements`." },
-    "max_width": { "type": "integer", "minimum": 1, "description": "Maximum placement/player width in pixels. MediaFile rendition dimensions are declared in `media_file_requirements`." },
-    "min_height": { "type": "integer", "minimum": 1, "description": "Minimum placement/player height in pixels. MediaFile rendition dimensions are declared in `media_file_requirements`." },
-    "max_height": { "type": "integer", "minimum": 1, "description": "Maximum placement/player height in pixels. MediaFile rendition dimensions are declared in `media_file_requirements`." },
+    "min_width": { "type": "integer", "minimum": 1, "description": "Minimum placement/player width in pixels. A hint by default (see `dimension_semantics`); MediaFile rendition dimensions, when actually required, are declared in `media_file_requirements`." },
+    "max_width": { "type": "integer", "minimum": 1, "description": "Maximum placement/player width in pixels. A hint by default (see `dimension_semantics`); MediaFile rendition dimensions, when actually required, are declared in `media_file_requirements`." },
+    "min_height": { "type": "integer", "minimum": 1, "description": "Minimum placement/player height in pixels. A hint by default (see `dimension_semantics`); MediaFile rendition dimensions, when actually required, are declared in `media_file_requirements`." },
+    "max_height": { "type": "integer", "minimum": 1, "description": "Maximum placement/player height in pixels. A hint by default (see `dimension_semantics`); MediaFile rendition dimensions, when actually required, are declared in `media_file_requirements`." },
     "creative_type": {
       "type": "string",
       "enum": ["linear", "nonlinear", "either"],
