@@ -417,6 +417,7 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
       delivery_config_id: 'analytics-daily',
       delivery_config_version: 1,
       feed_purpose: 'analytics',
+      period_duration: 'P1D',
       reporting_obligation_id: 'ob_core_20260827',
       health: 'delayed',
       previous_health: 'waiting',
