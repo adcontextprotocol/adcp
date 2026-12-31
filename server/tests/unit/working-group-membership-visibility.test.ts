@@ -5,9 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 /**
  * Which membership fields GET /api/working-groups/:slug (and the public
  * listing) return to whom. Site admins and leaders of the group get full
- * membership rows; everyone else gets the member count plus name and
- * organization for members with a public profile, and leaders without
- * account identifiers.
+ * membership rows; everyone else who is signed in gets the member count plus
+ * name and organization for members with a public profile; signed-out visitors
+ * get the count alone. Leaders come without account identifiers.
  */
 
 const groupIds = {
@@ -106,6 +106,7 @@ const db = vi.hoisted(() => ({
   getMembershipsByWorkingGroup: vi.fn(),
   countActiveMembers: vi.fn(),
   getPublicMemberProfilesByWorkingGroup: vi.fn(),
+  getWorkingGroupsForOrganization: vi.fn(),
   listSubgroups: vi.fn(),
   countFamilyMembers: vi.fn(),
   listWorkingGroups: vi.fn(),
@@ -267,9 +268,15 @@ describe('working-group membership field visibility', () => {
     db.countFamilyMembers.mockResolvedValue(fullMemberships.length);
   });
 
-  it('gives an anonymous visitor the count and public profiles, with no emails or account IDs', async () => {
+  it('gives an anonymous visitor the count and leaders, and names no members', async () => {
     const response = await getGroup(chapter.slug);
-    expectMinimalProjection(response.body);
+    const group = response.body.working_group;
+    expect(group.member_count).toBe(2);
+    expect(group.memberships).toEqual([]);
+    expect(group.leaders).toEqual(publicLeaders);
+    expect(JSON.stringify(response.body)).not.toContain('Pat Public');
+    expect(db.getMembershipsByWorkingGroup).not.toHaveBeenCalled();
+    expect(db.getPublicMemberProfilesByWorkingGroup).not.toHaveBeenCalled();
     expect(response.body.is_member).toBe(false);
     expect(response.body.is_leader).toBe(false);
     expect(db.isLeader).not.toHaveBeenCalled();
@@ -332,5 +339,11 @@ describe('working-group membership field visibility', () => {
     }
     expect(response.body.working_groups[0].leaders).toEqual(publicLeaders);
     expect(response.body.working_groups[0].member_count).toBe(2);
+  });
+
+  it('leaves private groups out of an organization\'s group list', async () => {
+    db.getWorkingGroupsForOrganization.mockResolvedValue([{ ...chapter }, { ...privateGroup }]);
+    const response = await request(createApp()).get('/api/working-groups/for-organization/org_fixture').expect(200);
+    expect(response.body.working_groups.map((g: any) => g.slug)).toEqual([chapter.slug]);
   });
 });

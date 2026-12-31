@@ -287,29 +287,11 @@ describe('sync_principal contract', () => {
 
     assert.equal(valid, true, JSON.stringify(validateResponse.errors));
 
-    assert.equal(validateResponse({
-      status: 'completed',
-      result: {
-        kind: 'applied',
-        action: 'updated',
-        dry_run: false,
-        principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
-        principal_kind: 'buyer_agent',
-        configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-        configuration: {
-          notification_configs: [{
-            subscriber_id: 'buyer-events',
-            url: 'https://buyer.example/webhooks/adcp',
-            event_types: ['capabilities.changed'],
-            authentication: {
-              schemes: ['HMAC-SHA256'],
-              credentials: 'this-write-only-secret-must-never-be-returned',
-            },
-          }],
-          reporting_destinations: [],
-        },
-      },
-    }), false);
+    // 4.0 removes the legacy webhook authentication block (#8662), so the
+    // read-back no longer declares the credential-free selector that 3.x
+    // used to reject an echoed secret.
+    const subscriberState = readSchema('/schemas/core/agent-notification-config-state.json');
+    assert.equal(subscriberState.properties.authentication, undefined);
 
     // setup_url checks the scheme only (#8398): a query string, fragment, and
     // percent-encoding are valid, and the credential rule is the receiver's.

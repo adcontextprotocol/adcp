@@ -98,7 +98,7 @@ A house domain with multiple brands:
 ```
 
 <Note>
-Properties can also represent inventory you sell but don't own. Use `relationship: "delegated"` for properties you manage (like a publisher network) or `relationship: "ad_network"` for properties you sell as an exchange/SSP. See [property relationships](/docs/brand-protocol/brand-json#property-relationships).
+Properties can also represent inventory you sell but don't own. Use `relationship: "delegated"` when you make the sales decisions and sell the inventory as the owner's (like a rep firm), or `relationship: "ad_network"` when you sell it inside your own offer with inventory from other owners. When the owner makes the sales decisions and you only run the software or the endpoint, use `relationship: "direct"`. See [property relationships](/docs/brand-protocol/brand-json#property-relationships).
 </Note>
 
 ## Example: brand agent
@@ -157,6 +157,10 @@ There are three ways to resolve brand identity, each returning the same data str
 | [Registry lookup](/docs/registry/index#brand-resolution) | Returns community or enriched identity from the registry | Brand already registered |
 
 Regardless of source, the result is a brand identity that can be referenced by any AdCP task via a brand reference (`{ "domain": "...", "brand_id": "..." }`).
+
+From AdCP 4.0, `BrandRef.domain` is a lowercase dotted domain, not a local hostname alias. Bare names such as `localhost`, `unknown` and `intranet` are invalid, because another agent cannot resolve them in the same DNS context. A production resolver fetches `/.well-known/brand.json` only for a registrable domain, and applies DNS and SSRF checks first.
+
+For local development and test fixtures, an SDK may let a developer explicitly allow dotted names under `.localhost`, `.test`, `.example` or `.invalid`, and the reserved `example.com`, `example.net` and `example.org`. This is never inferred from the environment. Bare `localhost` stays invalid, and `.local` is not an exception because it belongs to multicast DNS.
 
 ## Use cases
 

@@ -1704,7 +1704,7 @@
         },
         "url-asset-type": {
           "$ref": "/schemas/enums/url-asset-type.json",
-          "description": "Types of URL assets (clickthrough, tracker_pixel, tracker_script)"
+          "description": "Types of URL assets (clickthrough, ad_request, tracker_pixel, tracker_script, file)"
         },
         "validation-mode": {
           "$ref": "/schemas/enums/validation-mode.json",
@@ -1769,10 +1769,6 @@
         "content-id-type": {
           "$ref": "/schemas/enums/content-id-type.json",
           "description": "Identifier type for matching conversion event content_ids to catalog items (sku, gtin, or vertical-specific IDs)"
-        },
-        "auth-scheme": {
-          "$ref": "/schemas/enums/auth-scheme.json",
-          "description": "Authentication schemes for push notifications"
         },
         "webhook-signing-profile": {
           "$ref": "/schemas/enums/webhook-signing-profile.json",

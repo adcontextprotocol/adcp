@@ -353,6 +353,7 @@ phases:
                   height: 250
               click_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/trail-pro"
 
           context:

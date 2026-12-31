@@ -1453,17 +1453,17 @@
               <div class="form-group">
                 <label>Delegation Type
                   <span style="font-weight: normal; font-size: 12px; color: #666; margin-left: 4px;"
-                    title="Commercial relationship: direct (your sales path), delegated (agent manages your monetization), ad_network (sold through network/package)">
+                    title="Who makes the sales decisions: direct (you do, even if another company runs the agent), delegated (another company does, and sells your inventory as yours), ad_network (another company does, and sells your inventory inside its own offer)">
                     &#9432; Hover for help
                   </span>
                 </label>
                 <select id="agent-delegation-type" style="width: 100%; padding: 8px; border-radius: 8px; border: 2px solid var(--color-border); font-size: 14px;">
-                  <option value="direct">direct — your sales path</option>
-                  <option value="delegated">delegated — agent manages your monetization</option>
-                  <option value="ad_network">ad_network — sold through network/package</option>
+                  <option value="direct">direct — you make the sales decisions</option>
+                  <option value="delegated">delegated — another company sells your inventory as yours</option>
+                  <option value="ad_network">ad_network — sold inside another company's own offer</option>
                 </select>
                 <p style="margin: 4px 0 0 0; font-size: 12px; color: #666;">
-                  Commercial relationship: direct (your sales path), delegated (agent manages your monetization), ad_network (sold through network/package)
+                  Who makes the sales decisions: direct (you do, even if another company runs the agent), delegated (another company does, and sells your inventory as yours), ad_network (another company does, and sells your inventory inside its own offer)
                 </p>
               </div>
 
@@ -2063,7 +2063,7 @@
         newEntry.innerHTML = `
                 <input type="url" placeholder="https://agent.example.com" style="flex: 2;" class="agent-url">
                 <input type="text" placeholder="Authorized for all products and services" style="flex: 3;" class="agent-auth">
-                <select class="agent-delegation-type" style="flex: 1; padding: 8px; border-radius: 8px; border: 2px solid var(--color-border);" title="Commercial relationship: direct (your sales path), delegated (agent manages your monetization), ad_network (sold through network/package)">
+                <select class="agent-delegation-type" style="flex: 1; padding: 8px; border-radius: 8px; border: 2px solid var(--color-border);" title="Who makes the sales decisions: direct (you do, even if another company runs the agent), delegated (another company does, and sells your inventory as yours), ad_network (another company does, and sells your inventory inside its own offer)">
                   <option value="direct">direct</option>
                   <option value="delegated">delegated</option>
                   <option value="ad_network">ad_network</option>
@@ -2110,7 +2110,7 @@
           newEntry.innerHTML = `
                     <input type="url" placeholder="https://agent.example.com" style="flex: 2;" class="agent-url" value="${example.url}">
                     <input type="text" placeholder="Authorized for all products and services" style="flex: 3;" class="agent-auth" value="${example.auth}">
-                    <select class="agent-delegation-type" style="flex: 1; padding: 8px; border-radius: 8px; border: 2px solid var(--color-border);" title="Commercial relationship: direct (your sales path), delegated (agent manages your monetization), ad_network (sold through network/package)">
+                    <select class="agent-delegation-type" style="flex: 1; padding: 8px; border-radius: 8px; border: 2px solid var(--color-border);" title="Who makes the sales decisions: direct (you do, even if another company runs the agent), delegated (another company does, and sells your inventory as yours), ad_network (another company does, and sells your inventory inside its own offer)">
                       <option value="direct" ${(example.delegationType || 'direct') === 'direct' ? 'selected' : ''}>direct</option>
                       <option value="delegated" ${example.delegationType === 'delegated' ? 'selected' : ''}>delegated</option>
                       <option value="ad_network" ${example.delegationType === 'ad_network' ? 'selected' : ''}>ad_network</option>

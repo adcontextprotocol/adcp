@@ -110,6 +110,7 @@ function fixture(t, fixtureVersion = version, includeReleaseHistory = false) {
     "check-release-state.cjs",
     "backfill-cdn-artifacts.sh",
     "build-schema-discovery-pointers.cjs",
+    "plan-latest-schema-prune.cjs",
   ])
     write(
       `scripts/${script}`,
@@ -220,6 +221,11 @@ function fixture(t, fixtureVersion = version, includeReleaseHistory = false) {
       if(process.env.ADVANCE_AWS) change();
     } else if(args[1]==='list-objects-v2') {
       const prefix=value('--prefix'),base=path.join('bucket',prefix);
+      if(!args.includes('--delimiter')) {
+        const files=fs.existsSync(base)?fs.readdirSync(base,{recursive:true,withFileTypes:true}).filter(e=>e.isFile()):[];
+        console.log(JSON.stringify({Contents:files.map(e=>({Key:path.relative('bucket',path.join(e.parentPath,e.name))}))}));
+        process.exit(0);
+      }
       const entries=fs.existsSync(base)?fs.readdirSync(base,{withFileTypes:true}):[];
       console.log(JSON.stringify({
         CommonPrefixes:entries.filter(e=>e.isDirectory()).map(e=>({Prefix:prefix+e.name+'/'})),
@@ -231,6 +237,9 @@ function fixture(t, fixtureVersion = version, includeReleaseHistory = false) {
       if(args[1]==='cp'&&!args.includes('--recursive')) {
         const dest=path.join('bucket',args[3].split('/').slice(3).join('/'));
         fs.mkdirSync(path.dirname(dest),{recursive:true});fs.copyFileSync(args[2],dest);
+      } else if(args[1]==='cp') {
+        // Pruning lists schemas/latest/ after the upload, so the tree must be there.
+        fs.cpSync(args[2],path.join('bucket',args[3].split('/').slice(3).join('/')),{recursive:true});
       }
       log('r2 mutable '+args[3]);if(process.env.ADVANCE_AWS) change();
     } else throw Error('unexpected aws '+args);

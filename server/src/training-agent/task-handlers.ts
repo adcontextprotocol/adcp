@@ -58,7 +58,8 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { legacyHmacFallbackForServedRelease } from './webhook-signing-capability.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
 import {
@@ -104,7 +105,8 @@ import {
   upsertSharedAccountCreative,
 } from './shared-account-resources.js';
 import type {
-  LegacyProduct as Product,
+  Adcp3FormatIds,
+  Adcp3MaxResults,
   Proposal,
   LegacyFormatID as FormatID,
   LegacyCreateMediaBuyRequest as CreateMediaBuyRequest,
@@ -126,7 +128,14 @@ import type {
   ProposalPurchase,
   RefineProposalsRequest,
 } from '@adcp/sdk';
-import { CreativeAssetSchema, GetProductsRequestSchema } from '@adcp/sdk/schemas';
+import {
+  CreativeAssetSchema,
+  FormatReferenceStructuredObjectSchema,
+  GetProductsRequestSchema,
+  ProductFiltersSchema,
+  TargetingOverlayRequirementsSchema,
+} from '@adcp/sdk/schemas';
+import { z } from 'zod';
 import { complianceScenariosForServedVersion } from './compliance-scenarios.js';
 import { verifyGovernedServiceAuthorization } from './governance-verify.js';
 import { getGovernanceSigningPublicJwk } from './governance-signing.js';
@@ -134,7 +143,7 @@ import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
-import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots } from './served-asset-maps.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -143,6 +152,20 @@ import {
   type TrainingProposalPolicyContext,
 } from './proposal-negotiation-profiles.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
+
+/**
+ * The SDK's generated get_products parser follows AdCP 4.0, which dropped two
+ * forms every 3.x seller must still take: `filters.format_ids`, and `true` as
+ * the 3.2 shorthand for `required_overlay_support.demographics`.
+ */
+const TrainingGetProductsRequestSchema = GetProductsRequestSchema.extend({
+  filters: ProductFiltersSchema.extend({
+    format_ids: z.array(FormatReferenceStructuredObjectSchema).min(1).optional(),
+  }).optional(),
+  required_overlay_support: TargetingOverlayRequirementsSchema.extend({
+    demographics: z.union([z.literal(true), TargetingOverlayRequirementsSchema.shape.demographics]),
+  }).optional(),
+});
 
 /** Escape HTML special characters to prevent injection in generated HTML responses. */
 function escapeHtmlAttr(s: string): string {
@@ -6908,7 +6931,7 @@ async function enforceProvenancePolicy(
  */
 function overlaySeededProducts(
   session: import('./types.js').SessionState,
-  productMap: Map<string, import('@adcp/sdk').LegacyProduct>,
+  productMap: Map<string, Product>,
 ): void {
   const { seededProducts, seededPricingOptions } = session.complyExtensions;
   if (seededProducts.size === 0 && seededPricingOptions.size === 0) return;
@@ -12026,7 +12049,7 @@ async function handleGetProductsUnlocked(
   paginationOffset?: number,
   readDirectives?: GetProductsReadDirectives,
 ): Promise<GetProductsResponse | GetProductsRejectedResponse | GetProductsSubmittedResponse | { errors: TaskError[] }> {
-  const req = args as unknown as GetProductsRequest & ToolArgs;
+  const req = args as unknown as GetProductsRequest & ToolArgs & { filters?: Adcp3FormatIds };
   const buyingMode = req.buying_mode || 'brief';
   const brief = (req as unknown as Record<string, unknown>).brief;
   if (brief !== undefined && typeof brief !== 'string') {
@@ -13756,7 +13779,7 @@ async function handleGetProductsUnlocked(
 }
 
 export async function handleListCreativeFormats(args: ToolArgs, ctx: TrainingContext): Promise<object> {
-  const req = args as unknown as ListCreativeFormatsRequest & { channels?: string[] };
+  const req = args as unknown as ListCreativeFormatsRequest & Adcp3FormatIds & { channels?: string[] };
 
   // When comply_test_controller.seed_creative_format has pre-populated formats,
   // use the seeded catalog so pagination-integrity storyboards can pin
@@ -14149,7 +14172,10 @@ function jsonPointerPath(pointer: string): Array<string | number> {
   });
 }
 
-async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['manifest']>): Promise<ValidateInputViolation[]> {
+async function validateManifestSchema(
+  manifest: NonNullable<ValidateInputArgs['manifest']>,
+  servedAdcpVersion: string | undefined,
+): Promise<ValidateInputViolation[]> {
   // WHATWG URL parsing accepts the Unicode full-stop variants as DNS label
   // separators, while AJV's URI format check does not. Normalize only the
   // schema-validation copy so the later URL safety checks still inspect the
@@ -14162,7 +14188,11 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
   // The served schema tree is 4.0's, which removes the single-object asset
   // slot (#8477). Every caller may still send that form, so validate the
   // array form and report each issue at the path the caller sent.
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', withArrayAssetSlots(schemaValue));
+  const result = await validateProtocolSchema(
+    '/schemas/core/creative-manifest.json',
+    withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion),
+    { adcp3BrandDomain: true },
+  );
   return result.errors.map(issue => ({
     rule: 'schema',
     field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
@@ -15793,7 +15823,9 @@ async function validateCreativeForProduct(
   if (manifest.format_kind !== 'seller_rendered_stateful_display'
     && manifest.format_kind !== 'coordinated_placements'
     && manifest.component_assets === undefined) return [];
-  const schemaViolations = await validateManifestSchema(manifest);
+  // A library creative is rechecked against the product here, possibly by a
+  // newer caller than the one that sent it, so url_type is not required again.
+  const schemaViolations = await validateManifestSchema(manifest, undefined);
   if (schemaViolations.length > 0) return schemaViolations;
   const target: ValidateInputTarget = { kind: 'product', id: product.product_id };
   const result = await validateProductTarget(target, manifest, product);
@@ -15900,7 +15932,7 @@ export async function handleValidateInput(args: ToolArgs, ctx: TrainingContext):
   }
 
   const schemaViolations = [
-    ...await validateManifestSchema(req.manifest),
+    ...await validateManifestSchema(req.manifest, ctx.servedAdcpVersion),
     ...validateAssetUrls(req.manifest),
   ];
   if (schemaViolations.length > 0) {
@@ -18980,7 +19012,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
   };
 }
 
-function derivePricing(pkg: PackageState, productMap: Map<string, import('@adcp/sdk').LegacyProduct>): { model: string; rate: number } {
+function derivePricing(pkg: PackageState, productMap: Map<string, Product>): { model: string; rate: number } {
   const product = productMap.get(pkg.productId);
   const pricing = product?.pricing_options.find(po => po.pricing_option_id === pkg.pricingOptionId);
   const view = pricing as unknown as PricingOptionView | undefined;
@@ -19423,7 +19455,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
 
     if (candidateManifest) {
       if (requiresProductBoundManifestValidation || candidateManifest.component_assets !== undefined) {
-        const schemaViolations = await validateManifestSchema(candidateManifest);
+        const schemaViolations = await validateManifestSchema(candidateManifest, ctx.servedAdcpVersion);
         if (schemaViolations.length > 0) {
           results.push({
             creative_id: creativeId,
@@ -21834,7 +21866,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
         supported: true,
         profile: 'adcp/webhook-signing/v1',
         algorithms: ['ed25519'],
-        legacy_hmac_fallback: true,
+        legacy_hmac_fallback: legacyHmacFallbackForServedRelease(servedAdcpVersion),
         delivery_retry_horizon_seconds: 86400,
       },
       identity: {
@@ -22068,7 +22100,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       }] as TaskError[],
     };
   }
-  const req = args as unknown as GetSignalsRequest & ToolArgs & {
+  const req = args as unknown as GetSignalsRequest & Adcp3MaxResults & ToolArgs & {
     brief?: string;
     discovery_mode?: 'brief' | 'wholesale';
     if_wholesale_feed_version?: string;
@@ -22743,6 +22775,7 @@ function buildCanonicalImageAssets(formatId: string, dimensions: { w: number; h:
     },
     landing_page_url: {
       asset_type: 'url',
+      url_type: 'clickthrough',
       url: 'https://acmeoutdoor.example/trail-pro',
     },
   };
@@ -26013,7 +26046,7 @@ function validateIdempotencyProtectedInput(
       delete parserDemographics.gender;
       if (Object.keys(parserDemographics).length === 0) delete parserOverlay.demographics;
     }
-    const parsed = GetProductsRequestSchema.safeParse(schemaArgs);
+    const parsed = TrainingGetProductsRequestSchema.safeParse(schemaArgs);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const field = issue?.path.map(segment => String(segment)).join('.');
