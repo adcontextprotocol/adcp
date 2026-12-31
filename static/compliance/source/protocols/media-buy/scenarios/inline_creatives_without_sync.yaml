@@ -610,6 +610,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_unnamed_option"
@@ -672,6 +673,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_unnamed_option"
           context:
@@ -823,6 +825,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_product_scoped"
@@ -893,6 +896,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_product_scoped"
           context:
@@ -1050,6 +1054,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3"
           context:
             correlation_id: "inline_creatives_without_sync--create_publisher_scoped"
@@ -1120,6 +1125,7 @@ phases:
                         mime_type: "image/jpeg"
                     click_url:
                       - asset_type: "url"
+                        url_type: "clickthrough"
                         url: "https://acmeoutdoor.example/q3-refresh"
           idempotency_key: "$generate:uuid_v4#inline_creatives_without_sync_update_publisher_scoped"
           context:

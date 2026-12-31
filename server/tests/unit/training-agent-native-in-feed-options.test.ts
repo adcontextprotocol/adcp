@@ -65,7 +65,7 @@ function nativeCreative(
       }),
       ...(overrides.cta !== undefined && { cta: { asset_type: 'text', content: overrides.cta } }),
       advertiser_name: { asset_type: 'text', content: 'Acme Outdoor' },
-      landing_page_url: { asset_type: 'url', url: 'https://acme-native.example/trail-pro' },
+      landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme-native.example/trail-pro' },
     },
   };
 }
