@@ -137,9 +137,13 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // narrowing, which the inputs already reach elsewhere (+3 instances, +1
   // repeated); the protocol filter references enums/adcp-protocol.json instead
   // of supported-protocol (no net change): 1,603, 419 and 283.
-  assert.equal(report.definition_instances, 1603);
-  assert.equal(report.unique_definitions, 419);
-  assert.equal(report.repeated_definitions, 283);
+  // Merged with #9193 after main's 435e7fb915: 4.0 requires a dotted brand domain
+  // (#9909), which core/brand-domain.json states once for brand-ref.json and
+  // brand-key.json, so every input that carries a brand reference reaches it
+  // (+16 instances, +1 unique, +1 repeated): 1,619, 420 and 284.
+  assert.equal(report.definition_instances, 1619);
+  assert.equal(report.unique_definitions, 420);
+  assert.equal(report.repeated_definitions, 284);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -266,7 +270,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 419);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 420);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

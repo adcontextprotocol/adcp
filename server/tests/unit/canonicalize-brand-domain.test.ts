@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { canonicalizeBrandDomain, assertValidBrandDomain, assertClaimableBrandDomain } from '../../src/services/identifier-normalization.js';
+import { canonicalizeBrandDomain, assertValidBrandDomain, assertRegistrableBrandDomain, assertClaimableBrandDomain } from '../../src/services/identifier-normalization.js';
 
 describe('canonicalizeBrandDomain', () => {
   it('strips https:// protocol', () => {
@@ -47,6 +47,38 @@ describe('assertValidBrandDomain', () => {
 
   it('accepts a multi-label subdomain', () => {
     expect(() => assertValidBrandDomain('app.kyber1.com')).not.toThrow();
+  });
+
+  it('rejects labels longer than 63 octets', () => {
+    expect(() => assertValidBrandDomain(`${'a'.repeat(63)}.com`)).not.toThrow();
+    expect(() => assertValidBrandDomain(`${'a'.repeat(64)}.com`)).toThrow();
+  });
+
+  it('accepts registrable production domains, including private-suffix apexes', () => {
+    for (const domain of [
+      'kyber1.com', 'ads.brand.co.uk', 'hosted-grader.adcontextprotocol.org',
+      'github.io', 'vercel.app', 'team.vercel.app', 'brand.xn--p1ai',
+    ]) {
+      expect(() => assertRegistrableBrandDomain(domain), domain).not.toThrow();
+    }
+  });
+
+  it('rejects public suffixes, unknown suffixes, IP literals, and special-use names', () => {
+    for (const domain of [
+      'co.uk', 'brand.unknown', 'brand.internal', 'brand.lan', '1.2.3.4', 'brand.local',
+      'brand.onion', 'brand.home.arpa', 'brand.10.in-addr.arpa', 'example.com', 'acme.example',
+    ]) {
+      expect(() => assertRegistrableBrandDomain(domain), domain).toThrow();
+    }
+  });
+
+  it('admits only narrow dotted development names with explicit opt-in', () => {
+    for (const domain of ['brand.localhost', 'brand.test', 'brand.example', 'brand.invalid', 'example.com']) {
+      expect(() => assertRegistrableBrandDomain(domain)).toThrow();
+      expect(() => assertRegistrableBrandDomain(domain, { allowDevelopmentDomains: true })).not.toThrow();
+    }
+    expect(() => assertRegistrableBrandDomain('localhost', { allowDevelopmentDomains: true })).toThrow();
+    expect(() => assertRegistrableBrandDomain('brand.local', { allowDevelopmentDomains: true })).toThrow();
   });
 
   it('rejects a single-label hostname', () => {
