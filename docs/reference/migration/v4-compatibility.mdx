@@ -33,6 +33,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`url_type_required_in_4_0`](#url_type_required_in_4_0) | [#2986](https://github.com/adcontextprotocol/adcp/issues/2986) | All agents | Not graded |
 | [`major_versions_removed_in_4_0`](#major_versions_removed_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
 | [`adcp_version_echo_required_in_4_0`](#adcp_version_echo_required_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
+| [`portable_brand_domain_required_in_4_0`](#portable_brand_domain_required_in_4_0) | [#7443](https://github.com/adcontextprotocol/adcp/issues/7443) | All agents | Not graded |
 | [`signed_requests_specialism_deprecated`](#signed_requests_specialism_deprecated) | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) | All agents | Notice on `signed_requests` |
 | [`request_signing_required_in_4_0`](#request_signing_required_in_4_0) | [#2307](https://github.com/adcontextprotocol/adcp/issues/2307) | Sellers | `media_buy_seller` capability discovery |
 | [`legacy_hmac_fallback_removed_in_4_0`](#legacy_hmac_fallback_removed_in_4_0) | [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) | All agents | `capability_discovery` |
@@ -151,6 +152,29 @@ The suite does not grade this check.
 The echo is SHOULD-level in 3.x. 4.0 makes it a MUST, and buyers lose the major-version fallback.
 
 **Fix:** echo the release you served in `adcp_version` on every response envelope. 3.2 certification already requires the echo.
+
+<a id="portable_brand_domain_required_in_4_0"></a>
+### Brand references use dotted domains
+
+**Check id:** `portable_brand_domain_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a `BrandRef.domain` or `BrandKey.domain` with a single label, such as `localhost`, `intranet` or `acme`.
+
+3.x accepts a single label, but another agent cannot resolve it to the same place. 4.0 requires at least one dot, at most 63 characters in each label and at most 253 in the whole domain. The rule covers every field that uses a brand reference, including `brand`, `account.brand` and vendor references. Other domain fields, such as `operator` and `publisher_domain`, do not change.
+
+**Who breaks:** a caller, agent or stored record that uses a single label as a brand domain.
+
+**Fix:** send the brand's real domain. For test data use a reserved dotted name:
+
+```json
+{ "brand": { "domain": "acme.example" } }
+```
+
+`acme.example` is valid on the wire. A production resolver still refuses to fetch it, along with other names that are not registrable.
+
+**Serving 3.x and 4.0 callers:** keep accepting a single label from a caller on 3.x, and reject it from a caller on 4.0. Do not add a suffix to it or guess the domain the caller meant. `brand.json` and `adagents.json` files carry no version negotiation, so a reader can keep accepting a published single label while publishers move.
+
+The suite does not grade this check. It sends only dotted domains, so what an agent echoes back is dotted too.
 
 <a id="signed_requests_specialism_deprecated"></a>
 ### Capabilities do not claim the signed-requests specialism

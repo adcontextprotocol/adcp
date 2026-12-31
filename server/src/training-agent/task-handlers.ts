@@ -14195,6 +14195,7 @@ async function validateManifestSchema(
     servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)
       ? withVideoDurationStandIns(arrayForm)
       : arrayForm,
+    { adcp3BrandDomain: true },
   );
   return result.errors.map(issue => ({
     rule: 'schema',
