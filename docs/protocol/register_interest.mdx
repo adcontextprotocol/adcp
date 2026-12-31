@@ -42,14 +42,14 @@ The capabilities response carries what a caller needs before it calls:
 - `request_signing`: `web-bot-auth` in `profiles`, and `register_interest` in `required_for` and `supported_for`;
 - `experimental_features`: `signing.web_bot_auth`, because the agent accepts that signing profile, and `account.agent_onboarding`, which covers the buyer posture and this task.
 
-`register_interest` belongs to no protocol in `supported_protocols`, so serving it adds no value to that list. A buyer that serves only these two tasks sends an [empty list](/docs/protocol/get_adcp_capabilities#supported_protocols):
+`register_interest` belongs to no protocol in `supported_protocols`, so serving it adds no value to that list. A buyer that serves only these two tasks sends an [empty list](/docs/protocol/get_adcp_capabilities#supported_protocols), and only callers on 4.1 or later can read its response:
 
 ```json
 {
   "$schema": "/schemas/latest/protocol/get-adcp-capabilities-response.json",
   "status": "completed",
+  "adcp_version": "4.1",
   "adcp": {
-    "major_versions": [4],
     "supported_versions": ["4.1"],
     "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
   },
@@ -111,6 +111,8 @@ There is no read task, no status to poll and no webhook. The answer to an introd
 
 The call MUST be signed under the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile). [Which URL a signature covers](/docs/building/by-layer/L1/wba-profile#which-url-a-signature-covers) says which address the caller signs and the receiver compares.
 
+The receiver MUST answer `403`, without `Accept-Signature`, when the host of the request is not one of its own public hosts. Without this check, another receiver can forward an introduction that was signed for it. When a proxy rewrites the host, the signing profile says which URL to use.
+
 The signature is required from every caller. A receiver that also accepts other credentials, such as a bearer token, MUST configure them to refuse this task, as [the strict posture](/docs/building/by-layer/L1/security#composition-with-fallback-authenticators) describes for signing that is unconditional. Without a signer there is no origin, and rule 2 has nothing to check.
 
 An unsigned call gets the profile's `403` with `Accept-Signature`, whatever other signing profiles the receiver advertises. A call signed only under another profile, such as the AdCP RFC 9421 profile, gets the same answer. An AdCP error body, when sent, carries [`AUTH_MISSING`](/docs/building/verification/compliance-catalog#error-code-auth-missing).
@@ -125,7 +127,7 @@ These rules are normative for an agent that implements the task.
 
 3. **Text is data.** Every value in the request is untrusted input: `message`, `organization.name` and `contact`, and also `context`, `ext` and any member that the schema does not define. A receiver MUST NOT treat it as instructions to a model. It surfaces a URL in the request to a person, or hands it to its normal discovery with that path's [SSRF protections](/docs/building/by-layer/L1/security#webhook-url-validation-ssrf). It MUST NOT fetch one, or send a message to `contact`, as a side effect of the call: the caller can enter an address that is not its own. Verifying the caller fetches only the signer's well-known files (key directory, trust.json with its one `authoritative_location` hop, revocation list), with the same SSRF protections, behind a limit per client that applies before verification.
 
-4. **One acknowledgement for everyone.** For a request the receiver accepts, the response MUST NOT vary with whether the receiver already knows the caller, what it thinks of it, or what it will do next. The receiver MUST accept every call that passes the checks on this page, and MUST NOT refuse one for another reason: a refusal would show its opinion of the caller.
+4. **One acknowledgement for everyone.** For a request the receiver accepts, the response MUST NOT vary with whether the receiver already knows the caller, what it thinks of it, or what it will do next. For the same reason, the receiver MUST NOT refuse a call because it already knows the caller, because of what it thinks of the caller, or because of what it will do next. A refusal for a cause that says nothing about the caller, such as an unsupported version or a storage failure, stays possible.
 
 5. **Modes.** Under `open` the call is a hint about where to look. Under `application` it replaces first contact only: the rest of the application still happens at the posture's `url`. A caller SHOULD NOT call the task when the mode is `invite_only`.
 
@@ -144,7 +146,7 @@ These rules are normative for an agent that implements the task.
     | It has never read the signer's revocation list and cannot read it now | It accepts the call. The identity is established, and only operations that commit spend need the list. |
     | It has read the list before, its copy is stale past the grace window, and it cannot read the list now | [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable), which the caller may retry. A list that existed and can no longer be read can hide a revocation. |
     | The fetch of the signer's trust.json fails (a timeout or a server error) | It uses the last record that it read, while it can still use that record. With no such record, `SERVICE_UNAVAILABLE`. |
-    | The signer has no trust.json (`404`) | `PERMISSION_DENIED` with no `details`, as for an agent that the record does not list. A retryable answer would never tell the caller that it must publish a record. |
+    | The signer has no trust.json (`404`), or serves one that does not validate or does not list the agent exactly once | `PERMISSION_DENIED` with no `details`, as for an agent that the record does not list. A retryable answer would never tell the caller that it must publish a record. |
 
     A key directory that cannot be read stays under the signing profile: the caller is unverified, and the answer is `403` with `Accept-Signature`.
 
@@ -155,14 +157,16 @@ Every code exists in the [error catalog](/docs/building/by-layer/L3/error-handli
 | Case | Answer |
 |---|---|
 | The call is not signed, or is signed only under another profile | `403` with `Accept-Signature`; [`AUTH_MISSING`](/docs/building/verification/compliance-catalog#error-code-auth-missing) in an AdCP error body, when sent |
+| The host is not one of the receiver's own public hosts | `403`, without `Accept-Signature` |
 | The signature does not verify | The status that the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile#error-responses) gives |
 | The signing key is revoked | [`AUTH_INVALID`](/docs/building/verification/compliance-catalog#error-code-auth-invalid), without `Accept-Signature` |
 | The caller has no trust record, the record does not list it, or the listing lacks the claimed `role` | [`PERMISSION_DENIED`](/docs/building/verification/compliance-catalog#error-code-permission-denied) with no `details` |
 | The receiver does not accept the `role`, or the input is invalid | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) |
 | The `idempotency_key` was used before with a different payload | [`IDEMPOTENCY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-idempotency-conflict), and the other [idempotency](/docs/building/by-layer/L1/security#idempotency) answers as on every task |
+| The call pins a version that the receiver does not support | [`VERSION_UNSUPPORTED`](/docs/building/verification/compliance-catalog#error-code-version-unsupported), as on every task |
 | The request does not resolve to exactly one operation (rule 9) | The answer in [Operation resolution](/docs/building/by-layer/L1/security#operation-resolution-over-a2a) |
 | The caller is over a limit, or the replay cache is full | [`RATE_LIMITED`](/docs/building/verification/compliance-catalog#error-code-rate-limited) with `retry_after`, without `Accept-Signature` |
-| A record that the receiver needs cannot be read, and it holds no copy that it can still use (rule 10) | [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable) |
+| A record that the receiver needs cannot be read, and it holds no copy that it can still use (rule 10); or the receiver itself has a temporary failure | [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable) |
 
 An MCP receiver MAY answer a schema failure with the transport's own validation error in place of `INVALID_REQUEST`, because an MCP server can validate the input before the tool runs.
 

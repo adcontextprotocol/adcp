@@ -95,6 +95,7 @@ test('an agent that serves only register_interest has a valid capabilities respo
     .find((block) => 'supported_protocols' in block);
   assert.ok(documented, 'the task page has no capabilities example');
   assert.deepEqual(documented.supported_protocols, []);
+  assert.equal('major_versions' in documented.adcp, false, '4.0 removed adcp.major_versions');
   assert.equal(validate(documented), true, JSON.stringify(validate.errors));
   const { supported_protocols: _omitted, ...rest } = documented;
   assert.equal(validate(rest), false, 'supported_protocols is not required');
