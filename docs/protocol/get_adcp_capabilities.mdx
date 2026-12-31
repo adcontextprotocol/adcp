@@ -434,6 +434,10 @@ AdCP protocols this agent supports. This is the single capability axis — each 
 
 Valid values: `media_buy`, `creative`, `signals`, `governance`, `brand`, `sponsored_intelligence`.
 
+An empty array declares that the agent serves no AdCP protocol tools. A task that belongs to no protocol, such as `get_adcp_capabilities` itself or [`register_interest`](/docs/protocol/register_interest), does not count. A buyer that only calls sellers sends `[]` when it answers this task only for `identity`, or only because it serves such a task. An agent that serves any protocol's tools MUST list that protocol. The field itself stays required.
+
+Schemas before 4.1 require at least one value, so a reader that validates the whole response against one of them rejects an empty array.
+
 See the [Compliance Catalog](/docs/building/verification/compliance-catalog) for every protocol's scope. Support for the [compliance test controller](/docs/building/by-layer/L3/comply-test-controller) is declared via the separate `compliance_testing` capability block (below), not as a protocol value.
 
 ### specialisms

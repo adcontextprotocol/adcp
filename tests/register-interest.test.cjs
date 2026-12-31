@@ -86,3 +86,17 @@ test('the task is experimental, state-mutating and listed in the schema index', 
   assert.equal((await loadSchema(RESPONSE))['x-status'], 'experimental');
   assert.equal(request['x-mutates-state'], true);
 });
+
+test('an agent that serves only register_interest has a valid capabilities response with no protocol', async () => {
+  const validate = await compile('/schemas/protocol/get-adcp-capabilities-response.json');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'docs/protocol/register_interest.mdx'), 'utf8');
+  const documented = [...page.matchAll(/```json[^\n]*\n([\s\S]*?)```/g)]
+    .map(([, block]) => JSON.parse(block))
+    .find((block) => 'supported_protocols' in block);
+  assert.ok(documented, 'the task page has no capabilities example');
+  assert.deepEqual(documented.supported_protocols, []);
+  assert.equal(validate(documented), true, JSON.stringify(validate.errors));
+  const { supported_protocols: _omitted, ...rest } = documented;
+  assert.equal(validate(rest), false, 'supported_protocols is not required');
+  assert.equal(validate({ ...documented, supported_protocols: ['buying'] }), false);
+});

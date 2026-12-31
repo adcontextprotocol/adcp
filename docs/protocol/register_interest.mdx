@@ -42,7 +42,28 @@ The capabilities response carries what a caller needs before it calls:
 - `request_signing`: `web-bot-auth` in `profiles`, and `register_interest` in `required_for` and `supported_for`;
 - `experimental_features`: `signing.web_bot_auth`, because the agent accepts that signing profile, and `account.agent_onboarding`, which covers the buyer posture and this task.
 
-`register_interest` belongs to no protocol in `supported_protocols`, so serving it adds no value to that list.
+`register_interest` belongs to no protocol in `supported_protocols`, so serving it adds no value to that list. A buyer that serves only these two tasks sends an [empty list](/docs/protocol/get_adcp_capabilities#supported_protocols):
+
+```json
+{
+  "$schema": "/schemas/latest/protocol/get-adcp-capabilities-response.json",
+  "status": "completed",
+  "adcp": {
+    "major_versions": [4],
+    "supported_versions": ["4.1"],
+    "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
+  },
+  "supported_protocols": [],
+  "request_signing": {
+    "supported": true,
+    "covers_content_digest": "required",
+    "profiles": ["web-bot-auth"],
+    "required_for": ["register_interest"],
+    "supported_for": ["register_interest"]
+  },
+  "experimental_features": ["signing.web_bot_auth", "account.agent_onboarding"]
+}
+```
 
 ## Request
 
