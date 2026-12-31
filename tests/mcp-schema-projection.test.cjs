@@ -291,7 +291,11 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // (#9463) take main's controller from 1_361_460 to 1_366_055 bytes and this
 // merge to 1_445_103; bound at 1_446_000. The 15-significant-digit rule on
 // core/money.json's amount (#8471) brings it to 1_445_491, within the bound.
-const PARITY_COMPILE_LIMIT = 1_446_000;
+// Merged with main at 7e47cd7c19, the reporting feed filter and webhook
+// routing fields (#9624) and main's other additions take main's controller
+// from 1_363_302 to 1_370_662 bytes and this merge to 1_448_938; bound at
+// 1_449_000.
+const PARITY_COMPILE_LIMIT = 1_449_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
