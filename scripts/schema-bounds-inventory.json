@@ -3,10 +3,10 @@
     "schema_version": "4.0.0-beta.1",
     "last_stable_release": "3.2.14",
     "source_files": 1877,
-    "already_bounded_arrays": 469,
+    "already_bounded_arrays": 473,
     "skipped_strings": {
       "const": 557,
-      "enum": 796,
+      "enum": 797,
       "format:uri": 211,
       "bounded": 542,
       "bounded-pattern": 65,
