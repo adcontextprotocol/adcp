@@ -145,6 +145,7 @@ phases:
                     content: "Acme Outdoor"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#media_buy_seller_declared_format_option_acceptance_sync_conforming_creative"
           context:

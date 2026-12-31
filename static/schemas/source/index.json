@@ -1720,7 +1720,7 @@
         },
         "url-asset-type": {
           "$ref": "/schemas/enums/url-asset-type.json",
-          "description": "Types of URL assets (clickthrough, tracker_pixel, tracker_script)"
+          "description": "Types of URL assets (clickthrough, ad_request, tracker_pixel, tracker_script, file)"
         },
         "validation-mode": {
           "$ref": "/schemas/enums/validation-mode.json",
