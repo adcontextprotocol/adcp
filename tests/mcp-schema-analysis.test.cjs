@@ -104,9 +104,13 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // authentication block (#8662) and with it core/webhook-authentication.json,
   // enums/auth-scheme.json and core/auth-credential.json from every webhook
   // registration (-24 instances, -3 unique, -3 repeated): 1,359, 347 and 241.
-  assert.equal(report.definition_instances, 1359);
-  assert.equal(report.unique_definitions, 347);
-  assert.equal(report.repeated_definitions, 241);
+  // Merged with #8536 after main's 435e7fb915: 4.0 requires a dotted brand domain
+  // (#9909), which core/brand-domain.json states once for brand-ref.json and
+  // brand-key.json, so every input that carries a brand reference reaches it
+  // (+16 instances, +1 unique, +1 repeated): 1,375, 348 and 242.
+  assert.equal(report.definition_instances, 1375);
+  assert.equal(report.unique_definitions, 348);
+  assert.equal(report.repeated_definitions, 242);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -233,7 +237,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 347);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 348);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

@@ -3201,6 +3201,32 @@ async function runTests() {
     return true;
   });
 
+  await test('brand identity references require portable dotted domains', async () => {
+    const atLimit = `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}`;
+    for (const schemaFile of ['core/brand-ref.json', 'core/brand-key.json']) {
+      const schema = loadSchema(path.join(SCHEMA_BASE_DIR, schemaFile));
+      const testAjv = new Ajv({ allErrors: true, strict: false, loadSchema: loadExternalSchema });
+      addFormats(testAjv);
+      const validate = await testAjv.compileAsync(schema);
+
+      // Reserved dotted names stay valid on the wire.
+      for (const domain of ['acme.example', 'ads.brand.co.uk', 'brand.localhost', 'brand.test', 'xn--caf-dma.fr', atLimit]) {
+        if (!validate({ domain })) {
+          return `${schemaFile} rejected dotted wire domain ${domain}: ${JSON.stringify(validate.errors)}`;
+        }
+      }
+      for (const domain of [
+        'localhost', 'unknown', 'intranet', 'Brand.com', 'brand.com.', '-brand.com', 'brand-.com',
+        `${'a'.repeat(64)}.com`, `brand.${'a'.repeat(64)}`, `${atLimit}d`,
+      ]) {
+        if (validate({ domain })) {
+          return `${schemaFile} accepted invalid domain ${domain}`;
+        }
+      }
+    }
+    return true;
+  });
+
   // Test 13: Every `examples` value is an instance of the schema that declares it.
   // Draft-07 `examples` holds instances, so each one is validated as written,
   // at the root and at every nested schema position, against the published

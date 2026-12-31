@@ -637,7 +637,7 @@
         "path": "dist/schemas/3.2.8/core/signal-definition.json",
         "quote": "\"upstream_source_domain\": { \"type\": \"string\", \"format\": \"hostname\", \"maxLength\": 253,"
       },
-      "reason": "Applies the bound the published text sets. A domain name is a DNS name, which RFC 1035 limits to 253 characters, and 3.2.8 published that limit on upstream_source_domain. A domain name, which core/domain-name.json now bounds."
+      "reason": "Applies the bound the published text sets. A domain name is a DNS name, which RFC 1035 limits to 253 characters, and 3.2.8 published that limit on upstream_source_domain. A brand domain, which core/brand-domain.json now bounds."
     },
     {
       "file": "core/brand-ref.json",
@@ -649,7 +649,7 @@
         "path": "dist/schemas/3.2.8/core/signal-definition.json",
         "quote": "\"upstream_source_domain\": { \"type\": \"string\", \"format\": \"hostname\", \"maxLength\": 253,"
       },
-      "reason": "Applies the bound the published text sets. A domain name is a DNS name, which RFC 1035 limits to 253 characters, and 3.2.8 published that limit on upstream_source_domain. A domain name, which core/domain-name.json now bounds."
+      "reason": "Applies the bound the published text sets. A domain name is a DNS name, which RFC 1035 limits to 253 characters, and 3.2.8 published that limit on upstream_source_domain. A brand domain, which core/brand-domain.json now bounds."
     },
     {
       "file": "core/canonical-format-option.json",

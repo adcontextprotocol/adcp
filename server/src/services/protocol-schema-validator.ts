@@ -3,6 +3,7 @@ import addFormats from 'ajv-formats';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withAdcp3BrandDomain } from './adcp3-brand-domain.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -24,31 +25,37 @@ function loadLocalSchema(uri: string): object {
   return JSON.parse(readFileSync(full, 'utf8')) as object;
 }
 
-function getValidator(schemaUri: string): Promise<ValidateFunction> {
-  const existing = validators.get(schemaUri);
+function getValidator(schemaUri: string, adcp3BrandDomain: boolean): Promise<ValidateFunction> {
+  const cacheKey = adcp3BrandDomain ? `adcp3:${schemaUri}` : schemaUri;
+  const load = (uri: string): object => (
+    adcp3BrandDomain ? withAdcp3BrandDomain(loadLocalSchema(uri)) : loadLocalSchema(uri)
+  );
+  const existing = validators.get(cacheKey);
   if (existing) return existing;
   const compiling = (async () => {
     const ajv = new Ajv({
       strict: false,
       allErrors: true,
       discriminator: true,
-      loadSchema: async (uri: string) => loadLocalSchema(uri),
+      loadSchema: async (uri: string) => load(uri),
     });
     addFormats(ajv);
-    return ajv.compileAsync(loadLocalSchema(schemaUri));
+    return ajv.compileAsync(load(schemaUri));
   })().catch(error => {
-    validators.delete(schemaUri);
+    validators.delete(cacheKey);
     throw error;
   });
-  validators.set(schemaUri, compiling);
+  validators.set(cacheKey, compiling);
   return compiling;
 }
 
 export async function validateProtocolSchema(
   schemaUri: string,
   value: unknown,
+  /** `adcp3BrandDomain` accepts the 3.x single-label brand domain. */
+  options: { adcp3BrandDomain?: boolean } = {},
 ): Promise<{ valid: boolean; errors: ErrorObject[] }> {
-  const validate = await getValidator(schemaUri);
+  const validate = await getValidator(schemaUri, options.adcp3BrandDomain === true);
   const valid = validate(value) as boolean;
   return { valid, errors: valid ? [] : [...(validate.errors ?? [])] };
 }

@@ -33,6 +33,7 @@ const creativeManifest = {
   assets: {
     tag_url: [{
       asset_type: 'url',
+      url_type: 'ad_request',
       url: 'https://creative.example.test/evaluations/creative-7604.html'
     }]
   }

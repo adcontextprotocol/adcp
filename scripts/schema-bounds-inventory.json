@@ -2,13 +2,13 @@
   "meta": {
     "schema_version": "4.0.0-beta.1",
     "last_stable_release": "3.2.14",
-    "source_files": 1710,
+    "source_files": 1711,
     "already_bounded_arrays": 473,
     "skipped_strings": {
       "const": 566,
       "enum": 806,
       "format:uri": 216,
-      "bounded": 568,
+      "bounded": 569,
       "format:email": 6,
       "bounded-pattern": 66,
       "format:date": 1,
