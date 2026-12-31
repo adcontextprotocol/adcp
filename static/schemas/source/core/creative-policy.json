@@ -101,7 +101,7 @@
           },
           "hosts": {
             "type": "array",
-            "description": "Serving hostnames a tag from this vendor may load from, canonicalized per /docs/reference/url-canonicalization. This is what the seller or a pre-flight check actually matches; the vendor's domain alone identifies who the vendor is, not which hostnames it serves from, so this is always required rather than inferred from it.",
+            "description": "Serving hostnames a tag from this vendor may load from, canonicalized per /docs/reference/url-canonicalization. This is what the seller or a pre-flight check actually matches; the vendor's domain alone identifies who the vendor is, not which hostnames it serves from, so this is always required rather than inferred from it. Hosts match exactly, with no implied subdomains: listing `tag.example.com` does not also accept `cdn.tag.example.com`, and a seller matching a different subdomain lists it as its own entry.",
             "items": {
               "type": "string",
               "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
@@ -111,7 +111,7 @@
           },
           "asset_types": {
             "type": "array",
-            "description": "Which tag-bearing asset content types this entry applies to. Absent means every third-party tag type.",
+            "description": "Which tag-bearing asset content types this entry applies to. Absent means every third-party tag type. `url` means a `core/assets/url-asset.json` whose `url_type` (enums/url-asset-type.json) is `ad_request` or `tracker_script` — the two invocation mechanisms that actually load from a vendor's serving host; `clickthrough` (landing page), `tracker_pixel`, and `file` are not tags and are never matched against accepted_ad_servers.",
             "items": {
               "type": "string",
               "enum": ["html", "javascript", "url", "vast", "daast"]
