@@ -320,7 +320,7 @@
     },
     "components": {
       "type": "array",
-      "description": "Available component types",
+      "description": "Names of the component types this catalog defines — every enum value here names a key under this document's own `definitions`, kept in sync by tests/si-catalog-components.test.cjs. Advertises which types exist; it does not carry instances of them.",
       "items": {
         "type": "string",
         "enum": [
