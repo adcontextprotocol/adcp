@@ -557,7 +557,7 @@ Live sports collections have the same distribution identifier structure as scrip
 
 1. **Include vs. exclude semantics in targeting.** Both supported. `collection_list` for inclusion, `collection_list_exclude` for exclusion. Follows the paired include/exclude pattern used by geo, audience, and device targeting fields.
 
-2. **Genre taxonomy standardization.** Normalized via the `genre-taxonomy` enum: `iab_content_3.0`, `iab_content_2.2`, `gracenote`, `eidr`, `apple_genres`, `google_genres`, `roku`, `amazon_genres`, `custom`. The `publisher_genres` base collection source requires `genre_taxonomy` so sellers can interpret genre strings unambiguously.
+2. **Genre taxonomy standardization.** Normalized via the `genre-taxonomy` enum: `iab_content_3.0`, `iab_content_2.2`, `gracenote`, `eidr`, `apple_genres`, `google_genres`, `roku_genres`, `amazon_genres`, `custom`. The `publisher_genres` base collection source requires `genre_taxonomy` so sellers can interpret genre strings unambiguously.
 
 3. **Rating system coverage.** Multiple systems supported via content-rating.json (system + rating). Added `chvrs` (Canada), `csa` (France), `pegi` (pan-European gaming) for international coverage alongside existing US, UK, Germany, Australia systems.
 
