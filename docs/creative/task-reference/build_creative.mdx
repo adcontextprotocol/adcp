@@ -289,7 +289,7 @@ The response uses `creative_manifests` instead of singular `creative_manifest`. 
           "height": 90
         }],
         "headline": [{ "asset_type": "text", "content": "Spring Collection Now Available" }],
-        "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }]
+        "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }]
       }
     },
     {
@@ -302,7 +302,7 @@ The response uses `creative_manifests` instead of singular `creative_manifest`. 
           "height": 50
         }],
         "headline": [{ "asset_type": "text", "content": "Spring Collection Now Available" }],
-        "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }]
+        "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/spring?campaign={MEDIA_BUY_ID}" }]
       }
     }
   ]
@@ -527,7 +527,7 @@ When the request uses `target_capability_ids`, the response contains an array of
           "height": 250
         }],
         "headline": [{ "asset_type": "text", "content": "50% Off Winter Sale" }],
-        "clickthrough_url": [{ "asset_type": "url", "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}" }]
+        "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}" }]
       }
     },
     {
@@ -540,7 +540,7 @@ When the request uses `target_capability_ids`, the response contains an array of
           "height": 90
         }],
         "headline": [{ "asset_type": "text", "content": "50% Off Winter Sale" }],
-        "clickthrough_url": [{ "asset_type": "url", "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}" }]
+        "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://mybrand.example.com/winter-sale?campaign={MEDIA_BUY_ID}" }]
       }
     }
   ]
@@ -572,7 +572,7 @@ When the request uses `max_creatives`, `max_variants` > 1, `variant_axis`, or `r
             "assets": {
               "banner_image": [{ "asset_type": "image", "url": "https://cdn.creative-agent.com/generated/sku_winter_parka_take1.png", "width": 300, "height": 250 }],
               "headline": [{ "asset_type": "text", "content": "Winter Parka: Built for the Cold" }],
-              "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/products/sku_winter_parka?campaign={MEDIA_BUY_ID}" }]
+              "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/products/sku_winter_parka?campaign={MEDIA_BUY_ID}" }]
             }
           },
           "variant_axis_value": "take_1",
@@ -591,7 +591,7 @@ When the request uses `max_creatives`, `max_variants` > 1, `variant_axis`, or `r
             "assets": {
               "banner_image": [{ "asset_type": "image", "url": "https://cdn.creative-agent.com/generated/sku_winter_parka_take2.png", "width": 300, "height": 250 }],
               "headline": [{ "asset_type": "text", "content": "Stay Warm in the Winter Parka" }],
-              "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/products/sku_winter_parka?campaign={MEDIA_BUY_ID}" }]
+              "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/products/sku_winter_parka?campaign={MEDIA_BUY_ID}" }]
             }
           },
           "variant_axis_value": "take_2",
@@ -616,7 +616,7 @@ When the request uses `max_creatives`, `max_variants` > 1, `variant_axis`, or `r
             "assets": {
               "banner_image": [{ "asset_type": "image", "url": "https://cdn.creative-agent.com/generated/sku_wool_beanie_take1.png", "width": 300, "height": 250 }],
               "headline": [{ "asset_type": "text", "content": "Merino Wool Beanie" }],
-              "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/products/sku_wool_beanie?campaign={MEDIA_BUY_ID}" }]
+              "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/products/sku_wool_beanie?campaign={MEDIA_BUY_ID}" }]
             }
           },
           "variant_axis_value": "take_1",
@@ -635,7 +635,7 @@ When the request uses `max_creatives`, `max_variants` > 1, `variant_axis`, or `r
             "assets": {
               "banner_image": [{ "asset_type": "image", "url": "https://cdn.creative-agent.com/generated/sku_wool_beanie_take2.png", "width": 300, "height": 250 }],
               "headline": [{ "asset_type": "text", "content": "Soft, Warm Merino Beanie" }],
-              "clickthrough_url": [{ "asset_type": "url", "url": "https://acmecorp.example.com/products/sku_wool_beanie?campaign={MEDIA_BUY_ID}" }]
+              "clickthrough_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://acmecorp.example.com/products/sku_wool_beanie?campaign={MEDIA_BUY_ID}" }]
             }
           },
           "variant_axis_value": "take_2",
