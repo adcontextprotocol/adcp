@@ -64,6 +64,7 @@
     "core/async-response-data.json": {"layer": "protocol"},
     "core/auth-credential.json": {"layer": "shared_floor"},
     "core/authority-free-product-format-declaration.json": {"layer": "domains"},
+    "core/brand-domain.json": {"layer": "shared_floor"},
     "core/brand-font-file.json": {"layer": "shared_floor"},
     "core/brand-id.json": {"layer": "shared_floor"},
     "core/brand-key.json": {"layer": "shared_floor"},
