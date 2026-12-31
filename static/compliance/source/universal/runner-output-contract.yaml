@@ -417,6 +417,137 @@ fixture_resolution_result:
       A pricing_option result MUST include product_handle and seller_ids MUST
       include both product_id and pricing_option_id. pricing_option_id alone is
       not a globally unique binding.
+    sandbox_account_binding: |
+      An account result with strategy discover or construct MUST carry
+      seller_ids.account_id and a matched_candidate holding exactly that
+      account's account_id, sandbox and status as the seller returned them.
+      sandbox MUST be true and status MUST be active; a runner MUST NOT emit
+      status: resolved otherwise.
+    account_construct_failure: |
+      When a construct request may have opened an account that the runner did
+      not confirm as a sandbox account, the account result MUST have status:
+      failed. This covers a row in any status that is not failed and does not
+      carry sandbox: true, an account that list_accounts does not confirm, and a
+      request that got no response. The failure MUST say that a production
+      account may have been opened and give the account_id, or say that the
+      outcome is unknown, and the run summary MUST repeat it so that a person
+      can check with the seller. The runner MUST NOT bind or reference that
+      account. The same report is required for a provisioning entry sent by an
+      ordinary sync_accounts step.
+    account_evidence: |
+      A seller may return accounts that belong to production advertisers, from
+      list_accounts or from any tool that ignores the requested account. In a
+      storyboard that requires fixture_account_resolution_runner, this rule
+      covers everything the runner reports or records: resolution records,
+      responses of every tool, validation results, captured context, error
+      details, raw transport text, logs and the run summary. Values held in
+      memory for later steps are not affected.
+      - A confirmed account that is a bound fixture, or that the storyboard
+        provisioned, is reported as usual. In resolution records it is reduced
+        as sandbox_account_binding requires.
+      - An account that the storyboard names or the runner tried to open, but
+        that is not confirmed, is reduced to account_id, action, sandbox, status
+        and error codes.
+      - Any other account, account request or candidate is omitted and counted,
+        by exclusion reason where there is one, together with the record that
+        carries it, such as a media buy or creative. A captured value taken from
+        one is omitted too.
+      - A schema error inside one is reported by its schema path, without the
+        value.
+      This overrides the required fields of validation_result and the request and
+      response records. Validations still run against the full response.
+
+sandbox_account_guard:
+  description: |
+    Applies to every storyboard whose `requires` includes
+    fixture_account_resolution_runner, whether or not it also lists controller
+    and whether or not the seller has a controller. Without a test controller
+    nothing on the seller side checks that a test request targets a sandbox
+    account, so the runner blocks every request it cannot tie to one.
+
+    The guard covers every AdCP task call the runner makes for the storyboard,
+    whatever the step's schema_ref says: fixture resolution, ordinary steps,
+    runner-only tasks such as a rate-limit burst, probes, polling and retries.
+    It checks the request as it goes on the wire, after substitution, builders,
+    context_inputs and translation to an older release, against that release's
+    schema. A request that loses its account in translation is blocked.
+
+    The runner holds a set of confirmed sandbox accounts for each agent. An
+    account_id confirmed by one agent means nothing to another. An account joins
+    the set when:
+      - its fixture has sandbox: true and resolved;
+      - a list_accounts record carries sandbox: true for it, unless the account
+        is dedicated to a brand that no account fixture has, by the brand rule in
+        storyboard-schema.yaml > discover; or
+      - a sync_accounts row carries sandbox: true for it and list_accounts, when
+        the agent advertises it, then returns it with sandbox: true. A
+        sync_accounts row alone may only echo the request.
+    An account leaves the set for the rest of the run when a later list_accounts
+    record for it does not carry sandbox: true, or when any response reports
+    sandbox: false for it or for a request that named only it. The runner then
+    sends nothing more for that storyboard.
+
+    Limits: the runner relies on the seller. It cannot detect a seller that marks
+    a production account as a sandbox account, or one that ignores the requested
+    account and does not say which account it used. A run against such a seller
+    changes real state.
+  invariants:
+    account_required: |
+      A request is blocked when it names no account, or omits an `account` its
+      schema accepts at the root or in any row. Only a position whose schema is
+      an account reference counts: an `account` in context, ext or an undefined
+      field does not. This applies to reads, which could otherwise return
+      production data, and to tasks the runner has no schema for. The only
+      requests that may omit the account are those listed in
+      storyboard-schema.yaml > "Requests in a storyboard that requires
+      fixture_account_resolution_runner". list_accounts, sync_accounts and
+      comply_test_controller are governed by their own rules below instead.
+    confirmed_reference: |
+      Every account reference in any request, except the list_accounts filter
+      described below, MUST be { account_id } for a confirmed account or, for a
+      sandbox fixture resolved by seed, the authored reference with sandbox: true
+      or the authored handle. Any other value at an account position, including
+      null and a string, is blocked.
+    list_accounts: |
+      sandbox MUST be true. To confirm a new account, the account filter may also
+      name an account_id from a sync_accounts row that carries sandbox: true.
+      When the agent advertises list_accounts, the runner sends that request
+      itself after every sync_accounts call that provisions an account, whether
+      it resolves a fixture or is a step.
+    sync_accounts: |
+      The runner MUST NOT send sync_accounts to an agent that does not declare
+      account.sandbox: true, because it could ignore the flag and open a
+      production account. Each entry MUST carry a confirmed reference or
+      sandbox: true and MUST NOT carry another sandbox value, and delete_missing
+      MUST be absent or false. A construct request meets these rules.
+    controller: |
+      Each comply_test_controller call MUST carry account.sandbox: true, even to
+      an agent on an older release whose schema does not define the field. The
+      seller checks the account.
+    response_account: |
+      When a successful response, other than from list_accounts or sync_accounts,
+      carries an AdCP account object, account reference or account_id that is not
+      confirmed, and that object does not carry sandbox: true, the seller applied
+      the request to another account. The runner MUST fail the step, capture
+      nothing from it and send nothing more for that storyboard. Otherwise an ID
+      captured from a production account could reach a later request that names
+      the sandbox account.
+    no_sandbox_bypass: |
+      A request that carries a hint asking the seller to leave its sandbox, such
+      as ext.adcp.disable_sandbox, is blocked. When the run is configured to send
+      one, the runner MUST NOT contact the seller for the storyboard and emits
+      requirement_unmet naming fixture_account_resolution_runner.
+    authored_brand: |
+      The runner MUST send an authored root brand unchanged, and move the brand
+      of a replaced natural-key reference as storyboard-schema.yaml > brand
+      requires. A brand configured for the run does not apply.
+    grading: |
+      A blocked request is a runner or storyboard problem, not a seller result.
+      The runner emits unresolved_substitution with the authored reference, or
+      the string "account" when it is missing, as `expected`, under the existing
+      rules: storyboard-level not_applicable when it is detectable before the
+      run, otherwise a failed step. The runner MUST NOT retry with another
+      account.
 
 step_result:
   description: |
@@ -609,7 +740,9 @@ validation_result:
                               #                          (e.g. "signals[0].signal_agent_segment_id")
                               #   unresolved_substitution → the unresolved token string
                               #                          (e.g. "$context.first_signal_agent_segment_id"
-                              #                          or "{{prior_step.search.id}}")
+                              #                          or "{{prior_step.search.id}}"), or
+                              #                          the account reference blocked by
+                              #                          sandbox_account_guard
                               #   upstream_traffic     → object with the declared
                               #                          assertion: { min_count,
                               #                          endpoint_pattern, payload_must_contain,
@@ -1317,7 +1450,11 @@ skip_result:
       storyboard's required_tools and the agent's advertised tool list.
     missing_test_controller: |
       The storyboard requires comply_test_controller and the agent did not
-      advertise it. Applies only to deterministic_testing phases.
+      advertise it. Applies only to deterministic_testing phases and, in a
+      storyboard whose `requires` includes fixture_account_resolution_runner but
+      not controller, to every step declaring
+      requires_tool: comply_test_controller. Those steps are skipped before
+      dispatch, never sent with unresolved values, and do not count as failures.
     fixture_unavailable: |
       The item was selected and the agent declared the tested pathway, but the
       runner's test kit cannot synthesize a valid input satisfying the agent's
@@ -1332,11 +1469,12 @@ skip_result:
       `unsatisfied_contract` (a declared harness contract was required but not
       in scope, which follows that contract's fail-or-skip semantics).
     fixture_unsatisfied: |
-      The storyboard declared one or more `fixture_resolution` entries and the
-      runner exhausted every enabled strategy for at least one handle without
-      finding or creating a qualifying entity. This is an explicit coverage
-      gap, not a pass and not an agent failure. detail MUST name every
-      unsatisfied fixture as `<fixture_type>:<handle>` (pricing options use
+      The storyboard declared one or more `fixture_resolution` or
+      `account_resolution` entries and the runner exhausted every enabled
+      strategy for at least one handle without finding or creating a qualifying
+      entity. This is an explicit coverage gap, not a pass and not an agent
+      failure. detail MUST name every unsatisfied fixture as
+      `<fixture_type>:<handle>` (pricing options use
       `pricing_option:<product_handle>/<handle>`) and the run summary MUST carry
       the corresponding fixture_resolution_result records.
 
@@ -1777,6 +1915,18 @@ cascade_rules:
     observation failures. Other not_applicable, missing_tool and
     missing_test_controller skips retain the ordinary exemption and
     substitution rules above.
+  controller_step_cascade_exemption: |
+    In a storyboard whose `requires` includes fixture_account_resolution_runner
+    but not controller, a missing_test_controller skip MUST NOT cascade
+    prerequisite_failed to another step or phase, whether or not the skipped
+    step is the sole stateful step in its phase. Such storyboards declare
+    requires_tool: comply_test_controller on every step that depends on the
+    controller. scripts/lint-storyboard-controller-requires.cjs checks this,
+    except for a step that expects state no $context value, prior_step
+    reference or depends_on names; the storyboard author marks those. A phase
+    whose depends_on names a phase with a skipped controller step is skipped
+    the same way, not with prerequisite_failed. Genuine failures cascade as
+    usual, and this exemption does not apply to a controller step that ran.
   branch_set_cascade_exemption: |
     When two or more phases share the same `branch_set.id` with `any_of`
     semantics, the runner MUST NOT cascade `prerequisite_failed` from one peer
@@ -1897,8 +2047,9 @@ run_summary:
   optional_fields:
     - fixture_resolutions        # array of fixture_resolution_result records.
                                   # Required whenever the selected storyboard
-                                  # declares fixture_resolution, including when
-                                  # every handle resolved successfully.
+                                  # declares fixture_resolution or
+                                  # account_resolution, including when every
+                                  # handle resolved successfully.
     - not_selected             # array of selection_result objects, or
                               # implementation-specific objects carrying at
                               # least selection_result.reason/detail plus the

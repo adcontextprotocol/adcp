@@ -598,6 +598,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/trails"
               video:
                 - asset_type: "vast"
@@ -649,6 +650,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/packs"
           targets:
             - kind: "product"
@@ -898,6 +900,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/invalid"
           targets:
             - kind: "product"
@@ -1129,6 +1132,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/invalid"
           targets:
             - kind: "product"
