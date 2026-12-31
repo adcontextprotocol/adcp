@@ -7,7 +7,7 @@
   "properties": {
     "subscriber_id": {
       "type": "string",
-      "description": "Buyer-supplied identifier for this subscription endpoint. This is the stable logical key within one account's notification_configs[] set: re-sending the same subscriber_id for the same account replaces that subscriber's URL, event_types, signing_profile, and active flag rather than creating a duplicate. Echoed on every webhook payload and on every `webhook_activity[]` record fired against this config so the buyer can attribute fires across multiple endpoints. MUST be unique within the account's `notification_configs[]`. Sending two entries with the same `subscriber_id` in a single `sync_accounts` request array is rejected as a per-account validation failure with `INVALID_REQUEST` or `VALIDATION_ERROR`, and `error.field` MUST point at the duplicate entry. `subscriber_id` is the stable match key for the per-account declarative-replace diff. Always required (even with a single subscriber) so the SDK contract is uniform — no conditional required-when-multiple rules to trip up implementations. Format is opaque — recommended values are short kebab-case slugs (`buyer-primary`, `audit-bus`, `dx-team`).",
+      "description": "Buyer-supplied identifier for this subscription endpoint. This is the stable logical key within one account's notification_configs[] set: re-sending the same subscriber_id for the same account replaces that subscriber's URL, event_types, reporting_filter, signing_profile, and active flag rather than creating a duplicate. Echoed on every webhook payload and on every `webhook_activity[]` record fired against this config so the buyer can attribute fires across multiple endpoints. MUST be unique within the account's `notification_configs[]`. Sending two entries with the same `subscriber_id` in a single `sync_accounts` request array is rejected as a per-account validation failure with `INVALID_REQUEST` or `VALIDATION_ERROR`, and `error.field` MUST point at the duplicate entry. `subscriber_id` is the stable match key for the per-account declarative-replace diff. Always required (even with a single subscriber) so the SDK contract is uniform — no conditional required-when-multiple rules to trip up implementations. Format is opaque — recommended values are short kebab-case slugs (`buyer-primary`, `audit-bus`, `dx-team`).",
       "minLength": 1,
       "maxLength": 64,
       "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
@@ -52,6 +52,30 @@
       "minItems": 1,
       "uniqueItems": true
     },
+    "reporting_filter": {
+      "type": "object",
+      "x-status": "experimental",
+      "description": "Optional feed selection for reporting.* events only. Valid only when event_types includes a reporting event. Omit to receive all feeds for the selected event types. Sellers MUST NOT send a reporting event unless at least one affected feed owned by the authenticated caller that registered this notification config matches every supplied selector. delivery_config_ids matches exact caller-owned IDs, feed_purposes matches purpose, and period_durations matches the configuration schedule's exact ISO 8601 period duration. Values within each list are alternatives. Other event types are unaffected.",
+      "properties": {
+        "delivery_config_ids": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" }, "minItems": 1, "maxItems": 16, "uniqueItems": true },
+        "feed_purposes": { "type": "array", "items": { "type": "string", "enum": ["pacing", "analytics", "billing"] }, "minItems": 1, "maxItems": 32, "uniqueItems": true },
+        "period_durations": { "type": "array", "items": { "type": "string", "pattern": "^P(?=.*[1-9])(?=\\d|T)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$", "maxLength": 64, "description": "ISO 8601 duration matched exactly against the offering's schedule.period_duration." }, "minItems": 1, "maxItems": 32, "uniqueItems": true }
+      },
+      "anyOf": [
+        { "required": ["delivery_config_ids"] },
+        { "required": ["feed_purposes"] },
+        { "required": ["period_durations"] }
+      ],
+      "x-adcp-validation": {
+        "verifier_constraints": {
+          "caller_scope": "Evaluate every selector only against affected reporting delivery configurations owned by the authenticated caller that registered the notification config for this account. A seller MUST NOT resolve IDs or selector matches against another caller's configurations.",
+          "application": "A seller that applies reporting_filter MUST echo the unchanged filter in the applied notification_configs returned by sync_accounts and list_accounts. A seller that recognizes reporting_filter but cannot apply it MUST reject the account entry and leave the previous notification configuration set unchanged. A buyer that does not see its filter echoed MUST assume the filter is not applied.",
+          "unknown_delivery_config_ids": "A seller MUST accept a syntactically valid delivery_config_ids value that does not yet identify a caller-owned configuration for the account. It matches no feed until that caller creates the configuration, after which it participates in matching without requiring the notification config to be replaced."
+        },
+        "spec": "docs/accounts/tasks/sync_accounts.mdx#select-reporting-feeds"
+      },
+      "additionalProperties": true
+    },
     "product_payload_view": {
       "type": "string",
       "enum": ["canonical", "legacy"],
@@ -79,6 +103,16 @@
   ],
   "allOf": [
     {
+      "if": { "required": ["reporting_filter"] },
+      "then": {
+        "properties": {
+          "event_types": {
+            "contains": { "pattern": "^reporting\\." }
+          }
+        }
+      }
+    },
+    {
       "if": { "required": ["product_payload_view"] },
       "then": {
         "properties": {
@@ -91,6 +125,16 @@
   ],
   "additionalProperties": true,
   "examples": [
+    {
+      "subscriber_id": "daily-analytics",
+      "url": "https://buyer.example/webhooks/reporting",
+      "event_types": ["reporting.ledger_changed", "reporting.status_changed"],
+      "reporting_filter": {
+        "delivery_config_ids": ["analytics-daily"],
+        "feed_purposes": ["analytics"],
+        "period_durations": ["P1D"]
+      }
+    },
     {
       "subscriber_id": "buyer-primary",
       "url": "https://buyer.example/webhooks/adcp/creative",
