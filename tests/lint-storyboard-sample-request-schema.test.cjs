@@ -336,6 +336,14 @@ test('normalizeSubstitutions produces a schema-valid currency placeholder', () =
   }), 'USD');
 });
 
+test('normalizeSubstitutions produces a schema-valid dotted domain placeholder', () => {
+  const brandRef = require('../static/schemas/source/core/brand-ref.json');
+  assert.equal(normalizeSubstitutions('$context.brand_domain', {
+    type: 'string',
+    pattern: brandRef.properties.domain.pattern,
+  }), 'placeholder.example');
+});
+
 // Object-typed substitution synthesis — the lint change landed in this PR.
 // A substitution that lands at an object location (plain or inside a
 // discriminated oneOf) must produce a shape-valid placeholder or ajv will
@@ -498,9 +506,16 @@ test('cancellation directives materialize real test-kit assets before strict req
       assert.ok(testKit.assets.images.some(image => image.url === assets.image_main.url));
       assert.equal(assets.landing_page_url.url, testKit.assets.click_url);
       assert.equal(assets.headline.asset_type, 'text');
-      assert.equal((await validateStep({ schemaRef: step.schema_ref, payload: materialized })).ok, true);
+      // #2986: the SDK builds the URL asset without url_type, which 4.0
+      // requires. Once it sends the field, validate `materialized` directly.
+      assert.equal((await validateStep({ schemaRef: step.schema_ref, payload: materialized })).ok, false);
+      const typed = structuredClone(materialized);
+      assert.equal(typed.creatives[0].assets.landing_page_url.url_type, undefined);
+      typed.creatives[0].assets.landing_page_url.url_type = 'clickthrough';
+      assert.equal((await validateStep({ schemaRef: step.schema_ref, payload: typed })).ok, true,
+        'url_type is the only thing the materialized request lacks');
 
-      const corrupt = structuredClone(materialized);
+      const corrupt = structuredClone(typed);
       delete corrupt.creatives[0].assets.image_main.width;
       assert.equal((await validateStep({ schemaRef: step.schema_ref, payload: corrupt })).ok, false,
         'materialized images still require their wire dimensions');

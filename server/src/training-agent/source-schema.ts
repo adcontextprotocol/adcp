@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { canonicalize } from '@adcp/sdk';
+import { withAdcp3BrandDomain } from '../services/adcp3-brand-domain.js';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -26,6 +27,8 @@ const VERSION_ENVELOPE_DEFINITION_REF = '#/$defs/core~1version-envelope';
 const parsedSchemas = new Map<string, JsonSchema>();
 const sourceValidators = new Map<string, ValidateFunction>();
 let sourceAjv: Ajv | undefined;
+const adcp3RequestValidators = new Map<string, ValidateFunction>();
+let adcp3RequestAjv: Ajv | undefined;
 const definitionAnnotationKeys = new Set([
   '$comment',
   'default',
@@ -254,31 +257,47 @@ function builtSchemaFiles(directory: string): string[] {
   });
 }
 
+function builtSchemaAjv(transform: (schema: JsonSchema) => JsonSchema): Ajv {
+  let files: string[];
+  try {
+    files = builtSchemaFiles(builtSchemaRoot);
+  } catch (error) {
+    throw new Error(
+      `Built schemas not found at ${builtSchemaRoot}; run npm run build:schemas (${(error as Error).message})`,
+    );
+  }
+  const ajv = new Ajv({ strict: false });
+  addFormats(ajv);
+  for (const path of files) {
+    const schema = JSON.parse(readFileSync(path, 'utf8')) as JsonSchema;
+    if (typeof schema.$id === 'string') ajv.addSchema(transform(schema), schema.$id);
+  }
+  return ajv;
+}
+
 /** A validator for a schema as the build publishes it (dist/schemas/latest). */
 function sourceValidator(relativePath: string): ValidateFunction {
   const cached = sourceValidators.get(relativePath);
   if (cached) return cached;
 
-  if (!sourceAjv) {
-    let files: string[];
-    try {
-      files = builtSchemaFiles(builtSchemaRoot);
-    } catch (error) {
-      throw new Error(
-        `Built schemas not found at ${builtSchemaRoot}; run npm run build:schemas (${(error as Error).message})`,
-      );
-    }
-    sourceAjv = new Ajv({ strict: false });
-    addFormats(sourceAjv);
-    for (const path of files) {
-      const schema = JSON.parse(readFileSync(path, 'utf8')) as JsonSchema;
-      if (typeof schema.$id === 'string') sourceAjv.addSchema(schema, schema.$id);
-    }
-  }
+  sourceAjv ??= builtSchemaAjv(schema => schema);
   const schemaId = `${BUILT_SCHEMA_ORIGIN}${relativePath}`;
   const validator = sourceAjv.getSchema(schemaId);
   if (!validator) throw new Error(`Built schema validator not found: ${relativePath}`);
   sourceValidators.set(relativePath, validator);
+  return validator;
+}
+
+/** The same for an inbound request. This agent serves AdCP 3.x callers, whose
+ * brand domain may be a single label, so that 3.x rule applies. */
+function adcp3RequestValidator(relativePath: string): ValidateFunction {
+  const cached = adcp3RequestValidators.get(relativePath);
+  if (cached) return cached;
+
+  adcp3RequestAjv ??= builtSchemaAjv(withAdcp3BrandDomain);
+  const validator = adcp3RequestAjv.getSchema(`${BUILT_SCHEMA_ORIGIN}${relativePath}`);
+  if (!validator) throw new Error(`Built schema validator not found: ${relativePath}`);
+  adcp3RequestValidators.set(relativePath, validator);
   return validator;
 }
 
@@ -395,7 +414,7 @@ export function validateProductDiscoverySourceInput(
   fileName: string,
   args: Record<string, unknown>,
 ): { message: string; field?: string } | undefined {
-  const validator = sourceValidator(`media-buy/${fileName}.json`);
+  const validator = adcp3RequestValidator(`media-buy/${fileName}.json`);
   if (!validator(args)) {
     const error = validator.errors?.[0];
     const field = error && errorField(error);

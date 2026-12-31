@@ -43,7 +43,7 @@
           },
           "link": {
             "$ref": "/schemas/core/assets/url-asset.json",
-            "description": "Where the document is. url_type is clickthrough when present."
+            "description": "Where the document is. url_type is clickthrough."
           }
         },
         "required": ["kind", "link"],
@@ -71,7 +71,7 @@
               { "$ref": "/schemas/core/assets/audio-asset.json" },
               { "$ref": "/schemas/core/assets/url-asset.json" }
             ],
-            "description": "The sample, discriminated on asset_type (image, video, audio, url). A url asset links to a hosted preview; url_type is clickthrough when present."
+            "description": "The sample, discriminated on asset_type (image, video, audio, url). A url asset links to a hosted preview; url_type is clickthrough."
           },
           "title": {
             "type": "string",

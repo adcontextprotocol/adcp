@@ -198,7 +198,7 @@ A slot can be `click_tracker` (purpose) and accept a `tracker_pixel` (mechanism)
 
 #### Manifest-side: `url_type` (mechanism)
 
-Senders **SHOULD** include `url_type` on every URL asset. The valid values are:
+`url_type` is required on every URL asset. This holds even where the slot already fixes the mechanism, such as `state_click_urls` (always `clickthrough`), a `display_tag` `tag_url` (always `ad_request`) or `subtitle_file` (always `file`). The valid values are:
 
 {/* schema-values: enums/url-asset-type.json */}
 | Value | Mechanism |
@@ -207,6 +207,7 @@ Senders **SHOULD** include `url_type` on every URL asset. The valid values are:
 | `ad_request` | Invokes a third-party display creative endpoint at impression time. Not a tracker or a click destination. |
 | `tracker_pixel` | Fires an HTTP GET and expects a 1×1 pixel or a 204 response: impression, event, and third-party trackers. |
 | `tracker_script` | Loads as a `<script>` tag: measurement SDKs, such as OMID verification and native event trackers using `method: 2`. |
+| `file` | A file the receiver downloads and uses with the creative, such as a WebVTT or SRT captions file; the receiver never opens it as a destination, fires it as a tracker, or loads it as a script. Added in 4.0. |
 
 ```json
 {
@@ -216,9 +217,11 @@ Senders **SHOULD** include `url_type` on every URL asset. The valid values are:
 }
 ```
 
+A document or preview link that a person opens is `clickthrough`, not `file`. Media with its own asset type (image, video, audio, zip) uses that type instead of a URL asset. `video` and `vast` assets can also carry captions in their own `captions_url` field.
+
 {/* Fallback table mirrors static/schemas/source/core/assets/url-asset.json top-level description. The schema description is the normative source for conformance tools — keep this table in sync if you edit either side. */}
 
-If `url_type` is **absent**, receivers SHOULD fall back to the format's `url-asset-requirements.role`:
+AdCP 3.x senders may omit `url_type`. A receiver that accepts a 3.x payload without it SHOULD fall back to the format's `url-asset-requirements.role`:
 
 | `role` (format) | Fallback `url_type` (mechanism) |
 |---|---|
@@ -227,13 +230,13 @@ If `url_type` is **absent**, receivers SHOULD fall back to the format's `url-ass
 | `viewability_tracker` | `tracker_script` — OMID and equivalent verification SDKs **require** a `<script>` tag; firing them as a pixel produces no measurement |
 | `third_party_tracker` | **No safe fallback.** Mechanism is integration-specific (DV/IAS ship both pixel and script forms). Receivers MAY reject or warn. |
 
-Display ad-request URLs also have no role-based fallback. Declare `url_type: "ad_request"` explicitly.
+Display ad-request URLs and files also have no role-based fallback. They need an explicit `url_type: "ad_request"` or `url_type: "file"`.
 
-If neither `url_type` nor a format-side `role` is available, receivers MUST NOT silently pick a mechanism — firing a clickthrough URL as a pixel (or vice versa) silently corrupts measurement and breaks the user flow. Receivers SHOULD reject the manifest.
+If a 3.x payload has neither `url_type` nor a format-side `role`, receivers MUST NOT silently pick a mechanism — firing a clickthrough URL as a pixel (or vice versa) silently corrupts measurement and breaks the user flow. Receivers SHOULD reject the manifest.
 
 > **VAST/DAAST URLs are not URL assets.** A URL pointing to ad-server XML markup is parsed, not GET-fired. Use `asset_type: "vast"` with `delivery_type: "url"` for VAST tags, and the dedicated tracker types (`vast_tracker` / `daast_tracker`) once those land per [RFC #2915](https://github.com/adcontextprotocol/adcp/issues/2915). A VAST tag declared as `asset_type: "url"` with `url_type: "tracker_pixel"` is non-conformant under these mechanism semantics.
 
-> **Migration cue for sellers.** If your tooling previously emitted only `{asset_type: "url", url: ...}` (per the older docs), you can keep doing so through 3.x — but plan to add `url_type` before 4.0, when this field becomes required.
+> **Migrating from 3.x.** A sender that emits `{asset_type: "url", url: ...}` must add `url_type` for 4.0. Set it from what the receiver does with the URL, not from one default for all. See [`url_type_required_in_4_0`](/docs/reference/migration/v4-compatibility#url_type_required_in_4_0).
 
 #### Format-side: `role` (purpose)
 

@@ -73,7 +73,7 @@ describe('hosted brand.json validation (BrandManager)', () => {
 
   beforeEach(() => {
     mocks.safeFetchAxiosLike.mockReset();
-    manager = new BrandManager();
+    manager = new BrandManager({ allowDevelopmentDomains: true });
   });
 
   function serveBrandJson(properties: Array<Record<string, unknown>>): void {
