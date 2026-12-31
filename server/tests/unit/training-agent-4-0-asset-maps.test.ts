@@ -6,7 +6,7 @@ import {
   handleSyncCreatives,
   invalidateCache,
 } from '../../src/training-agent/task-handlers.js';
-import { assetMapsForServedRelease, manifestPathAsSent, slotAssets, withArrayAssetSlots } from '../../src/training-agent/served-asset-maps.js';
+import { assetMapsForServedRelease, manifestPathAsSent, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation } from '../../src/training-agent/served-asset-maps.js';
 import { clearSessions, flushDirtySessions, runWithSessionContext, stopSessionCleanup } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.js';
@@ -14,14 +14,14 @@ import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.j
 // #9463: 4.0 removes the single-object creative asset slot value (#8477). The
 // training agent accepts both forms from every caller. A caller served 4.x
 // gets every asset map as arrays; a 3.x caller, or one with no served
-// version, gets exactly what it got before.
+// version, gets exactly what it got before, less the 4.0-only url_type "file".
 
 type Result = Record<string, any>;
 const THREE_X = ['3.2', '3.3', undefined];
 const FOUR_X = ['4.0', '4.0-beta.1'];
 
 const image = { asset_type: 'image', url: 'https://cdn.example/hero.png', width: 300, height: 250 };
-const click = { asset_type: 'url', url: 'https://acme.example/landing' };
+const click = { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/landing' };
 
 describe('creative asset maps at the served release', () => {
   const listing = () => ({
@@ -53,6 +53,21 @@ describe('creative asset maps at the served release', () => {
     expect(assetMapsForServedRelease(arraysOnly, '4.0')).toBe(arraysOnly);
   });
 
+  it('leaves url_type off a file URL for 3.x and keeps it from 4.0, without touching the input', () => {
+    const captions = { asset_type: 'url', url: 'https://cdn.example/spot.en.vtt' };
+    const typed = { ...captions, url_type: 'file' };
+    const result = { creatives: [{ assets: { subtitle_file: typed, landing_page_url: [click] } }] };
+    for (const version of THREE_X) {
+      expect(assetMapsForServedRelease(result, version).creatives[0].assets)
+        .toEqual({ subtitle_file: captions, landing_page_url: [click] });
+    }
+    for (const version of FOUR_X) {
+      expect(assetMapsForServedRelease(result, version).creatives[0].assets)
+        .toEqual({ subtitle_file: [typed], landing_page_url: [click] });
+    }
+    expect(result.creatives[0].assets.subtitle_file).toBe(typed);
+  });
+
   it('validates any caller\'s manifest in the array form and reports the path it sent', () => {
     const manifest = { format_kind: 'image', assets: { image_main: image, pool: [image] }, component_assets: { hero: { logo: image } } };
     expect(withArrayAssetSlots(manifest).assets).toEqual({ image_main: [image], pool: [image] });
@@ -60,6 +75,18 @@ describe('creative asset maps at the served release', () => {
     expect(manifestPathAsSent(manifest, ['assets', 'pool', 0, 'url'])).toEqual(['assets', 'pool', 0, 'url']);
     expect(manifestPathAsSent(manifest, ['component_assets', 'hero', 'logo', 0])).toEqual(['component_assets', 'hero', 'logo']);
     expect(manifestPathAsSent(manifest, ['format_kind'])).toEqual(['format_kind']);
+  });
+
+  it('fills url_type only in the schema-validation copy of a pre-4.0 manifest', () => {
+    const untyped = { asset_type: 'url', url: 'https://acme.example/landing' };
+    const manifest = { format_kind: 'image', assets: { landing_page_url: [untyped] } };
+    for (const version of THREE_X) {
+      expect(withUrlTypeForSchemaValidation(manifest, version).assets.landing_page_url[0]).toHaveProperty('url_type');
+      expect(untyped).not.toHaveProperty('url_type');
+    }
+    for (const version of FOUR_X) {
+      expect(withUrlTypeForSchemaValidation(manifest, version)).toBe(manifest);
+    }
   });
 
   it('reads a slot in either form', () => {

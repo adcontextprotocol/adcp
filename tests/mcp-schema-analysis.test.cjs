@@ -136,9 +136,13 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // items reference core/property-name.json, already in the graph, instead of
   // enums/frequency-cap-mutable-field.json (-1 instance, -1 unique):
   // 1,599, 418 and 282.
-  assert.equal(report.definition_instances, 1599);
-  assert.equal(report.unique_definitions, 418);
-  assert.equal(report.repeated_definitions, 282);
+  // Merged with #9830 after main's 435e7fb915: 4.0 requires a dotted brand domain
+  // (#9909), which core/brand-domain.json states once for brand-ref.json and
+  // brand-key.json, so every input that carries a brand reference reaches it
+  // (+16 instances, +1 unique, +1 repeated): 1,615, 419 and 283.
+  assert.equal(report.definition_instances, 1615);
+  assert.equal(report.unique_definitions, 419);
+  assert.equal(report.repeated_definitions, 283);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -265,7 +269,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 418);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 419);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(

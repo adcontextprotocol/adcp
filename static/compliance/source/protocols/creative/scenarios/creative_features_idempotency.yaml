@@ -184,6 +184,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -242,6 +243,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -308,6 +310,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/changed-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -342,6 +345,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -376,6 +380,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/clean-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -417,6 +422,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/concurrent-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -496,6 +502,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
@@ -545,6 +552,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://creative.pinnacle-agency.example/compliance/async-tag.html"
           feature_ids:
             - "$context.creative_feature_id"
