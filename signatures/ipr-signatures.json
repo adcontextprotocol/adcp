@@ -689,6 +689,16 @@
       "pullRequestNo": 7651,
       "comment_id": 8163451146,
       "comment_url": "https://github.com/adcontextprotocol/adcp/pull/7651#issuecomment-8163451146"
+    },
+    {
+      "name": "dgkeita",
+      "id": 262849200,
+      "created_at": "2026-12-30T02:16:25Z",
+      "method": "pr_comment",
+      "repo": "adcontextprotocol/adcp-client-python",
+      "pullRequestNo": 2201,
+      "comment_id": 8207134183,
+      "comment_url": "https://github.com/adcontextprotocol/adcp-client-python/pull/2201#issuecomment-8207134183"
     }
   ]
 }
