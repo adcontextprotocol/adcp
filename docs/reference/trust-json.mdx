@@ -8,7 +8,7 @@ description: "Experimental trust.json v1: the agents an organization runs, ident
 `trust.json` is an organization-level record of which agents an organization runs, who may act for it, and whose grants it accepts. AdCP 3.3 ships its v1 JSON schemas as an **experimental** surface. Its first reader is the experimental Web Bot Auth signing profile.
 
 <Note>
-**What reads `trust.json` in AdCP 3.3.** The experimental Web Bot Auth signing profile derives an agent's trust record from its origin and reads the listing (origin and roles) when it binds a principal or evaluates `open` onboarding ([Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities)). Grants are read when a seller evaluates acts-for authority, at `sync_accounts` and on the freshness schedule ([Grants in trust records](/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental), [#6033](https://github.com/adcontextprotocol/adcp/issues/6033)). Nothing else consumes it, no one is required to publish it, and brand.json behavior is unchanged for the RFC 9421 signing profile. Outside those uses, third parties, crawlers, and registries must not treat a published `trust.json` as authority.
+**What reads `trust.json` in AdCP 3.3.** The experimental Web Bot Auth signing profile derives an agent's trust record from its origin and reads the listing (origin and roles) when it binds a principal or evaluates `open` onboarding ([Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities)). Grants are read when a seller evaluates acts-for authority, at `sync_accounts` and on the freshness schedule ([Grants in trust records](/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental), [#6033](https://github.com/adcontextprotocol/adcp/issues/6033)). A receiver of the experimental [`register_interest`](/docs/protocol/register_interest) task also reads the listing, to refuse a caller that the record does not list with the role it claims; that task is not in 3.3. Nothing else consumes it, no one is required to publish it, and brand.json behavior is unchanged for the RFC 9421 signing profile. Outside those uses, third parties, crawlers, and registries must not treat a published `trust.json` as authority.
 </Note>
 
 ## Status
@@ -112,6 +112,31 @@ A seller that accepts many publishers' grants by reference, with the bulk entrie
       "agent_url": "https://streamhaus.northwind.example/mcp",
       "via": "adcp:adagents",
       "profiles": { "adcp": { "delegation_type": "delegated" } }
+    }
+  ]
+}
+```
+
+A buying agent that accepts introductions. `interest` in its onboarding posture says that sellers may call [`register_interest`](/docs/protocol/register_interest) at the agent's endpoint. `interest` is not in a released schema yet:
+
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/v3/trust/v1/trust.json",
+  "last_updated": "2026-12-31T00:00:00Z",
+  "agents": [
+    {
+      "url": "https://buyer.pinnacle-agency.example/mcp",
+      "roles": ["adcp:buying"],
+      "protocols": ["mcp"],
+      "profiles": {
+        "adcp": {
+          "onboarding": {
+            "mode": "open",
+            "requirements": [{ "kind": "aao_verified", "role": "media-buy" }],
+            "interest": { "supported": true }
+          }
+        }
+      }
     }
   ]
 }

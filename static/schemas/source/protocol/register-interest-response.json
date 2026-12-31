@@ -1,0 +1,89 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/register-interest-response.json",
+  "title": "Register Interest Response",
+  "x-status": "experimental",
+  "x-added-in": "4.1.0",
+  "description": "Acknowledgement of register_interest (experimental, account.agent_onboarding). completed means that the call was received, and nothing more: there is no read task, no status to poll and no webhook. For a request the receiver accepts, the response MUST NOT vary with whether the receiver already knows the caller, what it thinks of it, or what it will do next. failed is for a call the receiver could not accept, such as a role it does not take or a trust record that does not list the caller.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/protocol-envelope.json"
+    }
+  ],
+  "discriminator": {
+    "propertyName": "status"
+  },
+  "oneOf": [
+    {
+      "title": "RegisterInterestReceived",
+      "description": "The call was received.",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "completed"
+        }
+      },
+      "not": {
+        "required": [
+          "adcp_error"
+        ]
+      }
+    },
+    {
+      "title": "RegisterInterestFailed",
+      "description": "The call was not accepted. Both envelope and payload error layers are present.",
+      "required": [
+        "status",
+        "adcp_error",
+        "errors"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "const": "failed"
+        },
+        "errors": {
+          "minItems": 1
+        }
+      }
+    }
+  ],
+  "properties": {
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "maxLength": 2048,
+      "description": "Page where a person at the caller's organization can read how the receiver considers counterparties. Static: the same for every caller. Untrusted: surface it, never fetch or execute it."
+    },
+    "errors": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "$ref": "/schemas/core/error.json"
+      },
+      "description": "Why the call was not accepted. Present only when status is failed."
+    },
+    "context": {
+      "$ref": "/schemas/core/context.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "additionalProperties": true,
+  "examples": [
+    {
+      "status": "completed",
+      "message": "We review new sellers weekly.",
+      "url": "https://buyer.example/partners"
+    },
+    {
+      "status": "completed"
+    }
+  ]
+}

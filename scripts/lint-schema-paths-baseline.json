@@ -366,6 +366,7 @@
     {"rule":"task-directory-not-a-protocol","site":"protocol/get-principal-request.json#"},
     {"rule":"task-directory-not-a-protocol","site":"protocol/get-task-status-request.json#"},
     {"rule":"task-directory-not-a-protocol","site":"protocol/list-tasks-request.json#"},
+    {"rule":"task-directory-not-a-protocol","site":"protocol/register-interest-request.json#"},
     {"rule":"task-directory-not-a-protocol","site":"protocol/sync-agent-notification-configs-request.json#"},
     {"rule":"task-directory-not-a-protocol","site":"protocol/sync-principal-request.json#"},
     {"rule":"task-directory-not-a-protocol","site":"trusted-match/context-match-request.json#"},

@@ -26,6 +26,20 @@
       "maxLength": 2000,
       "description": "Human-readable summary; the fallback whenever a reader does not understand a requirement."
     },
+    "interest": {
+      "type": "object",
+      "x-status": "experimental",
+      "x-added-in": "4.1.0",
+      "description": "Whether the agent accepts introductions through the register_interest task (docs/protocol/register_interest.mdx). An agent that declares supported: true serves the task and get_adcp_capabilities at the endpoint of its agent entry, and MUST list register_interest in MCP tools/list or in its A2A Agent Card. Absent means that the agent accepts none. SHOULD NOT be declared when mode is invite_only.",
+      "properties": {
+        "supported": {
+          "type": "boolean",
+          "description": "true when the agent serves register_interest."
+        }
+      },
+      "required": ["supported"],
+      "additionalProperties": true
+    },
     "ext": {
       "$ref": "/schemas/core/ext.json"
     }

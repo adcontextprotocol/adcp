@@ -198,6 +198,12 @@ The agent subscribes to `principal.changed`. When StreamHaus approves agent bill
 | The origin hosts two agents | `PERMISSION_DENIED` with no `details`, because the trust record fails the match | Give each agent its own subdomain. |
 | Pinnacle revokes a key with `reason: keyCompromise` | Requests under that key get `AUTH_INVALID`; buys stand | Review the buys the seller shows you; pause or cancel the ones you didn't intend with `control_media_buy`. |
 
+## Let sellers introduce themselves (optional)
+
+Everything above works with no endpoint on the buyer's side, and that stays the default. A buyer that also wants to hear from sellers it has not found can opt in. It declares `interest.supported: true` in the onboarding posture of its trust record, and serves two tasks at its agent's endpoint: [`register_interest`](/docs/protocol/register_interest) and [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities).
+
+A seller's agent then sends one signed call that says what role it plays and where it lives. The call creates no relationship and changes no access. Pinnacle evaluates the seller as it would one it had found itself. The task is experimental and is not in 3.3.
+
 ## If you sign with the RFC 9421 profile today
 
 The RFC 9421 profile (`adcp/request-signing/v1`, keys through brand.json) is deprecated in 3.3 and works through 3.x. A buyer moving to Web Bot Auth publishes the directory, trust record, and revocation list above and keeps its brand.json keys until the sellers it uses have moved. A seller binds the new origin onto an existing principal only with explicit approval, so arrange that with each seller. See the [agent identity migration guide](/docs/reference/migration/agent-identity-3-3).
@@ -210,4 +216,5 @@ The RFC 9421 profile (`adcp/request-signing/v1`, keys through brand.json) is dep
 - [`account.agent_onboarding`](/docs/protocol/get_adcp_capabilities#accountagent_onboarding)
 - [Relationship status](/docs/protocol/get_principal#relationship-status)
 - [trust.json](/docs/reference/trust-json)
+- [`register_interest`](/docs/protocol/register_interest)
 - [Set up your buyer agent with a seller](/docs/accounts/principal-registration-walkthrough): the principal layer in depth

@@ -23,6 +23,7 @@ Every AdCP agent, regardless of protocol, implements:
 | [`sync_principal`](/docs/protocol/sync_principal) | Conditional | Required when `get_adcp_capabilities.adcp.principal.supported` is `true`; synchronizes transport-principal-scoped webhooks and reusable reporting destinations. |
 | [`get_principal`](/docs/protocol/get_principal) | Conditional | Required when `get_adcp_capabilities.adcp.principal.supported` is `true`; reads the caller's connection configuration, version, and destination setup states without mutation. |
 | [`sync_agent_notification_configs`](/docs/protocol/sync_agent_notification_configs) | Conditional | Required when `get_adcp_capabilities.adcp.capability_changes.notifications.registration_task` names this compatibility task; registers caller-scoped agent-level `capabilities.changed` webhooks. Sellers MUST reject registrations without a stable authenticated principal. |
+| [`register_interest`](/docs/protocol/register_interest) | Optional | Experimental. Served by a buying agent that declares `interest.supported: true` in its [trust.json](/docs/reference/trust-json) onboarding posture; receives a signed introduction from an agent it has not worked with. |
 
 Caller-scope RBAC introspection is not a standalone task. Sellers that support scope introspection return a per-account `authorization` object on [`sync_accounts`](/docs/accounts/tasks/sync_accounts) and [`list_accounts`](/docs/accounts/tasks/list_accounts) responses. See [Accounts Protocol — Caller authorization](/docs/accounts/overview#caller-authorization).
 
@@ -54,7 +55,7 @@ Sales agents MUST also support at least one transport (MCP or A2A) and declare `
 
 ### Orchestrator (buyer)
 
-Orchestrators are not MCP/A2A servers — they call sales agent tasks. Conformant orchestrators MUST:
+An orchestrator does not need to be an MCP or A2A server: it calls sales agent tasks. One that declares `interest` in its buyer onboarding posture serves [`register_interest`](/docs/protocol/register_interest) (experimental) and [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities). Conformant orchestrators MUST:
 
 1. Authenticate with sales agents
 2. Include required fields per request schemas
