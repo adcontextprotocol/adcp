@@ -360,7 +360,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // of its 4.0 removals, #9463; #8536's 15-significant-digit rule on
 // core/money.json's amount; core/hex-color-list.json): 1_434_907 bytes; bound
 // at 1_435_000.
-const PARITY_COMPILE_LIMIT = 1_435_000;
+// Merged with #9220 after main's 7e47cd7c19 (the reporting feed filter and
+// webhook routing fields, #9624, and main's other additions), it measures
+// 1_438_014 bytes; bound at 1_439_000.
+const PARITY_COMPILE_LIMIT = 1_439_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
