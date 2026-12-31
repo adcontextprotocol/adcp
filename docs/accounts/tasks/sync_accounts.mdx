@@ -243,7 +243,7 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 | `errors` | Per-account errors. Required and non-empty when `action: "failed"`; absent otherwise. |
 | `warnings` | Non-fatal notices. |
 | `sandbox` | Whether this is a sandbox account, echoed from the request. Only present for buyer-declared accounts. |
-| `notification_configs` | Optional. Current persisted account-level webhook subscribers after applying the request. Present on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or the account already has persisted subscribers. Each entry carries `subscriber_id`, `url`, `event_types[]`, and `active`; `authentication.credentials` is omitted (write-only). |
+| `notification_configs` | Optional. Current persisted account-level webhook subscribers after applying the request. Present on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or the account already has persisted subscribers. Each entry carries `subscriber_id`, `url`, `event_types[]`, and `active`; an applied `reporting_filter` is echoed unchanged, and its absence means the buyer must assume it is not applied. `authentication.credentials` is omitted (write-only). |
 | `authorization` | Optional. The calling agent's scope grant for this account — `allowed_tasks`, `field_scopes`, `scope_name`, `read_only`. Applies to every vendor agent type (media-buy, signals, governance, creative, brand) — the Accounts Protocol surface is shared. Present on `created`, `updated`, and `unchanged` results; omitted on `failed` results. Vendor agents that support scope introspection SHOULD populate this; media-buy sales agents claiming the `attestation_verifier` standard scope MUST populate it. Absence means the vendor agent does not advertise introspectable scope; callers MUST NOT infer access from absence. See [Caller authorization](/docs/accounts/overview#caller-authorization) for the full shape. |
 
 ### Account status
@@ -365,6 +365,22 @@ Sellers MUST NOT send a reporting event to the subscriber unless at least
 one affected feed matches every supplied selector. A match on one feed's ID
 and another feed's purpose or period duration does not qualify. Other event
 types on the same subscription are unaffected.
+
+Every selector resolves only against reporting delivery configurations owned
+by the authenticated caller that registered the notification config for this
+account. A seller MUST NOT use another caller's configuration to satisfy a
+selector. A syntactically valid unknown `delivery_config_ids` value is
+accepted and matches no feed until that caller creates the configuration, so
+the buyer may register the filter before the delivery configuration.
+
+A seller that applies `reporting_filter` MUST echo it unchanged in the applied
+`notification_configs` returned by `sync_accounts` and `list_accounts`. A
+seller that recognizes the field but cannot apply it MUST reject the account
+entry and leave the previous subscriber set unchanged. If the submitted filter
+is absent from either applied-state echo, the buyer MUST assume it is not
+applied. This filter only narrows an already-supported reporting webhook
+subscription; it does not expose, enable, or activate reporting webhooks on a
+storefront.
 
 This `notification_configs[]` entry selects ledger and health changes only
 when the affected feed is the `analytics-daily` configuration, its purpose is
@@ -527,7 +543,7 @@ Example — register an account lifecycle subscriber:
 
 Governance agents registered via [`sync_governance`](/docs/accounts/tasks/sync_governance) are **not** implicitly subscribed to these webhooks. If your governance agent should also receive creative-lifecycle fires, register its URL as a separate `notification_configs[]` entry — explicit, auditable, with its own `event_types[]` filter.
 
-Verify applied state via [`list_accounts`](/docs/accounts/tasks/list_accounts) — the response carries the current persisted `notification_configs[]` per account with credentials redacted. `sync_accounts` also echoes the current sanitized set on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or any persisted subscribers already exist.
+Verify applied state via [`list_accounts`](/docs/accounts/tasks/list_accounts) — the response carries the current persisted `notification_configs[]` per account with credentials redacted. `sync_accounts` also echoes the current sanitized set on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or any persisted subscribers already exist. For `reporting_filter`, only an unchanged echo confirms application; absence means the filter is not applied.
 
 Wholesale feed notifications are registered here, not through a separate subscription task. The webhook body is [`wholesale-feed-webhook.json`](https://adcontextprotocol.org/schemas/v3/core/wholesale-feed-webhook.json): it carries a canonical product replacement for `list_products` subscribers (or the legacy Product view for `get_products` subscribers), signal changes, or a bulk-change summary plus the post-change `wholesale_feed_version`. Sellers MUST apply the same per-subscriber authorization and scope predicate used by the corresponding wholesale read before emitting each webhook. For a detected gap, repair with the mirror's last applied version; for uncertain or bulk state, omit the conditional token and replace from `list_products` / `get_signals`. See [wholesale_feed_webhooks](/docs/protocol/get_adcp_capabilities#wholesale_feed_webhooks) for capability declaration and event semantics.
 

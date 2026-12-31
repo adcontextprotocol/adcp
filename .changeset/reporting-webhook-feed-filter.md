@@ -3,4 +3,4 @@ adcontextprotocol: minor
 
 ---
 
-Buyers can limit reporting webhooks by delivery configuration ID, feed purpose, period duration, or any combination using `notification_configs[].reporting_filter`. Subscriptions without a filter still cover all feeds. `reporting.ledger_changed` carries revision-native definition, period, and cadence metadata plus optional delivery configuration IDs, while `reporting.status_changed` carries cadence, so receivers can route changes before reading the ledger.
+Buyers can limit reporting webhooks by caller-owned delivery configuration ID, feed purpose, period duration, or any combination using `notification_configs[].reporting_filter`, with applied filters echoed for confirmation. Subscriptions without an applied filter still cover all feeds. Sellers should include optional revision-native definition, period, and cadence metadata on `reporting.ledger_changed` and optional cadence on `reporting.status_changed`, so receivers can route changes before reading the ledger without invalidating existing webhook payloads.

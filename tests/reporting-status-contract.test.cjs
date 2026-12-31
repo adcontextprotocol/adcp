@@ -1735,6 +1735,31 @@ describe('managed reporting status contract', () => {
     }
   });
 
+  it('accepts existing ledger webhook payloads without routing metadata', () => {
+    const event = structuredClone(readSchema('/schemas/core/reporting-ledger-changed-webhook.json').examples[0]);
+    delete event.report_definition_id;
+    delete event.period;
+    delete event.period_duration;
+    assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
+  });
+
+  it('accepts existing status webhook payloads without cadence metadata', () => {
+    const event = structuredClone(readSchema('/schemas/core/reporting-status-changed-webhook.json').examples[0]);
+    delete event.period_duration;
+    assert.equal(validateStatusWebhook(event), true, JSON.stringify(validateStatusWebhook.errors));
+  });
+
+  it('defines caller-scoped reporting filter application and unknown-id behavior', () => {
+    const reportingFilter = readSchema('/schemas/core/notification-config.json').properties.reporting_filter;
+    const validation = reportingFilter['x-adcp-validation'].verifier_constraints;
+    assert.match(validation.caller_scope, /authenticated caller that registered the notification config/);
+    assert.match(validation.application, /MUST echo the unchanged filter/);
+    assert.match(validation.application, /MUST reject the account entry/);
+    assert.match(validation.application, /MUST assume the filter is not applied/);
+    assert.match(validation.unknown_delivery_config_ids, /MUST accept/);
+    assert.match(validation.unknown_delivery_config_ids, /matches no feed until/);
+  });
+
   it('limits reporting filters to subscriptions with reporting events', () => {
     const config = {
       subscriber_id: 'daily',

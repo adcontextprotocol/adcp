@@ -55,7 +55,7 @@
     "reporting_filter": {
       "type": "object",
       "x-status": "experimental",
-      "description": "Optional feed selection for reporting.* events only. Valid only when event_types includes a reporting event. Omit to receive all feeds for the selected event types. Sellers MUST NOT send a reporting event unless at least one affected feed matches every supplied selector. delivery_config_ids matches exact IDs, feed_purposes matches purpose, and period_durations matches the configuration schedule's exact ISO 8601 period duration. Values within each list are alternatives. Other event types are unaffected.",
+      "description": "Optional feed selection for reporting.* events only. Valid only when event_types includes a reporting event. Omit to receive all feeds for the selected event types. Sellers MUST NOT send a reporting event unless at least one affected feed owned by the authenticated caller that registered this notification config matches every supplied selector. delivery_config_ids matches exact caller-owned IDs, feed_purposes matches purpose, and period_durations matches the configuration schedule's exact ISO 8601 period duration. Values within each list are alternatives. Other event types are unaffected.",
       "properties": {
         "delivery_config_ids": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" }, "minItems": 1, "maxItems": 16, "uniqueItems": true },
         "feed_purposes": { "type": "array", "items": { "type": "string", "enum": ["pacing", "analytics", "billing"] }, "minItems": 1, "maxItems": 32, "uniqueItems": true },
@@ -66,6 +66,14 @@
         { "required": ["feed_purposes"] },
         { "required": ["period_durations"] }
       ],
+      "x-adcp-validation": {
+        "verifier_constraints": {
+          "caller_scope": "Evaluate every selector only against affected reporting delivery configurations owned by the authenticated caller that registered the notification config for this account. A seller MUST NOT resolve IDs or selector matches against another caller's configurations.",
+          "application": "A seller that applies reporting_filter MUST echo the unchanged filter in the applied notification_configs returned by sync_accounts and list_accounts. A seller that recognizes reporting_filter but cannot apply it MUST reject the account entry and leave the previous notification configuration set unchanged. A buyer that does not see its filter echoed MUST assume the filter is not applied.",
+          "unknown_delivery_config_ids": "A seller MUST accept a syntactically valid delivery_config_ids value that does not yet identify a caller-owned configuration for the account. It matches no feed until that caller creates the configuration, after which it participates in matching without requiring the notification config to be replaced."
+        },
+        "spec": "docs/accounts/tasks/sync_accounts.mdx#select-reporting-feeds"
+      },
       "additionalProperties": true
     },
     "product_payload_view": {

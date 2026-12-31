@@ -479,9 +479,10 @@ unchanged. Three doorbells exist, with different purposes:
   positive signal would ever announce, and recovery back to `healthy`/
   `complete`. Payload carries identifiers, the new health, and stable
   `issue_ids` matching `issues[].issue_id`, so consumers can project AdCP
-  reporting issues into durable work items. `period_duration` supports routing
-  by cadence before the repair read. Repair it with a non-incremental current
-  summary or periods read: a clock-only transition may have no new immutable
+  reporting issues into durable work items. Sellers SHOULD include the optional
+  `period_duration` field for routing by cadence before the repair read. Repair
+  it with a non-incremental current summary or periods read: a clock-only
+  transition may have no new immutable
   ledger record and therefore no `changes_after` delta. It SHOULD NOT fire when
   the only health change is an empty first snapshot moving the obligation from
   `waiting` to `healthy` or `complete` (see below).
@@ -494,15 +495,17 @@ unchanged. Three doorbells exist, with different purposes:
   the receiver's own durable checkpoint rather than trusting event order.
   It SHOULD NOT fire for an empty first snapshot (see below).
 
-`reporting.ledger_changed` carries the revision's `report_definition_id`,
-`period`, and `period_duration` for routing before a read. It can also carry
-`delivery_config_ids`; when present, the array contains every configuration
-served by the revision. One revision or adjustment still produces one logical
-event even when it fans out through several configurations and subscribers.
-For an adjustment, these routing fields come from the official revision named
-by `adjusts_reporting_revision_id`, not from the adjustment's
-`accounting_period`. Receivers use `changes_after` to resolve all affected
-obligations.
+Sellers SHOULD include the optional `report_definition_id`, `period`, and
+`period_duration` fields on `reporting.ledger_changed` for routing before a
+read. It can also carry `delivery_config_ids`; when present, the array contains
+every configuration served by the revision that is owned by the authenticated
+caller receiving the event, and never another caller's configuration. Existing
+producers may omit these routing fields. One revision or adjustment still
+produces one logical event even when it fans out through several configurations
+and subscribers. For an adjustment, every present routing field comes from the
+official revision named by `adjusts_reporting_revision_id`, not from the
+adjustment's `accounting_period`. Receivers use `changes_after` to resolve all
+affected obligations.
 
 Example ledger event for a single matching feed:
 
