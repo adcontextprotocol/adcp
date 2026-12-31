@@ -685,7 +685,8 @@ async function runTests() {
       asset_type: 'video',
       url: 'https://example.com/video.mp4',
       width: 1920,
-      height: 1080
+      height: 1080,
+      duration_ms: 30000
     },
     'Video with minimum required fields'
   );

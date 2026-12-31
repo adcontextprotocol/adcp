@@ -11,7 +11,7 @@
     "eidr",
     "apple_genres",
     "google_genres",
-    "roku",
+    "roku_genres",
     "amazon_genres",
     "custom"
   ],
@@ -22,7 +22,7 @@
     "eidr": "EIDR genre classification — ISO 10528 for audiovisual content identification",
     "apple_genres": "Apple App Store / Apple TV genre taxonomy",
     "google_genres": "Google Play / Google TV genre taxonomy",
-    "roku": "Roku Channel Store / Roku TV genre taxonomy",
+    "roku_genres": "Roku Channel Store / Roku TV genre taxonomy",
     "amazon_genres": "Amazon Fire TV / Freevee genre taxonomy",
     "custom": "Publisher-defined genre taxonomy with free-form values. Buyer and seller must negotiate the vocabulary out of band."
   }
