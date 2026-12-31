@@ -739,6 +739,7 @@
             }],
             "clickthrough_url": [{
               "asset_type": "url",
+              "url_type": "clickthrough",
               "url": "https://acmecorp.example.com/holiday-sale"
             }]
           },
@@ -780,6 +781,7 @@
             }],
             "clickthrough_url": [{
               "asset_type": "url",
+              "url_type": "clickthrough",
               "url": "https://acmecorp.example.com/holiday-sale"
             }]
           },

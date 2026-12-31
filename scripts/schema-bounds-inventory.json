@@ -9,7 +9,7 @@
       "enum": 981,
       "format:uri": 308,
       "bounded-pattern": 520,
-      "bounded": 869,
+      "bounded": 871,
       "format:email": 11,
       "format:date": 1,
       "format:uuid": 17,
@@ -88,15 +88,15 @@
       }
     },
     "string": {
-      "total": 1836,
-      "files": 473,
+      "total": 1834,
+      "files": 472,
       "by_stability": {
         "experimental": 1,
         "new-3.3": 1,
-        "stable": 1834
+        "stable": 1832
       },
       "by_side": {
-        "both": 560,
+        "both": 558,
         "other": 411,
         "request": 290,
         "response": 575
@@ -104,7 +104,7 @@
       "by_stability_and_side": {
         "experimental/response": 1,
         "new-3.3/response": 1,
-        "stable/both": 560,
+        "stable/both": 558,
         "stable/other": 411,
         "stable/request": 290,
         "stable/response": 573
@@ -112,7 +112,7 @@
       "by_tier": {
         "string-body": 15,
         "string-code": 209,
-        "string-domain": 65,
+        "string-domain": 63,
         "string-generic": 435,
         "string-id": 868,
         "string-text": 198,
@@ -121,7 +121,7 @@
       },
       "by_action": {
         "deferred (SDK generation)": 1,
-        "tighten in 4.0": 1834,
+        "tighten in 4.0": 1832,
         "withdrawn (#8501)": 1
       }
     },
@@ -1278,9 +1278,7 @@
     {"file":"core/bidding-policy-capability.json","pointer":"/definitions/max_bid_with_cost_per/properties/cost_per_strengths","kind":"array","property":"cost_per_strengths","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (2 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/bidding-policy-capability.json","pointer":"/definitions/max_bid_with_roas/properties/roas_strengths","kind":"array","property":"roas_strengths","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":32,"tier":"array-enum","rationale":"Enum-valued items (2 values), so the enum bounds it; 32 floor.","action":"tighten in 4.0"},
     {"file":"core/brand-id.json","pointer":"","kind":"string","property":"","side":"both","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9_]+$","proposed_limit":255,"tier":"string-id","rationale":"Pattern-constrained but unbounded value; 255 is the repository default.","action":"tighten in 4.0"},
-    {"file":"core/brand-key.json","pointer":"/properties/domain","kind":"string","property":"domain","side":"both","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$","proposed_limit":253,"tier":"string-domain","rationale":"DNS name, at most 253 octets (RFC 1035).","action":"tighten in 4.0"},
     {"file":"core/brand-key.json","pointer":"/properties/countries","kind":"array","property":"countries","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
-    {"file":"core/brand-ref.json","pointer":"/properties/domain","kind":"string","property":"domain","side":"both","stability":"stable","in_last_stable":"yes","pattern":"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$","proposed_limit":253,"tier":"string-domain","rationale":"DNS name, at most 253 octets (RFC 1035).","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/countries","kind":"array","property":"countries","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":256,"tier":"array-enum","rationale":"ISO 3166-1 alpha-2 codes (249 assigned): the code set bounds the list, like an enum.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/industries","kind":"array","property":"industries","side":"both","stability":"stable","in_last_stable":"yes","items":"string","proposed_limit":100,"tier":"array-typical","rationale":"Typical nested list; 100 until the owning group names a real ceiling.","action":"tighten in 4.0"},
     {"file":"core/brand-ref.json","pointer":"/properties/industries/items","kind":"string","property":"industries","side":"both","stability":"stable","in_last_stable":"yes","proposed_limit":500,"tier":"string-generic","rationale":"No name signal: 500, to be confirmed by the owning working group.","action":"tighten in 4.0"},

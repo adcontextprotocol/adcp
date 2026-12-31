@@ -209,7 +209,7 @@ test('product card reference assets accept the sample_content role', async () =>
   const validate = await compile('/schemas/core/product-card-reference-asset.json');
   assert.equal(validate({
     role: 'sample_content',
-    asset: { asset_type: 'url', url: 'https://video.example.com/watch/sizzle' },
+    asset: { asset_type: 'url', url_type: 'clickthrough', url: 'https://video.example.com/watch/sizzle' },
     description: 'Sizzle reel for the show this product runs in',
   }), true, JSON.stringify(validate.errors, null, 2));
 });
@@ -229,7 +229,7 @@ test('collection card fields reject malformed entries, accept unknown keys, and 
   // Open by default (DR-0036): an unknown key on brand_ref validates.
   assert.equal(validate({ ...base, talent: [{ role: 'host', name: 'Jordan Vega', brand_ref: { domain: 'jordanvega.example.com', bogus: true } }] }), true);
   const role = await compile('/schemas/core/product-card-reference-asset.json');
-  assert.equal(role({ role: 'bogus_role', asset: { asset_type: 'url', url: 'https://example.com' } }), false);
+  assert.equal(role({ role: 'bogus_role', asset: { asset_type: 'url', url_type: 'clickthrough', url: 'https://example.com' } }), false);
   const registry = fs.readFileSync(path.join(__dirname, '../docs/reference/experimental-status.mdx'), 'utf8');
   assert.ok(registry.includes('`media_buy.collection_cards`'));
 });
