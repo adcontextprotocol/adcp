@@ -218,6 +218,7 @@ phases:
                     height: 250
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "composite_with_trained_algorithmic_media"
@@ -249,6 +250,7 @@ phases:
                     height: 250
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/spring"
               provenance:
                 digital_source_type: "composite_with_trained_algorithmic_media"

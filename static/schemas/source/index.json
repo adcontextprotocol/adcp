@@ -1440,6 +1440,10 @@
           "$ref": "/schemas/core/domain-name.json",
           "description": "Lowercase DNS domain name without a scheme, path, or trailing dot, such as example.com. Each label is at most 63 characters and the name at most 253, as RFC 1035 limits them."
         },
+        "brand-domain": {
+          "$ref": "/schemas/core/brand-domain.json",
+          "description": "Lowercase dotted domain name that identifies a brand, such as acme.example: at least two labels, each at most 63 characters, and at most 253 characters in total. Single-label names such as localhost are invalid."
+        },
         "registrable-domain": {
           "$ref": "/schemas/core/registrable-domain.json",
           "description": "Registrable domain (eTLD+1 under the Public Suffix List) of an organization, not a subdomain of it."
@@ -3896,7 +3900,7 @@
         },
         "url-asset-type": {
           "$ref": "/schemas/enums/url-asset-type.json",
-          "description": "Types of URL assets (clickthrough, tracker_pixel, tracker_script)"
+          "description": "Types of URL assets (clickthrough, ad_request, tracker_pixel, tracker_script, file)"
         },
         "validation-mode": {
           "$ref": "/schemas/enums/validation-mode.json",

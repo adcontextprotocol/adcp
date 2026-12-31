@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLogger } from '../logger.js';
+import { withAdcp3BrandDomain } from './adcp3-brand-domain.js';
 
 const logger = createLogger('adagents-schema-validator');
 
@@ -56,7 +57,8 @@ function getValidator(): Promise<ValidateFunction> {
         strict: false,
         allErrors: true,
         discriminator: true,
-        loadSchema: async (uri: string) => loadLocalSchema(uri),
+        // adagents.json carries no version, so 3.x brand domains stay valid.
+        loadSchema: async (uri: string) => withAdcp3BrandDomain(loadLocalSchema(uri)),
       });
       addFormats(ajv);
       const schema = JSON.parse(

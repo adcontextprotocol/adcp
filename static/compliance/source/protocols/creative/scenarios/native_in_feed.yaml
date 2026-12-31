@@ -204,6 +204,7 @@ phases:
                     content: "Sponsored"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
                 display_url:
                   - asset_type: "text"
@@ -305,6 +306,7 @@ phases:
                     content: "Acme Outdoor"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_title_too_long"
           context:
@@ -359,6 +361,7 @@ phases:
                     content: "Acme Outdoor"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_image_wrong_size"
           context:
@@ -420,6 +423,7 @@ phases:
                     content: "Acme Outdoor"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
           idempotency_key: "$generate:uuid_v4#creative_native_in_feed_validation_failures_reject_cta_not_in_enum"
           context:
@@ -473,6 +477,7 @@ phases:
                     content: "Acme Outdoor"
                 landing_page_url:
                   - asset_type: "url"
+                    url_type: "clickthrough"
                     url: "https://acmeoutdoor.example/trail-pro-3000"
                 impression_tracker:
                   - asset_type: "pixel_tracker"
@@ -548,6 +553,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/trail-pro-3000"
           context:
             correlation_id: "creative_native_in_feed--preview_native"

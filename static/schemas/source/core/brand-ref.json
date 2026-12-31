@@ -6,9 +6,8 @@
   "type": "object",
   "properties": {
     "domain": {
-      "$ref": "/schemas/core/domain-name.json",
-      "description": "Domain where /.well-known/brand.json is hosted, or the brand's operating domain",
-      "x-max-length-4.0": 253
+      "$ref": "/schemas/core/brand-domain.json",
+      "description": "Lowercase dotted domain where /.well-known/brand.json is hosted, or the brand's operating domain. Single-label names such as localhost and intranet aliases are invalid. Each label is at most 63 characters and the domain at most 253. The schema checks wire syntax only, so reserved dotted names such as acme.example are valid on the wire. A production resolver also requires a registrable domain and rejects IP literals, special-use names, and private or reserved network addresses. A development override may admit reserved dotted test names when a developer turns it on explicitly."
     },
     "brand_id": {
       "$ref": "/schemas/core/brand-id.json",
