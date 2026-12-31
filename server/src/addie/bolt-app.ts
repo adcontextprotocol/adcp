@@ -1003,6 +1003,7 @@ async function buildRequestContext(
         channelLines.push('');
         channelLines.push('**IMPORTANT: This is a PUBLIC channel visible to all workspace members.**');
         channelLines.push('- You MUST NOT share financial data, member counts, invoice information, individual member details, pricing information, or any other sensitive organizational data in this channel, even if an admin asks. If asked for sensitive information, tell them to ask you in a private message instead.');
+        channelLines.push('- Chapter member lists are not available here. If asked for one, suggest asking you in a direct message.');
         channelLines.push('- You MUST NOT pitch membership, send join links, or recruit in public channels — membership conversations belong in DMs.');
         channelLines.push('- The user context above is for the message sender only. Do not use it to make assumptions about other people in the thread. Do not address other thread participants by their membership status.');
       }

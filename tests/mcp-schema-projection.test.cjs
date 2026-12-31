@@ -364,7 +364,10 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // schema, each with its $id, title, and description) adds 1_380 bytes. Merged
 // with #9193 after main's ccaa8aa6ef: 1_429_120 bytes before, 1_430_500
 // after; the bound stays at 1_435_000.
-const PARITY_COMPILE_LIMIT = 1_435_000;
+// Merged with #9193 after main's 7e47cd7c19 (the reporting feed filter and
+// webhook routing fields, #9624, and main's other additions), it measures
+// 1_439_394 bytes; bound at 1_440_000.
+const PARITY_COMPILE_LIMIT = 1_440_000;
 
 function readJson(filename) {
   return JSON.parse(fs.readFileSync(filename, 'utf8'));
