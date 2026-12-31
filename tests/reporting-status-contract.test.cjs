@@ -1712,14 +1712,14 @@ describe('managed reporting status contract', () => {
     const filter = subscription.properties.reporting_filter.properties;
     const ledger = readSchema('/schemas/core/reporting-ledger-changed-webhook.json');
     const revisionSchema = readSchema('/schemas/core/reporting-revision.json');
-    const purpose = readSchema('/schemas/core/reporting-delivery-offering.json').definitions.ReportingFeedPurpose;
+    const purpose = readSchema('/schemas/core/reporting-delivery-offering.json').properties.feed_purpose;
     const ids = { ...request.delivery_config_ids };
     const purposes = { ...request.feed_purposes };
     delete ids.description;
     delete purposes.description;
     assert.deepEqual(filter.delivery_config_ids, ids);
     assert.deepEqual(purposes.items, status.feed_purpose);
-    // The filter's items reference the feed purpose enum that ReportingFeedPurpose names.
+    // The filter's items reference the feed purpose enum that the offering's feed_purpose references.
     assert.deepEqual(filter.feed_purposes, { ...purposes, items: { $ref: purpose.$ref } });
     assert.deepEqual(filter.period_durations.items, subscriptionSelector.period_duration);
     assert.deepEqual(ledger.properties.delivery_config_ids, filter.delivery_config_ids);
