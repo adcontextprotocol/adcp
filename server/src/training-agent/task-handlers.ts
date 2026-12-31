@@ -144,7 +144,7 @@ import { validateProtocolSchema } from '../services/protocol-schema-validator.js
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 import { codesAsReceived, codesForServedRelease, runWithServedCodeRelease } from './served-code-spelling.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
-import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation } from './served-asset-maps.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation, withVideoDurationStandIns } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -14190,10 +14190,14 @@ async function validateManifestSchema(
   ))) as typeof manifest;
   // The served schema tree is 4.0's, which removes the single-object asset
   // slot (#8477). Every caller may still send that form, so validate the
-  // array form and report each issue at the path the caller sent.
+  // array form and report each issue at the path the caller sent. It also
+  // requires a hosted video's duration_ms (#5668), which 3.x callers may omit.
+  const arrayForm = withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion);
   const result = await validateProtocolSchema(
     '/schemas/core/creative-manifest.json',
-    withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion),
+    servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)
+      ? withVideoDurationStandIns(arrayForm)
+      : arrayForm,
     { adcp3BrandDomain: true },
   );
   return result.errors.map(issue => ({
@@ -15822,13 +15826,16 @@ async function validateProductTarget(
 async function validateCreativeForProduct(
   product: Product,
   manifest: CreativeManifest,
+  sentAdcpVersion?: string,
 ): Promise<ValidateInputViolation[]> {
   if (manifest.format_kind !== 'seller_rendered_stateful_display'
     && manifest.format_kind !== 'coordinated_placements'
     && manifest.component_assets === undefined) return [];
   // A library creative is rechecked against the product here, possibly by a
-  // newer caller than the one that sent it, so url_type is not required again.
-  const schemaViolations = await validateManifestSchema(manifest, undefined);
+  // newer caller than the one that sent it, so url_type and a hosted video's
+  // duration_ms are not required again. A creative sent inline with this
+  // request passes the version it was sent at.
+  const schemaViolations = await validateManifestSchema(manifest, sentAdcpVersion);
   if (schemaViolations.length > 0) return schemaViolations;
   const target: ValidateInputTarget = { kind: 'product', id: product.product_id };
   const result = await validateProductTarget(target, manifest, product);
@@ -15855,13 +15862,22 @@ function missingFormatOptionRefViolation(
   }];
 }
 
+/** The release an inline creative's content was sent at, or undefined when it
+ * names a library creative without sending content of its own. */
+function inlineContentVersion(creative: InlineCreativeInput, ctx: TrainingContext): string | undefined {
+  return isRecord(creative.assets) || isRecord(creative.component_assets) || isRecord(creative.manifest)
+    ? ctx.servedAdcpVersion
+    : undefined;
+}
+
 async function validateAssignedCreative(
   product: Product,
   manifest: CreativeManifest,
+  sentAdcpVersion?: string,
 ): Promise<ValidateInputViolation[]> {
   const routing = missingFormatOptionRefViolation(product, manifest);
   if (routing.length > 0) return routing;
-  return validateCreativeForProduct(product, manifest);
+  return validateCreativeForProduct(product, manifest, sentAdcpVersion);
 }
 
 function creativeValidationErrors(
@@ -17600,7 +17616,7 @@ async function handleCreateMediaBuyUnlocked(
           : undefined;
         const manifest = normalizedCreativeManifest(creative, existingCreative, identity.identity);
         if (!manifest) continue;
-        const violations = await validateAssignedCreative(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest, inlineContentVersion(creative, ctx));
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creatives[${creativeIndex}]`));
       }
     }
@@ -20860,7 +20876,7 @@ async function handleUpdateMediaBuyUnlocked(
             : undefined;
           const manifest = normalizedCreativeManifest(inlineCreative, existingCreative, identity.identity);
           if (!manifest) continue;
-          const violations = await validateAssignedCreative(product, manifest);
+          const violations = await validateAssignedCreative(product, manifest, inlineContentVersion(inlineCreative, ctx));
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creatives[${creativeIndex}]`) };
           }
