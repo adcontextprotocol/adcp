@@ -141,7 +141,7 @@ function projectSampleContentRole(products: unknown[]): void {
       sample += 1;
       if (!postUrl) return asset;
       const { role_label: _label, asset: _video, ...rest } = asset;
-      return { ...rest, role: 'sample_content', asset: { asset_type: 'url', url: postUrl } };
+      return { ...rest, role: 'sample_content', asset: { asset_type: 'url', url_type: 'clickthrough', url: postUrl } };
     });
     products[index] = { ...product, product_card_detailed: { ...detailed, reference_assets: referenceAssets } };
   }
