@@ -622,6 +622,12 @@ describe('getToolsForSets', () => {
         'add_committee_co_leader', 'remove_committee_co_leader',
         'list_committee_co_leaders', 'list_working_groups',
       ]);
+      expect(TOOL_SETS.chapter_roster.tools).toEqual(['list_chapter_members', 'list_working_groups']);
+      expect(getToolsForSets(['chapter_roster'], false, false)).toContain('list_chapter_members');
+      for (const isAdmin of [false, true]) {
+        expect(getToolsForSets(['chapter_roster'], isAdmin, true)).not.toContain('list_chapter_members');
+      }
+      expect(getToolsForSets(['committee_co_leaders'], false, true)).toContain('add_committee_co_leader');
       expect(COMMITTEE_EVENT_PLANNING_TOOLS).toEqual([
         'list_working_groups', 'create_event', 'update_event',
       ]);

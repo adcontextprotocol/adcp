@@ -468,7 +468,10 @@ obligation. Buyer-attributed status also stays out of seller-advertised
 Push is **optional in every tier**: a polling-only seller that answers
 `get_reporting_status` truthfully is fully Core-conformant, and buyers MUST
 treat polling as the authoritative recovery path regardless of what is
-offered. Three doorbells exist, with different purposes:
+offered. A subscriber can [select reporting feeds](/docs/accounts/tasks/sync_accounts#select-reporting-feeds)
+with `notification_configs[].reporting_filter`. The delivery rules below apply
+only to matching subscriptions. Filtering leaves the ledger and checkpoints
+unchanged. Three doorbells exist, with different purposes:
 
 - **`reporting.status_changed`** (any tier, including Core) — invalidation
   for health transitions in *either* direction, including clock-driven
@@ -476,11 +479,13 @@ offered. Three doorbells exist, with different purposes:
   positive signal would ever announce, and recovery back to `healthy`/
   `complete`. Payload carries identifiers, the new health, and stable
   `issue_ids` matching `issues[].issue_id`, so consumers can project AdCP
-  reporting issues into durable work items. Repair it with a non-incremental
-  current summary or periods read: a clock-only transition may have no new
-  immutable ledger record and therefore no `changes_after` delta. It SHOULD NOT
-  fire when the only health change is an empty first snapshot moving the
-  obligation from `waiting` to `healthy` or `complete` (see below).
+  reporting issues into durable work items. Sellers SHOULD include the optional
+  `period_duration` field for routing by cadence before the repair read. Repair
+  it with a non-incremental current summary or periods read: a clock-only
+  transition may have no new immutable
+  ledger record and therefore no `changes_after` delta. It SHOULD NOT fire when
+  the only health change is an empty first snapshot moving the obligation from
+  `waiting` to `healthy` or `complete` (see below).
 - **`reporting.delivery_ready`** (managed-delivery tier only) — positive
   readiness for one materialization at a destination. Core configurations
   never fire it.
@@ -489,6 +494,42 @@ offered. Three doorbells exist, with different purposes:
   remains healthy. Its record identity lets receivers deduplicate; repair uses
   the receiver's own durable checkpoint rather than trusting event order.
   It SHOULD NOT fire for an empty first snapshot (see below).
+
+Sellers SHOULD include the optional `report_definition_id`, `period`, and
+`period_duration` fields on `reporting.ledger_changed` for routing before a
+read. It can also carry `delivery_config_ids`; when present, the array contains
+every configuration served by the revision that is owned by the authenticated
+caller receiving the event, and never another caller's configuration. Existing
+producers may omit these routing fields. One revision or adjustment still
+produces one logical event even when it fans out through several configurations
+and subscribers. For an adjustment, every present routing field comes from the
+official revision named by `adjusts_reporting_revision_id`, not from the
+adjustment's `accounting_period`. Receivers use `changes_after` to resolve all
+affected obligations.
+
+Example ledger event for a single matching feed:
+
+```json
+{
+  "idempotency_key": "whk_20260828_revision_0001",
+  "notification_id": "ledger_rrv_20260827_b",
+  "notification_type": "reporting.ledger_changed",
+  "fired_at": "2026-08-28T04:00:02Z",
+  "subscriber_id": "daily-analytics",
+  "account_id": "acc_123",
+  "report_definition_id": "rdef_daily_delivery_v1",
+  "period": {
+    "start": "2026-08-27T00:00:00Z",
+    "end": "2026-08-28T00:00:00Z",
+    "source_timezone": "UTC"
+  },
+  "period_duration": "P1D",
+  "delivery_config_ids": ["analytics-daily"],
+  "change_kind": "revision_published",
+  "reporting_revision_id": "rrv_20260827_b",
+  "finality": "snapshot"
+}
+```
 
 A seller SHOULD NOT fire `reporting.ledger_changed` for a `snapshot` revision
 with `row_count` `0` when no earlier revision of the same logical slice was ever
