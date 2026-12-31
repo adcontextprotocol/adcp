@@ -200,7 +200,7 @@ Each archetype below is a full worked product declaration under `static/examples
     "headline": [{ "asset_type": "text", "content": "Premiere night is here" }],
     "cta": [{ "asset_type": "text", "content": "Watch now" }],
     "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] }],
-    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -213,7 +213,7 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_option_ref": { "scope": "product", "format_option_id": "topscroll_reveal" },
   "assets": {
     "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 }],
-    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -232,10 +232,10 @@ Each archetype below is a full worked product declaration under `static/examples
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/frame-b-mobile.png", "state_id": "frame_b", "breakpoint_id": "mobile", "width": 320, "height": 50 }
     ],
     "state_click_urls": [
-      { "asset_type": "url", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
-      { "asset_type": "url", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
+      { "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
+      { "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
     ],
-    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -256,7 +256,7 @@ Each archetype below is a full worked product declaration under `static/examples
     },
     "leaderboard": {
       "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 }],
-      "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
+      "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
     },
     "message_a": {
       "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }]
@@ -280,7 +280,7 @@ The original two-state expandable leaderboard — [`streamhaus_expandable_sticky
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-desktop.png", "state_id": "collapsed", "breakpoint_id": "desktop", "width": 640, "height": 70 },
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-mobile.png", "state_id": "collapsed", "breakpoint_id": "mobile", "width": 320, "height": 70 }
     ],
-    "landing_page_url": [{ "asset_type": "url", "url": "https://streamhaus.example/premiere" }]
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -515,7 +515,7 @@ Format `slots` reference canonical `asset_group_id` values from the [vocabulary 
 | `cards` | card | carousel_cards, slides, carousel_items, carousel_slides |
 | `cta` | text | cta_text, call_to_action, action_text, button_text |
 | `price` / `phone_number` / `promo_code` / `disclaimer` | text | (various) |
-| `subtitle_file` | url | caption_file, captions, subtitles |
+| `subtitle_file` | url (`url_type: "file"`) | caption_file, captions, subtitles |
 | `landing_page_url` | url | click_url, link, final_url, link_url, click_through_url |
 | `privacy_policy_url` | url | — |
 | `source_catalog` | catalog | (sponsored_placement) |
@@ -544,7 +544,7 @@ Meta Reels is a useful test of canonical-formats coverage: a platform-specific f
 | --- | --- | --- |
 | Vertical 9:16, 3-90s, 1080×1920, h264/aac, mp4 | `params` on `video_hosted` | Standard canonical parameters. |
 | Headline (40ch), Primary text (125ch) | `params.headline_max_chars`, `params.primary_text_max_chars` + inherited `headline` / `primary_text` slots | Buyer ships text content via the slots; the param narrows the constraint. |
-| CTA from a fixed enum | `params.cta_values[]` + inherited `cta` slot | Buyer ships `assets.cta.text`; validator checks against the enum. |
+| CTA from a fixed enum | `params.cta_values[]` + inherited `cta` slot | Buyer ships `assets.cta.content`; validator checks against the enum. |
 | Landing page URL | Inherited `landing_page_url` slot on `video_hosted` | No special handling. |
 | Brand name overlay | NOT in the format. Auto-applied by Meta from the linked Page (auth context outside AdCP). | The inherited `brand_name` slot exists in the canonical; products that need explicit content (publisher-direct video, CTV) populate it. Meta doesn't consume it for Reels. |
 | Logo overlay | NOT in the format. Auto-applied by Meta from the linked Page. | `BrandRef.brand_kit_override.logo` exists for formats whose seller-side renderer overlays a logo (host-read podcasts, CTV bumpers, publisher direct). Meta doesn't use it. |

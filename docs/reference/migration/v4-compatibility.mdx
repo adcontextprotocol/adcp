@@ -30,8 +30,10 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | Check id | Issue | Applies to | Observed in |
 |---|---|---|---|
 | [`format_ids_removed_in_4_0`](#format_ids_removed_in_4_0) | [#7629](https://github.com/adcontextprotocol/adcp/issues/7629) | Sellers | `media_buy_seller` product discovery |
+| [`url_type_required_in_4_0`](#url_type_required_in_4_0) | [#2986](https://github.com/adcontextprotocol/adcp/issues/2986) | All agents | Not graded |
 | [`major_versions_removed_in_4_0`](#major_versions_removed_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
 | [`adcp_version_echo_required_in_4_0`](#adcp_version_echo_required_in_4_0) | [#3572](https://github.com/adcontextprotocol/adcp/issues/3572) | All agents | `version_negotiation` |
+| [`portable_brand_domain_required_in_4_0`](#portable_brand_domain_required_in_4_0) | [#7443](https://github.com/adcontextprotocol/adcp/issues/7443) | All agents | Not graded |
 | [`signed_requests_specialism_deprecated`](#signed_requests_specialism_deprecated) | [#3078](https://github.com/adcontextprotocol/adcp/issues/3078) | All agents | Notice on `signed_requests` |
 | [`request_signing_required_in_4_0`](#request_signing_required_in_4_0) | [#2307](https://github.com/adcontextprotocol/adcp/issues/2307) | Sellers | `media_buy_seller` capability discovery |
 | [`legacy_hmac_fallback_removed_in_4_0`](#legacy_hmac_fallback_removed_in_4_0) | [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) | All agents | `capability_discovery` |
@@ -56,6 +58,43 @@ In raw runner output, a check observed by a validation appears as a `validation_
 
 The check inspects every product in the `media_buy_seller` brief response, which returns up to five products. It uses the `all_fields_present` check kind; a runner that does not implement it reports the check as not observable.
 
+<a id="url_type_required_in_4_0"></a>
+### URL assets declare their mechanism
+
+**Check id:** `url_type_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a URL asset has no `url_type`.
+
+4.0 makes `url_type` required on every [URL asset](/docs/creative/asset-types#url-asset). This affects anyone who sends one: buyers in `sync_creatives`, inline creatives and `validate_input`, creative agents in the manifests they return, and sellers in product card collateral, proposal documents and sample creatives. A 4.0 receiver that validates rejects a URL asset without it.
+
+**Fix:** set the value from what the receiver does with the URL. Don't apply one default to all of them.
+
+| The URL is | `url_type` |
+|---|---|
+| A destination a person opens: landing page, click redirector, document or preview link | `clickthrough` |
+| A third-party display tag requested at impression time (`tag_url`) | `ad_request` |
+| An impression, click or event beacon | `tracker_pixel` |
+| A measurement script | `tracker_script` |
+| A file the receiver downloads, such as a captions file (`subtitle_file`) | `file` (new in 4.0) |
+
+The field is required even where the slot already fixes the answer, such as `state_click_urls`.
+
+```json
+{ "asset_type": "url", "url": "https://track.example.com/imp" }
+```
+
+becomes
+
+```json
+{ "asset_type": "url", "url_type": "tracker_pixel", "url": "https://track.example.com/imp" }
+```
+
+**Serving 3.x and 4.0:** send `url_type` now. `clickthrough`, `tracker_pixel` and `tracker_script` have been valid since 3.0. `ad_request` is new in 3.2, so a validating 3.0 or 3.1 peer rejects it; leave `url_type` off a `tag_url` you send to one. `file` is new in 4.0, so leave `url_type` off a file URL you send to any 3.x peer. Keep accepting URL assets without it from 3.x callers. Fall back to the format's `url-asset-requirements.role` as the [URL asset rules](/docs/creative/asset-types#url-asset) describe, and never guess the mechanism. The training agent accepts the older form from 3.x callers.
+
+The `@adcp/sdk` storyboard runner does not yet send `url_type` on the URL assets it builds for `$build_assets_from_format`. A 4.0 receiver that validates rejects those requests until the SDK sends it.
+
+The check is not graded. A run could see the URL assets an agent returns, but no check kind can require `url_type` on only those entries, and a seller run cannot observe what buyers send.
+
 <a id="major_versions_removed_in_4_0"></a>
 ### Capabilities declare release-precision versions
 
@@ -79,6 +118,29 @@ The check inspects every product in the `media_buy_seller` brief response, which
 The echo is SHOULD-level in 3.x. 4.0 makes it a MUST, and buyers lose the major-version fallback.
 
 **Fix:** echo the release you served in `adcp_version` on every response envelope. 3.2 certification already requires the echo.
+
+<a id="portable_brand_domain_required_in_4_0"></a>
+### Brand references use dotted domains
+
+**Check id:** `portable_brand_domain_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a `BrandRef.domain` or `BrandKey.domain` with a single label, such as `localhost`, `intranet` or `acme`.
+
+3.x accepts a single label, but another agent cannot resolve it to the same place. 4.0 requires at least one dot, at most 63 characters in each label and at most 253 in the whole domain. The rule covers every field that uses a brand reference, including `brand`, `account.brand` and vendor references. Other domain fields, such as `operator` and `publisher_domain`, do not change.
+
+**Who breaks:** a caller, agent or stored record that uses a single label as a brand domain.
+
+**Fix:** send the brand's real domain. For test data use a reserved dotted name:
+
+```json
+{ "brand": { "domain": "acme.example" } }
+```
+
+`acme.example` is valid on the wire. A production resolver still refuses to fetch it, along with other names that are not registrable.
+
+**Serving 3.x and 4.0 callers:** keep accepting a single label from a caller on 3.x, and reject it from a caller on 4.0. Do not add a suffix to it or guess the domain the caller meant. `brand.json` and `adagents.json` files carry no version negotiation, so a reader can keep accepting a published single label while publishers move.
+
+The suite does not grade this check. It sends only dotted domains, so what an agent echoes back is dotted too.
 
 <a id="signed_requests_specialism_deprecated"></a>
 ### Capabilities do not claim the signed-requests specialism
@@ -334,6 +396,25 @@ Deprecated enum values carry the same marker on a per-value `enumMetadata` entry
 A deprecated union branch carries the marker too. 4.0 removes the single-value form of 16 scalar-or-list unions ([#8477](https://github.com/adcontextprotocol/adcp/issues/8477)), such as a single `status_filter` value or a single asset in a creative asset map: send a one-item array. Every release that has one of these positions accepts the array, except that the creative asset maps (`core/creative-manifest.json`, `core/creative-asset.json` and `list_creatives` assets) accept it only from 3.1, so a 3.0 peer gets the single value. The `brand.json` color values keep their single-value form until 5.0, because `brand.json` is read without version negotiation; they are marked `x-removed-in: "5.0.0"`, so this 4.0 registry does not list them.
 
 The full list of planned 4.0 work is the [4.0 milestone](https://github.com/adcontextprotocol/adcp/milestone/5).
+
+## Sales-path labels in published files
+
+`direct`, `delegated` and `ad_network` now have [one definition](/docs/governance/property/adagents#delegation_type), used for `delegation_type` in `adagents.json`, `relationship` in `brand.json` and the experimental `trust.json`. The label says who makes the sales decisions. Before, `brand.json` asked who was in charge of monetization, so a publisher and a seller could each follow their own page and still not match ([#9788](https://github.com/adcontextprotocol/adcp/issues/9788)).
+
+No value is added, removed or renamed, and validation does not change, so a file with the old label stays valid. These files are read without version negotiation, so the definitions are the same for 3.x and 4.0. These kinds of path can need a new label:
+
+| Path | Label under the old text | Label now |
+|---|---|---|
+| The owner makes its own sales decisions, and a provider runs the endpoint | `delegated` | `direct` |
+| A network sells packages across its portfolio, and used `delegated` because it is in charge | `delegated` | `ad_network` |
+| A network's own sales team sells premium placements | `direct` | `delegated`, or `ad_network` when it sells them as a package |
+| A network makes the sales decisions behind an agent branded as the publisher | `direct` | `delegated`, or `ad_network` when it sells the inventory inside its own offer |
+| A rep firm sells the publisher by name, and is one of several paths | `ad_network` | `delegated` |
+| The owner makes its own sales decisions in its account on an SSP or exchange | `ad_network` | `direct` |
+
+The publisher and the seller should change the label together, because a difference between the files reads as a mismatch. A seller that uses `trust.json` can leave its copy out, which defers to the publisher.
+
+A file does not say which definition its author used. While files change over, a buyer should treat the label as the publisher's statement, and ask when the exact meaning decides a purchase.
 
 ## Removed in 4.0
 

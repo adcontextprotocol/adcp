@@ -180,6 +180,7 @@ phases:
             assets:
               tag_url:
                 - asset_type: "url"
+                  url_type: "ad_request"
                   url: "https://tags.acme.example/display.js?click={CLICK_URL}"
           targets:
             - kind: "canonical"
@@ -390,6 +391,7 @@ phases:
                   content: "Acme Outdoor"
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/trails"
           targets:
             - kind: "canonical"
@@ -433,6 +435,7 @@ phases:
                   height: 512
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/responsive"
           targets:
             - kind: "canonical"
@@ -461,6 +464,7 @@ phases:
             assets:
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/agent-placement"
           targets:
             - kind: "canonical"
@@ -543,6 +547,7 @@ phases:
                   content: "Shop fictional outdoor essentials."
               landing_page_url:
                 - asset_type: "url"
+                  url_type: "clickthrough"
                   url: "https://acmeoutdoor.example/responsive"
           targets:
             - kind: "canonical"
