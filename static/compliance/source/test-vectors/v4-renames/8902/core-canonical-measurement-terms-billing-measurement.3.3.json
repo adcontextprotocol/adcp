@@ -1,7 +1,7 @@
 [
   {
     "vendor": {
-      "domain": "example"
+      "domain": "example.com"
     },
     "max_variance_percent": 0
   }

@@ -23,7 +23,7 @@
     "methodology": "observed",
     "subject_type": "individual",
     "provider": {
-      "domain": "example"
+      "domain": "example.com"
     },
     "measurement_window": {
       "start": "2026-03-01",
