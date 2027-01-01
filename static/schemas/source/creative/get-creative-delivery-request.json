@@ -50,7 +50,7 @@
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-request.json",
-      "description": "Pagination parameters for the creatives array in the response. Uses cursor-based pagination consistent with other list operations."
+      "description": "Pagination parameters for the creatives array in the response. Uses cursor-based pagination consistent with other list operations. When omitted, all matching creatives are returned."
     },
     "context": {
       "$ref": "/schemas/core/context.json"

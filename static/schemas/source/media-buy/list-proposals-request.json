@@ -37,7 +37,7 @@
     },
     "account": {
       "allOf": [{ "$ref": "/schemas/core/canonical-account-ref.json" }],
-      "description": "Account whose proposals to read."
+      "description": "Account whose proposals to read. Results never cross accounts."
     },
     "opportunity_ids": {
       "type": "array",
@@ -77,8 +77,8 @@
       "minItems": 1,
       "uniqueItems": true
     },
-    "cursor": { "type": "string", "maxLength": 4096, "minLength": 1 },
-    "max_results": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25 },
+    "cursor": { "type": "string", "maxLength": 4096, "minLength": 1, "description": "Opaque cursor from a prior list_proposals response, to fetch the next page." },
+    "max_results": { "type": "integer", "minimum": 1, "maximum": 100, "default": 25, "description": "Maximum proposals to return per page." },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
   "required": ["account"],

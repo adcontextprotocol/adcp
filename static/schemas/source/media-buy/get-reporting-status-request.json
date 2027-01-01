@@ -12,6 +12,11 @@
       "x-adcp-model-context-inline": true,
       "type": "string",
       "enum": ["summary", "periods", "revision"],
+      "enumDescriptions": {
+        "summary": "Answers where reporting stands for an account, media-buy, and time scope.",
+        "periods": "A flat cursor-paginated ledger of obligations, retained revisions, post-official adjustments, consumer status statements, materialization attempts, and receipts. Use changes_after for incremental repair.",
+        "revision": "Resolves one exact reporting_revision_id and a cursor-paginated page of its adjustments, the consumer status statements naming that revision, materializations, and receipts."
+      },
       "description": "Stable response-shape discriminator. SDK convenience methods may default this to summary, but the wire request is explicit."
     }
   },
@@ -58,5 +63,26 @@
     "context": { "$ref": "/schemas/core/context.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
-  "required": ["account", "view"]
+  "required": [
+    "account",
+    "view"
+  ],
+  "examples": [
+    {
+      "account": {
+        "account_id": "acc_123"
+      },
+      "view": "summary",
+      "delivery_config_ids": [
+        "analytics-daily"
+      ],
+      "feed_purposes": [
+        "analytics"
+      ],
+      "period": {
+        "start": "2026-08-01T00:00:00Z",
+        "end": "2026-08-28T00:00:00Z"
+      }
+    }
+  ]
 }

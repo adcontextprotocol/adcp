@@ -25,7 +25,7 @@
     },
     "allowed_statuses": {
       "type": "array",
-      "description": "Media buy statuses in which this action is permitted. When absent, the action is permitted in all non-terminal statuses (`pending_creatives`, `pending_start`, `active`, `paused`).",
+      "description": "Media buy statuses in which this action is permitted. When absent, the action is permitted in every status that enums/media-buy-status.json marks as not terminal.",
       "items": {
         "$ref": "/schemas/enums/media-buy-status.json"
       },

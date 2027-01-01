@@ -91,6 +91,12 @@
                       "pixel_url",
                       "server_only"
                     ],
+                    "enumDescriptions": {
+                      "javascript": "A JavaScript tag for website pages.",
+                      "html": "An HTML pixel or iframe.",
+                      "pixel_url": "A URL that fires on each event.",
+                      "server_only": "No client-side tag is needed; events are sent server-side through log_event."
+                    },
                     "description": "Type of implementation. 'server_only' means no client-side tag is needed."
                   },
                   "instructions": {
@@ -110,7 +116,12 @@
                   "archived",
                   "failed"
                 ],
-                "description": "Action taken for this event source. `archived` reports a source newly archived by an `archived: true` request item. Undoing an archive reports `updated`. Archiving an already archived source, or undoing an archive on an active one, reports `unchanged`. Sellers return `archived` only to callers that sent `archived`. An archived source that this call did not change, such as in a discovery-only call, reports `unchanged`."
+                "enumDescriptions": {
+                  "updated": "Undoing an archive reports `updated`.",
+                  "unchanged": "Archiving an already archived source, or undoing an archive on an active one, reports `unchanged`. An archived source that this call did not change, such as in a discovery-only call, reports `unchanged`.",
+                  "archived": "Reports a source newly archived by an `archived: true` request item. Sellers return `archived` only to callers that sent `archived`."
+                },
+                "description": "Action taken for this event source."
               },
               "archived": {
                 "type": "boolean",
@@ -201,5 +212,64 @@
       }
     }
   ],
-  "properties": {}
+  "properties": {},
+  "examples": [
+    {
+      "status": "completed",
+      "event_sources": [
+        {
+          "event_source_id": "web_pixel",
+          "name": "Website Pixel",
+          "platform_id": "px_abc123",
+          "seller_id": "px_abc123",
+          "action": "created",
+          "managed_by": "buyer",
+          "setup": {
+            "snippet": "<script src=\"https://seller.example/pixel/px_abc123.js\"></script>",
+            "snippet_type": "javascript",
+            "instructions": "Place this tag in the <head> of all pages where you want to track events."
+          }
+        },
+        {
+          "event_source_id": "seller_sales_attribution",
+          "name": "Sales Attribution",
+          "platform_id": "internal_attr",
+          "seller_id": "internal_attr",
+          "action": "unchanged",
+          "managed_by": "seller",
+          "action_source": "in_store"
+        }
+      ]
+    },
+    {
+      "status": "completed",
+      "event_sources": [
+        {
+          "event_source_id": "creator_channel",
+          "name": "Creator Channel Events",
+          "platform_id": "creator_attr_001",
+          "seller_id": "creator_attr_001",
+          "event_types": [
+            "follow",
+            "content_view",
+            "watch_milestone"
+          ],
+          "action_source": "system_generated",
+          "surface": {
+            "category": "owned_property",
+            "property_type": "channel",
+            "namespace": "video_platform",
+            "property_id": "channel_123"
+          },
+          "managed_by": "seller",
+          "action": "unchanged",
+          "ext": {
+            "video_platform": {
+              "native_origin": "owned_channel"
+            }
+          }
+        }
+      ]
+    }
+  ]
 }

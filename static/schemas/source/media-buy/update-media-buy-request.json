@@ -184,7 +184,7 @@
       "description": "Replace the hard aggregate daily cap; null removes it. Numeric changes apply immediately with current-day spend counted. A cap below that spend pauses delivery for the day. Package caps are unchanged. Requires advertised media_buy scope; otherwise rejected with UNSUPPORTED_FEATURE."
     },
     "frequency_cap": {
-      "description": "Replace the hard MediaBuy-level frequency cap; null removes it. Changes apply immediately without resetting the shared counter, so prior qualifying exposures in the resulting window continue to count. Every active package must support the resulting cap or the request is rejected atomically with UNSUPPORTED_FEATURE before any change; sellers MUST NOT clamp it. The check applies to the state the request would produce, so null combined with new_packages adds those packages uncapped.",
+      "description": "Replace the hard MediaBuy-level frequency cap; null removes it. Changes apply immediately without resetting the shared counter, so prior qualifying exposures in the resulting window continue to count. Every active package must support the resulting cap or the request is rejected atomically with UNSUPPORTED_FEATURE before any change; sellers MUST NOT clamp it. The check applies to the state the request would produce, so null combined with new_packages adds those packages uncapped. Requires update_media_buy_frequency_cap in available_actions.",
       "anyOf": [
         { "$ref": "/schemas/core/media-buy-frequency-cap.json" },
         { "type": "null" }
@@ -201,11 +201,11 @@
           "$ref": "/schemas/core/budget-allocation.json"
         }
       ],
-      "description": "Updated allocation configuration. Switching between fixed and seller-optimized modes is allowed only when update_budget_allocation is advertised in available_actions and the resulting package constraints are valid. A resulting seller_optimized allocation requires advertised media_buy.features.seller_optimized_budget, and any package budget caps, min_spend_target values, or package pacing it retains require their own advertised sub-capability; otherwise the update is rejected with UNSUPPORTED_FEATURE before any over-subscription validation."
+      "description": "Updated allocation configuration. Switching between fixed and seller-optimized modes is allowed only when update_budget_allocation is advertised in available_actions and the resulting package constraints are valid. A resulting seller_optimized allocation requires advertised media_buy.features.seller_optimized_budget, and any package budget caps, min_spend_target values, or package pacing it retains require their own advertised sub-capability; otherwise the update is rejected with UNSUPPORTED_FEATURE before any over-subscription validation. On a seller without seller_optimized_package_budgets, a switch from fixed mode must clear every package budget with null in the same atomic update, which also requires increase_budget. On a seller without seller_optimized_package_pacing, it must align any differing package pacing with the media-buy pacing."
     },
     "pacing": {
       "$ref": "/schemas/enums/pacing.json",
-      "description": "Updated aggregate media-buy pacing. Package pacing remains subordinate to this aggregate strategy. When the resulting buy is seller-optimized, a seller declaring media_buy.features.seller_optimized_budget MUST accept `even`; it MAY reject `asap` or `front_loaded` with UNSUPPORTED_FEATURE (error.field `pacing`) before any provider mutation, including a switch to seller-optimized allocation that would retain such pacing, and MUST NOT silently coerce them to `even`. Fixed-allocation semantics are unchanged."
+      "description": "Updated aggregate media-buy pacing. Package pacing remains subordinate to this aggregate strategy. When the resulting buy is seller-optimized, a seller declaring media_buy.features.seller_optimized_budget MUST accept `even`; it MAY reject a pacing value whose description in enums/pacing.json says so with UNSUPPORTED_FEATURE (error.field `pacing`) before any provider mutation, including a switch to seller-optimized allocation that would retain such pacing, and MUST NOT silently coerce it to `even`. Fixed-allocation semantics are unchanged."
     },
     "bidding": {
       "description": "Replace the complete media-buy-authored bidding default. An object replaces the prior block; `{automatic:true}` records an explicit automatic policy. null clears it; packages with explicit package.bidding remain explicit, while packages without overrides fall back to provider automatic delivery. Goal binding follows the resulting budget allocation: seller-optimized outcome controls bind to allocation goals, while fixed inherited cost_per requires compatible package result units. Monetary fields use the media-buy currency and all affected pricing options MUST match it. The seller MUST validate all resulting policies atomically before mutation.",
@@ -244,7 +244,7 @@
     },
     "idempotency_key": {
       "type": "string",
-      "description": "Client-generated idempotency key for safe retries. If an update fails without a response, resending with the same idempotency_key guarantees the update is applied at most once. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request.",
+      "description": "Client-generated idempotency key for safe retries. If an update fails without a response, resending with the same idempotency_key guarantees the update is applied at most once; if an update with the same key was already processed, the seller returns the original response. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request.",
       "minLength": 16,
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
@@ -261,5 +261,64 @@
     "account",
     "media_buy_id"
   ],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "idempotency_key": "3e66e49f-7e8a-47c5-978a-cfe20fe0f00b",
+      "account": {
+        "account_id": "acc_acme_001"
+      },
+      "media_buy_id": "mb_12345",
+      "canceled": true,
+      "cancellation_reason": "Campaign strategy changed"
+    },
+    {
+      "idempotency_key": "87b872e1-fdbf-4b78-9d2a-fb0c15229e58",
+      "account": {
+        "account_id": "acc_acme_001"
+      },
+      "media_buy_id": "mb_12345",
+      "packages": [
+        {
+          "package_id": "pkg_67890",
+          "canceled": true,
+          "cancellation_reason": "Underperforming — reallocating budget"
+        }
+      ]
+    },
+    {
+      "idempotency_key": "fdc41275-0f84-45ed-ae79-197abb77af0c",
+      "account": {
+        "account_id": "acc_acme_001"
+      },
+      "media_buy_id": "mb_12345",
+      "packages": [
+        {
+          "package_id": "pkg_001",
+          "budget": 50000
+        }
+      ]
+    },
+    {
+      "idempotency_key": "08b1a997-2eb2-4f78-b195-840270eb75e6",
+      "account": {
+        "account_id": "acc_acme_001"
+      },
+      "media_buy_id": "mb_12345",
+      "packages": [
+        {
+          "package_id": "pkg_001",
+          "creative_assignments": [
+            {
+              "creative_id": "creative_video_v2"
+            },
+            {
+              "creative_id": "creative_display_v2",
+              "weight": 60
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }

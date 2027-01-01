@@ -38,20 +38,29 @@ For the complete coverage matrix and rationale, see the
 
 **Request schema:** [`account/list-account-changes-request.json`](https://adcontextprotocol.org/schemas/v3/account/list-account-changes-request.json)
 
+{/* schema-fields: account/list-account-changes-request.json# scope=own */}
 | Field | Required | Description |
 | --- | --- | --- |
-| `account` | Yes | Exactly one account reference. |
-| `cursor` | No | Opaque checkpoint from an earlier call under the same principal, authorization epoch, account, and filters. Mutually exclusive with `starting_position`. |
-| `starting_position` | No | `earliest` (intentional completeness-first default) or `latest`. Use `latest` before a snapshot bootstrap. |
-| `resource_types` | No | Exact resource-type filter. The cursor is bound to the normalized filter. |
-| `max_results` | No | 1–100 changes; default 50. |
+| `adcp_version` | No | Release-precision AdCP version (VERSION.RELEASE, e.g. "3.0", "3.1", "3.1-beta"). On a request: the buyer's release pin — the seller validates against its supported_versions and returns VERSION_UNSUPPORTED on cross-major mismatch, or downshifts to the highest supported release within the same major. On a response: the release the seller actually served — clients SHOULD validate the response against that release's schema, not against their pin. Patches are not negotiated; surface them as build_version on capabilities for operational visibility. When omitted, falls back to adcp_major_version (deprecated) or server default. Buyers SHOULD emit both adcp_version and adcp_major_version through 3.x to remain compatible with sellers that only read the legacy field. NORMALIZATION: SDKs that read full-semver values from bundle metadata (e.g. ComplianceIndex.published_version = "3.1.0-beta.1") MUST normalize to release-precision ("3.1-beta.1") before emitting on the wire — meta-field values are NOT valid wire values. |
+| `adcp_major_version` | No | DEPRECATED in favor of adcp_version (release-precision string). Servers MUST continue to honor this field through 3.x. Removed in 4.0. Original semantics: the AdCP major version the buyer's payloads conform to. Sellers validate against their supported major_versions and return VERSION_UNSUPPORTED if unsupported. Sent alone, it is served the oldest release in that major (DR-0034). |
+| `account` | Yes | Account whose change feed to read. The resolved account and returned cursor are bound to the authenticated principal. |
+| `cursor` | No | Opaque checkpoint returned by a prior call using the same authenticated principal, authorization scope epoch, account, and normalized filters. Mutually exclusive with starting_position. Returns changes strictly after the scanned high-water represented by this value. Sellers MUST reject reuse under a different principal, account, or filter set with INVALID_REQUEST at field cursor; an authorization-scope epoch change returns CURSOR_EXPIRED and requires snapshot rebootstrap. |
+| `starting_position` | No | Initial position when cursor is absent. Mutually exclusive with cursor; sellers enforce this semantic rule at runtime so the emitted MCP input schema can remain a plain root object. earliest intentionally begins at the oldest retained change. latest returns a checkpoint at the current seller-ingestion high-water and is used before a race-free snapshot bootstrap. |
+| `resource_types` | No | Optional exact resource-type filter. The cursor is bound to the normalized filter. Unknown resource types are allowed for forward compatibility. |
+| `max_results` | No | Maximum changes to return. Sellers still scan through nonmatching records and advance the returned cursor. |
+| `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Acquire a high-water checkpoint before reading several snapshots:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/list-account-changes-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_luma_shared" },
+  "account": {
+    "account_id": "acc_luma_shared"
+  },
   "starting_position": "latest",
   "max_results": 100
 }
@@ -61,14 +70,18 @@ Acquire a high-water checkpoint before reading several snapshots:
 
 **Response schema:** [`account/list-account-changes-response.json`](https://adcontextprotocol.org/schemas/v3/account/list-account-changes-response.json)
 
+{/* schema-fields: account/list-account-changes-response.json# scope=own */}
 | Field | Description |
 | --- | --- |
-| `changes` | Oldest-first material change records. |
-| `cursor` | Checkpoint after the scanned high-water. Always present, even on an empty tail page. |
-| `has_more` | Whether more retained matching records were available when the page was generated. |
-| `available_since` | Current retention boundary for this caller and account. |
-| `generated_at` | Seller time for the page and coverage watermarks. |
-| `source_coverage` | Optional per-account connected-source status and mechanically evaluable freshness. A connected source reporting `current` supplies `last_successful_sync_at` and `stale_after_seconds`. |
+| `changes` | Matching changes in oldest-first total account order. Timestamps are descriptive and do not define this order. |
+| `cursor` | Opaque checkpoint strictly after the high-water scanned by this page. Always persist this value, including when changes is empty or has_more is false. A filtered empty page still advances past scanned nonmatching records. |
+| `has_more` | True when more retained matching changes were available at generation time. False means caught up to seller ingestion, not necessarily to an unavailable or delayed connected source. |
+| `available_since` | Oldest time for which the seller currently retains change records for this account and caller. The capability guarantees at least 90 days after adoption; pre-adoption history is not fabricated. |
+| `generated_at` | Seller time when this page and its source-coverage watermarks were generated. |
+| `source_coverage` | Account-specific feed and connector coverage. Buyers use this to distinguish feed catch-up from upstream freshness. Omission means no additional connected-source coverage is declared. |
+| `errors` | Task-specific errors and warnings. |
+| `context` | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Each change record names the changed resource, action, server-derived origin,
 changed paths, optional revision, and an allowlisted read-only
@@ -177,8 +190,11 @@ The same record served to any other principal on `acc_luma_shared` carries the
 same `change_id`, `resource`, `action`, `origin.kind`, and `changed_paths`, minus
 `idempotency_key`.
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/list-account-changes-response.json",
+  "status": "completed",
   "changes": [
     {
       "change_id": "chg_01K38G7X8ZGX9T4F1Q5W6Y2M3N",
@@ -195,7 +211,9 @@ same `change_id`, `resource`, `action`, `origin.kind`, and `changed_paths`, minu
       },
       "resource_revision": 12,
       "changed_paths": ["/name", "/assets/0"],
-      "repair": { "task": "list_creatives" }
+      "repair": {
+        "task": "list_creatives"
+      }
     }
   ],
   "cursor": "opaque-checkpoint",

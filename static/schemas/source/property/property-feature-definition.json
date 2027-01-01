@@ -20,7 +20,12 @@
     "type": {
       "type": "string",
       "enum": ["binary", "quantitative", "categorical"],
-      "description": "The type of values this feature produces: binary (true/false), quantitative (numeric range), categorical (enumerated values)"
+      "enumDescriptions": {
+        "binary": "True/false.",
+        "quantitative": "Numeric range.",
+        "categorical": "Enumerated values."
+      },
+      "description": "The type of values this feature produces."
     },
     "range": {
       "type": "object",

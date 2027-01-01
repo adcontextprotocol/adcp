@@ -50,7 +50,7 @@
     },
     "supported_channels": {
       "type": "array",
-      "description": "Advertising channels this property supports (e.g., ['display', 'olv', 'social']). Publishers declare which channels their inventory aligns with. Properties may support multiple channels. See the Media Channel Taxonomy for definitions.",
+      "description": "Advertising channels this property supports. Publishers declare which channels their inventory aligns with. Properties may support multiple channels. See the Media Channel Taxonomy for definitions.",
       "items": {
         "$ref": "/schemas/enums/channels.json"
       },

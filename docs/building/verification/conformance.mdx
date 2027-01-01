@@ -242,14 +242,16 @@ Before activation, publish a versioned event matrix with one row per required ev
 
 A `supported_protocols` claim obligates the protocol's baseline storyboard.
 
+{/* schema-keys: protocol/get-adcp-capabilities-response.json#/properties/supported_protocols/items/enum */}
 | `supported_protocols` | Storyboard |
 |-----------------------|------------|
 | `media_buy` | [`media_buy_seller`](/compliance/latest/protocols/media-buy/index.yaml) + [`media_buy_state_machine`](/compliance/latest/protocols/media-buy/state-machine.yaml) |
-| `creative` | [`creative_lifecycle`](/compliance/latest/protocols/creative/index.yaml) |
 | `signals` | [`signals_baseline`](/compliance/latest/protocols/signals/index.yaml) |
 | `governance` | [`media_buy_governance_escalation`](/compliance/latest/protocols/governance/index.yaml) |
-| `brand` | [`brand_baseline`](/compliance/latest/protocols/brand/index.yaml) |
 | `sponsored_intelligence` | [`si_baseline`](/compliance/latest/protocols/sponsored-intelligence/index.yaml) |
+| `creative` | [`creative_lifecycle`](/compliance/latest/protocols/creative/index.yaml) |
+| `brand` | [`brand_baseline`](/compliance/latest/protocols/brand/index.yaml) |
+| `measurement` | None yet: the protocol is experimental and has no baseline storyboard. See the [Compliance Catalog](/docs/building/verification/compliance-catalog#protocols). |
 
 ## Specialism conformance
 

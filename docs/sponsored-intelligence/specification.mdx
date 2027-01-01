@@ -136,11 +136,12 @@ This enables hosts to show rich previews before session initiation.
 
 Offering responses and session responses MAY include `sponsored_context` when the returned offering, matching products, message, or UI elements are sponsored context entering the host boundary. The declaration separates three facts:
 
+{/* schema-fields: sponsored-intelligence/si-sponsored-context.json# fields=paying_principal,context_use,disclosure_obligation */}
 | Field | Purpose |
 |-------|---------|
-| `paying_principal` | Economic accountability: the brand that funded or sponsored the context, with optional seller account/operator context |
-| `context_use` | Declared host-side use mode: `presentation_only`, `comparison_set`, or `reasoning_context` |
-| `disclosure_obligation` | Disclosure the host must either accept and satisfy or reject before using the context |
+| `paying_principal` | Economic accountability fact: the brand that funded or sponsored this context, with optional account/operator context. This identifies who paid for the sponsored context; it is distinct from the host's later receipt and use commitment. |
+| `context_use` | Declared host-side use mode for this sponsored context. |
+| `disclosure_obligation` | Disclosure obligation the receiving host must either accept and satisfy or reject before using this sponsored context. This is a declared obligation and audit input, not a protocol-level legal determination. |
 
 Sponsored context accountability has four handoff points:
 
@@ -153,11 +154,12 @@ Sponsored context accountability has four handoff points:
 
 This model separates **presentation disclosure** from **reasoning influence**. Presentation disclosure is the user-visible label, card treatment, notice, or equivalent disclosure the host renders when required. Reasoning influence is whether the sponsored context may shape a comparison set, ranking, generated answer, plan, or model/orchestration context. `context_use` declares the allowed influence boundary; `disclosure_obligation` declares the user-facing disclosure obligation.
 
-| `context_use` | Applies when |
-|---------------|--------------|
-| `presentation_only` | The context is rendered or offered as a distinct labeled unit, such as a sponsored card, answer block, or brand-agent handoff. |
-| `comparison_set` | The context forms a sponsored candidate set for comparison, ranking, or selection. This applies naturally to `matching_products`: the returned products may shape comparison even when not every item is rendered. |
-| `reasoning_context` | The context is intended to be available to the host model or orchestration layer for answer generation, planning, ranking, or other reasoning. |
+{/* schema-values: sponsored-intelligence/si-context-use.json */}
+| `context_use` | Meaning |
+|---------------|---------|
+| `presentation_only` | The sponsored context is intended to be rendered or offered as a distinct labeled unit, such as a sponsored card, answer block, or brand-agent handoff, not used as comparison candidates or folded into host model reasoning. |
+| `comparison_set` | The sponsored context is intended to form or influence a candidate set used for comparison, ranking, or selection; individual candidates may or may not be rendered. This applies naturally to matching_products: the returned products may shape comparison even when not every item is rendered. |
+| `reasoning_context` | The sponsored context is intended to be available to the host model or orchestration layer as context for answer generation, planning, ranking, or other reasoning. |
 
 The declaration applies to the returned offering and `matching_products` package as a whole unless a future extension narrows it to individual items.
 
@@ -183,10 +185,11 @@ This is a boundary contract. AdCP does not inspect hidden model reasoning, stand
 
 SI sessions progress through the following states. Terminal states (`complete`, `terminated`) allow no further messages.
 
+{/* schema-values: enums/si-session-status.json */}
 | State | Description |
 |-------|-------------|
 | `active` | Session is in progress and accepting messages |
-| `pending_handoff` | Brand agent is requesting handoff to a commerce or external flow |
+| `pending_handoff` | Brand agent is requesting handoff to a commerce or external flow; host should process the handoff object |
 | `complete` | Session ended normally after successful conversation or handoff |
 | `terminated` | Session was ended due to timeout, error, policy violation, or explicit host/user action |
 
@@ -315,24 +318,26 @@ Hosts MUST include:
 
 #### Termination Reasons
 
-| Reason | Resulting State | Description |
-|--------|----------------|-------------|
-| `handoff_transaction` | `complete` | User proceeding to purchase; brand agent SHOULD return `acp_handoff` data |
-| `handoff_complete` | `complete` | Conversation completed successfully |
-| `user_exit` | `terminated` | User ended the session |
-| `session_timeout` | `terminated` | Session timed out due to inactivity |
-| `host_terminated` | `terminated` | Host ended the session (policy/error) |
+{/* schema-values: sponsored-intelligence/si-terminate-session-request.json#/properties/reason/enum */}
+| Reason | Description | Resulting State |
+|--------|-------------|----------------|
+| `handoff_transaction` | The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data. | `complete` |
+| `handoff_complete` | The conversation concluded naturally and successfully. | `complete` |
+| `user_exit` | The user explicitly ended the session. | `terminated` |
+| `session_timeout` | The session timed out after a period of inactivity. | `terminated` |
+| `host_terminated` | The host ended the session for policy or error reasons. | `terminated` |
 
 #### Handoff Data
 
 When `reason` is `handoff_transaction`, the brand agent SHOULD return an `acp_handoff` object in the termination response:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/acp_handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `checkout_url` | uri | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening (see Security Considerations). |
-| `checkout_token` | string | Opaque token to pass to the checkout endpoint. Correlates the SI session with the transaction. |
-| `payload` | object | Rich checkout context (product details, applied offers, pricing). Alternative to `checkout_token` for integrations that need structured data. |
-| `expires_at` | datetime | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
+| `checkout_url` | string (uri) | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening. |
+| `checkout_token` | string; at most 4096 characters | Opaque token for the checkout flow. The host passes this to the checkout endpoint to correlate the SI session with the transaction. |
+| `payload` | object | Rich checkout context to pass to the ACP endpoint (product details, applied offers, pricing). Alternative to checkout_token for integrations that need structured data. |
+| `expires_at` | Timestamp | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
 
 Brand agents SHOULD include either `checkout_token` or `payload` (or both) so the host can pass session context to the checkout endpoint.
 
@@ -353,12 +358,13 @@ Brand agents MAY also return a `follow_up` object with post-session context (e.g
 
 Modalities define interaction modes:
 
+{/* schema-fields: sponsored-intelligence/si-capabilities.json#/properties/modalities */}
 | Modality | Description | Required Support |
 |----------|-------------|------------------|
-| `conversational` | Text exchange | REQUIRED for all implementations |
-| `voice` | Audio-based interaction | OPTIONAL |
-| `video` | Video content playback | OPTIONAL |
-| `avatar` | Animated video presence | OPTIONAL |
+| `conversational` | Pure text exchange - the baseline modality | REQUIRED for all implementations |
+| `voice` | Audio-based interaction using brand voice | OPTIONAL |
+| `video` | Brand video content playback | OPTIONAL |
+| `avatar` | Animated video presence with brand avatar | OPTIONAL |
 
 All SI implementations MUST support `conversational` modality.
 
@@ -366,14 +372,15 @@ All SI implementations MUST support `conversational` modality.
 
 The following components MUST be renderable by all compliant hosts:
 
+{/* schema-values: sponsored-intelligence/si-capabilities.json#/properties/components/properties/standard/items/enum */}
 | Component | Purpose |
 |-----------|---------|
-| `text` | Conversational message |
-| `link` | URL with label |
-| `image` | Single image |
-| `product_card` | Product display with CTA |
-| `carousel` | Array of cards/images |
-| `action_button` | CTA that triggers callback |
+| `text` | Conversational message. |
+| `link` | URL with a label. |
+| `image` | Single image. |
+| `product_card` | Product display with a call to action. |
+| `carousel` | Array of cards or images. |
+| `action_button` | Call to action that triggers a callback. |
 
 #### Extension Components
 

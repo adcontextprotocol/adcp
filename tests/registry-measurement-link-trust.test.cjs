@@ -10,9 +10,19 @@ const measurementSection = registryDoc.slice(
 );
 
 test('measurement catalog links have distinct documented trust semantics', () => {
-  assert.match(measurementSection, /`methodology_url` \| Vendor-published methodology documentation/);
-  assert.match(measurementSection, /`standard_reference` \| The industry-standard document the vendor says the metric implements/);
-  assert.match(measurementSection, /`accreditations\[\]\.evidence_url` \| The vendor-supplied pointer intended to lead to the accreditor's public listing/);
+  // The Meaning cells render from the schema descriptions; the trust column is the page's own.
+  const row = (field) => measurementSection.split('\n').find((line) => line.startsWith(`| \`${field}\` |`));
+  const trust = (field) => {
+    const line = row(field);
+    assert.ok(line, `${field} has a row in the measurement trust tables`);
+    return line.split('|').slice(-2)[0].trim();
+  };
+  assert.match(row('methodology_url'), /vendor's full methodology documentation/);
+  assert.match(row('standard_reference'), /published standard this metric IMPLEMENTS/);
+  assert.match(row('evidence_url'), /vendor-supplied/);
+  assert.match(trust('methodology_url'), /reviewed the methodology/);
+  assert.match(trust('standard_reference'), /conforms to the standard or holds accreditation/);
+  assert.match(trust('evidence_url'), /valid, current, or independently verified/);
   assert.match(measurementSection, /separate, explicit attestation or verification state/);
   assert.match(measurementSection, /Enrollment, catalog caching, a plausible accreditor name, and an `evidence_url` alone do not establish that state/);
 });

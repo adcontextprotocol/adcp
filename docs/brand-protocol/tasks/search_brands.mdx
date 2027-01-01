@@ -13,12 +13,18 @@ description: "Discover brands on a brand agent's roster before retrieving identi
 
 ## Request
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/search-brands-request.json",
   "query": "automotive brands with electric vehicles",
   "countries": ["US"],
-  "pagination": { "max_results": 20 },
-  "context": { "correlation_id": "brand-search-001" }
+  "pagination": {
+    "max_results": 20
+  },
+  "context": {
+    "correlation_id": "brand-search-001"
+  }
 }
 ```
 
@@ -26,8 +32,10 @@ description: "Discover brands on a brand agent's roster before retrieving identi
 
 ## Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/search-brands-response.json",
   "status": "completed",
   "brands": [
     {
@@ -38,7 +46,11 @@ description: "Discover brands on a brand agent's roster before retrieving identi
       },
       "relationship_trust": "mutual",
       "relationship_verified_at": "2026-08-15T12:00:00Z",
-      "names": [{ "en-US": "Nova Motors" }],
+      "names": [
+        {
+          "en-US": "Nova Motors"
+        }
+      ],
       "description": "Electric mobility and vehicle technology",
       "industries": ["automotive"],
       "keller_type": "master",
@@ -48,7 +60,9 @@ description: "Discover brands on a brand agent's roster before retrieving identi
       }
     }
   ],
-  "context": { "correlation_id": "brand-search-001" }
+  "context": {
+    "correlation_id": "brand-search-001"
+  }
 }
 ```
 
@@ -56,13 +70,17 @@ An empty `brands` array is a successful response when no roster entry matches. R
 
 ## Fields
 
+{/* schema-fields: brand/search-brands-request.json# */}
 | Field | Required | Description |
 |---|---|---|
-| `query` | Yes | Natural-language search, up to 2,000 characters |
-| `industries` | No | Advertiser-industry filters |
-| `countries` | No | ISO 3166-1 alpha-2 market filters |
-| `buyer_brand` | No | Buyer brand used for compatibility filtering |
-| `pagination` | No | Page size and continuation cursor |
+| `adcp_major_version` | No | The AdCP major version the buyer's payloads conform to. Sellers validate against their supported major_versions and return VERSION_UNSUPPORTED if unsupported. When omitted, the seller assumes its highest supported version. |
+| `query` | Yes | Natural language description of the brands to find. The agent interprets intent, category, and roster coverage from this text. |
+| `industries` | No | Optional industry filter. The agent restricts results to brands operating in these industries. Values follow the advertiser-industry taxonomy; the agent SHOULD accept unknown values gracefully per the advertiser-industry extension policy. |
+| `countries` | No | Optional market filter. Returns brands with rights availability in at least one of the specified countries (ISO 3166-1 alpha-2). |
+| `buyer_brand` | No | The buyer's brand. When provided, the agent SHOULD apply the same compatibility filtering as get_rights — filtering out brands with category conflicts, competitor exclusions, or dietary restrictions that would prevent licensing. When omitted, results are returned without compatibility filtering. |
+| `pagination` | No | Pagination parameters for large result sets |
+| `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Each result includes `brand_id` and localized `names`; `house` is present when a house affiliation is on record. `relationship_trust` reports whether that affiliation is reciprocated: only `mutual` and `inline` extend trust to `house.domain`. `leaf_only`, `house_only`, and `unverifiable` are one-sided or unverified states, while `standalone` means the brand declares no house. A missing `relationship_trust` means the agent has not computed a verdict and MUST NOT be interpreted as `standalone`. `claimed_house_domain` preserves a leaf's unverified parent claim, and `relationship_verified_at` records the last bilateral confirmation for `mutual` results.
 

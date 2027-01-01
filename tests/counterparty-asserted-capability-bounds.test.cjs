@@ -303,11 +303,17 @@ describe('adopter-facing guidance', () => {
   });
 
   it('the capabilities reference warns on both fields', () => {
+    // Both rows render from the schema descriptions (schema-fields tables).
     const content = read(CAPABILITIES_DOC);
-    assert.match(content, /counterparty-asserted and non-exhaustive/i);
+    for (const field of ['publisher_domains', 'data_provider_domains']) {
+      const row = content.split('\n').find((line) => line.startsWith(`| \`${field}\` |`));
+      assert.ok(row, `${field} has a row in the capabilities reference`);
+      assert.match(row, /counterparty-asserted/i);
+      assert.match(row, /non-exhaustive/i);
+      assert.match(row, /MUST NOT treat a \w+'s absence from it as evidence/);
+    }
     assert.match(content, /publisher_domains_complete/);
     assert.match(content, /data_provider_domains_complete/);
-    assert.match(content, /absence from this list is \*\*not\*\* a denial/i);
   });
 
   it('the buyer workflow resolves on cache miss instead of denying', () => {

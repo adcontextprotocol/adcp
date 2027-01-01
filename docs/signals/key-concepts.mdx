@@ -71,11 +71,12 @@ User has a score or measurement within a range.
 
 Signals use `signal_ref.scope` as the identity discriminator:
 
-| Scope | Fields | Verification |
-|--------|--------|--------------|
-| `data_provider` | `data_provider_domain` + `signal_id` | Verifiable via the publisher domain's adagents.json `signals[]` |
-| `signal_source` | `signal_source_url` + `signal_id` | Trust-based — buyer trusts the issuing signal source |
-| `product` | `signal_id` | Product-local; meaningful only in the selected product/package context |
+{/* schema-values: core/signal-ref.json#/oneOf */}
+| Scope | Meaning |
+|---|---|
+| `product` | Product-scoped signal. The signal_id is meaningful only within the selected product/package context and MUST match a Product.included_signals[].signal_ref.signal_id or Product.signal_targeting_options[].signal_ref.signal_id for that product, depending on whether the signal is descriptive or selectable. |
+| `data_provider` | Data-provider-scoped signal, identified by data_provider_domain plus signal_id. The signal_id resolves through the data provider's published adagents.json signals[] and can be authorization-verified there. |
+| `signal_source` | Signal-source-scoped signal, identified by signal_source_url plus signal_id. Use this for source-native signals that are not published in upstream adagents.json signals[]. The buyer trusts the issuing signal source for this identity; use scope 'data_provider' instead when the signal is published in adagents.json signals[], even if the publisher is also the seller or signal source. |
 
 **Data-provider signals** come from external data providers who publish their offerings at `/.well-known/adagents.json`. Buyers can independently verify that a seller or signal source is authorized to resell them.
 

@@ -228,7 +228,7 @@
               "$ref": "/schemas/enums/daypart-time-granularity.json",
               "x-status": "experimental",
               "x-added-in": "3.3.0",
-              "description": "Experimental in AdCP 3.3. Finest time-of-day resolution this product honors. Omission, and the legacy daypart_targets: true form, mean hour: whole-hour windows only. quarter_hour also honors start_time/end_time on HH:00, HH:15, HH:30, and HH:45; minute honors any HH:MM. A declared granularity includes every coarser one. A daypart entry whose start_time or end_time is finer than this value MUST be rejected with UNSUPPORTED_FEATURE at create or update time; a seller MUST NOT round it to a coarser boundary."
+              "description": "Experimental in AdCP 3.3. Finest time-of-day resolution this product honors. A declared granularity includes every coarser one. A daypart entry whose start_time or end_time is finer than this value MUST be rejected with UNSUPPORTED_FEATURE at create or update time; a seller MUST NOT round it to a coarser boundary."
             },
             "ext": {
               "$ref": "/schemas/core/ext.json"
@@ -381,5 +381,15 @@
   },
   "minProperties": 1,
   "not": { "required": ["frequency_cap", "frequency_cap_support"] },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "daypart_targets": {
+        "timezone_modes": [
+          "inventory_local"
+        ],
+        "time_granularity": "quarter_hour"
+      }
+    }
+  ]
 }

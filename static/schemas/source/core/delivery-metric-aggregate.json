@@ -51,7 +51,7 @@
             },
             "attribution_methodology": {
               "$ref": "/schemas/enums/attribution-methodology.json",
-              "description": "Attribution methodology under which this outcome row was computed (`deterministic_purchase`, `probabilistic`, `panel_based`, `modeled`). Outcome metrics measured under different methodologies represent materially different numbers; never sum across methodologies."
+              "description": "Attribution methodology under which this outcome row was computed. Outcome metrics measured under different methodologies represent materially different numbers; never sum across methodologies."
             },
             "attribution_window": {
               "$ref": "/schemas/core/duration.json",
@@ -59,7 +59,7 @@
             },
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
-              "description": "Brand-lift dimension this row represents (awareness, consideration, favorability, purchase intent, or ad recall). Required when `metric_id` is `brand_lift`. Each dimension is a separate surveyed outcome with its own sample size and confidence interval; never sum across dimensions."
+              "description": "Brand-lift dimension this row represents. Required when `metric_id` is `brand_lift`. Each dimension is a separate surveyed outcome with its own sample size and confidence interval; never sum across dimensions."
             }
           },
           "additionalProperties": false
@@ -207,7 +207,7 @@
             },
             "attribution_methodology": {
               "$ref": "/schemas/enums/attribution-methodology.json",
-              "description": "Attribution methodology under which this outcome row was computed (`deterministic_purchase`, `probabilistic`, `panel_based`, `modeled`). Outcome metrics measured under different methodologies represent materially different numbers; never sum across methodologies."
+              "description": "Attribution methodology under which this outcome row was computed. Outcome metrics measured under different methodologies represent materially different numbers; never sum across methodologies."
             },
             "attribution_window": {
               "$ref": "/schemas/core/duration.json",
@@ -215,7 +215,7 @@
             },
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json",
-              "description": "Lift dimension this row represents (awareness, consideration, favorability, purchase intent, or ad recall) for vendor lift-style metrics. Applicability is defined by the vendor metric; each dimension is a separate surveyed outcome and rows under different dimensions must not be summed."
+              "description": "Lift dimension this row represents for vendor lift-style metrics. Applicability is defined by the vendor metric; each dimension is a separate surveyed outcome and rows under different dimensions must not be summed."
             }
           },
           "additionalProperties": false

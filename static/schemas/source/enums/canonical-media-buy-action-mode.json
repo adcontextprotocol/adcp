@@ -7,8 +7,8 @@
   "enum": ["self_serve", "conditional_self_serve", "seller_managed", "requires_approval"],
   "enumDescriptions": {
     "self_serve": "The declared task completes synchronously without approval.",
-    "conditional_self_serve": "The declared task completes synchronously inside seller tolerances and may become asynchronous outside them.",
-    "seller_managed": "The seller processes the action through the standard async lifecycle. The internal use of people, models, queues, or other controls is intentionally opaque.",
+    "conditional_self_serve": "The declared task completes synchronously inside seller tolerances and may become asynchronous outside them. Auto-approves within tolerances and escalates outside them, the programmatic guaranteed pattern.",
+    "seller_managed": "The seller processes the action through the standard async lifecycle. The internal use of people, models, queues, or other controls is intentionally opaque. The buyer sees the declared SLA and the completion result.",
     "requires_approval": "Legacy 3.x mode indicating an approval-dependent async path. New proposal-bound terms SHOULD use seller_managed so they do not expose an internal implementation."
   }
 }

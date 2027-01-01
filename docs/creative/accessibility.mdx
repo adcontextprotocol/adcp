@@ -88,12 +88,13 @@ These assets provide structured data that the format uses to render accessibly.
 
 HTML and JavaScript assets are black boxes — the format can't inspect their rendering. These assets carry an `accessibility` object with self-declared properties.
 
+{/* schema-fields: core/assets/html-asset.json#/properties/accessibility */}
 | Field | Type | Description |
 |---|---|---|
 | `alt_text` | string | Text alternative describing the creative content |
-| `keyboard_navigable` | boolean | Creative can be fully operated via keyboard |
-| `motion_control` | boolean | Respects `prefers-reduced-motion` or provides pause/stop controls |
-| `screen_reader_tested` | boolean | Creative has been tested with screen readers |
+| `keyboard_navigable` | boolean | Whether the creative can be fully operated via keyboard |
+| `motion_control` | boolean | Whether the creative respects prefers-reduced-motion or provides pause/stop controls |
+| `screen_reader_tested` | boolean | Whether the creative has been tested with screen readers |
 
 **Example** — HTML creative with accessibility declarations:
 

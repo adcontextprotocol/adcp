@@ -69,7 +69,7 @@
           "maxLength": 64,
           "description": "ISO 8601 duration matched exactly against the offering's schedule.period_duration."
         },
-        "required_finality": { "$ref": "/schemas/enums/reporting-finality.json" },
+        "required_finality": { "$ref": "/schemas/enums/reporting-finality.json", "description": "Finality the offering must list in its supported_finality." },
         "alignment": {
           "type": "string",
           "enum": ["utc", "account_timezone", "source_timezone", "billing_cycle"],
@@ -81,12 +81,17 @@
           "minItems": 1,
           "maxItems": 16,
           "uniqueItems": true,
-          "description": "Breakdown in the standard vocabulary. With match exact (the default when present) the offering's dimensions must equal this set; with finest or all they must include it. Omit to match any breakdown."
+          "description": "Breakdown in the standard vocabulary, which is extensible: an unknown value matches no offering. With match exact (the default when present) the offering's dimensions must equal this set; with finest or all they must include it. Omit to match any breakdown."
         },
         "match": {
           "type": "string",
           "enum": ["exact", "finest", "all"],
-          "description": "exact selects the offering whose dimension set equals dimensions; native dimensions that do not map to the vocabulary count as distinct, so package by device does not equal package. finest selects the single offering with the most mapped dimensions among those including every selector dimension. Ties under exact and finest go to the lowest offering_id in byte order. all selects every offering including every selector dimension, each with its own obligations. Defaults to exact when dimensions is present and finest when it is absent. With match exact and no dimensions, every candidate qualifies and the lowest offering_id wins. Matching reads each offering's standard_dimensions and unmapped_dimensions. Billing subscriptions MUST use exact with dimensions, so a billing feed's breakdown never depends on which offerings happen to exist."
+          "enumDescriptions": {
+            "exact": "Selects the offering whose dimension set equals dimensions; native dimensions that do not map to the vocabulary count as distinct, so package by device does not equal package. Ties go to the lowest offering_id in byte order. With match exact and no dimensions, every candidate qualifies and the lowest offering_id wins.",
+            "finest": "Selects the single offering with the most mapped dimensions among those including every selector dimension. Ties go to the lowest offering_id in byte order.",
+            "all": "Selects every offering including every selector dimension, each with its own obligations."
+          },
+          "description": "How the selector chooses offerings. Defaults to exact when dimensions is present and finest when it is absent. Matching reads each offering's standard_dimensions and unmapped_dimensions. Billing subscriptions MUST use exact with dimensions, so a billing feed's breakdown never depends on which offerings happen to exist."
         },
         "dimension_systems": {
           "$ref": "/schemas/core/reporting-dimension-systems.json",

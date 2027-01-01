@@ -57,7 +57,7 @@
                     },
                     "credentials": {
                       "type": "string",
-                      "description": "Authentication credential (e.g., Bearer token).",
+                      "description": "Authentication credential (e.g., Bearer token), at least 32 characters.",
                       "minLength": 32
                     }
                   },
@@ -123,6 +123,31 @@
     },
     {
       "idempotency_key": "f2c4b7d9-6789-489b-cdef-012345678902",
+      "accounts": [
+        {
+          "account": {
+            "brand": {
+              "domain": "nova-brands.com",
+              "brand_id": "spark"
+            },
+            "operator": "pinnacle-media.com"
+          },
+          "governance_agents": [
+            {
+              "url": "https://governance.pinnacle-media.com",
+              "authentication": {
+                "schemes": [
+                  "Bearer"
+                ],
+                "credentials": "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "idempotency_key": "e5b9f2c3-1234-48a0-1234-56789012345e",
       "accounts": [
         {
           "account": {

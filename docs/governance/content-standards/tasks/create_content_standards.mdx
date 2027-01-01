@@ -14,13 +14,16 @@ Create a new content standards configuration.
 
 **Schema**: [create-content-standards-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/create-content-standards-request.json)
 
+{/* schema-fields: content-standards/create-content-standards-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
-| `scope` | object | Yes | Where this standards configuration applies (must include `languages_any`) |
-| `policies` | PolicyEntry[] | One-of | Bespoke policies, same shape as registry entries. Each has `{policy_id, enforcement, policy, ...optional: version/name/category/policy_categories/channels/jurisdictions/exemplars}`. At least one of `policies` or `registry_policy_ids` is required. |
-| `registry_policy_ids` | string[] | One-of | References to shared policies in the registry. Combines with `policies` when both are provided. At least one of `policies` or `registry_policy_ids` is required. |
-| `calibration_exemplars` | object | No | Training set of pass/fail artifacts for calibration |
+| `scope` | object | Yes | Where this standards configuration applies |
+| `registry_policy_ids` | string[] | No | Registry policy IDs to use as the evaluation basis for this content standard. When provided, the agent resolves policies from the registry and uses their policy text and exemplars as the evaluation criteria. At least one of policies or registry_policy_ids is required. |
+| `policies` | Policy Entry[]; at least 1 item | No | Bespoke policies for this content-standards configuration, using the same shape as registry entries. Each policy is addressable by policy_id and carries its own enforcement (must\|should); governance findings reference the policy_id that triggered them. Inline bespoke policies can omit version/name/category (defaulted by the server). Combines with registry_policy_ids — registry policies and bespoke policies are both evaluated. Bespoke policy_ids MUST be flat (no colons/slashes) to avoid collision with namespaced registry ids. At least one of policies or registry_policy_ids is required. |
+| `calibration_exemplars` | object | No | Training/test set to calibrate policy interpretation. Use URL references for pages to be fetched and analyzed, or full artifacts for pre-extracted content. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate content standards creation on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 <Note>
 **Brand Safety Floor Requirement**
@@ -30,6 +33,7 @@ Implementors MUST apply a brand safety floor regardless of what policy is define
 
 ### Example Request
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/content-standards/create-content-standards-request.json",
@@ -68,12 +72,28 @@ Implementors MUST apply a brand safety floor regardless of what policy is define
   ],
   "calibration_exemplars": {
     "pass": [
-      { "type": "url", "value": "https://espn.com/nba/story/_/id/12345/lakers-championship", "language": "en" },
-      { "type": "url", "value": "https://healthline.com/fitness/cardio-workout", "language": "en" }
+      {
+        "type": "url",
+        "value": "https://espn.com/nba/story/_/id/12345/lakers-championship",
+        "language": "en"
+      },
+      {
+        "type": "url",
+        "value": "https://healthline.com/fitness/cardio-workout",
+        "language": "en"
+      }
     ],
     "fail": [
-      { "type": "url", "value": "https://tabloid.example.com/celebrity-scandal", "language": "en" },
-      { "type": "url", "value": "https://news.example.com/controversial-politics-article", "language": "en" }
+      {
+        "type": "url",
+        "value": "https://tabloid.example.com/celebrity-scandal",
+        "language": "en"
+      },
+      {
+        "type": "url",
+        "value": "https://news.example.com/controversial-politics-article",
+        "language": "en"
+      }
     ]
   }
 }
@@ -85,6 +105,7 @@ Implementors MUST apply a brand safety floor regardless of what policy is define
 
 ### Success Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/content-standards/create-content-standards-response.json",

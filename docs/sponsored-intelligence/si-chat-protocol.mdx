@@ -65,6 +65,7 @@ This separation is intentional. Platforms can use their own selection algorithms
 
 SI doesn't define attribution semantics, but it provides the correlation IDs that attribution systems need:
 
+{/* schema-none: attribution IDs from the initiate request and its response; source: si_initiate_session request and response schemas, page-authored pairing */}
 | Field | Scope | Purpose |
 |-------|-------|---------|
 | `session_id` | Returned at initiate | Links all messages in a conversation; can serve as click_id equivalent |
@@ -258,14 +259,15 @@ SI defines a tiered approach to visual experiences—from lightweight components
 
 SI defines a small set of **standard components** that all compliant hosts MUST render. Like AMP standardized mobile web components, these ensure brands can participate without building platform-specific code:
 
-| Component | Purpose | Data Shape |
-|-----------|---------|------------|
-| `text` | Conversational message | `{ message: string }` |
-| `link` | URL with label | `{ url, label, preview? }` |
-| `image` | Single image | `{ url, alt, caption? }` |
-| `product_card` | Product display | `{ title, price, image_url, description?, cta? }` |
-| `carousel` | Array of cards/images | `{ items: [...], title? }` |
-| `action_button` | CTA that triggers callback | `{ label, action, payload? }` |
+{/* schema-values: sponsored-intelligence/si-capabilities.json#/properties/components/properties/standard/items/enum fields=sponsored-intelligence/si-ui-element.json#/allOf */}
+| Component | Purpose | Data fields |
+|-----------|---------|-------------|
+| `text` | Conversational message. | `message` |
+| `link` | URL with a label. | `url`, `label`; optional `preview` |
+| `image` | Single image. | `url`, `alt`; optional `caption` |
+| `product_card` | Product display with a call to action. | `title`, `price`; optional `subtitle`, `image_url`, `description`, `badge`, `cta` |
+| `carousel` | Array of cards or images. | `items`; optional `title` |
+| `action_button` | Call to action that triggers a callback. | `label`, `action`; optional `payload` |
 
 Brands provide structured JSON data. Hosts render according to their design system. No framework dependency.
 
@@ -417,13 +419,14 @@ Brand returns structured content that host renders. Notice how the brand agent u
 
 Multiple termination reasons:
 
+{/* schema-values: sponsored-intelligence/si-terminate-session-request.json#/properties/reason/enum */}
 | Reason | Meaning | What Happens |
 |--------|---------|--------------|
-| `handoff_transaction` | User wants to buy | Host initiates ACP checkout |
-| `handoff_complete` | Conversation done | Return to normal chat |
-| `user_exit` | User ended it | Clean up, maybe save context |
-| `session_timeout` | Inactivity | Auto-cleanup |
-| `host_terminated` | Policy/error | End session |
+| `handoff_transaction` | The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data. | Host initiates ACP checkout |
+| `handoff_complete` | The conversation concluded naturally and successfully. | Return to normal chat |
+| `user_exit` | The user explicitly ended the session. | Clean up, maybe save context |
+| `session_timeout` | The session timed out after a period of inactivity. | Auto-cleanup |
+| `host_terminated` | The host ended the session for policy or error reasons. | End session |
 
 ## ACP Integration
 

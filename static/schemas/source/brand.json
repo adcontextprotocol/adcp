@@ -72,11 +72,11 @@
       "properties": {
         "domain": {
           "$ref": "#/definitions/domain",
-          "description": "Domain where the child's canonical brand.json lives"
+          "description": "Domain where the child's canonical brand.json lives. MUST be unique within brand_refs[]."
         },
         "brand_id": {
           "$ref": "#/definitions/brand_id",
-          "description": "Stable brand identifier within the house portfolio. Required so the cross-array uniqueness invariant (brand_id MUST NOT appear in both brands[] and brand_refs[]) is enforceable."
+          "description": "Stable brand identifier within the house portfolio. MUST be unique within brand_refs[]. Required so the cross-array uniqueness invariant (brand_id MUST NOT appear in both brands[] and brand_refs[]) is enforceable."
         },
         "managed_by": {
           "$ref": "#/definitions/domain",
@@ -148,7 +148,13 @@
     "keller_type": {
       "type": "string",
       "enum": ["master", "sub_brand", "endorsed", "independent"],
-      "description": "Brand architecture type from Keller's theory. master: primary brand of house. sub_brand: carries parent name (Nike SB). endorsed: independent identity backed by parent (Air Jordan 'by Nike'). independent: operates separately (Converse under Nike, Inc.)"
+      "enumDescriptions": {
+        "master": "Primary brand of the house, for example Acme for Acme Corp.",
+        "sub_brand": "Carries the parent brand name, for example Acme Sport.",
+        "endorsed": "Independent identity, endorsed and backed by the parent, for example Summit \"by Acme\".",
+        "independent": "Operates separately from the house, for example Nova Brands under Acme Corp."
+      },
+      "description": "Brand architecture type from Keller's theory."
     },
     "logo": {
       "type": "object",
@@ -166,17 +172,35 @@
         "orientation": {
           "type": "string",
           "enum": ["square", "horizontal", "vertical", "stacked"],
-          "description": "Logo aspect ratio orientation. square: ~1:1, horizontal: wide, vertical: tall, stacked: vertically arranged elements"
+          "enumDescriptions": {
+            "square": "~1:1.",
+            "horizontal": "Wide.",
+            "vertical": "Tall.",
+            "stacked": "Vertically arranged elements."
+          },
+          "description": "Logo aspect ratio orientation."
         },
         "background": {
           "type": "string",
           "enum": ["dark-bg", "light-bg", "transparent-bg"],
-          "description": "Background compatibility. dark-bg: use on dark backgrounds, light-bg: use on light backgrounds, transparent-bg: has transparent background"
+          "enumDescriptions": {
+            "dark-bg": "Drawn for dark backgrounds, typically in white or a light color.",
+            "light-bg": "Drawn for light backgrounds, typically in a dark or saturated color.",
+            "transparent-bg": "Has a transparent background and works on any background."
+          },
+          "description": "Background compatibility."
         },
         "variant": {
           "type": "string",
           "enum": ["primary", "secondary", "icon", "wordmark", "full-lockup"],
-          "description": "Logo variant type. primary: main logo, secondary: alternative, icon: symbol only, wordmark: text only, full-lockup: complete logo"
+          "enumDescriptions": {
+            "primary": "Main logo.",
+            "secondary": "Alternative.",
+            "icon": "Symbol only.",
+            "wordmark": "Text only.",
+            "full-lockup": "Complete logo."
+          },
+          "description": "Logo variant type."
         },
         "tags": {
           "type": "array",
@@ -200,6 +224,7 @@
       "additionalProperties": true
     },
     "hex_color": {
+      "title": "Hex Color",
       "type": "string",
       "pattern": "^#[0-9A-Fa-f]{6}$",
       "description": "A single hex color value"
@@ -263,13 +288,13 @@
         "accent": { "$ref": "#/definitions/color_value" },
         "background": { "$ref": "#/definitions/color_value" },
         "text": { "$ref": "#/definitions/color_value" },
-        "heading": { "$ref": "#/definitions/color_value" },
-        "body": { "$ref": "#/definitions/color_value" },
-        "label": { "$ref": "#/definitions/color_value" },
-        "border": { "$ref": "#/definitions/color_value" },
-        "divider": { "$ref": "#/definitions/color_value" },
-        "surface_1": { "$ref": "#/definitions/color_value" },
-        "surface_2": { "$ref": "#/definitions/color_value" }
+        "heading": { "$ref": "#/definitions/color_value", "description": "Heading text color (when different from body text)" },
+        "body": { "$ref": "#/definitions/color_value", "description": "Body text color" },
+        "label": { "$ref": "#/definitions/color_value", "description": "Label/caption text color" },
+        "border": { "$ref": "#/definitions/color_value", "description": "Border/outline color" },
+        "divider": { "$ref": "#/definitions/color_value", "description": "Divider/separator color" },
+        "surface_1": { "$ref": "#/definitions/color_value", "description": "Primary surface/card background" },
+        "surface_2": { "$ref": "#/definitions/color_value", "description": "Secondary surface background" }
       },
       "additionalProperties": { "$ref": "#/definitions/color_value" }
     },
@@ -385,8 +410,14 @@
         "relationship": {
           "type": "string",
           "enum": ["owned", "direct", "delegated", "ad_network"],
+          "enumDescriptions": {
+            "owned": "The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory.",
+            "direct": "The owner of the inventory makes the sales decisions, even if this brand runs the software or the endpoint, for example a platform that hosts a publisher's sales agent, or an SSP where the publisher sets its own terms. It does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it.",
+            "delegated": "This brand makes the sales decisions for the owner, and sells the inventory as the owner's, for example a rep firm that sells the publisher by name.",
+            "ad_network": "This brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners, for example a managed network that sells packages across its portfolio."
+          },
           "default": "owned",
-          "description": "How this brand relates to the property. 'owned': the brand owns and operates this property (default) and has no adagents.json delegation_type counterpart. The other three values say who makes the sales decisions for the inventory: what is offered, at what price, and whether to accept a buy. They have the same definitions as delegation_type in adagents.json. The owner is the property's publisher or, when the publisher's entry is narrowed to a channel or show that another company owns, that company. 'direct': the owner of the inventory makes the sales decisions, even if this brand runs the software or the endpoint (e.g., a platform that hosts a publisher's sales agent, or an SSP where the publisher sets its own terms). It does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. 'delegated': this brand makes the sales decisions for the owner, and sells the inventory as the owner's (e.g., a rep firm that sells the publisher by name). 'ad_network': this brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners (e.g., a managed network that sells packages across its portfolio). For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
+          "description": "How this brand relates to the property. The values other than owned say who makes the sales decisions for the inventory: what is offered, at what price, and whether to accept a buy. They have the same definitions as delegation_type in adagents.json. The owner is the property's publisher or, when the publisher's entry is narrowed to a channel or show that another company owns, that company. For non-owned properties, the publisher confirms the relationship by setting the matching delegation_type on the agent's authorization in their adagents.json."
         }
       },
       "required": ["type", "identifier"],
@@ -629,7 +660,7 @@
         },
         "agents": {
           "$ref": "#/definitions/agents",
-          "description": "Agents authorized to act on behalf of this brand. Consumers resolving an agent by URL use the matching brand-level entry; do not infer a type-wide override of unrelated house-level entries when multiple same-type entries exist."
+          "description": "Agents authorized to act on behalf of this brand. Consumers resolving an agent by URL use the matching brand-level entry; do not infer a type-wide override of unrelated house-level entries when multiple same-type entries exist. Agent keys here serve the RFC 9421 signing profile, deprecated in 3.3; agents on the Web Bot Auth profile publish keys at their own origin and are listed in trust.json."
         },
         "brand_agent": {
           "$ref": "#/definitions/brand_agent",
@@ -710,7 +741,12 @@
         "architecture": {
           "type": "string",
           "enum": ["branded_house", "house_of_brands", "hybrid"],
-          "description": "Brand architecture model: branded_house (Google), house_of_brands (P&G), hybrid (Nike)"
+          "enumDescriptions": {
+            "branded_house": "Example: Google.",
+            "house_of_brands": "Example: P&G.",
+            "hybrid": "Example: Nike."
+          },
+          "description": "Brand architecture model."
         },
         "agents": {
           "$ref": "#/definitions/agents",
@@ -1060,7 +1096,7 @@
         },
         "subtle": {
           "type": "string",
-          "description": "Subtle shadow for slight lift (e.g., '0 1px 2px rgba(0,0,0,0.05)')"
+          "description": "Subtle shadow for slight lift on interactive elements (e.g., '0 1px 2px rgba(0,0,0,0.05)')"
         },
         "card": {
           "type": "string",
@@ -1235,10 +1271,10 @@
           "type": "string",
           "description": "Colorway name (e.g., 'primary', 'inverted', 'subtle')"
         },
-        "foreground": { "$ref": "#/definitions/hex_color" },
-        "background": { "$ref": "#/definitions/hex_color" },
-        "accent": { "$ref": "#/definitions/hex_color" },
-        "border": { "$ref": "#/definitions/hex_color" },
+        "foreground": { "$ref": "#/definitions/hex_color", "description": "Text and foreground color" },
+        "background": { "$ref": "#/definitions/hex_color", "description": "Background color" },
+        "accent": { "$ref": "#/definitions/hex_color", "description": "Accent color" },
+        "border": { "$ref": "#/definitions/hex_color", "description": "Border color" },
         "cta_foreground": { "$ref": "#/definitions/hex_color", "description": "CTA text/icon color, if different from foreground" },
         "cta_background": { "$ref": "#/definitions/hex_color", "description": "CTA button/container color, if different from accent" },
         "channels": {
@@ -1572,7 +1608,7 @@
         "type": {
           "type": "string",
           "enum": ["icon_set", "illustration_system", "image_library", "video_library", "template_library"],
-          "description": "Type of asset library"
+          "description": "Type of asset library. Recommended."
         },
         "url": {
           "type": "string",
@@ -1715,7 +1751,16 @@
         "redirect_reason": {
           "type": "string",
           "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "enumDescriptions": {
+            "acquisition": "The owning entity was acquired, for example when one parent organization buys another. The target is in transition: consumers SHOULD shorten cache TTL until it is stable, because many fields may move.",
+            "divestiture": "The owning entity was spun out or sold off, so the ownership chain is new. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "rebrand": "The brand or house was renamed or repositioned. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "regional": "A regional or localized domain points to the main house. A stable redirect: standard caching applies.",
+            "legacy": "An old domain redirects to the canonical one. A stable redirect: standard caching applies.",
+            "consolidation": "Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "other": "A reason the other values do not capture. Free-text rationale belongs in `note`."
+          },
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions; each value's description gives its cache handling. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -1748,7 +1793,16 @@
         "redirect_reason": {
           "type": "string",
           "enum": ["acquisition", "divestiture", "rebrand", "regional", "legacy", "consolidation", "other"],
-          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions: 'acquisition' / 'divestiture' / 'rebrand' / 'consolidation' suggest the resolved target is in transition and consumers SHOULD shorten cache TTL until stable. 'regional' / 'legacy' suggest a stable redirect with no special cache handling needed. Free-text rationale belongs in 'note'."
+          "enumDescriptions": {
+            "acquisition": "The owning entity was acquired, for example when one parent organization buys another. The target is in transition: consumers SHOULD shorten cache TTL until it is stable, because many fields may move.",
+            "divestiture": "The owning entity was spun out or sold off, so the ownership chain is new. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "rebrand": "The brand or house was renamed or repositioned. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "regional": "A regional or localized domain points to the main house. A stable redirect: standard caching applies.",
+            "legacy": "An old domain redirects to the canonical one. A stable redirect: standard caching applies.",
+            "consolidation": "Sub-brands were consolidated into the target. The target is in transition: consumers SHOULD shorten cache TTL until it is stable.",
+            "other": "A reason the other values do not capture. Free-text rationale belongs in `note`."
+          },
+          "description": "Optional structured signal indicating why this redirect was put in place. Consumers SHOULD use this to inform cache TTL decisions; each value's description gives its cache handling. Free-text rationale belongs in 'note'."
         },
         "redirect_effective_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -1836,8 +1890,8 @@
         {
           "type": "object",
           "properties": {
-            "$schema": { "type": "string" },
-            "version": { "type": "string" },
+            "$schema": { "type": "string", "description": "Document metadata: JSON Schema identifier for this brand.json file." },
+            "version": { "type": "string", "description": "Document metadata: version of this brand.json document." },
             "default_language": { "$ref": "#/definitions/default_language" },
             "house_domain": {
               "$ref": "#/definitions/domain",
@@ -2312,6 +2366,670 @@
       ],
       "tagline": "We're in business to save our home planet.",
       "last_updated": "2026-01-15T10:00:00Z"
+    },
+    {
+      "authoritative_location": "https://adcontextprotocol.org/brand/abc123/brand.json"
+    },
+    {
+      "house": "nikeinc.com",
+      "note": "Regional site - see house for brand portfolio"
+    },
+    {
+      "house": "wpp.com",
+      "redirect_reason": "acquisition",
+      "redirect_effective_at": "2026-04-15T00:00:00Z",
+      "note": "Acquired by WPP April 2026"
+    },
+    {
+      "version": "1.0",
+      "agents": [
+        {
+          "type": "brand",
+          "url": "https://agent.acme.com/mcp",
+          "id": "acme_brand_agent"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "nikeinc.com",
+        "name": "Nike, Inc.",
+        "architecture": "hybrid"
+      },
+      "brands": [
+        {
+          "id": "nike",
+          "names": [
+            {
+              "en": "Nike"
+            }
+          ],
+          "keller_type": "master",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "nike.com",
+              "primary": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "nikeinc.com",
+        "name": "Nike, Inc.",
+        "architecture": "hybrid"
+      },
+      "brands": [
+        {
+          "id": "nike_sb",
+          "names": [
+            {
+              "en_US": "Nike SB"
+            }
+          ],
+          "keller_type": "sub_brand"
+        }
+      ],
+      "brand_refs": [
+        {
+          "domain": "converse.com",
+          "brand_id": "converse"
+        },
+        {
+          "domain": "jordan.com",
+          "brand_id": "jordan"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "wpp.com",
+        "name": "WPP plc"
+      },
+      "brand_refs": [
+        {
+          "domain": "bbh-sport.com",
+          "brand_id": "bbh_sport",
+          "managed_by": "bbh.com"
+        },
+        {
+          "domain": "ogilvy-toyota.com",
+          "brand_id": "ogilvy_toyota",
+          "managed_by": "ogilvy.com"
+        },
+        {
+          "domain": "wpp-direct.com",
+          "brand_id": "wpp_direct"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "converse",
+      "names": [
+        {
+          "en_US": "Converse"
+        }
+      ],
+      "keller_type": "sub_brand",
+      "house_domain": "nikeinc.com",
+      "logos": [
+        {
+          "url": "https://converse.com/logo.svg",
+          "variant": "primary"
+        }
+      ],
+      "tagline": "Sneaker for the streets"
+    },
+    {
+      "version": "1.0",
+      "id": "patagonia",
+      "names": [
+        {
+          "en_US": "Patagonia"
+        }
+      ],
+      "keller_type": "independent",
+      "logos": [
+        {
+          "url": "https://patagonia.com/logo.svg",
+          "variant": "primary"
+        }
+      ],
+      "tagline": "We're in business to save our home planet."
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "bobsburgers.com",
+        "name": "Bob's Burgers LLC"
+      },
+      "brands": [
+        {
+          "id": "bobs_burgers",
+          "names": [
+            {
+              "en": "Bob's Burgers"
+            }
+          ],
+          "keller_type": "master",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "bobsburgers.com",
+              "primary": true
+            }
+          ],
+          "logos": [
+            {
+              "url": "https://bobsburgers.com/logo.svg",
+              "tags": [
+                "icon"
+              ]
+            }
+          ],
+          "colors": {
+            "primary": "#FF6B35"
+          }
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "agents": [
+        {
+          "type": "brand",
+          "url": "https://brand-agent.enterprise.com/mcp",
+          "id": "enterprise_brand_agent"
+        }
+      ],
+      "contact": {
+        "name": "Enterprise Brand Team",
+        "email": "brand@enterprise.com"
+      }
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "nikeinc.com",
+        "name": "Nike, Inc.",
+        "architecture": "hybrid"
+      },
+      "brands": [
+        {
+          "id": "nike",
+          "names": [
+            {
+              "en": "Nike"
+            },
+            {
+              "zh": "耐克"
+            },
+            {
+              "ja": "ナイキ"
+            }
+          ],
+          "keller_type": "master",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "nike.com",
+              "primary": true
+            },
+            {
+              "type": "website",
+              "identifier": "nike.cn",
+              "region": "CN"
+            },
+            {
+              "type": "mobile_app",
+              "store": "apple",
+              "identifier": "com.nike.omega"
+            }
+          ]
+        },
+        {
+          "id": "air_jordan",
+          "names": [
+            {
+              "en": "Air Jordan"
+            },
+            {
+              "en": "Jordan"
+            },
+            {
+              "en": "Jumpman"
+            }
+          ],
+          "keller_type": "endorsed",
+          "parent_brand": "nike",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "jordan.com",
+              "primary": true
+            },
+            {
+              "type": "website",
+              "identifier": "jumpman23.com"
+            },
+            {
+              "type": "mobile_app",
+              "store": "apple",
+              "identifier": "com.nike.snkrs"
+            }
+          ]
+        },
+        {
+          "id": "converse",
+          "names": [
+            {
+              "en": "Converse"
+            }
+          ],
+          "keller_type": "independent",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "converse.com",
+              "primary": true
+            }
+          ]
+        }
+      ],
+      "contact": {
+        "name": "Nike Brand Team",
+        "email": "brand@nike.com"
+      }
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "lotientertainment.com",
+        "name": "Loti Entertainment",
+        "architecture": "house_of_brands"
+      },
+      "brands": [
+        {
+          "id": "daan_janssen",
+          "names": [
+            {
+              "en": "Daan Janssen"
+            }
+          ],
+          "description": "Dutch Olympic speed skater, 2x gold medalist",
+          "industries": [
+            "sports"
+          ],
+          "logos": [
+            {
+              "url": "https://cdn.lotientertainment.com/janssen/headshot.jpg",
+              "variant": "primary"
+            }
+          ],
+          "agents": [
+            {
+              "type": "rights",
+              "url": "https://rights.lotientertainment.com/mcp",
+              "id": "loti_entertainment",
+              "jwks_uri": "https://rights.lotientertainment.com/.well-known/jwks.json",
+              "available_uses": [
+                "likeness",
+                "voice",
+                "endorsement"
+              ],
+              "right_types": [
+                "talent"
+              ],
+              "countries": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "house": "nikeinc.com",
+      "region": "CN"
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "novabrands.com",
+        "name": "Nova Brands"
+      },
+      "brands": [
+        {
+          "id": "nova",
+          "names": [
+            {
+              "en": "Nova Brands"
+            }
+          ],
+          "logos": [
+            {
+              "url": "https://novabrands.com/logo.svg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "nikeinc.com",
+        "name": "Nike, Inc.",
+        "architecture": "hybrid"
+      },
+      "brands": [
+        {
+          "id": "nike",
+          "names": [
+            {
+              "en": "Nike"
+            },
+            {
+              "zh": "耐克"
+            }
+          ],
+          "keller_type": "master",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "nike.com",
+              "primary": true
+            },
+            {
+              "type": "mobile_app",
+              "store": "apple",
+              "identifier": "com.nike.omega"
+            }
+          ]
+        },
+        {
+          "id": "air_jordan",
+          "names": [
+            {
+              "en": "Air Jordan"
+            },
+            {
+              "en": "Jordan"
+            }
+          ],
+          "keller_type": "endorsed",
+          "parent_brand": "nike",
+          "properties": [
+            {
+              "type": "website",
+              "identifier": "jordan.com"
+            },
+            {
+              "type": "website",
+              "identifier": "jumpman23.com"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "house": "nikeinc.com"
+    },
+    {
+      "id": "nova_motors",
+      "names": [
+        {
+          "en": "Nova Motors"
+        }
+      ],
+      "house_domain": "nova-brands.example"
+    },
+    {
+      "house": {
+        "domain": "nova-brands.example",
+        "name": "Nova Brands"
+      },
+      "brand_refs": [
+        {
+          "domain": "nova-motors.example",
+          "brand_id": "nova_motors"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "streamhaus",
+      "url": "https://streamhaus.example",
+      "names": [
+        {
+          "en_US": "StreamHaus"
+        }
+      ],
+      "industries": [
+        "media"
+      ],
+      "properties": [
+        {
+          "type": "ctv_app",
+          "identifier": "com.streamhaus.ctv",
+          "relationship": "owned"
+        }
+      ],
+      "agents": [
+        {
+          "type": "sales",
+          "id": "streamhaus_sales",
+          "url": "https://ads.streamhaus.example/mcp",
+          "jwks_uri": "https://ads.streamhaus.example/.well-known/jwks.json"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "northwind_media",
+      "url": "https://northwind.example",
+      "names": [
+        {
+          "en_US": "Northwind Media"
+        }
+      ],
+      "industries": [
+        "advertising"
+      ],
+      "properties": [
+        {
+          "type": "website",
+          "identifier": "streamhaus.example",
+          "relationship": "delegated"
+        }
+      ],
+      "agents": [
+        {
+          "type": "sales",
+          "id": "northwind_sales",
+          "url": "https://northwind.example/mcp",
+          "jwks_uri": "https://northwind.example/.well-known/jwks.json"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "agents": [
+        {
+          "type": "sales",
+          "id": "sales_streamhaus",
+          "url": "https://northwind.example/mcp/streamhaus",
+          "jwks_uri": "https://northwind.example/.well-known/jwks/streamhaus.json"
+        },
+        {
+          "type": "sales",
+          "id": "sales_pinnacle_news",
+          "url": "https://northwind.example/mcp/pinnacle_news",
+          "jwks_uri": "https://northwind.example/.well-known/jwks/pinnacle_news.json"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "lotientertainment.com",
+        "name": "Loti Entertainment",
+        "architecture": "house_of_brands"
+      },
+      "brands": [
+        {
+          "id": "daan_janssen",
+          "names": [
+            {
+              "en": "Daan Janssen"
+            }
+          ],
+          "description": "Dutch Olympic speed skater, 2x gold medalist",
+          "industries": [
+            "sports_fitness"
+          ],
+          "agents": [
+            {
+              "type": "rights",
+              "url": "https://rights.lotientertainment.com/mcp",
+              "id": "loti_entertainment",
+              "available_uses": [
+                "likeness",
+                "voice",
+                "endorsement"
+              ],
+              "right_types": [
+                "talent"
+              ],
+              "countries": [
+                "NL",
+                "BE",
+                "DE"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "example_publisher",
+      "url": "https://publisher.example.com",
+      "names": [
+        {
+          "en_US": "Example Publisher"
+        }
+      ],
+      "properties": [
+        {
+          "type": "website",
+          "identifier": "publisher.example.com",
+          "relationship": "owned"
+        }
+      ],
+      "agents": [
+        {
+          "type": "sales",
+          "url": "https://ads.publisher.example.com",
+          "id": "publisher_sales",
+          "jwks_uri": "https://ads.publisher.example.com/.well-known/jwks.json"
+        }
+      ]
+    },
+    {
+      "house": {
+        "domain": "novamotors.com",
+        "name": "Nova Motors"
+      },
+      "brands": [
+        {
+          "id": "acme_outdoor",
+          "names": [
+            {
+              "en": "Acme Outdoor"
+            }
+          ],
+          "agents": [
+            {
+              "type": "brand",
+              "url": "https://brand.novamotors.com/mcp",
+              "id": "nova_brand_agent"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "northwind_media",
+      "names": [
+        {
+          "en_US": "Northwind Media"
+        }
+      ],
+      "url": "https://northwind.example",
+      "keller_type": "master",
+      "industries": [
+        "advertising"
+      ],
+      "properties": [
+        {
+          "type": "ctv_app",
+          "identifier": "12345",
+          "store": "roku",
+          "relationship": "delegated"
+        }
+      ],
+      "agents": [
+        {
+          "type": "sales",
+          "id": "northwind_sales",
+          "url": "https://northwind.example/mcp",
+          "jwks_uri": "https://northwind.example/.well-known/jwks.json"
+        }
+      ]
+    },
+    {
+      "version": "1.0",
+      "id": "streamhaus",
+      "names": [
+        {
+          "en_US": "StreamHaus"
+        }
+      ],
+      "url": "https://streamhaus.example",
+      "house_domain": "sportshaus-holdings.example",
+      "keller_type": "endorsed",
+      "industries": [
+        "media",
+        "broadcasting"
+      ]
+    },
+    {
+      "version": "1.0",
+      "house": {
+        "domain": "sportshaus-holdings.example",
+        "name": "Sportshaus Holdings",
+        "architecture": "branded_house"
+      },
+      "brand_refs": [
+        {
+          "domain": "streamhaus.example",
+          "brand_id": "streamhaus",
+          "effective_at": "2025-01-01T00:00:00Z"
+        },
+        {
+          "domain": "courtsidehq.example",
+          "brand_id": "courtsidehq"
+        }
+      ]
     }
   ]
 }

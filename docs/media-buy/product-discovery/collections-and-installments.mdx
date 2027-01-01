@@ -39,31 +39,34 @@ The `kind` field on each collection indicates how to interpret it and its instal
 
 A collection is a persistent, publisher-controlled content program that produces installments over time. It is not a social “collection ad,” user conversation, session, prompt, turn, or inferred topic cluster. Collections work like properties — publishers declare them in their `adagents.json`, and products reference them via `collections` selectors with `publisher_domain` and `collection_ids`.
 
+{/* schema-fields: core/collection.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `collection_id` | string | Yes | Publisher-assigned identifier. Declared in the publisher's `adagents.json`. Products reference collections via `collections` selectors. Use distribution identifiers for cross-seller matching. |
-| `publisher_domain` | string | Conditional | Owning publisher namespace. Required when a collection is served from a cross-origin shared authoritative document; optional in a publisher-origin document. |
-| `kind` | string | No | What kind of content program: `series` (TV/podcast), `publication` (print issues), `event_series` (live events), `rotation` (DOOH), `channel` (continuously programmed audio/video stream). Defaults to `series`. |
+| `publisher_domain` | string; pattern in the schema | No | Publisher namespace that owns this collection. Required for supply-path verification when the declaration is read from a cross-origin authoritative document; it must match the publisher whose origin delegated retrieval. A pointer alone cannot claim another publisher's collection. May be omitted for a publisher-origin document, where that origin supplies the namespace. |
+| `collection_id` | string | Yes | Publisher-assigned identifier for this collection. Declared in the publisher's adagents.json collections array. Products reference collections via collection selectors with publisher_domain and collection_ids. Use distribution identifiers for cross-seller matching across publishers. |
 | `name` | string | Yes | Human-readable collection name |
+| `kind` | Collection Kind | No | What kind of content program this is. Helps agents interpret installments correctly. A channel collection represents the persistent programmed stream; its installments, when present, are scheduled airings or programming blocks. Defaults to 'series' when absent. |
 | `description` | string | No | What the collection is about |
-| `genre` | string[] | No | Genre tags. When `genre_taxonomy` is present, values are taxonomy IDs (e.g., IAB Content Taxonomy 3.0). Otherwise free-form. |
-| `genre_taxonomy` | string | No | Taxonomy system for genre values (e.g., `iab_content_3.0`). Recommended for machine-readable brand safety. |
-| `language` | string | No | Primary language (BCP 47) |
-| `content_rating` | object | No | Baseline rating: `system` + `rating`. Systems: `tv_parental`, `mpaa`, `podcast`, `esrb`, `bbfc`, `fsk`, `acb`, `custom`. Episodes can override. |
-| `cadence` | string | No | `daily`, `weekly`, `monthly`, `seasonal`, `event`, `irregular`. Continuously programmed `channel` collections typically omit it. |
-| `season` | string | No | Current or most recent season identifier (e.g., `"3"`, `"2026"`) |
-| `status` | string | No | `active`, `hiatus`, `ended`, `upcoming` |
-| `production_quality` | string | No | `professional`, `prosumer`, `ugc`. Seller-declared. Maps to OpenRTB `content.prodq`. |
-| `images` | array | No | Experimental (`media_buy.collection_cards`). 1–10 image assets for a collection card (cover art, poster, creator avatar). The first entry is the primary thumbnail. |
-| `sample_content` | array | No | Experimental (`media_buy.collection_cards`). 1–10 published-post references to representative past installments or a sizzle reel. The platform URL implies the kind. Display only: not a creative, and not authorization to reuse the content. |
-| `url` | string | No | Experimental (`media_buy.collection_cards`). Canonical `https://` page about the collection, operated by the publisher or selling agent, such as a creator profile with full analytics. Buyers link out to it from the card, and MAY suppress the link-out when its host is neither the publisher's nor the selling agent's domain. Not authorization evidence. |
-| `talent` | array | No | Hosts, recurring cast, creators. Each entry has `role`, `name`, an optional `brand_ref` (experimental, `media_buy.collection_cards`) and an optional `brand_url`, both linking to [brand.json](/docs/brand-protocol/brand-json). `brand_ref` is the typed link, for example a rights-holder brand with `right_type: talent`. When both are present they MUST identify the same brand, and `brand_ref` wins. |
-| `special` | object | No | When present, this collection is a special — content anchored to a real-world event or occasion. See [specials and limited series](#specials-and-limited-series). |
-| `limited_series` | object | No | When present, this collection is a limited series — a bounded run with a defined arc and end date. See [specials and limited series](#specials-and-limited-series). |
-| `distribution` | array | No | Where this collection is distributed, with host `property_ids`, identifiers, or both per publisher, and an optional experimental `followers` count. For `channel` collections this is the carriage map, not proof of sales authorization. |
-| `deadline_policy` | object | No | Default deadline rules for installments. Agents compute absolute deadlines from `scheduled_at` minus `lead_days`. Episodes with explicit `deadlines` override. See [deadline policy](#deadline-policy). |
-| `related_collections` | array | No | Relationships to other collections: `spinoff`, `companion`, `sequel`, `prequel`, `crossover`. Each entry has `collection_id` + `relationship`. References are scoped to the same publisher's `adagents.json`. Symmetric types (`companion`, `crossover`) do not require both collections to declare. |
+| `genre` | string[] | No | Genre tags. When genre_taxonomy is present, values are taxonomy IDs (e.g., IAB Content Taxonomy 3.0 codes). Otherwise free-form. |
+| `genre_taxonomy` | string | No | Taxonomy system for genre values (e.g., 'iab_content_3.0'). When present, genre values should be valid taxonomy IDs. Recommended for machine-readable brand safety evaluation. |
+| `language` | string | No | Primary language (BCP 47 tag, e.g., 'en', 'es-MX') |
+| `content_rating` | Content Rating | No | Baseline content rating for the collection. Individual installments may override this. |
+| `cadence` | Collection Cadence | No | How frequently the collection releases new installments. Continuously programmed channel collections typically omit it. |
+| `season` | string | No | Current or most recent season identifier (e.g., '3', '2026', 'spring_2026'). A lightweight label — not a full season object. |
+| `status` | Collection Status | No | Lifecycle status of the collection |
+| `production_quality` | Production Quality | No | Production quality tier. Seller-declared. Maps to OpenRTB content.prodq; the value descriptions give each code. |
+| `talent` | Talent[] | No | Hosts, recurring cast, creators associated with the collection. Each talent entry may link to the person's brand.json identity through brand_ref (typed) or brand_url. |
+| `images` | Image Asset[]; 1–10 items | No | Experimental (media_buy.collection_cards). Pictures for a collection card (cover art, show poster, creator avatar). The first entry is the primary thumbnail. Display only, and excluded from publisher_collection definition pins. Added in 3.3. |
+| `sample_content` | Published Post Asset[]; 1–10 items | No | Experimental (media_buy.collection_cards). Representative past installments or a sizzle reel, as published-post references. The platform URL implies the kind. Display only: not a creative, and not authorization to reuse the content; reference_authorization and identity_ref are not authorization here. Consumers skip entries without post_url. Excluded from publisher_collection definition pins. Added in 3.3. |
+| `url` | string (uri); pattern `^https://` | No | Experimental (media_buy.collection_cards). Canonical HTTPS page about this collection, operated by the publisher or selling agent, for example a creator profile with full analytics. Buyers link out to it for depth beyond the card, and MAY suppress the link-out when its host is neither the publisher's nor the selling agent's domain. Display only: not authorization evidence, and excluded from publisher_collection definition pins. Added in 3.3. |
+| `special` | Special | No | When present, this collection is a special — content anchored to a real-world event or occasion. Individual installments may override with their own event context. |
+| `limited_series` | Limited Series | No | When present, this collection is a limited series — a bounded run with a defined arc, installment count, and end date. |
+| `distribution` | Collection Distribution[] | No | Where this collection is distributed. Each entry maps the collection to a publisher platform using host property IDs, identifiers, or both. For channel collections this is the carriage map. It is a publisher assertion for discovery, not sales authorization; buyers validate owner-sold carriage against the host publisher's collection-scoped authorized_agents declaration. Collections SHOULD include at least one platform-independent identifier (imdb_id, gracenote_id, eidr_id) when available. |
+| `deadline_policy` | Deadline Policy | No | Default deadline rules for installments of this collection. Agents compute absolute deadlines from each installment's scheduled_at and these lead times. Installments with explicit deadlines override this policy. Only meaningful when installments carry scheduled_at; a continuously programmed channel collection without enumerated installments has no deadlines to derive. |
+| `related_collections` | object[] | No | Relationships to other collections (spin-offs, companion collections, etc.). Each entry references another collection by collection_id within the same publisher's adagents.json. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/collection.json",
@@ -101,7 +104,9 @@ A collection is a persistent, publisher-controlled content program that produces
     {
       "role": "host",
       "name": "Jordan Vega",
-      "brand_ref": { "domain": "jordanvega.example.com" },
+      "brand_ref": {
+        "domain": "jordanvega.example.com"
+      },
       "brand_url": "https://jordanvega.example.com/brand.json"
     }
   ],
@@ -109,13 +114,19 @@ A collection is a persistent, publisher-controlled content program that produces
     {
       "publisher_domain": "youtube.com",
       "identifiers": [
-        { "type": "youtube_channel_id", "value": "UCexample123456" }
+        {
+          "type": "youtube_channel_id",
+          "value": "UCexample123456"
+        }
       ]
     },
     {
       "publisher_domain": "acmestreaming.example.com",
       "identifiers": [
-        { "type": "imdb_id", "value": "tt9876543" }
+        {
+          "type": "imdb_id",
+          "value": "tt9876543"
+        }
       ]
     }
   ]
@@ -158,6 +169,7 @@ The channel owner declares the canonical collection in its own `adagents.json`.
 Each `distribution` entry can name both the host properties carrying the
 channel and identifiers used by the host or an independent metadata system:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/collection.json",
@@ -165,14 +177,22 @@ channel and identifiers used by the host or an independent metadata system:
   "kind": "channel",
   "name": "Acme Retro News",
   "status": "active",
-  "distribution": [{
-    "publisher_domain": "hoststream.example",
-    "property_ids": ["hoststream_ctv"],
-    "identifiers": [
-      { "type": "platform_channel_id", "value": "channel_942" },
-      { "type": "gracenote_id", "value": "example-channel-id" }
-    ]
-  }]
+  "distribution": [
+    {
+      "publisher_domain": "hoststream.example",
+      "property_ids": ["hoststream_ctv"],
+      "identifiers": [
+        {
+          "type": "platform_channel_id",
+          "value": "channel_942"
+        },
+        {
+          "type": "gracenote_id",
+          "value": "example-channel-id"
+        }
+      ]
+    }
+  ]
 }
 ```
 
@@ -347,38 +367,41 @@ Collections in a cross-origin authoritative document must explicitly name their 
 
 An installment is a specific installment of a collection. Not all installments will be known in advance — a weekly podcast may only have next week's installment scheduled, and some installments may be tentative (a playoff Game 7 depends on Game 6).
 
+{/* schema-fields: core/installment.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `installment_id` | string | Yes | Unique identifier within the collection |
-| `collection_ref` | object | Conditional | Canonical parent identity: `{publisher_domain, collection_id}`. Required when the product spans multiple collections or publisher namespaces. |
-| `collection_id` | string | Deprecated | Legacy parent shorthand, unambiguous only within one publisher namespace. |
-| `name` | string | No | Episode title |
-| `season` | string | No | Season identifier (e.g., `"1"`, `"2026"`) |
-| `installment_number` | string | No | Episode number within the season |
-| `scheduled_at` | datetime | No | When the installment airs or publishes |
-| `status` | string | No | `scheduled`, `tentative`, `live`, `postponed`, `cancelled`, `aired`, `published` |
-| `duration_seconds` | integer | No | Expected duration |
-| `flexible_end` | boolean | No | Whether end time is approximate (live events) |
-| `valid_until` | datetime | No | When this data expires. Agents should re-query before committing budget to tentative installments. |
-| `content_rating` | object | No | Overrides the collection's baseline when present |
-| `topics` | string[] | No | Installment-level content topics for brand safety. Uses collection's `genre_taxonomy` when present. |
-| `special` | object | No | Installment-specific event context. When present, this installment is anchored to a real-world event. Overrides the collection-level `special`. |
-| `guest_talent` | array | No | Installment-specific guests. Additive to the collection's recurring `talent`. |
-| `ad_inventory` | object | No | Break-based ad inventory configuration |
-| `deadlines` | object | No | Booking, cancellation, and material submission deadlines for this installment. See [installment deadlines](#installment-deadlines). |
-| `derivative_of` | object | No | When this installment is a clip, highlight, or recap derived from a full installment. Has `installment_id` + `type` (`clip`, `highlight`, `recap`, `trailer`, `bonus`). Source `installment_id` must be in the same response. |
+| `installment_id` | string | Yes | Unique identifier for this installment within the collection |
+| `collection_ref` | Collection Reference | No | Canonical parent collection identity. Products spanning multiple collections or publisher namespaces MUST use this field. |
+| `collection_id` | string | No | Deprecated publisher-domain-free parent collection shorthand. Use collection_ref. It is unambiguous only when the enclosing product addresses one publisher namespace. |
+| `name` | string | No | Installment title |
+| `season` | string | No | Season identifier (e.g., '1', '2024', 'spring_2026') |
+| `installment_number` | string | No | Installment number within the season (e.g., '3', '47') |
+| `scheduled_at` | Timestamp | No | When the installment airs or publishes (ISO 8601) |
+| `status` | Installment Status | No | Lifecycle status of the installment |
+| `duration_seconds` | integer; at least 0 | No | Expected duration of the installment in seconds |
+| `flexible_end` | boolean | No | Whether the end time is approximate (live events, sports) |
+| `valid_until` | Timestamp | No | When this installment data expires and should be re-queried. Agents should re-query before committing budget to products with tentative installments. |
+| `content_rating` | Content Rating | No | Installment-specific content rating. Overrides the collection's baseline content_rating when present. |
+| `topics` | string[] | No | Content topics for this installment. Uses the same taxonomy as the collection's genre_taxonomy when present. Enables installment-level brand safety evaluation beyond content_rating. |
+| `special` | Special | No | Installment-specific event context. When present, this installment is anchored to a real-world event. Overrides the collection-level special when present. |
+| `guest_talent` | Talent[] | No | Installment-specific guests and talent. Additive to the collection's recurring talent. |
+| `ad_inventory` | Ad Inventory Configuration | No | Break-based ad inventory for this installment. For non-break formats (host reads, integrations), use product placements. |
+| `deadlines` | Installment Deadlines | No | Booking, cancellation, and material submission deadlines for this installment. Present when the installment has time-sensitive inventory that requires advance commitment or material delivery. |
+| `derivative_of` | object | No | When this installment is a clip, highlight, or recap derived from a full installment. The source installment_id must reference an installment within the same response. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Episode status lifecycle
 
+{/* schema-values: enums/installment-status.json */}
 | Status | Meaning |
 |--------|---------|
-| `scheduled` | Confirmed, will happen |
-| `tentative` | May not happen (depends on external conditions) |
-| `live` | Currently airing or streaming right now |
-| `postponed` | Was scheduled but delayed to a future date |
-| `cancelled` | Will not happen |
-| `aired` | Already broadcast — for back-catalog and replay inventory |
-| `published` | Already released — for on-demand catch-up inventory |
+| `scheduled` | Confirmed, will happen as planned. In installment_status, metrics on a scheduled row are expectations, not delivery. When available_installment_statuses is present and omits this status, a buyer MUST NOT read the absence of such rows as meaning no installment has it. |
+| `tentative` | May not happen (e.g., playoff Game 7 depends on Game 6). In installment_status, metrics on a tentative row are expectations, not delivery. |
+| `live` | Currently airing or streaming right now. A delivery status: available_installment_statuses need not list it. |
+| `postponed` | Was scheduled but delayed to a future date. When available_installment_statuses is present and omits this status, a buyer MUST NOT read the absence of such rows as meaning no installment has it. |
+| `cancelled` | Will not happen. In installment_status, a cancelled row carries no delivery metrics: it omits impressions, and spend reflects only what the accepted terms bill. A seller that declares cancelled in available_installment_statuses MUST report a sold installment that will not run as cancelled rather than drop the row. When available_installment_statuses is present and omits this status, a buyer MUST NOT read the absence of such rows as meaning no installment has it. |
+| `aired` | Already broadcast (live/linear content). Used for back-catalog and replay inventory. A delivery status: available_installment_statuses need not list it. |
+| `published` | Already released (on-demand content). Used for on-demand catch-up inventory. A delivery status: available_installment_statuses need not list it. |
 
 Expected transitions: `scheduled` or `tentative` → `live` → `aired` or `published`. A `scheduled` installment may become `postponed` (delayed) or `cancelled`. A `postponed` installment returns to `scheduled` when rescheduled. A `tentative` installment resolves to `scheduled`, `cancelled`, or `postponed`.
 
@@ -393,6 +416,7 @@ Episodes inherit collection-level fields they do not override:
 
 Buyer agents evaluate both levels: the collection baseline provides the default safety profile, and installment fields refine it for specific installments.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/installment.json",
@@ -431,12 +455,13 @@ Buyer agents evaluate both levels: the collection baseline provides the default 
 
 Episodes can carry booking, cancellation, and material submission deadlines. These apply to any channel where inventory is tied to a scheduled unit — print issues, podcast installments, influencer posts, linear TV airings, DOOH rotations.
 
+{/* schema-fields: core/installment-deadlines.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `booking_deadline` | datetime | Last date/time to book a placement in this installment |
-| `cancellation_deadline` | datetime | Last date/time to cancel without penalty |
-| `change_cutoff` | datetime | Last date/time at which a change to or stop of this installment still takes operational effect |
-| `material_deadlines` | array | Ordered stages for creative material submission |
+| `booking_deadline` | Timestamp | Last date/time to book a placement in this installment (ISO 8601). After this point, the seller will not accept new bookings. |
+| `cancellation_deadline` | Timestamp | Last date/time to cancel without penalty (ISO 8601). Cancellations after this point may incur fees per the seller's terms. |
+| `change_cutoff` | Timestamp | Last date/time at which a change to or stop of this installment (creative swap, pause, cancellation instruction) still takes operational effect: broadcast traffic/log close, OOH posting-cycle lock, print issue close, cinema reel lock. Distinct from `cancellation_deadline` (penalty-free cancel window; a cancellation after `change_cutoff` may still be billed even if within terms) and `booking_deadline` (new bookings). When both are present, `change_cutoff` SHOULD NOT precede `booking_deadline`. Absent means the seller makes no statement. Added in 3.3. |
+| `material_deadlines` | Material Deadline[]; at least 1 item | Stages for creative material submission. Items MUST be in chronological order by due_at (earliest first). Typical pattern: 'draft' for raw materials the seller will process, 'final' for production-ready assets. Print example: draft artwork then press-ready PDF. Influencer example: talking points then approved script. |
 
 Deadlines MUST be chronologically ordered: `booking_deadline` ≤ `cancellation_deadline` ≤ each `material_deadlines[n].due_at` (ascending by array index) ≤ the installment's `scheduled_at`. Buyer agents SHOULD reject installments where deadlines violate this ordering.
 
@@ -444,11 +469,12 @@ Deadlines MUST be chronologically ordered: `booking_deadline` ≤ `cancellation_
 
 Each material deadline has:
 
+{/* schema-fields: core/material-deadline.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `stage` | string | Yes | Stage identifier (`draft`, `final`, or seller-defined) |
-| `due_at` | datetime | Yes | When materials for this stage are due |
-| `label` | string | No | What the seller needs (e.g., "Talking points", "Press-ready PDF with bleed") |
+| `stage` | string | Yes | Submission stage identifier. Use 'draft' for materials that need seller processing and 'final' for production-ready assets. Sellers may define additional stages. |
+| `due_at` | Timestamp | Yes | When materials for this stage are due (ISO 8601) |
+| `label` | string | No | What the seller needs at this stage (e.g., 'Talking points and brand guidelines', 'Press-ready PDF with bleed') |
 
 The two-stage pattern — draft then final — covers a wide range of channels:
 
@@ -551,12 +577,13 @@ Deadlines are optional. Run-of-collection digital products typically omit them. 
 
 High-frequency collections (daily newspapers, weekly podcasts) would generate large payloads if every installment carried explicit deadlines. The `deadline_policy` on a collection declares lead-time rules that agents use to compute deadlines from each installment's `scheduled_at`.
 
+{/* schema-fields: core/deadline-policy.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `booking_lead_days` | integer | Days before `scheduled_at` by which the placement must be booked |
-| `cancellation_lead_days` | integer | Days before `scheduled_at` by which cancellation is penalty-free |
-| `material_stages` | array | Default material submission stages with `stage`, `lead_days`, and optional `label` |
-| `business_days_only` | boolean | When true, lead_days counts Mon-Fri only. Defaults to false. |
+| `booking_lead_days` | integer; at least 0 | Days before scheduled_at by which the placement must be booked |
+| `cancellation_lead_days` | integer; at least 0 | Days before scheduled_at by which cancellation is penalty-free |
+| `material_stages` | object[]; at least 1 item | Default material submission stages. Items MUST be in chronological order (earliest due first). Agents compute due_at as: installment.scheduled_at minus lead_days. |
+| `business_days_only` | boolean; default `false` | When true, lead_days counts business days (Mon-Fri) rather than calendar days. Defaults to false. |
 
 ### Daily newspaper with policy
 
@@ -625,13 +652,15 @@ Collections can carry optional annotations that signal their nature to buyer age
 
 A special is content anchored to a real-world event or occasion. The `special` object can appear on both collections and installments. On a collection, it means the entire collection is event-anchored. On an installment, it means that specific installment is event-anchored (and overrides the collection-level special when present, following the same inheritance pattern as `content_rating`).
 
+{/* schema-fields: core/special.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `name` | string | Yes | Name of the event (e.g., "Olympics 2028", "Super Bowl LXI") |
-| `category` | string | No | `awards`, `championship`, `concert`, `conference`, `election`, `festival`, `gala`, `holiday`, `premiere`, `product_launch`, `reunion`, `tribute` |
-| `starts` | datetime | No | When the event starts |
-| `ends` | datetime | No | When the event ends. Omit for single-day events. |
+| `name` | string | Yes | Name of the event (e.g., 'Olympics 2028', 'Super Bowl LXI') |
+| `category` | Special Category | No | Category of the event |
+| `starts` | Timestamp | No | When the event starts (ISO 8601) |
+| `ends` | Timestamp | No | When the event ends (ISO 8601). Omit for single-day events. |
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/collection.json",
@@ -648,7 +677,10 @@ A special is content anchored to a real-world event or occasion. The `special` o
     "ends": "2026-05-25T23:00:00Z"
   },
   "talent": [
-    { "role": "host", "name": "Deshawn Moreaux" }
+    {
+      "role": "host",
+      "name": "Deshawn Moreaux"
+    }
   ]
 }
 ```
@@ -659,12 +691,14 @@ The `special` field is distinct from `cadence`. Cadence describes release freque
 
 A limited series is a bounded content run with a defined arc. Unlike ongoing series, limited series have a planned end.
 
+{/* schema-fields: core/limited-series.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `total_installments` | integer | No | Planned number of installments |
-| `starts` | datetime | No | When the series begins |
-| `ends` | datetime | No | When the series ends |
+| `total_installments` | integer; at least 1 | Yes | Planned number of installments in the series |
+| `starts` | Timestamp | No | When the series begins (ISO 8601) |
+| `ends` | Timestamp | No | When the series ends (ISO 8601) |
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/collection.json",
@@ -752,6 +786,7 @@ One shape difference matters. A canonical installment's identity is the `(collec
 {/* Using latest because canonical-installment.json is not yet released in any version.
      Update to correct version alias after the next release. */}
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/canonical-installment.json",
@@ -769,9 +804,21 @@ One shape difference matters. A canonical installment's identity is the `(collec
     "booking_deadline": "2026-11-17T17:00:00Z",
     "cancellation_deadline": "2026-11-24T17:00:00Z",
     "material_deadlines": [
-      { "stage": "talking_points", "due_at": "2026-12-01T17:00:00Z", "label": "Talking points and brand guidelines" },
-      { "stage": "script", "due_at": "2026-12-15T17:00:00Z", "label": "Creator script for brand approval" },
-      { "stage": "draft", "due_at": "2026-12-22T17:00:00Z", "label": "Draft cut for final review" }
+      {
+        "stage": "talking_points",
+        "due_at": "2026-12-01T17:00:00Z",
+        "label": "Talking points and brand guidelines"
+      },
+      {
+        "stage": "script",
+        "due_at": "2026-12-15T17:00:00Z",
+        "label": "Creator script for brand approval"
+      },
+      {
+        "stage": "draft",
+        "due_at": "2026-12-22T17:00:00Z",
+        "label": "Draft cut for final review"
+      }
     ]
   }
 }
@@ -1331,13 +1378,14 @@ Report it as the `views` metric in the product's forecast, or in the proposal's 
 
 Episodes declare break-based ad inventory in the `ad_inventory` object:
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `expected_breaks` | integer | Number of planned ad breaks |
-| `total_ad_seconds` | integer | Total seconds of ad time across all breaks |
-| `max_ad_duration_seconds` | integer | Maximum duration for a single ad within a break |
-| `unplanned_breaks` | boolean | `false`: all breaks pre-defined. `true`: breaks driven by live conditions (sports timeouts, live news). |
-| `supported_formats` | string[] | Format types supported in breaks (e.g., `"video"`, `"audio"`) |
+{/* schema-fields: core/ad-inventory-config.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `expected_breaks` | integer; at least 0 | Yes | Number of planned ad breaks in the installment |
+| `total_ad_seconds` | integer; at least 0 | No | Total seconds of ad time across all breaks |
+| `max_ad_duration_seconds` | integer; at least 1 | No | Maximum duration in seconds for a single ad within a break. Buyers need this to know whether their creative fits. |
+| `unplanned_breaks` | boolean | No | Whether ad breaks are dynamic and driven by live conditions (sports timeouts, election coverage). When false, all breaks are pre-defined. |
+| `supported_formats` | string[] | No | Ad format types supported in breaks (e.g., 'video', 'audio', 'display') |
 
 For non-break ad formats like host reads, custom integrations, or sponsorships, use product [placements](/docs/media-buy/product-discovery/media-products#placements) instead. A podcast product might have a placement for "mid-roll host read (60s)" — that is a placement on the product, not part of `ad_inventory`.
 

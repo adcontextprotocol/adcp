@@ -75,7 +75,7 @@
               },
               "position": {
                 "$ref": "/schemas/enums/disclosure-position.json",
-                "description": "Where the disclosure should appear within the creative. prominent: clearly visible in the main creative area; footer: at the bottom of visual creatives; audio: spoken in audio/video creatives; subtitle: displayed in the subtitle or closed-caption track; overlay: superimposed on video content; end_card: displayed on video end card; pre_roll: spoken or displayed before main content; companion: in companion ad unit alongside primary creative"
+                "description": "Where the disclosure should appear within the creative."
               },
               "jurisdictions": {
                 "type": "array",

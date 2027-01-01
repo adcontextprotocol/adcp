@@ -192,13 +192,14 @@ Recipients MUST verify the delivery's RFC 9421 `Signature`, `Signature-Input`, a
 
 Filters are applied when the list is resolved (via [`get_property_list`](/docs/governance/property/tasks/property_lists#get_property_list)):
 
+{/* schema-fields: property/property-list-filters.json# */}
 | Filter | Type | Description |
 |--------|------|-------------|
-| `countries_all` | string[] | Uppercase ISO 3166-1 alpha-2 country codes (schema pattern `^[A-Z]{2}$`) - property must have feature data for ALL. Optional — omit for global lists. |
-| `channels_any` | string[] | Advertising channels - property must support ANY. Optional — omit for all-channel lists. |
-| `property_types` | string[] | Property types (website, mobile_app, ctv_app, etc.) |
-| `feature_requirements` | FeatureRequirement[] | Requirements based on agent-provided features |
-| `exclude_identifiers` | Identifier[] | Identifiers to always exclude |
+| `countries_all` | string[]; at least 1 item | Property must have feature data for ALL listed countries (uppercase ISO 3166-1 alpha-2 codes). When omitted, no country restriction is applied. |
+| `channels_any` | Media Channel[]; at least 1 item | Property must support ANY of the listed channels. When omitted, no channel restriction is applied. |
+| `property_types` | Property Type[]; at least 1 item | Filter to these property types |
+| `feature_requirements` | Feature Requirement[]; at least 1 item | Feature-based requirements. Property must pass ALL requirements (AND logic). |
+| `exclude_identifiers` | Identifier[]; at least 1 item | Identifiers to always exclude from results |
 
 ### Feature Requirements
 
@@ -231,10 +232,11 @@ When a property doesn't have data for a required feature, you can control the be
 }
 ```
 
-| Value | Behavior | Use Case |
-|-------|----------|----------|
-| `exclude` (default) | Property is removed from the list | Strict enforcement - only include properties with verified data |
-| `include` | Property passes this requirement | Lenient enforcement - don't penalize for coverage gaps |
+{/* schema-values: core/feature-requirement.json#/properties/if_not_covered/enum */}
+| Value | Behavior |
+|-------|----------|
+| `exclude` | Default. The property is removed from the list: strict enforcement that keeps only properties with verified data. |
+| `include` | The property passes this requirement (fail-open): lenient enforcement that does not penalize coverage gaps. |
 
 When `if_not_covered: "include"` is used, the response includes a `coverage_gaps` field showing which properties were included despite missing data:
 
@@ -294,11 +296,12 @@ The filter field names make the logic explicit:
 
 Each entry must include `selection_type`:
 
-| selection_type | Required Fields | Description |
-|-------------|-----------------|-------------|
-| `publisher_tags` | `publisher_domain`, `tags` | All properties matching these tags within the publisher |
-| `publisher_ids` | `publisher_domain`, `property_ids` | Specific property IDs within the publisher |
-| `identifiers` | `identifiers` | Direct domain/app identifiers (no publisher context) |
+{/* schema-values: property/base-property-source.json#/oneOf */}
+| selection_type | Description |
+|-------------|-------------|
+| `publisher_tags` | Select all properties within the publisher_domain that match the tags. |
+| `publisher_ids` | Select specific properties within the publisher_domain by property_ids. |
+| `identifiers` | Select properties by direct identifiers (domains, app IDs, etc.) without publisher context. |
 
 If `base_properties` is omitted, the agent queries its entire property database for properties matching the filters.
 
@@ -745,10 +748,11 @@ Pass a property list to a media buy through each package's `targeting_overlay`: 
 
 The [`get_property_list`](/docs/governance/property/tasks/property_lists#get_property_list) response includes caching guidance. When it supplies `resolved_at`, sellers copy that timestamp into product `list_applications` receipts; otherwise the seller timestamps completion of its full snapshot fetch, including all pages:
 
+{/* schema-fields: property/get-property-list-response.json# fields=resolved_at,cache_valid_until */}
 | Field | Description |
 |-------|-------------|
-| `resolved_at` | When filters were applied and properties resolved |
-| `cache_valid_until` | When consumers should re-fetch the list |
+| `resolved_at` | When the list was resolved |
+| `cache_valid_until` | Cache expiration timestamp. Re-fetch the list after this time to get updated identifiers. |
 
 **Typical flow for orchestrators/sellers:**
 

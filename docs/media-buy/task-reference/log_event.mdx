@@ -107,39 +107,49 @@ asyncio.run(main())
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/log-event-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `event_source_id` | string | Yes | Event source configured on the account via [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources) |
-| `events` | [Event](/docs/media-buy/conversion-tracking/#event)[] | Yes | Events to log (min 1, max 10,000) |
-| `test_event_code` | string | No | Test event code for validation without affecting production data |
+| `event_source_id` | string | Yes | Event source configured on the account via sync_event_sources |
+| `test_event_code` | string | No | Test event code for validation without affecting production data. Events with this code appear in the platform's test events UI. |
+| `events` | Event[]; 1–10000 items | Yes | Events to log |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate event logging on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Event Object
 
+{/* schema-fields: core/event.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `event_id` | string | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id). Max 256 chars. |
-| `event_type` | [EventType](/docs/media-buy/conversion-tracking/#event-types) | Yes | Standard event type (e.g. `purchase`, `lead`, `add_to_cart`) |
-| `event_time` | date-time | Yes | ISO 8601 timestamp when the event occurred |
-| `user_match` | [UserMatch](/docs/media-buy/conversion-tracking/#user-match) | No | User identifiers for attribution matching |
-| `custom_data` | [CustomData](/docs/media-buy/conversion-tracking/#custom-data) | No | Event-specific data (value, currency, items) |
-| `action_source` | [ActionSource](/docs/media-buy/conversion-tracking/#action-sources) | No | Where the event occurred (`website`, `app`, `in_store`, etc.) |
-| `surface` | [EventSurface](/docs/media-buy/conversion-tracking/#event-surfaces) | No | Structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `event_source_url` | uri | No | URL where the event occurred (required when action_source is `website`) |
-| `custom_event_name` | string | No | Name for custom events (used when event_type is `custom`) |
+| `event_id` | string; 1–256 characters | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id) |
+| `event_type` | Event Type | Yes | Standard event type |
+| `event_time` | Timestamp | Yes | ISO 8601 timestamp when the event occurred |
+| `user_match` | User Match | No | User identifiers for attribution matching |
+| `custom_data` | Event Custom Data | No | Event-specific data (value, currency, items, etc.) |
+| `action_source` | Action Source | No | Where the event originated |
+| `surface` | Event Surface | No | Optional structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements `action_source`; use it when optimization-relevant meaning would otherwise live only in platform-specific `ext` metadata. |
+| `event_source_url` | string (uri) | No | URL where the event occurred (required when action_source is 'website') |
+| `custom_event_name` | string | No | Name for custom events (used when event_type is 'custom') |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+The conversion tracking guide describes [event types](/docs/media-buy/conversion-tracking/#event-types), [action sources](/docs/media-buy/conversion-tracking/#action-sources), [custom data](/docs/media-buy/conversion-tracking/#custom-data), [event surfaces](/docs/media-buy/conversion-tracking/#event-surfaces), and [user match](/docs/media-buy/conversion-tracking/#user-match).
 
 ### User Match Object
 
 At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_ip` + `client_user_agent` is required:
 
+{/* schema-fields: core/user-match.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `uids` | UID[] | Universal ID values (`rampid`, `id5`, `uid2`, `euid`, `pairid`, `maid`) |
-| `hashed_email` | string | SHA-256 hash of lowercase, trimmed email address (64-char hex) |
-| `hashed_phone` | string | SHA-256 hash of E.164-formatted phone number (64-char hex) |
-| `click_id` | string | Platform click identifier (fbclid, gclid, ttclid, etc.) |
-| `click_id_type` | string | Type of click identifier |
-| `client_ip` | string | Client IP address for probabilistic matching |
-| `client_user_agent` | string | Client user agent string for probabilistic matching |
+| `uids` | object[]; at least 1 item | Universal ID values for deterministic user matching |
+| `hashed_email` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of lowercase, trimmed email address, for deterministic matching. Buyer must normalize before hashing: lowercase, trim whitespace. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `hashed_phone` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of E.164-formatted phone number (e.g. +12065551234), for deterministic matching. Buyer must normalize to E.164 before hashing. Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `click_id` | string | Platform click identifier (fbclid, gclid, ttclid, ScCid, etc.) for deterministic matching |
+| `click_id_type` | string | Type of click identifier (e.g. fbclid, gclid, ttclid, msclkid, ScCid). si_offering_token (experimental, Sponsored Intelligence): click_id carries the offering_token a brand agent returned from si_get_offering. |
+| `client_ip` | string | Client IP address for probabilistic matching; send it with client_user_agent |
+| `client_user_agent` | string | Client user agent string for probabilistic matching; send it with client_ip |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Sponsored Intelligence outcomes.** An order that follows a [Sponsored Intelligence](/docs/sponsored-intelligence/specification) offering may have no other identifier. Report the `offering_token` as the click id, so the AI platform that received it can match the event. This convention is experimental, like the Sponsored Intelligence surface it comes from. The token is a per-session pseudonymous join key, subject to the same retention and consent rules as click IDs.
 
@@ -151,17 +161,22 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 
 ### Custom Data Object
 
+{/* schema-fields: core/event-custom-data.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `value` | number | Monetary value of the event. Requires `currency` when the source declares `value_currencies`; legacy sources remain compatible but cannot feed canonical ROAS. |
-| `currency` | string | ISO 4217 code declared in the event source's `value_currencies` when that contract is present (e.g. `USD`, `EUR`, `GBP`) |
+| `value` | number; at least 0 | Monetary value of the event. For an event source that declares value_currencies, currency is required and MUST appear in that list. Legacy sources without the new contract remain schema-compatible but are ineligible for canonical ROAS. |
+| `currency` | string; pattern `^[A-Z]{3}$` | ISO 4217 currency code. For a source declaring value_currencies, monetary records MUST carry a currency from that list. |
 | `order_id` | string | Unique order or transaction identifier |
-| `content_ids` | string[] | Product or content identifiers. For catalog-driven campaigns, these match the catalog's `content_id_type` (e.g., SKUs, GTINs, job IDs). See [catalog-item attribution](/docs/media-buy/conversion-tracking#catalog-item-attribution). |
-| `content_type` | string | Category of content (product, service, etc.) |
-| `num_items` | integer | Number of items in the event |
-| `progress_percent` | number | Content progress percentage reached, primarily for `watch_milestone` events |
-| `progress_seconds` | number | Content progress duration reached in seconds, primarily for time-based `watch_milestone` events |
-| `contents` | Content[] | Per-item details (id, quantity, price, brand) |
+| `content_ids` | string[] | Item identifiers for catalog attribution. Values are matched against catalog items using the identifier type declared by the catalog's content_id_type field (e.g., SKUs, GTINs, or vertical-specific IDs like job_id). |
+| `content_type` | string | Category of content associated with the event (e.g., 'product', 'job', 'hotel'). Corresponds to the catalog type when used for catalog attribution. |
+| `content_name` | string | Name of the product or content |
+| `content_category` | string | Category of the product or content |
+| `num_items` | integer; at least 0 | Number of items in the event |
+| `search_string` | string | Search query for search events |
+| `progress_percent` | number; 0–100 | Content progress percentage reached, primarily for `watch_milestone` events. Use 25, 50, 75, or 100 for quartiles, or another publisher-defined threshold. Do not use `value` for non-monetary progress. |
+| `progress_seconds` | number; at least 0 | Content progress duration reached in seconds, primarily for `watch_milestone` events. Use when the milestone is time-based rather than percentage-based. |
+| `contents` | object[] | Per-item details for e-commerce events |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Response
 
@@ -185,8 +200,11 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 
 Log creator or content engagement events against the configured owned-property source. Use `surface` to identify the property and put watch thresholds in `custom_data.progress_percent` or `custom_data.progress_seconds`.
 
+{/* schema-example: #/examples/1 */}
 ```json test=false
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/log-event-request.json",
+  "idempotency_key": "6d549d4b-fce9-41a1-b341-aca2924203fa",
   "event_source_id": "creator_channel",
   "events": [
     {
@@ -201,7 +219,12 @@ Log creator or content engagement events against the configured owned-property s
         "property_id": "channel_123"
       },
       "user_match": {
-        "uids": [{ "type": "uid2", "value": "CreatorViewer456" }]
+        "uids": [
+          {
+            "type": "uid2",
+            "value": "CreatorViewer456"
+          }
+        ]
       },
       "custom_data": {
         "content_ids": ["episode_001"],

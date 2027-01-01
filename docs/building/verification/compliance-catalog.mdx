@@ -46,15 +46,16 @@ Top-level agent capability claims. An agent claims a protocol by listing it in `
 
 `supported_protocols` uses snake_case; compliance paths and specialism IDs use kebab-case. See [Naming conventions](#naming-conventions) below for the full mapping.
 
-| `supported_protocols` value | Compliance path | Purpose |
-|------------------------------|-----------------|---------|
-| `media_buy` | `protocols/media-buy/` | Campaign creation, package management, delivery optimization, conversion tracking |
-| `creative` | `protocols/creative/` | Creative asset management, format discovery, rendering |
-| `signals` | `protocols/signals/` | Audience signal discovery and activation |
-| `governance` | `protocols/governance/` | Property governance, brand standards, compliance |
-| `brand` | `protocols/brand/` | Brand identity, rights discovery, rights acquisition *— small protocol today, growing with rights licensing work; see `brand-rights` specialism.* |
-| `sponsored_intelligence` | `protocols/sponsored-intelligence/` | AI-mediated commerce and conversational sponsored experiences |
-| `measurement` | Preview / no stable baseline | Experimental 3.1 metric-catalog discovery. Agents implementing it must list `measurement.core` in `experimental_features`. |
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/supported_protocols/items/enum */}
+| `supported_protocols` value | Purpose | Compliance path |
+|---|---|---|
+| `media_buy` | Campaign creation, package management, delivery optimization, and conversion tracking. | `protocols/media-buy/` |
+| `signals` | Audience signal discovery and activation. | `protocols/signals/` |
+| `governance` | Property governance (identity, authorization, data, selection), brand standards, and compliance. | `protocols/governance/` |
+| `sponsored_intelligence` | AI-mediated commerce and conversational sponsored experiences, including buyer-agent sessions and measurement of AI-surfaced outcomes. | `protocols/sponsored-intelligence/` |
+| `creative` | Creative asset management, format discovery, and rendering. | `protocols/creative/` |
+| `brand` | Brand identity, rights discovery, and rights acquisition. A small protocol today that grows with rights licensing work; the `brand-rights` specialism covers licensing. | `protocols/brand/` |
+| `measurement` | Experimental. Measurement vendor capability discovery and buyer-orchestrator interchange. Providers list `measurement.core` in experimental_features; orchestrator gateways list `measurement.gateway`. The first gateway tier reuses get_media_buy_delivery and provide_performance_feedback. No baseline compliance storyboard exists yet. | None yet |
 
 <Note>
 Support for the [compliance test controller](/docs/building/by-layer/L3/comply-test-controller) is declared via the `capabilities.compliance_testing` block on [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities), not via `supported_protocols`. Compliance testing is an RPC surface for the test harness, not a functional protocol.

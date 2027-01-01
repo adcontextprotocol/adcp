@@ -223,6 +223,7 @@ If Adelaide's coverage on the inventory dropped below the seller's confidence th
 
 A delivery or audience figure can carry several independent provenance fields. Each answers a different question, and none substitutes for another: the provider that produced a row is not the demographic notation it is written in, and neither says how the figure was derived. Read them together.
 
+{/* schema-none: page-authored comparison of provenance fields on different objects; no list source */}
 | Field | Question it answers | Value | Where it rides | Scope |
 |---|---|---|---|---|
 | `measurement_source` | Which audience-measurement **provider's data** produced this row? | Lowercase provider slug (`nielsen`, `geopath`, `barb`) | Row-level on [`delivery-metrics.json`](https://adcontextprotocol.org/schemas/v3/core/delivery-metrics.json), mirroring `delivery-forecast.json` so a forecast and its delivery reconcile on the same declaration | One delivery row (measured channels: radio, broadcast, OOH) |
@@ -1474,12 +1475,13 @@ Experimental in AdCP 3.3 (`media_buy.spot_lifecycle` in `experimental_features`)
 
 One `by_spot` row can follow a spot from plan to as-run. A sales house places spots after the buyer submits budget, period, and audience, and may move them until airing, so a buyer can see a planned schedule before anything airs.
 
-| `spot_status` | Meaning | Required fields | `aired_at` |
-|---|---|---|---|
-| `scheduled` | Planned, not yet aired. The seller may still move or preempt it. May already carry `replaces_spot_id` when it is a planned makegood. | `spot_id`, `scheduled_at` | MUST be absent |
-| `aired` | Aired. The default when `spot_status` is absent. | `spot_id`, `aired_at` | Required |
-| `preempted` | Was scheduled and did not air. | `spot_id`, `scheduled_at` (the last slot scheduled) | MUST be absent |
-| `makegood` | Aired as a replacement for a preempted spot. | `spot_id`, `aired_at`, `replaces_spot_id` | Required |
+{/* schema-values: enums/spot-status.json */}
+| `spot_status` | Meaning and required fields |
+|---|---|
+| `scheduled` | Planned but not yet aired. The seller may still move or preempt the spot. The row requires spot_id and scheduled_at, and aired_at MUST be absent; any delivery metrics are expectations, not actuals. May already carry replaces_spot_id when it is a planned makegood. A spot_id moves from scheduled to aired or to preempted. When a spot reporting capability's available_statuses is present and omits this status, the absence of such rows proves nothing about whether any such spots exist, and a buyer MUST NOT read it as their absence. |
+| `aired` | Aired. The row requires spot_id and aired_at. This is the implied status when spot_status is absent. |
+| `preempted` | Was scheduled and did not air. The row requires spot_id and scheduled_at (the last slot scheduled, which was lost), and aired_at MUST be absent. When a spot reporting capability's available_statuses is present and omits this status, the absence of such rows proves nothing about whether any such spots exist, and a buyer MUST NOT read it as their absence. |
+| `makegood` | Aired as a replacement for a preempted spot. The row requires spot_id, aired_at and replaces_spot_id. A makegood is a separate row, with its own spot_id, that replaces a preempted spot. When a spot reporting capability's available_statuses is present and omits this status, the absence of such rows proves nothing about whether any such spots exist, and a buyer MUST NOT read it as their absence. |
 
 - **Stable identity.** A `scheduled` row becomes `aired` or `preempted` under the same `spot_id`. A makegood is a new airing with its own `spot_id`; `replaces_spot_id` names the preempted spot it replaces. `replaces_spot_id` is required on `makegood` rows and MUST be absent on `aired` rows and rows without `spot_status`. A planned makegood is a `scheduled` row that carries it from the start, so the buyer sees the link before the replacement airs. If the replacement is itself `preempted` it keeps the value, and a second makegood points at it, so the chain back to the original spot survives.
 - **Seller-initiated moves.** A replacement the buyer accepted through a [seller offer](/docs/media-buy/product-discovery/proposal-negotiation#seller-offers) is reported with the same fields. A seller does not duplicate the link elsewhere.
@@ -1496,16 +1498,23 @@ Rows are ordered ascending, and a spot that moves from `scheduled` to `aired` ca
 
 **Plan to as-run, aired.** Before airing, the buyer sees the planned spots and what the seller expects them to deliver:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json",
   "status": "completed",
-  "reporting_period": { "start": "2026-11-15T00:00:00Z", "end": "2026-11-16T00:00:00Z" },
+  "reporting_period": {
+    "start": "2026-11-15T00:00:00Z",
+    "end": "2026-11-16T00:00:00Z"
+  },
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
       "status": "active",
-      "totals": { "impressions": 0, "spend": 0 },
+      "totals": {
+        "impressions": 0,
+        "spend": 0
+      },
       "by_package": [
         {
           "package_id": "pkg_prime",
@@ -1521,7 +1530,11 @@ Rows are ordered ascending, and a spot that moves from `scheduled` to `aired` ca
               "network": "Pinnacle One",
               "daypart": "prime_time",
               "grps": 2.1,
-              "break_position": { "position_in_break": 2, "spots_in_break": 5, "break_id": "brk_20h00" }
+              "break_position": {
+                "position_in_break": 2,
+                "spots_in_break": 5,
+                "break_id": "brk_20h00"
+              }
             },
             {
               "spot_id": "spot_pinnacle_002",
@@ -1542,16 +1555,23 @@ Rows are ordered ascending, and a spot that moves from `scheduled` to `aired` ca
 
 After the evening, the same `spot_id` is `aired` with its actual time and measured value; `grps` is now an actual. The 21:00 spot is reported as `preempted`, so its absence from the as-run log is explained, and its planned replacement already appears as a `scheduled` row that points back at it:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json",
   "status": "completed",
-  "reporting_period": { "start": "2026-11-15T00:00:00Z", "end": "2026-11-18T00:00:00Z" },
+  "reporting_period": {
+    "start": "2026-11-15T00:00:00Z",
+    "end": "2026-11-18T00:00:00Z"
+  },
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
       "status": "active",
-      "totals": { "impressions": 410000, "spend": 7585 },
+      "totals": {
+        "impressions": 410000,
+        "spend": 7585
+      },
       "by_package": [
         {
           "package_id": "pkg_prime",
@@ -1569,7 +1589,11 @@ After the evening, the same `spot_id` is `aired` with its actual time and measur
               "daypart": "prime_time",
               "impressions": 410000,
               "grps": 1.9,
-              "break_position": { "position_in_break": 2, "spots_in_break": 5, "break_id": "brk_20h00" }
+              "break_position": {
+                "position_in_break": 2,
+                "spots_in_break": 5,
+                "break_id": "brk_20h00"
+              }
             },
             {
               "spot_id": "spot_pinnacle_002",
@@ -1596,16 +1620,23 @@ After the evening, the same `spot_id` is `aired` with its actual time and measur
 
 **Plan to as-run, preempted and made good.** The 21:00 spot never aired. The seller reports it as `preempted`, and a later report carries the replacement as a `makegood` row that points at it. Before the replacement airs, the seller can already show it as a `scheduled` row with `replaces_spot_id`. Rows are in `aired_at`/`scheduled_at` order:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json",
   "status": "completed",
-  "reporting_period": { "start": "2026-11-15T00:00:00Z", "end": "2026-11-18T00:00:00Z" },
+  "reporting_period": {
+    "start": "2026-11-15T00:00:00Z",
+    "end": "2026-11-18T00:00:00Z"
+  },
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
       "status": "active",
-      "totals": { "impressions": 800000, "spend": 14800 },
+      "totals": {
+        "impressions": 800000,
+        "spend": 14800
+      },
       "by_package": [
         {
           "package_id": "pkg_prime",
@@ -1650,6 +1681,7 @@ After the evening, the same `spot_id` is `aired` with its actual time and measur
 
 A seller that reports these rows declares them in the product's reporting capabilities:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/reporting-capabilities.json",
@@ -1688,16 +1720,23 @@ A `by_installment` row can follow one installment from plan to proof. `installme
 
 **Creator video with two cross-posts.** The installment is reported with views rather than impressions, and each place it was published is a separate `posts[]` entry:
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buy-delivery-response.json",
   "status": "completed",
-  "reporting_period": { "start": "2026-10-12T00:00:00Z", "end": "2026-10-19T00:00:00Z" },
+  "reporting_period": {
+    "start": "2026-10-12T00:00:00Z",
+    "end": "2026-10-19T00:00:00Z"
+  },
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_nova_creators",
       "status": "active",
-      "totals": { "impressions": 0, "spend": 8000 },
+      "totals": {
+        "impressions": 0,
+        "spend": 8000
+      },
       "by_package": [
         {
           "package_id": "pkg_creator_video",
@@ -1708,7 +1747,10 @@ A `by_installment` row can follow one installment from plan to proof. `installme
           "by_installment": [
             {
               "installment_ref": {
-                "collection_ref": { "publisher_domain": "pinnacle-creators.example.com", "collection_id": "pinnacle_unboxed" },
+                "collection_ref": {
+                  "publisher_domain": "pinnacle-creators.example.com",
+                  "collection_id": "pinnacle_unboxed"
+                },
                 "installment_id": "ep_2026_10_12"
               },
               "installment_name": "Unboxed: the autumn drop",
@@ -1745,7 +1787,10 @@ A `by_installment` row can follow one installment from plan to proof. `installme
             },
             {
               "installment_ref": {
-                "collection_ref": { "publisher_domain": "pinnacle-creators.example.com", "collection_id": "pinnacle_unboxed" },
+                "collection_ref": {
+                  "publisher_domain": "pinnacle-creators.example.com",
+                  "collection_id": "pinnacle_unboxed"
+                },
                 "installment_id": "ep_2026_10_19"
               },
               "installment_status": "scheduled",
@@ -1765,6 +1810,7 @@ A `by_installment` row can follow one installment from plan to proof. `installme
 
 A seller that reports these rows declares them in the canonical product's reporting capabilities:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/canonical-reporting-capabilities.json",

@@ -11,11 +11,25 @@
       "type": "object",
       "description": "Optimize for a seller-tracked delivery metric. No event source required — the seller tracks these natively.",
       "properties": {
-        "kind": { "type": "string", "const": "metric" },
+        "kind": { "type": "string", "const": "metric", "description": "Goal kind discriminator." },
         "metric": {
           "type": "string",
           "enum": ["clicks", "views", "completed_views", "viewed_seconds", "viewable_rate", "attention_seconds", "attention_score", "engagements", "follows", "saves", "profile_visits", "reach"],
-          "description": "Seller-native metric to optimize for. Delivery metrics: clicks (link clicks, swipe-throughs, CTA taps that navigate away), views (content views at the billable view threshold, as defined by delivery-metrics `views`; for viewability use viewable_rate), completed_views (video/audio completions — see view_duration_seconds), reach (unique audience reach — see reach_unit and target_frequency). Duration/score metrics: viewed_seconds (time in view per impression — reported back via `delivery-metrics.viewability.viewed_seconds`, governed by the viewability `standard`). Quality-rate metrics: viewable_rate (viewable / measurable impressions under the goal's `standard`; requires `standard`). Audience action metrics: engagements (any direct interaction with the ad unit beyond viewing — social reactions/comments/shares, story/unit opens, interactive overlay taps, companion banner interactions on audio and CTV), follows (new followers, page likes, artist/podcast/channel follows, or free channel/feed subscribes; paid subscriptions use event_type: subscribe), saves (saves, bookmarks, playlist adds, pins — signals of intent to return), profile_visits (visits to the brand's in-platform page — profile, artist page, channel, or storefront. Does not include external website clicks, which are covered by 'clicks'). **DEPRECATED values** (slated for removal at next major): `attention_seconds` and `attention_score` — these have no industry-graduated definition (DoubleVerify, IAS, Adelaide, TVision, Lumen each define them differently) and cannot be meaningfully optimized for without a vendor binding. Use `kind: 'vendor_metric'` with an explicit `vendor` and `metric_id` instead — that path binds the goal to a specific measurement vendor and reconciles to the same `(vendor, metric_id)` key in delivery's `vendor_metric_values[]`. Sellers MAY reject the deprecated values with `TERMS_REJECTED` and a suggestion to use the `vendor_metric` kind."
+          "enumDescriptions": {
+            "clicks": "Link clicks, swipe-throughs, and CTA taps that navigate away. Unit: count per impression; a threshold_rate target of 0.001 means a 0.1% click-through rate.",
+            "views": "Content views counted at the billable view threshold, as defined by delivery-metrics `views` (the quantity CPV bills on). Unit: count per impression. For a viewability rate target, use viewable_rate, which names the standard and vendor.",
+            "completed_views": "Video or audio completions. view_duration_seconds sets the qualifying threshold (for example 2, 6 or 15 seconds). Unit: count per impression; a threshold_rate target of 0.85 means an 85% completion rate.",
+            "viewed_seconds": "Time in view per impression, reported in delivery-metrics `viewability.viewed_seconds` and governed by the viewability `standard`. The goal may set `standard` and `vendor`; otherwise the seller's default viewability measurement applies. Unit: seconds per impression; a threshold_rate target of 3.0 means 3 seconds in view.",
+            "viewable_rate": "Viewable impressions divided by measurable impressions under the goal's `standard`, optionally judged by the goal's `vendor`. Requires `standard`, accepts only threshold_rate targets, and threshold_rate.value MUST NOT exceed 1. The same leaf identity is reported as `viewability.viewable_rate`. Unit: proportion from 0 to 1; a threshold_rate target of 0.70 means 70% viewable.",
+            "attention_seconds": "Deprecated: has no industry-graduated definition. Use kind: 'vendor_metric' with a `vendor` and metric_id: 'attention_seconds' instead. Unit: seconds per impression.",
+            "attention_score": "Deprecated: has no industry-graduated definition. Use kind: 'vendor_metric' with a `vendor` and metric_id: 'attention_score' instead. Unit: score per impression.",
+            "engagements": "Direct interaction with the ad unit beyond viewing: social reactions, comments and shares, story or unit opens, interactive overlay taps, and companion banner interactions on audio and CTV. Unit: count per impression.",
+            "follows": "New followers, page likes, artist, podcast or channel follows, or free channel and feed subscribes; paid subscriptions use event_type: subscribe. Unit: count per impression.",
+            "saves": "Saves, bookmarks, playlist adds and pins: signals of intent to return. Unit: count per impression.",
+            "profile_visits": "Visits to the brand's in-platform page: profile, artist page, channel or storefront. Does not include external website clicks, which clicks covers. Unit: count per impression.",
+            "reach": "Unique audience reach within a frequency window. Requires `reach_unit` (for example households or individuals); target_frequency sets the frequency band for optimization. Unit: unique entities per window."
+          },
+          "description": "Seller-native metric to optimize for. **DEPRECATED values** (slated for removal at next major): `attention_seconds` and `attention_score` — these have no industry-graduated definition (DoubleVerify, IAS, Adelaide, TVision, Lumen each define them differently) and cannot be meaningfully optimized for without a vendor binding. Use `kind: 'vendor_metric'` with an explicit `vendor` and `metric_id` instead — that path binds the goal to a specific measurement vendor and reconciles to the same `(vendor, metric_id)` key in delivery's `vendor_metric_values[]`. Sellers MAY reject the deprecated values with `TERMS_REJECTED` and a suggestion to use the `vendor_metric` kind."
         },
         "standard": {
           "allOf": [{ "$ref": "/schemas/enums/viewability-standard.json" }],
@@ -69,7 +83,7 @@
             {
               "type": "object",
               "deprecated": true,
-              "description": "DEPRECATED legacy target cost per unit of the metric. Normalize to package.bidding.cost_per with strength target while retaining this goal as the objective.",
+              "description": "DEPRECATED legacy target cost per unit of the metric, in the buy currency. Normalize to package.bidding.cost_per with strength target while retaining this goal as the objective.",
               "properties": {
                 "kind": { "type": "string", "const": "cost_per" },
                 "value": { "type": "number", "exclusiveMinimum": 0, "description": "Target cost per metric unit in the buy currency" }
@@ -115,7 +129,7 @@
       "type": "object",
       "description": "Optimize for advertiser-tracked conversion events. Requires event sources registered via sync_event_sources.",
       "properties": {
-        "kind": { "type": "string", "const": "event" },
+        "kind": { "type": "string", "const": "event", "description": "Goal kind discriminator." },
         "event_sources": {
           "type": "array",
           "description": "Event source and type pairs that feed this goal. Each entry identifies a source and event type to include. When the seller supports multi_source_event_dedup (declared in get_adcp_capabilities), they deduplicate by event_id across all entries — the same business event from multiple sources counts once, using value_field and value_factor from the first matching entry. When multi_source_event_dedup is false or absent, buyers should use a single entry per goal; the seller will use only the first entry. All event sources must be configured via sync_event_sources.",
@@ -129,7 +143,7 @@
               },
               "event_type": {
                 "$ref": "/schemas/enums/event-type.json",
-                "description": "Event type to include from this source (e.g., purchase, lead, app_install, refund)"
+                "description": "Event type to include from this source."
               },
               "custom_event_name": {
                 "type": "string",
@@ -206,7 +220,7 @@
       "type": "object",
       "description": "Optimize for a vendor-attested measurement metric. Use when the metric has no graduated industry-standard definition and must be reconciled to a specific vendor — e.g., attention (DoubleVerify, IAS, Adelaide, TVision, Lumen), panel-based brand lift (Kantar, Upwave, Cint), emissions (Scope3, Good-Loop), retail-media partner metrics. The vendor + metric_id pair binds buyer→seller→vendor end-to-end: the seller's bidding stack steers toward this specific vendor's measurement, and delivery reports the value via `vendor_metric_values[]` with the same `(vendor, metric_id)` key. Three preconditions for goal acceptance: (1) Discovery — the `metric_id` SHOULD appear in the vendor's published `measurement.metrics[]` catalog (queried from the vendor's `brand.json` `agents[type='measurement']`). Sellers SHOULD verify against a cached snapshot of the vendor's capability response; staleness handling is implementation-defined. SHOULD this minor while measurement-vendor adoption of AdCP-conformant capability publication catches up; tightens to MUST at the next minor. (2) Capability — the `(vendor, metric_id)` pair MUST appear in the product's `vendor_metric_optimization.supported_metrics[]`, and the goal's `target.kind` MUST appear in that entry's `supported_targets`. (3) Reporting coherence — the package's `committed_metrics[]` MUST include a matching `{ scope: 'vendor', vendor, metric_id }` entry. Sellers MUST reject goals failing the capability or reporting-coherence preconditions. Optimization without committed reporting is unverifiable and is therefore disallowed at the wire level. Precondition checks are seller-runtime; the schema's `required` only validates structural presence of `kind`, `vendor`, and `metric_id`.",
       "properties": {
-        "kind": { "type": "string", "const": "vendor_metric" },
+        "kind": { "type": "string", "const": "vendor_metric", "description": "Goal kind discriminator." },
         "vendor": {
           "$ref": "/schemas/core/brand-ref.json",
           "description": "Vendor that defines and computes this metric. Same shape as `vendor_metric_values.vendor`, `reporting_capabilities.vendor_metrics[].vendor`, and `vendor_metric_optimization.supported_metrics[].vendor` — symmetric across discovery, capability, commitment, optimization, and reporting surfaces."
@@ -252,6 +266,57 @@
       },
       "required": ["kind", "vendor", "metric_id"],
       "additionalProperties": true
+    }
+  ],
+  "examples": [
+    {
+      "kind": "metric",
+      "metric": "clicks",
+      "target": {
+        "kind": "cost_per",
+        "value": 2.5
+      },
+      "priority": 1
+    },
+    {
+      "kind": "event",
+      "event_sources": [
+        {
+          "event_source_id": "es_web_pixel",
+          "event_type": "purchase",
+          "value_field": "order_total",
+          "value_factor": 1
+        }
+      ],
+      "target": {
+        "kind": "per_ad_spend",
+        "value": 4
+      },
+      "attribution_window": {
+        "post_click": {
+          "interval": 7,
+          "unit": "days"
+        },
+        "post_view": {
+          "interval": 1,
+          "unit": "days"
+        }
+      },
+      "priority": 2
+    },
+    {
+      "kind": "metric",
+      "metric": "reach",
+      "reach_unit": "individuals",
+      "target_frequency": {
+        "min": 2,
+        "max": 5,
+        "window": {
+          "interval": 7,
+          "unit": "days"
+        }
+      },
+      "priority": 1
     }
   ]
 }

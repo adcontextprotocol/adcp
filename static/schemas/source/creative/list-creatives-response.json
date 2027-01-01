@@ -231,7 +231,7 @@
           },
           "rights_attestation_evaluations": {
             "type": "array",
-            "description": "Complete seller-produced verifier-of-record results for retained rights references. Buyers MUST ignore any evaluation they originally supplied and rely only on this seller readback for this seller's eligibility decision. This array has no independent item ceiling because rights is not capped; under a required policy every applicable retained constraint needs a corresponding current verified result.",
+            "description": "Complete seller-produced verifier-of-record results for retained rights references. Buyers MUST ignore any evaluation they originally supplied and rely only on this seller readback for this seller's eligibility decision. This array has no independent item ceiling because rights is not capped; under a required policy every applicable retained constraint needs a corresponding current verified result. Evaluations are freshness-bounded, and each one's reference exactly matches one reference in the returned rights array.",
             "items": { "$ref": "/schemas/core/rights-attestation-evaluation.json" },
             "minItems": 1
           },
@@ -533,7 +533,7 @@
           },
           "pricing_options": {
             "type": "array",
-            "description": "Pricing options for using this creative (serving, delivery). Used by ad servers and library agents. Transformation agents expose build pricing on canonical transformer.pricing_options entries from list_transformers instead. Present when include_pricing=true and account provided. The buyer passes the applied pricing_option_id in report_usage.",
+            "description": "Pricing options for using this creative (serving, delivery). Used by ad servers and library agents. Transformation agents expose build pricing on canonical transformer.pricing_options entries from list_transformers instead. Present when include_pricing=true and account provided. Vendors may offer multiple options (volume tiers, context-specific rates, different models per product line). The buyer passes the applied pricing_option_id in report_usage.",
             "items": {
               "$ref": "/schemas/core/vendor-pricing-option.json"
             },
@@ -541,7 +541,7 @@
           },
           "purge": {
             "type": "object",
-            "description": "Tombstone block — present only when this record is a soft-purged creative surfaced via `include_purged: true`. The record's `status` field reflects the last status before purge (frozen — buyers MUST treat the creative as gone; assignments, snapshot, and serving operations no longer apply). Tombstones surface for the seller's webhook activity retention window (30 days from `purge.at`). Hard purges (`purge_kind: hard` on the webhook) do not surface on this read — the [`creative.purged`](https://adcontextprotocol.org/schemas/v3/creative/creative-purged-webhook.json) webhook is the only signal.",
+            "description": "Tombstone block — present only when this record is a soft-purged creative surfaced via `include_purged: true`. The record's `status` field reflects the last status before purge (frozen — buyers MUST treat the creative as gone; assignments, snapshot, and serving operations no longer apply). Tombstones surface for the seller's webhook activity retention window (30 days from `purge.at`). Hard purges (`purge_kind: hard` on the webhook) do not surface on this read — the `creative.purged` webhook is the only signal.",
             "properties": {
               "kind": {
                 "type": "string",
@@ -893,6 +893,50 @@
         "pending_review": 0,
         "rejected": 1,
         "archived": 0
+      }
+    },
+    {
+      "status": "completed",
+      "query_summary": {
+        "total_matching": 1,
+        "returned": 1,
+        "filters_applied": [
+          "status=approved"
+        ]
+      },
+      "pagination": {
+        "has_more": false,
+        "total_count": 1
+      },
+      "creatives": [
+        {
+          "creative_id": "ft_88201",
+          "platform_id": "cr_400918",
+          "revision_id": "rev_2026_08_23_01",
+          "seller_revision": 7,
+          "name": "Holiday Sale - Medium Rectangle",
+          "format_kind": "image",
+          "status": "approved",
+          "created_at": "2026-01-15T10:30:00Z",
+          "updated_at": "2026-01-15T14:20:00Z",
+          "concept_id": "concept_holiday_2026",
+          "concept_name": "Holiday 2026 Campaign",
+          "variables": [
+            {
+              "variable_id": "headline_text",
+              "name": "Headline",
+              "variable_type": "text",
+              "default_value": "Holiday Sale - 50% Off",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "format_summary": {
+        "image": 1
+      },
+      "status_summary": {
+        "approved": 1
       }
     }
   ]

@@ -41,7 +41,7 @@
     },
     "use_case": {
       "type": "string",
-      "description": "Intended use case, so the agent can tailor the response. A 'voice_synthesis' use case returns voice configs; a 'likeness' use case returns high-res photos and appearance guidelines."
+      "description": "Intended use case, so the agent can tailor the response. A 'voice_synthesis' use case returns voice configs; a 'likeness' use case returns high-res photos and appearance guidelines. The agent tailors content within the returned sections; use_case does not override fields."
     },
     "context": {
       "$ref": "/schemas/core/context.json"
@@ -53,5 +53,25 @@
   "required": [
     "brand_id"
   ],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "brand_id": "daan_janssen",
+      "fields": [
+        "logos",
+        "tone",
+        "voice_synthesis"
+      ],
+      "use_case": "endorsement"
+    },
+    {
+      "brand_id": "daan_janssen",
+      "fields": [
+        "colors",
+        "fonts",
+        "visual_guidelines"
+      ],
+      "use_case": "creative_production"
+    }
+  ]
 }

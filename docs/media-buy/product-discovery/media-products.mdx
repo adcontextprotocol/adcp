@@ -117,12 +117,14 @@ Products that support `optimization_goals` with `kind: "metric"` declare their c
 }
 ```
 
+{/* schema-fields: core/product.json#/properties/metric_optimization */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `supported_metrics` | string[] | Yes | Metric kinds this product can optimize for. Buyers should only request metric goals for kinds listed here. |
-| `supported_view_durations` | number[] | No | Video view duration thresholds (in seconds) supported for `completed_views` goals. When absent, the seller uses their platform default. |
-| `supported_viewability_standards` | string[] | No | Viewability standards (`mrc`, `groupm`) supported for `viewable_rate` goals. When present, the goal's `standard` must be listed here. |
-| `supported_targets` | string[] | No | Target kinds available: `cost_per`, `threshold_rate`. Values match `target.kind` on the optimization goal. Only listed kinds are accepted. When omitted, buyers can set target-less metric goals (maximize volume) but cannot set specific targets. |
+| `supported_metrics` | (`clicks` \| `views` \| `completed_views` \| `viewed_seconds` \| `viewable_rate` \| `attention_seconds` \| `attention_score` \| `engagements` \| `follows` \| `saves` \| `profile_visits` \| `reach`)[]; at least 1 item | Yes | Metric kinds this product can optimize for. Buyers should only request metric goals for kinds listed here. **DEPRECATED values** (slated for removal at next major): `attention_seconds` and `attention_score` — declare vendor-attested attention/quality metrics via `vendor_metric_optimization.supported_metrics[]` with an explicit vendor binding instead. Sellers MAY reject the deprecated values with `TERMS_REJECTED` and a suggestion to use the `vendor_metric` kind. |
+| `supported_reach_units` | Reach Unit[]; at least 1 item | No | Reach units this product can optimize for. Required when supported_metrics includes 'reach'. Buyers must set reach_unit to a value in this list on reach optimization goals — sellers reject unsupported values. |
+| `supported_view_durations` | number[] | No | Video view duration thresholds (in seconds) this product supports for completed_views goals. Only relevant when supported_metrics includes 'completed_views'. When absent, the seller uses their platform default. Buyers must set view_duration_seconds to a value in this list — sellers reject unsupported values. |
+| `supported_viewability_standards` | Viewability Standard[]; at least 1 item | No | Viewability standards this product can optimize viewable_rate goals against. Only relevant when supported_metrics includes 'viewable_rate'. When absent, buyers cannot assume a specific standard is supported and sellers reject unsupported values. Buyers must set the goal's standard to a value in this list when it is present. |
+| `supported_targets` | (`cost_per` \| `threshold_rate`)[] | No | Target kinds available for metric goals on this product. Values match target.kind on the optimization goal. Only these target kinds are accepted — goals with unlisted target kinds will be rejected. When omitted, buyers can set target-less metric goals (maximize volume within budget) but cannot set specific targets. |
 
 ### Conversion tracking
 
@@ -138,11 +140,12 @@ Products that support `optimization_goals` with `kind: "event"` declare their ca
 }
 ```
 
+{/* schema-fields: core/product.json#/properties/conversion_tracking */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `action_sources` | string[] | No | Action sources relevant to this product (e.g., a retail media product might have `in_store` and `website`). |
-| `supported_targets` | string[] | No | Target kinds available for event goals: `cost_per`, `per_ad_spend`, `maximize_value`. Values match `target.kind` on the optimization goal. Only listed kinds are accepted. When omitted, buyers can still set target-less event goals. |
-| `platform_managed` | boolean | No | Whether the seller provides always-on measurement (e.g., retailer purchase attribution). When true, `sync_event_sources` returns seller-managed event sources. |
+| `action_sources` | Action Source[]; at least 1 item | No | Action sources relevant to this product (e.g. a retail media product might have 'in_store' and 'website', while a display product might only have 'website') |
+| `supported_targets` | (`cost_per` \| `per_ad_spend` \| `maximize_value`)[]; at least 1 item | No | Target kinds available for event goals on this product. Values match target.kind on the optimization goal. Only these target kinds are accepted — goals with unlisted target kinds will be rejected. A goal without a target implicitly maximizes conversion count within budget — no declaration needed for that mode. When omitted, buyers can still set target-less event goals. |
+| `platform_managed` | boolean | No | Whether the seller provides its own always-on measurement (e.g. Amazon sales attribution for Amazon advertisers). When true, sync_event_sources response will include seller-managed event sources with managed_by='seller'. |
 
 See [Conversion Tracking & Optimization Goals](/docs/media-buy/conversion-tracking) for the full optimization goals reference.
 
@@ -239,18 +242,21 @@ Schema: [`core/audience-activation-method.json`](https://adcontextprotocol.org/s
 
 Each entry declares a `pattern` plus pattern-specific fields. Vendor identity is a [BrandRef](/docs/brand-protocol/brand-json) domain — new platforms declare a domain, no enum change required.
 
-| Pattern | Required fields | Meaning |
-|---------|----------------|---------|
-| `sync_audiences` | — | Inline audience member pushes via the AdCP [`sync_audiences`](/docs/media-buy/task-reference/sync_audiences) task. Any AdCP-speaking buyer can use it. |
-| `tmp_identity_match` | `buyer_agent.agent_url` | The seller has wired TMP identity-match calls to this specific buyer agent. Entries MUST be consistent with `trusted_match.providers[]` where both are present. |
-| `file_transfer` | `transport`, `vendor` | Bucket-addressed file exchange (`s3`, `gcs`, `azure_blob`). Optional `directions` (`buyer_to_seller`, `seller_to_buyer`); absent means unspecified, not neither. |
-| `dataset_query` | `vendor` | The seller reads a dataset the buyer shares through the vendor's grantee-identified sharing mechanism (Snowflake Secure Data Sharing, Databricks Delta Sharing, BigQuery authorized views). Optional `consumer_identities[]` lists the principals to grant. `identity` is required; paired `cloud` and `region` metadata is optional for deployment-scoped identities and omitted for global principals. Location semantics are vendor-specific: they can constrain direct-share reachability, select fulfillment, or provide routing/cost hints, but are not compliance boundaries. |
-| `clean_room` | `vendor` | Privacy-preserving match in the named vendor's room. Declare this under audience activation only when the collaboration can produce an audience targetable on this product; analytics-only or measurement-only room access does not qualify. The declaration does not promise portable output. Room setup remains bilateral. |
-| `platform_distribution` | `vendor` | The vendor's rails deliver segments to the seller's destination. The buyer initiates distribution in the vendor's system, then binds the arriving segment with a [`platform_segment` source reference](/docs/media-buy/task-reference/sync_audiences#external-audience-sources-experimental) on `sync_audiences`. Optional `destination_ref` is an opaque account-scoped destination or seat reference; omit it until bilateral setup establishes the destination. Optional `bind_expiry_days` declares when an unfulfilled bind may expire. |
+{/* schema-values: core/audience-activation-method.json#/oneOf */}
+| Pattern | Meaning | Fields |
+|---------|---------|--------|
+| `sync_audiences` | The seller accepts inline audience member pushes via the AdCP sync_audiences task. Any AdCP-speaking buyer can use this path with no additional integration. This pattern declares inline push only; grant- and distribution-based paths carry their own declarations. | None beyond `pattern` |
+| `tmp_identity_match` | The seller has configured Trusted Match Protocol identity-match calls to a specific buyer agent. Declarations are per buyer agent because the integration is not generic. Entries MUST be consistent with trusted_match.providers[] where both are present on the product. | `buyer_agent.agent_url` |
+| `file_transfer` | Bucket-addressed file exchange over a cloud storage protocol. The buyer moves the bytes; direction declares who hosts the bucket. | `transport`, `vendor`; optional `directions` |
+| `dataset_query` | Vendor-mediated query access: the seller reads a dataset the buyer shares through the vendor's grantee-identified sharing mechanism (e.g., Snowflake Secure Data Sharing, Databricks Delta Sharing, BigQuery authorized views). Admissible only when the grant names a principal and no secret is conveyed; token-bearer flows remain out-of-band. | `vendor`; optional `consumer_identities[]` |
+| `clean_room` | Privacy-preserving match in the named vendor's clean room; neither party sees the other's raw rows. A seller MUST declare this audience-activation pattern only when the collaboration can produce an audience targetable on this product; analytics-only or measurement-only room access does not qualify. The declaration does not imply that output is portable. Room setup is bilateral onboarding. Platform-native or partner-distributed output pairs with platform_distribution; queryable output pairs with dataset_query. The resulting audience binds through a dataset or platform_segment source reference on sync_audiences (core/audience-source.json). | `vendor` |
+| `platform_distribution` | The vendor's rails deliver segments to the seller's destination; the buyer initiates distribution in the vendor's system and binds the arriving segment with a platform_segment source reference on sync_audiences (core/audience-source.json). destination_ref is optional because many vendors create or reveal the account-scoped destination only during bilateral account setup. | `vendor`; optional `destination_ref`, `bind_expiry_days` |
 
-Clean-room activation composes with the output rail rather than assuming every room behaves alike. Platform-native and partner-distributed audiences pair `clean_room` with `platform_distribution`; queryable outputs pair it with `dataset_query`. Cryptographic hashing protocols (such as PAIR) coordinate hashing with no centralized query environment and activate through a DSP: declare them as `clean_room` (pairing provider as vendor) + `platform_distribution` (DSP vendor) — not as `tmp_identity_match`, which covers request-time TMP matching, not batch cryptographic reconciliation. A room that only returns aggregate insights belongs in measurement or reporting capabilities, not `audience_activation`. This covers walled-garden rooms, independent collaboration providers, warehouse-native rooms, and cryptographic-hashing protocols.
+See [`sync_audiences`](/docs/media-buy/task-reference/sync_audiences) for inline pushes and its [external audience sources](/docs/media-buy/task-reference/sync_audiences#external-audience-sources-experimental) for `platform_segment` and `dataset` bindings.
 
-A grant-based path is in-protocol only when the vendor flow is **grantee-identified** — the grant names a principal and no secret is conveyed. Token-bearer flows (presigned URLs, bearer-token activation links) remain out-of-band integrations.
+Clean-room activation composes with the output rail rather than assuming every room behaves alike. Cryptographic hashing protocols (such as PAIR) coordinate hashing with no centralized query environment and activate through a DSP: declare them as `clean_room` (pairing provider as vendor) + `platform_distribution` (DSP vendor) — not as `tmp_identity_match`, which covers request-time TMP matching, not batch cryptographic reconciliation. A room that only returns aggregate insights belongs in measurement or reporting capabilities, not `audience_activation`. This covers walled-garden rooms, independent collaboration providers, warehouse-native rooms, and cryptographic-hashing protocols.
+
+Token-bearer flows (presigned URLs, bearer-token activation links) are not grantee-identified, so they remain out-of-band integrations.
 
 Buyers filter discovery with [`filters.audience_activation_methods`](/docs/media-buy/task-reference/get_products): OR across requested entries, AND within an entry, omitted optional fields are wildcards, `directions` matches on non-empty intersection (a method that omits `directions` matches any requested directions), and `vendor` matches on `domain` plus `brand_id` when specified.
 
@@ -279,6 +285,7 @@ Publishers declare which pricing models they support for each product. Buyers se
 #### PricingOption Structure
 
 Each pricing option includes:
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/pricing-options/cpcv-option.json",
@@ -291,18 +298,19 @@ Each pricing option includes:
 ```
 
 For auction-based pricing (no `fixed_price`), use `floor_price` for the seller's minimum and optional `price_guidance` for non-binding percentile hints. The buyer expresses execution intent separately through `bidding.bid_amount`, `bidding.max_bid`, `bidding.cost_per`, or `bidding.roas` on `create_media_buy`. Pricing-option `max_bid` and package `bid_price` are deprecated legacy migration fields in 3.2:
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/pricing-options/cpm-option.json",
   "pricing_option_id": "cpm_usd_auction",
   "pricing_model": "cpm",
   "currency": "USD",
-  "floor_price": 10.00,
+  "floor_price": 10,
   "price_guidance": {
-    "p25": 12.50,
-    "p50": 15.00,
-    "p75": 18.00,
-    "p90": 22.00
+    "p25": 12.5,
+    "p50": 15,
+    "p75": 18,
+    "p90": 22
   }
 }
 ```
@@ -345,6 +353,7 @@ For products that include outcome measurement (common in retail media):
 ### CreativePolicy Object
 
 Defines creative requirements and restrictions:
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-policy.json",
@@ -385,12 +394,13 @@ Publishers can authorize agents for specific placements in `adagents.json` with 
 
 Video products can declare `video_placement_types` at the product level, placement level, or both. The vocabulary follows the IAB Tech Lab/OpenRTB 2.6 `video.plcmt` definitions, but AdCP uses readable field and value names rather than the OpenRTB wire name:
 
+{/* schema-values: enums/video-placement-type.json */}
 | Value | Meaning |
 |---|---|
-| `instream` | Video ads before, during, or after streaming video content requested by the user |
-| `accompanying_content` | Video ads in a player with accompanying video content associated with the page or app content |
-| `interstitial` | Video ads shown as an interstitial experience, typically between content or app states |
-| `standalone` | Video ads shown without associated video content, also called no-content or standalone video |
+| `instream` | OpenRTB 2.6 video.plcmt=1: video ads played before, during, or after streaming video content requested by the user. |
+| `accompanying_content` | OpenRTB 2.6 video.plcmt=2: video ads played with accompanying video content in a player associated with the page or app content. |
+| `interstitial` | OpenRTB 2.6 video.plcmt=3: video ads shown as an interstitial experience, typically between content or app states. |
+| `standalone` | OpenRTB 2.6 video.plcmt=4: video ads shown without associated video content, also called no-content or standalone video. |
 
 The field is an array because a sellable product can aggregate multiple placement types. For example, an OLV network product might include both `instream` and `accompanying_content`, while individual targetable placements narrow to one type. When both product and placement declarations are present, the product-level array should be the union of the video placement types the seller may deliver under that product.
 
@@ -400,15 +410,16 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Audio products can declare `audio_distribution_types` at the product level, placement level, or both. The vocabulary follows the IAB Tech Lab/OpenRTB 2.6 `audio.feed` definitions, but AdCP uses readable field and value names rather than the OpenRTB numeric codes:
 
+{/* schema-values: enums/audio-distribution-type.json */}
 | Value | Meaning |
 |---|---|
-| `music_streaming_service` | Music streaming service |
-| `fm_am_broadcast` | FM/AM broadcast, including live content broadcast over the air and also available via online streaming |
-| `podcast` | Original, pre-recorded content distributed as episodes in a series |
-| `catch_up_radio` | Recorded segment of a radio show that was originally broadcast live |
-| `web_radio` | Live audio content only available via online streaming, not as FM/AM broadcast |
-| `video_game` | Background audio in video games |
-| `text_to_speech` | Text-to-speech audio such as audio books or website/plugin article narration |
+| `music_streaming_service` | OpenRTB 2.6 audio.feed=1: music streaming service. |
+| `fm_am_broadcast` | OpenRTB 2.6 audio.feed=2: FM/AM broadcast, including live content broadcast over the air and also available via online streaming. |
+| `podcast` | OpenRTB 2.6 audio.feed=3: original, pre-recorded content distributed as episodes in a series. |
+| `catch_up_radio` | OpenRTB 2.6 audio.feed=4: recorded segment of a radio show that was originally broadcast live. |
+| `web_radio` | OpenRTB 2.6 audio.feed=5: live audio content only available via online streaming, not as FM/AM broadcast. |
+| `video_game` | OpenRTB 2.6 audio.feed=6: background audio in video games. |
+| `text_to_speech` | OpenRTB 2.6 audio.feed=7: text-to-speech audio such as audio books or website/plugin article narration. |
 
 This field describes execution and distribution details inside buyer-facing audio inventory, including `radio`, `streaming_audio`, `podcast`, `gaming`, and audio-only `dooh` products. It does not rename channels and it does not change `adagents.json` `property_type` semantics, which remain tied to authorizable inventory surfaces and their operator. The field describes the underlying feed, not the endpoint operator: a venue-operated player remains `dooh` even when an existing feed value also applies, and its property may support several buyer-facing channels. The field is an array because a sellable product can aggregate multiple audio distribution types. When both product and placement declarations are present, the product-level array should be the union of the audio distribution types the seller may deliver under that product.
 
@@ -418,11 +429,12 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Catalog-driven retail-media products can declare `sponsored_placement_types` at the product level, placement level, or both, distinguishing where the sponsored placement renders on the retailer surface:
 
+{/* schema-values: enums/sponsored-placement-type.json */}
 | Value | Meaning |
 |---|---|
-| `sponsored_search` | Sponsored placements rendered against retailer on-site search results, keyed to the shopper's query |
-| `sponsored_display` | Sponsored placements rendered in display slots across browse, category, and product-detail pages outside the search results stream |
-| `sponsored_native` | Sponsored placements rendered using the retailer's native in-grid product template, blending into the organic listing |
+| `sponsored_search` | Sponsored placements rendered against retailer on-site search results, keyed to the shopper's query (e.g., Amazon Sponsored Products on search, Walmart Connect Sponsored Search). |
+| `sponsored_display` | Sponsored placements rendered in display slots across retailer browse, category, and product-detail pages outside the search results stream (e.g., Criteo Sponsored Display, Amazon Sponsored Display on-site). |
+| `sponsored_native` | Sponsored placements rendered using the retailer's native in-grid product template, blending into the organic product listing (e.g., CitrusAd native product cards, Pinterest catalog-driven collections). |
 
 These values describe placement surfaces for products under the catalog-driven `sponsored_placement` canonical, whose `source_catalog` slot is required; an off-site value is intentionally excluded because off-site placements are not catalog-keyed. The field is an array because a sellable product can aggregate multiple surfaces; when both product and placement declarations are present, the product-level array should be the union the seller may deliver under that product.
 
@@ -432,13 +444,14 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Social products can declare `social_placement_surfaces` at the product level, placement level, or both, distinguishing the in-app surface where the social placement renders:
 
+{/* schema-values: enums/social-placement-surface.json */}
 | Value | Meaning |
 |---|---|
-| `feed` | The primary scrolling home or timeline surface |
-| `stories` | The full-screen, ephemeral tap-through story surface |
-| `short_video` | The full-screen vertical algorithmically-recommended short-video surface (branded Reels, Shorts, Spotlight, etc.) |
-| `explore` | The discovery or browse surface outside the followed graph |
-| `search` | The in-app search-results surface, keyed to the user's query |
+| `feed` | The primary scrolling home or timeline surface where posts and ads are interleaved with followed and recommended content. |
+| `stories` | The full-screen, ephemeral tap-through surface presented between or alongside users' story content. |
+| `short_video` | The full-screen, sound-on, swipe-past, algorithmically-recommended vertical short-video surface. Subsumes the platform brand names for this surface (Reels, Shorts, Spotlight, and TikTok's For You short-video experience) — platform identity belongs to a property/publisher axis, not here. |
+| `explore` | The discovery or browse surface presenting recommended content outside the user's followed graph. |
+| `search` | The in-app search-results surface, keyed to the user's query. |
 
 The field is an array because a sellable product can aggregate multiple surfaces; when both product and placement declarations are present, the product-level array should be the union the seller may deliver under that product.
 
@@ -448,16 +461,18 @@ This is a discovery signal, not a verification claim. Buyers can filter for prod
 
 Digital out-of-home placements can declare structured selling-unit metadata via `dooh_placement_attributes` at the placement level (both in product placements and in `adagents.json` placement definitions). These fields describe an installed surface and its ad-loop characteristics. Visual placements use the screen fields for creative production and share-of-voice calculations; audio-only placements omit them:
 
+{/* schema-fields: core/canonical-placement.json#/definitions/CanonicalDoohPlacementAttributes */}
 | Field | Type | Meaning |
 |---|---|---|
-| `slot_duration_seconds` | integer | Duration of one ad slot in seconds (e.g., 10, 15, 30) |
-| `loop_duration_seconds` | integer | Duration of the full ad loop rotation in seconds. Buyers derive nominal slot share as `slot_duration_seconds / loop_duration_seconds`. This is the canonical source; the pricing-layer field in `flat-rate-option` is superseded |
-| `screen_resolution` | object | Physical screen resolution (`{ width, height }` in pixels). Buyers derive aspect ratio from `width / height`. Omit for audio-only placements |
-| `motion` | string | Motion capability of a visual screen: `full_motion` (video), `partial_motion` (animated stills), or `static` (images only). Omit for audio-only placements |
-| `impression_basis` | string | Experimental (`media_buy.dooh_impression_basis`), product and canonical placements only: the tier the seller plans to estimate the audience on (`currency_measured`, `seller_modeled`, `sensor_measured`, `hybrid`). See [DOOH impression basis](/docs/creative/channels/dooh#impression-basis-experimental) |
-| `audience_multiplier` | number | Experimental (`media_buy.dooh_impression_basis`), product and canonical placements only: planning audience per play, the `impressions / plays` the seller's forecasts apply |
+| `slot_duration_seconds` | integer; at least 1 | Scheduled duration of one ad slot in seconds (e.g., 10, 15, 30); not the creative-duration contract. |
+| `loop_duration_seconds` | integer; at least 1 | Duration of the full ad loop rotation in seconds and the canonical source for loop duration; it supersedes the pricing-layer field in flat-rate-option. Buyers derive nominal slot share as slot_duration_seconds / loop_duration_seconds. |
+| `screen_resolution` | Canonical DOOH Screen Resolution | Physical screen resolution in pixels. Buyers derive aspect ratio from width / height. Omit for audio-only placements. |
+| `motion` | DOOH Motion Type | Physical motion capability of a visual DOOH screen, not an accepted-format declaration. Omit for audio-only placements. |
+| `location` | Canonical DOOH Location | Disclosed geographic location of an installed DOOH/OOH placement, for buyer planning, mapping, and verification. Location metadata only: missing, imprecise, or later-corrected coordinates MUST NOT change placement_id or identifiers[]. All fields optional; disclose what the seller actually knows. Added in 3.3. |
+| `impression_basis` | Impression Estimation Basis | Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Methodology tier the seller plans to estimate this placement's audience on, so a buyer can compare and filter products before buying. A product mixing screens on different tiers declares it per placement. Delivery reports the realised tiers, which can include the seller's model on a sensor-equipped screen while its sensor is not reporting. Sellers that emit it MUST list `media_buy.dooh_impression_basis` in `experimental_features`. Added in 3.3. |
+| `audience_multiplier` | number; at least 0 | Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Planning audience per play for this placement: the `impressions / plays` the seller's forecasts use. Optional on `currency_measured` placements. Added in 3.3. |
 
-All fields are optional. A single visual screen/frame placement can include all fields; an audio-only placement can declare only its slot and loop timing. A package or network placement should include only fields that are uniform across the included inventory. After publisher and product declarations are resolved, `slot_duration_seconds` MUST NOT exceed `loop_duration_seconds`.
+All fields are optional. A single visual screen/frame placement can include all fields; an audio-only placement can declare only its slot and loop timing. A package or network placement should include only fields that are uniform across the included inventory. After publisher and product declarations are resolved, `slot_duration_seconds` MUST NOT exceed `loop_duration_seconds`. For `impression_basis` and `audience_multiplier`, see [DOOH impression basis](/docs/creative/channels/dooh#impression-basis-experimental).
 
 These are inventory facts, not an alternative creative contract. Effective canonical `format_options` remains authoritative for accepted dimensions, durations, asset types, and codecs. A physical screen can therefore report a larger `screen_resolution` than the content region declared by its formats, a full-motion screen can still offer a static-only product, and an audio-only DOOH placement declares `audio_hosted` or `audio_daast` without manufacturing visual attributes.
 
@@ -521,6 +536,7 @@ constrained route.
 
 #### Placement Object Structure
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/placement.json",
@@ -532,8 +548,22 @@ constrained route.
   "mode": "targetable",
   "tags": ["homepage", "display", "premium"],
   "format_options": [
-    {"format_option_id": "display_728x90", "format_kind": "image", "params": {"width": 728, "height": 90}},
-    {"format_option_id": "display_970x250", "format_kind": "image", "params": {"width": 970, "height": 250}}
+    {
+      "format_option_id": "display_728x90",
+      "format_kind": "image",
+      "params": {
+        "width": 728,
+        "height": 90
+      }
+    },
+    {
+      "format_option_id": "display_970x250",
+      "format_kind": "image",
+      "params": {
+        "width": 970,
+        "height": 250
+      }
+    }
   ]
 }
 ```
@@ -627,10 +657,11 @@ See [Collections and installments](/docs/media-buy/product-discovery/collections
 
 The `exclusivity` field indicates whether a product offers exclusive access to its inventory. Defaults to `"none"` when absent.
 
+{/* schema-values: enums/exclusivity.json */}
 | Value | Meaning |
 |---|---|
-| `none` | Multiple advertisers can buy this product simultaneously |
-| `category` | One advertiser per industry category (e.g., one auto brand per collection sponsorship) |
+| `none` | No exclusivity — multiple advertisers can buy this product simultaneously |
+| `category` | Category-exclusive — only one advertiser per industry category (e.g., one auto brand per collection sponsorship) |
 | `exclusive` | Sole sponsorship — only one advertiser can buy this product |
 
 Exclusivity is most relevant for guaranteed products tied to specific shows or placements, where advertisers want brand separation or sole ownership of a content association.
@@ -1190,15 +1221,16 @@ This is distinct from `hero_image` and `carousel_images`, which are display-orie
 
 **Supported roles:**
 
+{/* schema-values: core/product-card-reference-asset.json#/properties/role/enum */}
 | Role | Description |
 |------|-------------|
-| `coverage_map` | Geographic or audience reach visualization |
-| `sample_render` | Mockup of ad placement in context |
-| `environment_photo` | Photo of the physical or digital environment |
-| `media_kit` | Downloadable media kit or spec sheet |
-| `logo` | Seller or property logo |
-| `sample_content` | Experimental (`media_buy.collection_cards`). A representative example of the content this inventory runs in or alongside (past episode, post, sizzle reel). Distinct from `sample_render`, which mocks up the ad in context |
-| `other` | Seller-defined role (provide `role_label`) |
+| `coverage_map` | Geographic or audience reach visualization. |
+| `sample_render` | Mockup of ad placement in context. |
+| `environment_photo` | Photo of the physical or digital environment. |
+| `media_kit` | Downloadable media kit or spec sheet. |
+| `logo` | Seller or property logo. |
+| `sample_content` | Experimental (`media_buy.collection_cards`). A representative example of the content this inventory runs in or alongside (past episode, post, sizzle reel). Distinct from sample_render, which mocks up the ad in context. |
+| `other` | Seller-defined role. Provide role_label. |
 
 **Example:**
 

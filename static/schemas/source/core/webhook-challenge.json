@@ -45,7 +45,12 @@
             "Bearer",
             "HMAC-SHA256"
           ],
-          "description": "Future webhook delivery authentication mode. `rfc9421` is used when notification_configs[].authentication is absent; Bearer and HMAC-SHA256 are the deprecated legacy modes selected by notification_configs[].authentication."
+          "enumDescriptions": {
+            "rfc9421": "Used when notification_configs[].authentication is absent.",
+            "Bearer": "Deprecated legacy mode selected by notification_configs[].authentication.",
+            "HMAC-SHA256": "Deprecated legacy mode selected by notification_configs[].authentication."
+          },
+          "description": "Future webhook delivery authentication mode."
         },
         "credential_fingerprint": {
           "type": "string",

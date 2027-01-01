@@ -58,7 +58,7 @@
     },
     "offer_reason": {
       "$ref": "/schemas/enums/offer-reason.json",
-      "description": "Why the seller made this offer. One of installment_postponed, installment_cancelled, preemption, under_delivery, or seller_request."
+      "description": "Why the seller made this offer."
     },
     "ext": {
       "$ref": "/schemas/core/ext.json"

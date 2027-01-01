@@ -478,6 +478,7 @@ A 3.x peer may still send or read these. An available action is an open object, 
 
 ### Creative and formats
 
+{/* schema-none: removed 3.x fields and their 4.0 replacements; source: the 3.x and 4.0 schemas */}
 | Removed | Use instead | Issue |
 |---|---|---|
 | `input_format_ids`, `output_format_ids` and `pricing_options` on `core/format.json` | `list_transformers` (with `include_pricing` and `account`), where each transformer declares its own inputs, outputs and pricing | [#8377](https://github.com/adcontextprotocol/adcp/issues/8377) |

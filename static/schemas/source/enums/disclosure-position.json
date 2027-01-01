@@ -13,5 +13,15 @@
     "end_card",
     "pre_roll",
     "companion"
-  ]
+  ],
+  "enumDescriptions": {
+    "prominent": "Clearly visible in the main creative area.",
+    "footer": "At the bottom of visual creatives.",
+    "audio": "Spoken in audio/video creatives.",
+    "subtitle": "Displayed in the subtitle or closed-caption track.",
+    "overlay": "Superimposed on video content.",
+    "end_card": "Displayed on video end card.",
+    "pre_roll": "Spoken or displayed before main content.",
+    "companion": "In companion ad unit alongside primary creative."
+  }
 }

@@ -38,7 +38,7 @@
   "properties": {
     "idempotency_key": {
       "type": "string",
-      "description": "Optional client-generated key on the AdCP 3.x compatibility facade. The field remains optional on every arm for wire compatibility. A seller MAY ignore a supplied key on a guaranteed side-effect-free synchronous read. Buyers SHOULD supply a key whenever the request may allocate a task, finalize a proposal, or otherwise change observable state. When a key is supplied on such a request and the seller declares adcp.idempotency.supported: true, the seller MUST apply the AdCP replay contract before that effect. If the key is omitted or the seller declares adcp.idempotency.supported: false, the buyer has no portable at-most-once retry guarantee after an ambiguous result. New callers SHOULD use the compact 3.2 tasks; each stateful split task has its own idempotency identity, so callers MUST retry with the same tool name. Keys MUST be unique per seller and logical request.",
+      "description": "Optional client-generated key on the AdCP 3.x compatibility facade. The field remains optional on every arm for wire compatibility. A seller MAY ignore a supplied key on a guaranteed side-effect-free synchronous read. Buyers SHOULD supply a key whenever the request may allocate a task, finalize a proposal, or otherwise change observable state. When a key is supplied on such a request and the seller declares adcp.idempotency.supported: true, the seller MUST apply the AdCP replay contract before that effect. If the key is omitted or the seller declares adcp.idempotency.supported: false, the buyer has no portable at-most-once retry guarantee after an ambiguous result. New callers SHOULD use the compact 3.2 tasks; each stateful split task has its own idempotency identity, so callers MUST retry with the same tool name. Keys MUST be unique per seller and logical request. Retry a replay-protected operation with the same key and exact payload; poll the resulting task through get_task_status or MCP task APIs without reusing this operation key; use a new key whenever any request parameter changes.",
       "minLength": 16,
       "maxLength": 255,
       "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
@@ -46,7 +46,12 @@
     "buying_mode": {
       "type": "string",
       "enum": ["brief", "wholesale", "refine"],
-      "description": "Declares buyer intent for this request. 'brief': publisher curates product recommendations from the provided brief. 'wholesale': buyer requests raw product inventory to apply their own audiences — brief must not be provided, and proposals are omitted. 'refine': iterate on products and proposals from a previous get_products response using the refine array of change requests. v3 clients MUST include buying_mode. Sellers receiving requests from pre-v3 clients without buying_mode SHOULD default to 'brief'. Timing semantics: 'wholesale' is a wholesale product feed read — sellers SHOULD return a synchronous response and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field (with optional estimated_wait), not via a task-handoff envelope. 'brief' and 'refine' MAY complete synchronously, or MAY return a Submitted envelope (see get-products-async-response-submitted.json) when curation requires upstream-system queries or HITL review the seller cannot complete inside time_budget. Buyers needing predictable fast wholesale product feed access MUST use 'wholesale'; buyers open to slower curation use 'brief' or 'refine'."
+      "enumDescriptions": {
+        "brief": "Publisher curates product recommendations from the provided brief. Timing: MAY complete synchronously, or MAY return a Submitted envelope (see get-products-async-response-submitted.json) when curation requires upstream-system queries or HITL review the seller cannot complete inside time_budget. For buyers open to slower curation.",
+        "wholesale": "Buyer requests raw product inventory to apply their own audiences — brief must not be provided, and proposals are omitted. Timing: a wholesale product feed read — sellers SHOULD return a synchronous response and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field (with optional estimated_wait), not via a task-handoff envelope. Buyers needing predictable fast wholesale product feed access MUST use 'wholesale'.",
+        "refine": "Iterate on products and proposals from a previous get_products response using the refine array of change requests. Timing: MAY complete synchronously, or MAY return a Submitted envelope (see get-products-async-response-submitted.json) when curation requires upstream-system queries or HITL review the seller cannot complete inside time_budget. For buyers open to slower curation."
+      },
+      "description": "Declares buyer intent for this request. v3 clients MUST include buying_mode. Sellers receiving requests from pre-v3 clients without buying_mode SHOULD default to 'brief'."
     },
     "brief": {
       "type": "string",
@@ -64,6 +69,7 @@
         },
         "oneOf": [
           {
+            "description": "Direction for the selection as a whole.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -81,6 +87,7 @@
             "not": { "required": ["package"] }
           },
           {
+            "description": "Action on a specific product.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -95,8 +102,13 @@
               "action": {
                 "type": "string",
                 "enum": ["include", "omit", "more_like_this"],
+                "enumDescriptions": {
+                  "include": "Return this product with updated pricing and data. The default.",
+                  "omit": "Exclude this product from the response.",
+                  "more_like_this": "Find additional products similar to this one. The original product is also returned."
+                },
                 "default": "include",
-                "description": "'include' (default): return this product with updated pricing and data. 'omit': exclude this product from the response. 'more_like_this': find additional products similar to this one (the original is also returned). Optional — when omitted, the seller treats the entry as action: 'include'."
+                "description": "Optional; when omitted, the seller treats the entry as action: 'include'."
               },
               "ask": {
                 "type": "string",
@@ -109,6 +121,7 @@
             "additionalProperties": true
           },
           {
+            "description": "Action on a specific proposal.",
             "properties": {
               "scope": {
                 "type": "string",
@@ -124,7 +137,12 @@
                 "type": "string",
                 "enum": ["include", "omit", "finalize"],
                 "default": "include",
-                "description": "'include' (default): return this proposal with updated allocations and pricing. 'omit': exclude this proposal from the response. 'finalize': request firm pricing and inventory hold. New callers use refine_proposals with action revise for a draft successor or action finalize for a committed held successor; terminal feedback is available through decline_proposals.\n\nLegacy finalize is exclusive within the parent `refine[]` array: see the array-level description for the finalize-exclusivity rule (mixing finalize with non-finalize entries is rejected) and multi-finalize atomicity contract."
+                "enumDescriptions": {
+                  "include": "Return this proposal with updated allocations and pricing.",
+                  "omit": "Exclude this proposal from the response.",
+                  "finalize": "Request firm pricing and inventory hold, which transitions a draft proposal to committed."
+                },
+                "description": "What to do with this proposal. Defaults to include. New callers use refine_proposals with action revise for a draft successor or action finalize for a committed held successor; terminal feedback is available through decline_proposals.\n\nLegacy finalize is exclusive within the parent `refine[]` array: see the array-level description for the finalize-exclusivity rule (mixing finalize with non-finalize entries is rejected) and multi-finalize atomicity contract."
               },
               "ask": {
                 "type": "string",
@@ -150,7 +168,7 @@
     },
     "catalog": {
       "$ref": "/schemas/core/catalog.json",
-      "description": "Catalog of items the buyer wants to promote. The seller matches catalog items against its inventory and returns products where matches exist. Supports all catalog types: a job catalog finds job ad products, a product catalog finds sponsored product slots. Reference a synced catalog by catalog_id, or provide inline items."
+      "description": "Catalog of items the buyer wants to promote. The seller matches catalog items against its inventory and returns products where matches exist. Supports all catalog types: a job catalog finds job ad products, a product catalog finds sponsored product slots. Reference a synced catalog by catalog_id, or provide inline items. Requires brand."
     },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
@@ -167,15 +185,15 @@
     },
     "filters": {
       "$ref": "/schemas/core/product-filters.json",
-      "description": "Offer filters. Valid in brief, wholesale, and refine modes. In every mode, sellers MUST exclude products that do not satisfy them: brief controls curation, wholesale controls feed behavior, and refine controls iteration, but none changes filter semantics. On refine, presence is the complete replacement filter state; when omitted, each referenced product's bound discovery constraints remain in force. Targeting-like legacy fields remain accepted during migration but are deprecated in favor of targeting_overlay and required_overlay_support."
+      "description": "Offer filters. They decide which products may be returned but do not become package delivery targeting. Valid in brief, wholesale, and refine modes. In every mode, sellers MUST exclude products that do not satisfy them: brief controls curation, wholesale controls feed behavior, and refine controls iteration, but none changes filter semantics. On refine, presence is the complete replacement filter state; when omitted, each referenced product's bound discovery constraints remain in force. Targeting-like legacy fields remain accepted during migration but are deprecated in favor of targeting_overlay and required_overlay_support."
     },
     "targeting_overlay": {
       "$ref": "/schemas/core/targeting.json",
-      "description": "Concrete delivery constraints the buyer expects to carry into create_media_buy. Buyers SHOULD use this field instead of putting equivalent exact targeting only in brief prose. Sellers evaluate these constraints during discovery and scope returned pricing and forecasts to the effective targeting. If a product cannot honor the request exactly, the seller may omit it or return a request-scoped configured product with Product targeting_resolution modifications. Absence of Product targeting_resolution means exact acceptance of this structured overlay; it does not confirm how targeting in the brief was interpreted. On refine, presence is complete replacement state for returned configurations; when omitted, each referenced product's bound targeting remains in force."
+      "description": "Concrete delivery constraints the buyer expects to carry into create_media_buy. Buyers SHOULD use this field instead of putting equivalent exact targeting only in brief prose. Sellers evaluate these constraints during discovery and scope returned pricing and forecasts to the effective targeting. Returned products, pricing, and forecasts MUST account for the effective targeting. If a product cannot honor the request exactly, the seller may omit it or return a request-scoped configured product with Product targeting_resolution modifications. Absence of Product targeting_resolution means exact acceptance of this structured overlay; it does not confirm how targeting in the brief was interpreted. On refine, presence is complete replacement state for returned configurations; when omitted, each referenced product's bound targeting remains in force."
     },
     "media_buy_frequency_cap": {
       "$ref": "/schemas/core/media-buy-frequency-cap.json",
-      "description": "Concrete aggregate max-impression cap intended for the MediaBuy root. Every returned product must participate in one shared counter for this exact value. Legacy proposals echo it as proposals[].frequency_cap; direct buyers repeat it at purchase."
+      "description": "Concrete aggregate max-impression cap intended for the MediaBuy root. Every returned product must participate in one shared counter for this exact value, so when the value is known this field alone suffices. Legacy proposals echo it as proposals[].frequency_cap; compact proposals carry it in commercial_terms.frequency_cap; direct buyers repeat it at purchase."
     },
     "required_overlay_support": {
       "$ref": "/schemas/core/targeting-overlay-requirements.json",
@@ -183,7 +201,7 @@
     },
     "required_media_buy_support": {
       "$ref": "/schemas/core/media-buy-support-requirements.json",
-      "description": "Minimum product participation in shared MediaBuy-level controls. For a frequency cap, every returned product must be composable in one seller-maintained aggregate counter for every requested per unit. On refine, presence is complete replacement state."
+      "description": "Minimum product participation in shared MediaBuy-level controls. For a frequency cap, every returned product must be composable in one seller-maintained aggregate counter for every requested per unit. Sibling constraints use subset containment after seller-wide inheritance. On refine, presence is complete replacement state."
     },
     "property_list": {
       "$ref": "/schemas/core/property-list-ref.json",
@@ -192,7 +210,7 @@
     },
     "fields": {
       "type": "array",
-      "description": "Specific product fields to include in the response. When omitted, all fields are returned. Use for lightweight discovery calls where only a subset of product data is needed. product_id and name are always included. `format_ids` is a deprecated 3.x compatibility projection; new integrations request canonical `format_options`. Safety-critical request-specific fields override projection: Product.targeting_resolution and expires_at MUST be included whenever the seller returns modifications, overlay_support MUST be included when required_overlay_support was requested, media_buy_support MUST be included when required_media_buy_support or media_buy_frequency_cap was requested, list_applications MUST be included when a property or collection list is in the effective targeting, and audience_evidence_selections MUST be included when filters.audience_evidence_requirements affects eligibility or ranking. fields controls the optional audience_evidence payload, not either decision receipt. Response-level brief targeting confirmation is not a projected product field.",
+      "description": "Specific product fields to include in the response. When omitted, all fields are returned. Use for lightweight discovery calls where only a subset of product data is needed. product_id and name are always included. `format_ids` is a deprecated 3.x compatibility projection; new integrations request canonical `format_options`. Safety-critical request-specific fields override projection: Product.targeting_resolution and expires_at MUST be included whenever the seller returns modifications, overlay_support MUST be included when required_overlay_support was requested, media_buy_support MUST be included when required_media_buy_support or media_buy_frequency_cap was requested, list_applications MUST be included when a property or collection list is in the effective targeting, and audience_evidence_selections MUST be included when filters.audience_evidence_requirements affects eligibility or ranking. fields controls the optional audience_evidence payload, not either decision receipt. When requesting signal metadata, buyers SHOULD request included_signals for bundled or planned signals and the signal_targeting_* fields for package-level selection. Response-level brief targeting confirmation is not a projected product field.",
       "minItems": 1,
       "items": {
         "anyOf": [
@@ -265,5 +283,205 @@
     "catalog": ["brand"],
     "if_pricing_version": ["if_wholesale_feed_version"]
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "buying_mode": "brief",
+      "brief": "Video inventory for a spring launch.",
+      "account": {
+        "account_id": "acc_spring_launch"
+      },
+      "ext": {
+        "adcp": {
+          "opportunity": {
+            "opportunity_id": "opp_spring_launch"
+          }
+        }
+      }
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655442003",
+      "buying_mode": "brief",
+      "brief": "Premium sports and outdoor-recreation contexts for Acme Outdoor's Q2 launch. Budget $50K.",
+      "filters": {
+        "channels": [
+          "ctv",
+          "display"
+        ],
+        "pricing_currencies": [
+          "USD"
+        ]
+      },
+      "targeting_overlay": {
+        "geo_countries": [
+          "US"
+        ],
+        "demographics": {
+          "age": {
+            "min": 25,
+            "max": 45,
+            "include_unknown": false
+          }
+        }
+      },
+      "brand": {
+        "domain": "acmeoutdoor.com"
+      }
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655442004",
+      "buying_mode": "refine",
+      "refine": [
+        {
+          "scope": "product",
+          "product_id": "streamhaus_sports_ctv_q2",
+          "action": "more_like_this",
+          "ask": "More CTV inventory like this, willing to go up to $35 CPM"
+        },
+        {
+          "scope": "request",
+          "ask": "Drop display entirely, reallocate budget to CTV and OLV"
+        }
+      ]
+    },
+    {
+      "buying_mode": "brief",
+      "brief": "Premium national video for outdoor enthusiasts",
+      "filters": {
+        "channels": [
+          "ctv"
+        ],
+        "delivery_type": "guaranteed",
+        "pricing_currencies": [
+          "USD"
+        ]
+      },
+      "targeting_overlay": {
+        "geo_countries": [
+          "US"
+        ]
+      },
+      "required_overlay_support": {
+        "geo_metros": {
+          "systems": [
+            "nielsen_dma"
+          ]
+        },
+        "placement_selection": true
+      }
+    },
+    {
+      "buying_mode": "brief",
+      "brief": "Local video inventory for a municipal services campaign",
+      "targeting_overlay": {
+        "geo_places": [
+          {
+            "country": "NL",
+            "system": "geonames",
+            "system_version": "2026-05",
+            "place_type": "city",
+            "values": [
+              "2759794"
+            ]
+          }
+        ]
+      },
+      "required_overlay_support": {
+        "geo_places": {
+          "systems": {
+            "geonames": {
+              "countries": {
+                "NL": [
+                  "city"
+                ]
+              },
+              "system_versions": [
+                "2026-05"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655441005",
+      "buying_mode": "wholesale",
+      "filters": {
+        "signal_targeting": [
+          {
+            "signal_ref": {
+              "scope": "data_provider",
+              "data_provider_domain": "pinnacle-data.example",
+              "signal_id": "auto_intenders"
+            },
+            "value_type": "binary",
+            "value": true,
+            "targeting_mode": "include"
+          }
+        ]
+      },
+      "fields": [
+        "product_id",
+        "name",
+        "included_signals",
+        "signal_targeting_allowed",
+        "signal_targeting_options",
+        "signal_targeting_rules",
+        "pricing_options"
+      ]
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655441006",
+      "buying_mode": "wholesale",
+      "filters": {
+        "pricing_currencies": [
+          "USD"
+        ]
+      },
+      "fields": [
+        "product_id",
+        "name",
+        "pricing_options"
+      ]
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655441007",
+      "buying_mode": "wholesale",
+      "if_wholesale_feed_version": "v2026-05-18T08:00:00Z-acme-rev412"
+    },
+    {
+      "idempotency_key": "550e8400-e29b-41d4-a716-446655441027",
+      "buying_mode": "refine",
+      "refine": [
+        {
+          "scope": "request",
+          "ask": "more video, less display"
+        },
+        {
+          "scope": "product",
+          "product_id": "prod_premium_video",
+          "ask": "add 16:9 format option"
+        },
+        {
+          "scope": "product",
+          "product_id": "prod_display_run_of_site",
+          "action": "omit"
+        },
+        {
+          "scope": "proposal",
+          "proposal_id": "prop_awareness_q2",
+          "ask": "reallocate display budget to video"
+        }
+      ],
+      "filters": {
+        "start_date": "2026-04-01",
+        "end_date": "2026-04-30",
+        "budget_range": {
+          "min": 200000,
+          "max": 200000,
+          "currency": "USD"
+        }
+      }
+    }
+  ]
 }

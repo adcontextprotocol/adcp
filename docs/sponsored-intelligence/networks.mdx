@@ -125,12 +125,13 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
 
 For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. The three values say who makes the sales decisions: what is offered, at what price, and whether to accept a buy. `owned` is a brand.json-only relationship for first-party inventory:
 
-| Relationship | Meaning | Example |
-|---|---|---|
-| `owned` (default) | You own and operate this property | Your own website |
-| `direct` | The owner makes the sales decisions, even if you run the software or the endpoint | A platform that hosts a publisher's sales agent |
-| `delegated` | You make the sales decisions for the owner, and sell the inventory as the owner's | A rep firm that sells the publisher by name |
-| `ad_network` | You make the sales decisions, and sell the inventory inside your own offer, together with inventory from other owners | A managed network that sells packages across its portfolio |
+{/* schema-values: brand.json#/definitions/property/properties/relationship/enum */}
+| Relationship | Meaning |
+|---|---|
+| `owned` | The brand owns and operates this property, for example its own website. The default. Has no adagents.json `delegation_type` counterpart: `owned` is a brand.json-only relationship for first-party inventory. |
+| `direct` | The owner of the inventory makes the sales decisions, even if this brand runs the software or the endpoint, for example a platform that hosts a publisher's sales agent, or an SSP where the publisher sets its own terms. It does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. |
+| `delegated` | This brand makes the sales decisions for the owner, and sells the inventory as the owner's, for example a rep firm that sells the publisher by name. |
+| `ad_network` | This brand makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners, for example a managed network that sells packages across its portfolio. |
 
 The distinction between `delegated` and `ad_network` is how the inventory is sold. In the example above, the network sells Assistant Alpha and Assistant Beta by name, so they are `delegated`. It sells Search Gamma only inside its own packages, so that is `ad_network`. Neither label says whether the network is the only path to the inventory; the publisher states that with `exclusive` in its `adagents.json`. See [the full definitions](/docs/governance/property/adagents#delegation_type), including how to label an SSP.
 
@@ -149,6 +150,7 @@ Both sides must agree. The network declares the relationship in `brand.json`, an
 
 Each publisher in the network authorizes the network's agent in their [`adagents.json`](/docs/governance/property/adagents):
 
+{/* schema-example: #/examples/27 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
@@ -158,7 +160,12 @@ Each publisher in the network authorizes the network's agent in their [`adagents
       "property_type": "ai_assistant",
       "name": "Assistant Alpha",
       "publisher_domain": "assistant-alpha.example.com",
-      "identifiers": [{ "type": "domain", "value": "assistant-alpha.example.com" }]
+      "identifiers": [
+        {
+          "type": "domain",
+          "value": "assistant-alpha.example.com"
+        }
+      ]
     }
   ],
   "authorized_agents": [
@@ -190,12 +197,13 @@ AI Platform -> Network -> Brand Agent
 
 The key fields at each leg:
 
+{/* schema-fields: sponsored-intelligence/si-initiate-session-request.json# fields=media_buy_id,offering_id,intent,identity */}
 | Field | Platform to Network | Network to Brand |
 |---|---|---|
-| `media_buy_id` | Network's media buy ID | May differ or be omitted |
-| `offering_id` | Not set (platform doesn't know) | Brand-specific offering |
 | `intent` | User intent from the conversation | Forwarded as-is |
 | `identity` | User identity (if consented) | Forwarded as-is |
+| `media_buy_id` | Network's media buy ID | May differ or be omitted |
+| `offering_id` | Not set (platform doesn't know) | Brand-specific offering |
 
 The network handles attribution correlation across the two legs. It knows which platform triggered the session (`placement`), which media buy funded it (`media_buy_id`), and which brand responded (`offering_id`). This lets the network provide unified delivery reporting to buyers via `get_media_buy_delivery` while each brand agent only sees its own sessions.
 

@@ -151,11 +151,12 @@ Every other value is non-reciprocated. In particular, `claimed_house_domain` wit
 
 An absent `relationship_trust` is not the same as `standalone`: it means the selected record carries no relationship verdict. Consumers must treat missing evidence as unknown, not as evidence that no relationship exists.
 
+{/* schema-values: brand/search-brands-response.json#/definitions/SearchBrandResult/properties/relationship_trust/enum */}
 | `relationship_trust` | Meaning |
 |---|---|
 | `inline` | The house's own document defines the brand. |
 | `mutual` | Both sides publish the relationship. The trust-extending edge. |
-| `leaf_only` | The brand claims a house whose reciprocal declaration is missing, not yet active, or older than the resolver's trust ceiling. See `claimed_house_domain`. |
+| `leaf_only` | The brand claims a house whose reciprocal declaration is missing, not yet active, or older than the resolver's trust ceiling (expired). See claimed_house_domain. |
 | `house_only` | A house claims the brand, which has not claimed the house. |
 | `standalone` | The brand claims no house. |
 | `unverifiable` | A claimed house exists but could not be checked. |
@@ -232,11 +233,12 @@ A rendition is rasterised from the stored, sanitised logo; the endpoint never fe
 
 Every logo in a resolve or bulk-resolve response (`brand_manifest.logos[]`, `brand_manifest.brands[].logos[]` and `brand.logos[]`) carries brand.json's `background` field when the registry knows it:
 
-| `background` | Drawn for | Typical ink |
-|---|---|---|
-| `light-bg` | Light backgrounds | Dark or saturated colour |
-| `dark-bg` | Dark backgrounds | White or light colour |
-| `transparent-bg` | Any background | Declared by the brand only |
+{/* schema-values: brand.json#/definitions/logo/properties/background/enum */}
+| `background` | Meaning |
+|---|---|
+| `dark-bg` | Drawn for dark backgrounds, typically in white or a light color. |
+| `light-bg` | Drawn for light backgrounds, typically in a dark or saturated color. |
+| `transparent-bg` | Has a transparent background and works on any background. |
 
 A `background` the brand declares as `light-bg`, `dark-bg` or `transparent-bg` is returned as published and never replaced. Any other declared value is treated as undeclared and is never returned. Without a declared value, a `light-bg` or `dark-bg` tag on the logo supplies it, and then a `transparent-bg` tag. For registry-hosted logos with neither, the registry derives `light-bg` or `dark-bg` from the luminance of the rendered logo: mostly light ink is `dark-bg`. An opaque logo is judged by its own background colour. A background job derives it shortly after a logo is uploaded, so treat a missing `background` as unknown rather than as either value. Enrichment-provider `light`/`dark` tags describe the ink, not the background, and are not read as a `background`.
 
@@ -356,11 +358,18 @@ This returns every measurement agent enrolled in the registry by an AgenticAdver
 
 The registry caches measurement catalogs; it does not endorse or independently review their links or claims. Read each URL according to its field-level purpose:
 
+{/* schema-fields: protocol/get-adcp-capabilities-response.json#/properties/measurement/properties/metrics/items fields=methodology_url,standard_reference */}
 | Field | Meaning | What it does not prove |
 |-------|---------|------------------------|
-| `methodology_url` | Vendor-published methodology documentation for the metric. | That AgenticAdvertising.org, an accreditor, or another independent party reviewed the methodology. |
-| `standard_reference` | The industry-standard document the vendor says the metric implements. | That the implementation conforms to the standard or holds accreditation. |
-| `accreditations[].evidence_url` | The vendor-supplied pointer intended to lead to the accreditor's public listing or other public evidence for the named accreditation. | That the accreditation is valid, current, or independently verified by the registry. |
+| `standard_reference` | Optional URI pointing at the published standard this metric IMPLEMENTS (e.g., IAB Attention Measurement Guidelines, MRC Viewable Impression Measurement, GARM emissions framework). Distinct from `accreditations[]` — `standard_reference` is what the metric is built against; `accreditations[]` is third-party certification that the implementation actually conforms. Buyer agents normalizing across vendors SHOULD apply the AdCP URL canonicalization rules before comparing — vendors implementing the same standard MAY use different URL forms for the same canonical document. | That the implementation conforms to the standard or holds accreditation. |
+| `methodology_url` | URL to the vendor's full methodology documentation for this metric. Buyers SHOULD link or fetch this when human review of the methodology is in scope (compliance, RFP review, accreditation audit). Field name mirrors `governance.property_features[].methodology_url`. | That AgenticAdvertising.org, an accreditor, or another independent party reviewed the methodology. |
+
+For each `accreditations` entry:
+
+{/* schema-fields: protocol/get-adcp-capabilities-response.json#/properties/measurement/properties/metrics/items/properties/accreditations/items fields=evidence_url */}
+| Field | Meaning | What it does not prove |
+|-------|---------|------------------------|
+| `evidence_url` | Optional vendor-supplied URL pointing at the accrediting body's public listing or other public evidence for this certification (the buyer's path to verify the claim independently). | That the accreditation is valid, current, or independently verified by the registry. |
 
 An accreditation entry is a vendor assertion while `verified_by_aao` is `false`. Treat it as independently verified only when a separate, explicit attestation or verification state establishes who verified the claim, what was verified, and when. Enrollment, catalog caching, a plausible accreditor name, and an `evidence_url` alone do not establish that state.
 
@@ -411,6 +420,7 @@ Endpoints publish their canonical build, validation, and preview surface in [`ge
 
 Creative filters do not force a primary `type`, because mixed sales/creative endpoints are valid renderer candidates. Multiple `format_kind` or `creative_operation` values are OR'd within that parameter; different parameters must match the same `supported_formats[]` entry.
 
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Param | Match |
 |---|---|
 | `format_kind` | Exact canonical `format.format_kind` |
@@ -733,6 +743,7 @@ Poll a cursor-based feed of registry changes. Use this to keep a local copy of t
 
 **Query parameters:**
 
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `cursor` | UUID | — | Resume after this event ID. Omit for the earliest available events. |
@@ -741,28 +752,29 @@ Poll a cursor-based feed of registry changes. Use this to keep a local copy of t
 
 **Event types:**
 
+{/* schema-values: core/registry-event.json#/oneOf */}
 | Type | Description |
 |------|-------------|
-| `property.created` | A new property was added to the registry |
-| `property.updated` | Property metadata changed |
-| `property.merged` | Two property records were merged |
-| `property.stale` | Property failed re-crawl validation |
-| `property.reactivated` | A stale property passed re-crawl |
-| `collection.created` | A new publisher collection was added to the registry |
-| `collection.updated` | Collection metadata, distribution identifiers, or registry-computed carriage corroboration changed |
-| `collection.merged` | Two collection records were merged |
-| `collection.removed` | A collection is no longer visible in the publisher's authoritative catalog |
-| `agent.discovered` | A new `agent_url` appeared in a publisher's `adagents.json` (authorization graph; does not imply the agent is in `/api/registry/agents`) |
-| `agent.removed` | An agent was removed from the registry |
-| `agent.profile_updated` | Agent inventory profile changed |
-| `agent.compliance_changed` | Agent compliance or verification status changed |
-| `agent.verification_earned` | Agent earned an AAO Verified badge |
-| `agent.verification_lost` | Agent lost an AAO Verified badge |
-| `publisher.adagents_discovered` | A publisher's adagents.json was discovered and projected into the registry |
-| `publisher.adagents_changed` | A semantic field of a publisher's adagents.json changed, including a formats-only or placements-only revision. The payload includes `changed_fields`, `format_count`, and `placement_count` on newly emitted 3.2 events. |
-| `authorization.granted` | An agent was authorized for a property |
-| `authorization.revoked` | An authorization was removed |
-| `authorization.modified` | An authorization stayed visible, but externally visible metadata changed (including rotation of `signing_keys`) |
+| `property.created` | A new property_rid was assigned. |
+| `property.updated` | Classification, identifiers, or metadata changed. |
+| `property.merged` | One property_rid became an alias of another. |
+| `property.stale` | A property has aged out of active resolution. It failed re-crawl validation. |
+| `property.reactivated` | A stale property was resolved again. It passed re-crawl validation. |
+| `collection.created` | A new collection_rid was assigned. |
+| `collection.updated` | Collection metadata, distribution identifiers, or registry-computed carriage corroboration changed. |
+| `collection.merged` | One collection_rid became an alias of another. |
+| `collection.removed` | A collection is no longer visible in the publisher's authoritative catalog. |
+| `agent.discovered` | A new agent appeared in crawled registry data. Its agent_url appeared in a publisher's adagents.json authorization graph; this does not imply the agent is listed in /api/registry/agents. |
+| `agent.removed` | An agent no longer appears in any crawled adagents.json authorization graph. |
+| `agent.profile_updated` | An agent inventory profile changed. |
+| `agent.compliance_changed` | An agent verification or compliance heartbeat changed status. |
+| `agent.verification_earned` | An agent earned an AAO Verified badge. |
+| `agent.verification_lost` | An agent lost an AAO Verified badge. |
+| `publisher.adagents_discovered` | The crawler found a publisher adagents.json file and projected it into the registry. |
+| `publisher.adagents_changed` | The registry crawler detected a semantic change anywhere in a publisher adagents.json document, including formats-only or placements-only revisions. Transport metadata such as \$schema and last_updated does not trigger this event by itself. The payload includes changed_fields, format_count, and placement_count on events emitted under 3.2 and later. |
+| `authorization.granted` | An agent became authorized for a publisher or scoped inventory slice. |
+| `authorization.revoked` | An agent authorization is no longer visible in the effective registry set. |
+| `authorization.modified` | An authorization row remained visible, but externally visible metadata changed, including rotation of signing_keys. |
 
 `authorization.*` payloads carry `signing_keys` — the publisher-pinned JWK set from `authorized_agents[*].signing_keys` in `adagents.json`. Consumers verifying inbound TMP signatures key on `kid → JWK` under the TMP key model, which [Agent resolution](/docs/building/by-layer/L1/security#agent-resolution) does not cover; null when the publisher declared no keys, in which case consumers fall back to the agent-hosted JWKS per [spec R-2](/docs/governance/property/adagents#signing_keys). Note that per `specs/registry-change-feed.md` §Advisory identity material the feed is change-detection, not a trust anchor: consumers MUST re-verify against the publisher's own `adagents.json` before acting on identity changes.
 
@@ -862,6 +874,7 @@ Search agents by inventory profile — channels, markets, content categories, pr
 
 **Query parameters:**
 
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `channels` | CSV | — | Filter by channel (e.g. `ctv,olv,display`) |

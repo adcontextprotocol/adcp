@@ -28,7 +28,8 @@
       "description": "Filter accounts by status. Omit to return accounts in all statuses."
     },
     "pagination": {
-      "$ref": "/schemas/core/pagination-request.json"
+      "$ref": "/schemas/core/pagination-request.json",
+      "description": "Cursor-based pagination for large account sets. Pages accounts only; account_requests[] pages through requests_pagination."
     },
     "sandbox": {
       "type": "boolean",
@@ -77,5 +78,12 @@
     }
   },
   "required": [],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "account": {
+        "account_id": "acct_streamhaus_nova_pinnacle"
+      }
+    }
+  ]
 }

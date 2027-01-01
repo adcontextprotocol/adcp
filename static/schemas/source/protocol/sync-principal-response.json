@@ -24,7 +24,12 @@
             "action": {
               "type": "string",
               "enum": ["updated", "unchanged", "cleared"],
-              "description": "Persisted outcome for the submitted sections, computed solely against the caller's own prior state. cleared applies only when every submitted section was []; any other change is updated; unchanged means no submitted section differed."
+              "description": "Persisted outcome for the submitted sections, computed solely against the caller's own prior state.",
+              "enumDescriptions": {
+                "updated": "Any change other than cleared.",
+                "unchanged": "No submitted section differed.",
+                "cleared": "Applies only when every submitted section was []."
+              }
             },
             "dry_run": {
               "type": "boolean",
@@ -168,6 +173,81 @@
               }
             }
           ]
+        }
+      }
+    },
+    {
+      "status": "completed",
+      "result": {
+        "kind": "applied",
+        "action": "updated",
+        "dry_run": false,
+        "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F",
+        "principal_kind": "buyer_agent",
+        "configuration_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
+        "configuration": {
+          "notification_configs": [
+            {
+              "subscriber_id": "pinnacle-events",
+              "url": "https://agents.pinnacle-agency.example/adcp/webhooks",
+              "event_types": [
+                "capabilities.changed",
+                "principal.changed"
+              ],
+              "active": true
+            }
+          ],
+          "reporting_destinations": [
+            {
+              "destination_id": "pinnacle-archive",
+              "destination_ref": "dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV",
+              "state": "action_required",
+              "setup": {
+                "action": "prove_control"
+              },
+              "configuration": {
+                "pattern": "file_transfer",
+                "destination_id": "pinnacle-archive",
+                "active": true,
+                "provider": {
+                  "domain": "object-store.example"
+                },
+                "transport": "s3",
+                "location": "s3://pinnacle-reporting/adcp/",
+                "accepted_formats": [
+                  "parquet"
+                ],
+                "accepted_verification_profiles": [
+                  "manifest_checksums"
+                ]
+              }
+            }
+          ],
+          "declarations": {
+            "declared": {
+              "async_adcp_versions": [
+                "3.2"
+              ],
+              "webhook_signing_algorithms": [
+                "ed25519"
+              ],
+              "experimental_features": [
+                "protocol.principal"
+              ]
+            },
+            "accepted": {
+              "async_adcp_versions": [
+                "3.2"
+              ],
+              "webhook_signing_algorithms": [
+                "ed25519"
+              ],
+              "experimental_features": [
+                "protocol.principal"
+              ]
+            },
+            "selected_async_adcp_version": "3.2"
+          }
         }
       }
     }

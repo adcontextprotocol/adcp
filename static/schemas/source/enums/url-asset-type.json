@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/url-asset-type.json",
   "title": "URL Asset Type",
-  "description": "Invocation mechanisms for URL assets. `ad_request` invokes a third-party display ad endpoint at impression time; it is not a tracker or click destination. `file` (added in 4.0) is a file the receiver downloads and uses with the creative, such as a WebVTT or SRT captions file; the receiver never opens it as a destination, fires it as a tracker, or loads it as a script. A document or preview that a person opens is `clickthrough`, and media with its own asset type (image, video, audio, zip) uses that type instead of a URL asset.",
+  "description": "Invocation mechanisms for URL assets. `ad_request` invokes a third-party display ad endpoint at impression time; it is not a tracker or click destination. A document or preview that a person opens is `clickthrough`, and media with its own asset type (image, video, audio, zip) uses that type instead of a URL asset.",
   "type": "string",
   "enum": [
     "clickthrough",
@@ -10,5 +10,12 @@
     "tracker_pixel",
     "tracker_script",
     "file"
-  ]
+  ],
+  "enumDescriptions": {
+    "clickthrough": "User-click destination: a landing page or an ad-tech redirector.",
+    "ad_request": "Invokes a third-party display creative endpoint at impression time. Not a tracker or a click destination.",
+    "tracker_pixel": "Fires an HTTP GET and expects a 1×1 pixel or a 204 response: impression, event, and third-party trackers.",
+    "tracker_script": "Loads as a `<script>` tag: measurement SDKs, such as OMID verification and native event trackers using `method: 2`.",
+    "file": "A file the receiver downloads and uses with the creative, such as a WebVTT or SRT captions file; the receiver never opens it as a destination, fires it as a tracker, or loads it as a script. Added in 4.0."
+  }
 }

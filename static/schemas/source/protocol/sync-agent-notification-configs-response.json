@@ -22,7 +22,13 @@
         "cleared",
         "failed"
       ],
-      "description": "Outcome for the caller-scoped replacement. `updated`: a new subscriber set was persisted for this caller. `unchanged`: the submitted set matched this caller's current set. `cleared`: the submitted empty array removed all subscribers owned by this caller. `failed`: validation, authorization, or endpoint proof failed; the prior caller-scoped set remains unchanged and `errors[]` explains why."
+      "description": "Outcome for the caller-scoped replacement.",
+      "enumDescriptions": {
+        "updated": "A new subscriber set was persisted for this caller.",
+        "unchanged": "The submitted set matched this caller's current set.",
+        "cleared": "The submitted empty array removed all subscribers owned by this caller.",
+        "failed": "Validation, authorization, or endpoint proof failed; the prior caller-scoped set remains unchanged and `errors[]` explains why."
+      }
     },
     "notification_configs": {
       "type": "array",

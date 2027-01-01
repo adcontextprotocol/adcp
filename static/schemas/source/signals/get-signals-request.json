@@ -44,7 +44,7 @@
         "wholesale"
       ],
       "default": "brief",
-      "description": "Declares caller intent for this request. 'brief' (default): semantic discovery — signal_spec, signal_refs, or legacy signal_ids is required and the agent performs inference/RAG. 'wholesale': raw wholesale signals feed enumeration — signal_spec, signal_refs, and signal_ids MUST NOT be provided and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries when present. Sellers receiving requests from pre-v3.1 clients without discovery_mode MUST default to 'brief'. Timing semantics: 'wholesale' is a wholesale signals feed read — agents SHOULD respond synchronously and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field, not via a task-handoff envelope. Agents that do not implement wholesale enumeration MAY return INVALID_REQUEST for wholesale calls; callers SHOULD probe via get_adcp_capabilities (signals.discovery_modes) first."
+      "description": "Declares caller intent for this request. 'brief' (default): semantic discovery — signal_spec, signal_refs, or legacy signal_ids is required and the agent performs inference/RAG. 'wholesale': raw wholesale signals feed enumeration — signal_spec, signal_refs, and signal_ids MUST NOT be provided and the agent returns its full priced signals feed, paginated, scoped by filters/account/destinations/countries when present. Clients on 3.1 or later SHOULD send it. Sellers receiving requests from pre-v3.1 clients without discovery_mode MUST default to 'brief'. Timing semantics: 'wholesale' is a wholesale signals feed read — agents SHOULD respond synchronously and MUST NOT route a 'wholesale' request through the async/Submitted arm; partial completion is signalled via the response's incomplete[] field, not via a task-handoff envelope. Agents that do not implement wholesale enumeration MAY return INVALID_REQUEST for wholesale calls; callers SHOULD probe via get_adcp_capabilities (signals.discovery_modes) first."
     },
     "account": {
       "$ref": "/schemas/core/account-ref.json",
@@ -52,11 +52,11 @@
     },
     "signal_spec": {
       "type": "string",
-      "description": "Natural language description of the desired signals. When used alone, enables semantic discovery. When combined with signal_refs, provides context for the agent but signal_ref matches are returned first. MUST NOT be provided when discovery_mode is 'wholesale'."
+      "description": "Natural language description of the desired signals. When used alone, enables semantic discovery. When combined with signal_refs, provides context for the agent but signal_ref matches are returned first. Required in brief mode unless signal_refs or signal_ids is present. MUST NOT be provided when discovery_mode is 'wholesale'."
     },
     "signal_refs": {
       "type": "array",
-      "description": "Specific signals to look up by reference. Returns exact matches for the requested SignalRef values. When combined with signal_spec, these signals anchor the starting set and signal_spec guides adjustments. MUST NOT be provided when discovery_mode is 'wholesale'.",
+      "description": "Specific signals to look up by reference. Returns exact matches for the requested SignalRef values. When combined with signal_spec, these signals anchor the starting set and signal_spec guides adjustments. Required in brief mode unless signal_spec or signal_ids is present. MUST NOT be provided when discovery_mode is 'wholesale'.",
       "items": {
         "$ref": "/schemas/core/signal-ref.json"
       },
@@ -89,11 +89,12 @@
       "minItems": 1
     },
     "filters": {
-      "$ref": "/schemas/core/signal-filters.json"
+      "$ref": "/schemas/core/signal-filters.json",
+      "description": "Filters to refine results. In wholesale mode, filters constrain the enumerated signals feed; for example, filters.data_providers returns only those providers' signals."
     },
     "fields": {
       "type": "array",
-      "description": "Specific signal fields to include in the response, aligned with get_products.fields. Required identity and activation fields such as signal_ref or signal_id, signal_agent_segment_id, name, description, signal_type, coverage_percentage, and deployments are always included when required by the response schema. Use for progressive disclosure of rich signal-definition metadata: request fields such as demographic_predicate, age_determination_bases, taxonomy, data_sources, methodology, segmentation_criteria, criteria_url, refresh_cadence, lookback_window, onboarder, modeling, audience_expansion, device_expansion, countries, consent_basis, restricted_attributes, policy_categories, art9_basis, data_subject_rights, and last_updated when the buyer needs them inline. Omit for the agent's default discovery projection. Agents SHOULD honor requested fields for exact lookup, refinement, small custom-signal result sets, and private/source-native signals when available. fields is a projection request, not an entitlement grant; agents MAY redact requested definition fields unless the caller is authorized for the underlying lineage, methodology, and rights-routing metadata. When demographic_predicate, age_determination_bases, consent_basis, or art9_basis is projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis. For broad discovery and wholesale pages, agents MAY return compact pointers instead of inlining large resources, especially when provider-published definitions can be resolved from signal_ref, taxonomy.ref, criteria_url, disclosure_url, and validators such as resolved URL plus catalog_etag, HTTP ETag/Last-Modified, or taxonomy.etag. signal_status is always included whenever its value is 'processing' or 'failed', so a projection can never hide an unready signal behind the absent-means-ready default.",
+      "description": "Specific signal fields to include in the response, aligned with get_products.fields. Required identity and activation fields are always included when required by the response schema. Use for progressive disclosure of rich signal-definition metadata: request definition fields when the buyer needs them inline. Omit for the agent's default discovery projection. Agents SHOULD honor requested fields for exact lookup, refinement, small custom-signal result sets, and private/source-native signals when available. fields is a projection request, not an entitlement grant; agents MAY redact requested definition fields unless the caller is authorized for the underlying lineage, methodology, and rights-routing metadata. For broad discovery and wholesale pages, agents MAY return compact pointers instead of inlining large resources, especially when provider-published definitions can be resolved from a reference this enum marks as a compact-pointer source, from disclosure_url, and from validators such as resolved URL plus catalog_etag, HTTP ETag/Last-Modified, or taxonomy.etag.",
       "items": {
         "type": "string",
         "enum": [
@@ -132,14 +133,24 @@
           "art9_basis",
           "data_subject_rights",
           "last_updated"
-        ]
+        ],
+        "enumDescriptions": {
+          "signal_ref": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it.",
+          "taxonomy": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it. The reference is taxonomy.ref.",
+          "criteria_url": "A compact-pointer source: on broad discovery and wholesale pages, the provider-published definition can be resolved from it.",
+          "demographic_predicate": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis.",
+          "age_determination_bases": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis.",
+          "signal_status": "Always included whenever its value is 'processing' or 'failed', so a projection can never hide an unready signal behind the absent-means-ready default.",
+          "consent_basis": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis.",
+          "art9_basis": "When projected for another provider's signal, the value remains provider-declared signal-definition posture; sellers and federating agents MUST NOT substitute their own semantics or processing basis."
+        }
       },
       "minItems": 1,
       "uniqueItems": true
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-request.json",
-      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. The top-level max_results that 3.x accepted is removed in 4.0."
+      "description": "Pagination parameters. Use pagination.max_results (max: 100, default: 50) and pagination.cursor for cursor-based page walks. The top-level max_results that 3.x accepted is removed in 4.0. Required when discovery_mode is wholesale, because signals feeds may be large."
     },
     "push_notification_config": {
       "$ref": "/schemas/core/push-notification-config.json",
@@ -217,5 +228,85 @@
       "if_wholesale_feed_version"
     ]
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "signal_spec": "Outdoor recreation enthusiasts near sporting goods retailers, 25-45"
+    },
+    {
+      "signal_spec": "In-market EV buyers with high purchase propensity, near auto dealerships"
+    },
+    {
+      "signal_spec": "Contextual segments for luxury automotive content",
+      "destinations": [
+        {
+          "type": "platform",
+          "platform": "index-exchange",
+          "account": "agency-123-ix"
+        },
+        {
+          "type": "platform",
+          "platform": "openx"
+        },
+        {
+          "type": "platform",
+          "platform": "pubmatic",
+          "account": "brand-456-pm"
+        }
+      ],
+      "countries": [
+        "US"
+      ],
+      "filters": {
+        "data_providers": [
+          "Peer39"
+        ],
+        "catalog_types": [
+          "marketplace"
+        ]
+      }
+    },
+    {
+      "discovery_mode": "wholesale",
+      "account": {
+        "account_id": "acct_123"
+      },
+      "filters": {
+        "catalog_types": [
+          "marketplace",
+          "owned"
+        ],
+        "data_providers": [
+          "acme-data",
+          "nova-insights"
+        ]
+      },
+      "pagination": {
+        "max_results": 50
+      }
+    },
+    {
+      "discovery_mode": "wholesale",
+      "if_wholesale_feed_version": "v2026-05-18T08:00:00Z-acme-rev412"
+    },
+    {
+      "signal_spec": "Same audience but with broader coverage, ideally above 20%",
+      "signal_refs": [
+        {
+          "scope": "data_provider",
+          "data_provider_domain": "experian.com",
+          "signal_id": "luxury_auto_intenders"
+        }
+      ],
+      "destinations": [
+        {
+          "type": "agent",
+          "agent_url": "https://wonderstruck.salesagents.com"
+        }
+      ],
+      "countries": [
+        "US"
+      ]
+    }
+  ]
 }

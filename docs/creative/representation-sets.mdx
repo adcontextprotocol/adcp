@@ -8,6 +8,7 @@ A logical creative can arrive before its destination is known. It may carry seve
 
 This is not creative rotation or A/B testing. Every entry represents the same creative content through a different delivery contract. A representation set is scoped to one canonical format kind: every representation must share the same `format_kind`. Interchangeable packagings for different media types belong in separate sets or separate `sync_creatives` items—seller selection is choosing between delivery contracts for one format, not between media types.
 
+{/* schema-none: page-authored comparison of creative, revision and variant identity; no list source */}
 | Identity | Meaning |
 |---|---|
 | `creative_id` | Durable logical creative |
@@ -23,6 +24,7 @@ Selection chooses a `representation_id`. It never chooses or creates one of the 
 
 The set always means “choose exactly one compatible representation.” Arrays inside a manifest asset slot still mean repeatable cardinality; they do not mean representation alternatives.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/3.2.1/core/creative-representation-set.json",
@@ -35,12 +37,14 @@ The set always means “choose exactly one compatible representation.” Arrays 
       "representation_id": "source-inline",
       "format_kind": "display_tag",
       "assets": {
-        "serving_tag": [{
-          "asset_type": "display_tag",
-          "delivery_type": "inline_markup",
-          "markup_type": "iframe_javascript",
-          "markup": "<iframe src=\"https://ads.acme-example.com/render\"></iframe>"
-        }]
+        "serving_tag": [
+          {
+            "asset_type": "display_tag",
+            "delivery_type": "inline_markup",
+            "markup_type": "iframe_javascript",
+            "markup": "<iframe src=\"https://ads.acme-example.com/render\"></iframe>"
+          }
+        ]
       },
       "source": {
         "system": "acme_ad_server",
@@ -51,12 +55,14 @@ The set always means “choose exactly one compatible representation.” Arrays 
       "representation_id": "source-paired",
       "format_kind": "display_tag",
       "assets": {
-        "serving_tag": [{
-          "asset_type": "display_tag",
-          "delivery_type": "paired_redirect",
-          "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
-          "clickthrough_url": "https://click.acme-example.com/redirect"
-        }]
+        "serving_tag": [
+          {
+            "asset_type": "display_tag",
+            "delivery_type": "paired_redirect",
+            "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
+            "clickthrough_url": "https://click.acme-example.com/redirect"
+          }
+        ]
       },
       "source": {
         "system": "acme_ad_server",
@@ -101,6 +107,7 @@ Equivalence is a buyer assertion, not something the set digest proves. The diges
 
 Pass a representation set to the destination seller's `build_creative` route with the product contract and an advertised strategy:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/build-creative-request.json",
@@ -115,14 +122,19 @@ Pass a representation set to the destination seller's `build_creative` route wit
         "representation_id": "source-paired",
         "format_kind": "display_tag",
         "assets": {
-          "serving_tag": [{
-            "asset_type": "display_tag",
-            "delivery_type": "paired_redirect",
-            "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
-            "clickthrough_url": "https://click.acme-example.com/redirect"
-          }]
+          "serving_tag": [
+            {
+              "asset_type": "display_tag",
+              "delivery_type": "paired_redirect",
+              "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
+              "clickthrough_url": "https://click.acme-example.com/redirect"
+            }
+          ]
         },
-        "source": { "system": "acme_ad_server", "source_representation": "Internal Redirect" }
+        "source": {
+          "system": "acme_ad_server",
+          "source_representation": "Internal Redirect"
+        }
       }
     ]
   },
@@ -145,6 +157,7 @@ This is a deterministic, single-output mode. It cannot be combined with generati
 
 The output is the normal seller-bound manifest. `representation_selection` carries complete-revision lineage through `sync_creatives` and readback:
 
+{/* schema-example: #/examples/7 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
@@ -163,12 +176,14 @@ The output is the normal seller-bound manifest. `representation_selection` carri
     "resolved_by": "seller"
   },
   "assets": {
-    "serving_tag": [{
-      "asset_type": "display_tag",
-      "delivery_type": "paired_redirect",
-      "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
-      "clickthrough_url": "https://click.acme-example.com/redirect"
-    }]
+    "serving_tag": [
+      {
+        "asset_type": "display_tag",
+        "delivery_type": "paired_redirect",
+        "ad_request_url": "https://ads.acme-example.com/ad?slot=42",
+        "clickthrough_url": "https://click.acme-example.com/redirect"
+      }
+    ]
   }
 }
 ```
@@ -270,6 +285,7 @@ When no candidate works, return `CREATIVE_REPRESENTATION_UNRESOLVED`. `error.det
 
 One VAST asset declares one exact `vast_version`; a product option and seller declare accepted sets.
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/3.2.1/core/creative-representation-set.json",
@@ -282,40 +298,55 @@ One VAST asset declares one exact `vast_version`; a product option and seller de
       "representation_id": "source-vast-2",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": [{
-          "asset_type": "vast",
-          "delivery_type": "url",
-          "url": "https://video.acme-example.com/vast/2",
-          "vast_version": "2.0"
-        }]
+        "vast_tag": [
+          {
+            "asset_type": "vast",
+            "delivery_type": "url",
+            "url": "https://video.acme-example.com/vast/2",
+            "vast_version": "2.0"
+          }
+        ]
       },
-      "source": { "system": "acme_ad_server", "source_representation": "VAST 2.0 pre-fetch" }
+      "source": {
+        "system": "acme_ad_server",
+        "source_representation": "VAST 2.0 pre-fetch"
+      }
     },
     {
       "representation_id": "source-vast-3",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": [{
-          "asset_type": "vast",
-          "delivery_type": "url",
-          "url": "https://video.acme-example.com/vast/3",
-          "vast_version": "3.0"
-        }]
+        "vast_tag": [
+          {
+            "asset_type": "vast",
+            "delivery_type": "url",
+            "url": "https://video.acme-example.com/vast/3",
+            "vast_version": "3.0"
+          }
+        ]
       },
-      "source": { "system": "acme_ad_server", "source_representation": "VAST 3.0 pre-fetch" }
+      "source": {
+        "system": "acme_ad_server",
+        "source_representation": "VAST 3.0 pre-fetch"
+      }
     },
     {
       "representation_id": "source-vast-4",
       "format_kind": "video_vast",
       "assets": {
-        "vast_tag": [{
-          "asset_type": "vast",
-          "delivery_type": "url",
-          "url": "https://video.acme-example.com/vast/4",
-          "vast_version": "4.0"
-        }]
+        "vast_tag": [
+          {
+            "asset_type": "vast",
+            "delivery_type": "url",
+            "url": "https://video.acme-example.com/vast/4",
+            "vast_version": "4.0"
+          }
+        ]
       },
-      "source": { "system": "acme_ad_server", "source_representation": "VAST 4.0 pre-fetch" }
+      "source": {
+        "system": "acme_ad_server",
+        "source_representation": "VAST 4.0 pre-fetch"
+      }
     }
   ]
 }

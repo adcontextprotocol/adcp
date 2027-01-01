@@ -23,20 +23,21 @@ Sellers that need to partition inventory away from a caller MUST do so at the **
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/get-media-buys-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. When omitted, returns data across all accessible accounts. |
-| `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
-| `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`, `"rejected"`, `"canceled"`. Defaults to `["active"]` only when both `media_buy_ids` and `predecessor_media_buy_id` are omitted. |
-| `predecessor_media_buy_id` | string | No | Experimental (`media_buy.lineage`). Return only the direct successors of this buy (buys created with this `predecessor_media_buy_id`). Composes with the other filters using AND logic and, like `media_buy_ids`, suppresses the implicit `["active"]` status default. An unknown or inaccessible ID returns an empty page. See [Media Buy Lineage](/docs/media-buy/specification#media-buy-lineage). |
-| `indicator_types` | string[] | No | Return buys with at least one requested current indicator on the buy, a package, or a package–creative assignment. Buyers MUST request only advertised types; sellers MAY reject unsupported filtering with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature). |
-| `include_snapshot` | boolean | No | When true, include near-real-time delivery snapshots for each package. Defaults to `false`. |
-| `include_history` | integer | No | Include the last N revision history entries per media buy (returns min(N, available)). 0 or omit to exclude. Max 1000. |
-| `include_webhook_activity` | boolean | No | When true, each media buy includes a `webhook_activity` array with recent delivery-report webhook fires for the calling principal. Defaults to `false`. See [Webhook activity](#webhook-activity). |
-| `webhook_activity_limit` | integer | No | Per-buy cap on returned webhook records (most-recent first). Range 1–200, default 50. Ignored when `include_webhook_activity` is false. |
-| `pagination` | object | No | Cursor-based pagination controls (`max_results`, `cursor`) for broad queries. |
-
-*`media_buy_ids` filters results to specific media buys. If neither is provided, the query is scope-based and uses `status_filter` + `pagination`.
+| `account` | Account Reference | No | Account to retrieve media buys for. When omitted, returns data across all accessible accounts. |
+| `media_buy_ids` | string[]; at least 1 item | No | Array of media buy IDs to retrieve. When omitted, returns a paginated set of accessible media buys matching status_filter. |
+| `predecessor_media_buy_id` | string; 1–255 characters | No | Return only the direct successors of this buy: media buys created with this `predecessor_media_buy_id`. Composes with other filters (AND) and, like `media_buy_ids`, suppresses the implicit `["active"]` status default. An unknown or inaccessible ID returns an empty page, not an error. Experimental in AdCP 3.3 (`media_buy.lineage`): send it only to sellers that list that feature id. Added in 3.3. |
+| `status_filter` | Media Buy Status[]; at least 1 item | No | Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477). Defaults to ["active"] when both media_buy_ids and predecessor_media_buy_id are omitted. When either is provided, no implicit status filter is applied. |
+| `indicator_types` | Indicator Type[]; at least 1 item | No | Return media buys with at least one matching current indicator on the media buy, a package, or a package–creative assignment. Values within this field use OR logic; this field composes with status_filter using AND logic. Buyers MUST NOT send this filter unless the seller advertises every requested type in get_adcp_capabilities.media_buy.supported_indicator_types. A seller MAY reject a request that violates this precondition with UNSUPPORTED_FEATURE rather than silently returning an unfiltered superset. |
+| `include_snapshot` | boolean; default `false` | No | When true, include a near-real-time delivery snapshot for each package. Snapshots reflect the latest available entity-level stats from the platform (e.g., updated every ~15 minutes on GAM, ~1 hour on batch-only platforms). The staleness_seconds field on each snapshot indicates data freshness. If a snapshot cannot be returned, package.snapshot_unavailable_reason explains why. Defaults to false. |
+| `include_history` | integer; 0–1000; default `0` | No | When present, include the last N revision history entries for each media buy (returns min(N, available entries)). Each entry contains revision number, timestamp, actor, and a summary of what changed. Omit or set to 0 to exclude history (default). Recommended: 5-10 for monitoring, 50+ for audit. |
+| `include_webhook_activity` | boolean; default `false` | No | When true, each returned media buy includes a `webhook_activity` array describing recent delivery-report webhook fires for the calling principal. Used by buyer agents to verify whether a publisher actually fired against the buyer's registered endpoint and what the endpoint returned — closes the operator-ticket loop for webhook debugging. Scoped to the calling principal: a buyer sees only fires targeting its own endpoint, even when multiple principals share visibility into the same media buy. Defaults to false. See `webhook_activity_limit` for the per-buy cap. |
+| `webhook_activity_limit` | integer; 1–200; default `50` | No | Maximum number of webhook delivery records to return per media buy, ordered most-recent first. Ignored when `include_webhook_activity` is false. Sellers that surface webhook activity MUST retain records for at least 30 days from each record's `completed_at` (see `webhook_activity` description in the response schema for the `pending`-status carve-out); sellers unable to honor that floor MUST omit the field entirely rather than truncate. When a buy has more historical fires than the limit, only the most recent are returned — there is no cursor for older fires; this surface is a debug aid, not a full audit log. |
+| `pagination` | Pagination Request | No | Cursor-based pagination controls. Strongly recommended when querying broad scopes (for example, all active media buys in an account). |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 When `media_buy_ids` or `predecessor_media_buy_id` is provided, no implicit status filtering is applied. Pass `status_filter` explicitly if you want to filter identified buys by status.
 
@@ -58,11 +59,15 @@ differ.
 
 Returns an array of media buys with current status, creative approval state, and optionally delivery snapshots:
 
+{/* schema-fields: media-buy/get-media-buys-response.json# scope=own */}
 | Field | Description |
 |-------|-------------|
-| `media_buys` | Array of media buy objects |
-| `pagination` | Cursor pagination metadata (`has_more`, `cursor`, optional `total_count`) |
-| `errors` | Task-specific errors (e.g., media buy not found) |
+| `media_buys` | Array of media buys with status, creative approval state, and optional delivery snapshots |
+| `errors` | Task-specific errors. A read may return media_buys plus nonfatal resource-state errors. If a pinned place target becomes unexecutable, sellers MUST include PLACE_TARGET_UNAVAILABLE with recovery=correctable, field pointing to the exact media_buys[N].packages[M].targeting_overlay.geo_places[_exclude][A].values[V] response path, and details containing media_buy_id, package_id, system, system_version, country, place_type, and value. The persisted target remains echoed until an intentional update replaces it. |
+| `pagination` | Pagination metadata for the media_buys array. |
+| `sandbox` | When true, this response contains simulated data from sandbox mode. |
+| `context` | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Media Buy Object
 
@@ -70,40 +75,53 @@ Returns an array of media buys with current status, creative approval state, and
 **3.1 vocabulary note.** `get_media_buys` returns the lifecycle state on a nested `media_buys[].status` field (no envelope collision — nested at depth 1). [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) success responses return the same state on a top-level **`media_buy_status`** field (added in 3.1 to avoid colliding with the envelope task-status `status`). Same enum, two field names in 3.1 — the cascade unifies in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)). Buyers maintaining cross-call state should treat the two as the same logical value. See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status) for the full picture.
 </Note>
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items */}
 | Field | Description |
 |-------|-------------|
-| `media_buy_id` | Seller's media buy identifier |
-| `name` | Persisted human-readable label for trafficking UI display and buyer-seller communication. Sellers MUST return it for AdCP-created buys that supplied `name`; it may be absent for external buys or buys created without one. It is not an identifier or financial reference. |
-| `accepted_proposal_id` | Current immutable commercial snapshot used to begin [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals); present for compact-lifecycle buys. |
-| `accepted_proposal_terms_digest` | Digest binding the current accepted proposal terms for recovery and governance verification. |
-| `accepted_proposal` | Complete accepted canonical proposal for compact-lifecycle buys. Together with the ID and digest, this lets a restarted client refine the current commercial envelope without reconstructing historical offers. |
+| `media_buy_id` | Seller's unique identifier for the media buy |
+| `name` | Persisted human-readable name for this media buy, shared by buyer and seller for trafficking UI display and operational communication. Sellers MUST include name when the media buy was created through AdCP with name. Sellers MAY omit it for media buys created outside AdCP or created without name. This display label is not an identifier or financial reference. |
+| `accepted_proposal_id` | Current accepted commercial snapshot for compact-lifecycle refinement. Updated atomically when an amendment or negotiated cancellation is accepted. |
+| `accepted_proposal_terms_digest` | Digest of the current accepted proposal commercial_terms. |
+| `accepted_proposal` | Current accepted compact proposal, including the complete digested commercial envelope. Required whenever accepted_proposal_id is present so restarted SDKs can recover control-versus-refinement routing without reconstructing historical offers. |
+| `account` | Account billed for this media buy |
+| `predecessor_media_buy_id` | Media buy this one succeeds, as set at creation. Same seller and account; the predecessor carries no reverse link and may no longer be retrievable. Sellers MUST echo it for buys created with it. Experimental in AdCP 3.3 (`media_buy.lineage`). Added in 3.3. |
+| `lineage_reason` | Why this buy succeeds its predecessor. Present whenever `predecessor_media_buy_id` is. Experimental. Added in 3.3. |
 | `invoice_recipient` | Per-buy invoice recipient when provided at creation. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
-| `predecessor_media_buy_id` | Experimental (`media_buy.lineage`). The buy this one succeeds, as set at creation. Same seller and account. Present only when the buy was created with it; the predecessor carries no reverse pointer, so use the `predecessor_media_buy_id` filter to find successors. The predecessor may no longer be retrievable. |
-| `lineage_reason` | `renewal`, `terms_change`, `migration`, `sunset`, or `replacement`. Present whenever `predecessor_media_buy_id` is. |
-| `status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). A buyer-actionable readiness axis, independent of seller commitment (see `confirmed_at`). Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
-| `status_as_of` | ISO 8601 timestamp when the seller last refreshed the returned media-buy-level `status` from its source of truth. For rolled-up statuses, this MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up. Optional; omitted or `null` makes no freshness assertion, and buyers MUST NOT infer live status from absence. Use this to interpret cached or rolled-up statuses separately from `updated_at`, which means the media buy's last modification time. |
-| `currency` | ISO 4217 currency for media-buy-level monetary values |
-| `total_budget` | Hard aggregate lifetime budget (in `currency`) |
-| `daily_budget_cap` | Current hard aggregate spend ceiling per calendar day. It limits total buy spend without allocating package amounts. |
-| `frequency_cap` | Current shared MediaBuy-level frequency cap, echoed whenever set. Its counter aggregates exposures across every participating package; each `packages[].targeting_overlay.frequency_cap` remains an independent counter. |
-| `budget_cap_timezone` | Shared IANA calendar-day boundary for every aggregate and package daily cap. Present whenever any daily cap is set. |
-| `budget_allocation` | Fixed or seller-optimized cross-package allocation configuration. Omission means fixed for legacy buys. |
-| `pacing` | Aggregate media-buy pacing strategy |
-| `bidding` | Media-buy-authored bidding policy. Packages that inherit it omit their own `bidding` block. |
-| `creative_deadline` | Creative upload deadline (ISO 8601) |
-| `confirmed_at` | ISO 8601 timestamp when the seller committed to this media buy. May be `null` until seller commitment occurs in deferred/manual approval flows; stable after it is set. Commitment is keyed off this field, never off `status`: a buy with `confirmed_at: null` is never `active` and reports the `status` it will have on confirmation. |
-| `expected_confirmation_at` | Optional, informational estimate (ISO 8601) of when the seller expects to confirm a provisional buy (`confirmed_at: null`). Absent once `confirmed_at` is set. Not an SLA or expiry; a passed timestamp is not a failure. Buyers key commitment off `confirmed_at`, never off this field. |
-| `cancellation` | Cancellation metadata (present only when `status` is `canceled`). Object with `canceled_at` (ISO 8601), `canceled_by` (`"buyer"` or `"seller"`), and optional `reason`. |
-| `cancellation_effective_at` | Optional (3.3, experimental). Present only when `status` is `canceled`: when delivery stops under the cancellation, later than `cancellation.canceled_at` when the seller delivers through a notice period. Sellers advertising `media_buy.reporting_subscriptions` populate it, because [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) is owed through that instant. |
-| `completed_at` | Optional (3.3). ISO 8601 timestamp when the seller moved the buy to `completed`; present when `status` is `completed`. Sellers advertising `media_buy.reporting_subscriptions` populate it for every completed buy, because a buy that completes before `end_time` stops being owed [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) there. |
-| `flight_history` | Optional (3.3, experimental). Retroactive flight edits, oldest first: each entry has `recorded_at` and the `start_time` and `stop_time` in force before an edit whose before or after value was earlier than `recorded_at`. Sellers advertising `media_buy.reporting_subscriptions` list every such edit recorded within `status_retention_days`, so a buyer can recompute [which periods were owed](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed). At most 64 entries are kept: a buyer's retroactive edit beyond that is refused with [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state), and a change the seller can't refuse, such as one from a connected platform, applies only from when the seller records it. |
-| `revision` | Current revision number. Advances on every committed change to the state this read reports, whatever its origin. Pass in [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) or the 3.x `update_media_buy` facade for optimistic concurrency. |
-| `available_actions` | Canonical routed actions for compact-lifecycle buys. Package-scoped actions may carry `applicable_package_ids`; omission means all relevant packages. Required whenever `accepted_proposal` is present. See [available actions mapping](#available-actions-mapping). 4.0 removes the flat `valid_actions` array ([#8378](https://github.com/adcontextprotocol/adcp/issues/8378)). |
-| `indicators` | Current buy-level seller indicators. `budget_constrained`, `flight_extension_opportunity`, and `scale_budget_opportunity` are valid here. Sibling evaluation fields define exact type coverage and freshness. |
-| `history` | Revision history entries, most recent first. Only present when `include_history > 0`. Append-only — entries are never modified or deleted. |
-| `webhook_activity` | Recent delivery, health, `indicators.changed`, and `creative.assignment_changed` attempts relevant to this buy. Only present when requested and supported. |
-| `context` | Opaque media-buy-level correlation data echoed unchanged from `create_media_buy`. Sellers MUST include persisted context when the media buy was created through AdCP with context, and MAY omit it for media buys created outside AdCP or without context. Use it to reconcile `media_buy_id` with buyer tracking state. |
-| `packages` | Array of packages with creative status and optional snapshots. In AdCP 3.3, canceled and completed buys retain their recorded packages; see [terminal package retention](#terminal-package-retention). |
+| `status` | Current media buy lifecycle status: a buyer-actionable readiness axis, independent of seller commitment (see confirmed_at). Maps to media_buy_status on create_media_buy and update_media_buy success responses. |
+| `status_as_of` | ISO 8601 timestamp indicating when the seller last refreshed the returned media-buy-level `status` from its source of truth. Use this to interpret cached or rolled-up list statuses, especially for curator/storefront aggregators where one buyer-facing buy maps to multiple upstream legs. For rolled-up statuses, this timestamp MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit or return null to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. This is distinct from `updated_at`, which records when the media buy was last modified. |
+| `health` | Dependency health of the media buy, orthogonal to `status`. `ok` (default) when no upstream resource that this buy depends on is in an offline state. `impaired` when at least one such resource (audience, creative, catalog_item, event_source, property) is offline and affects delivery for one or more packages — `impairments[]` MUST be non-empty in that case. On terminal-status buys, the seller MAY leave this field in whatever state held at the terminal transition. See lifecycle.mdx § Compliance and the impairment.coherence assertion. |
+| `impairments` | Open impairments — upstream dependency state changes that affect delivery for at least one package on this buy. Empty when `health` is `ok`; non-empty iff `health` is `impaired` (health-iff rule on non-terminal buys). Sellers MUST add an entry on the next read after a referenced resource transitions to an offline state, and MUST remove the entry when the resource returns to a serviceable state or stops being a dependency (e.g., via assignment swap via update_media_buy). Staleness budget: the snapshot MUST reflect the impairment within 5 minutes of `impairment.observed_at` regardless of buyer poll cadence — sellers cannot rely on rare buyer polls to defer write propagation. See impairment.coherence assertion for the cross-resource invariant. |
+| `rejection_reason` | Reason provided by the seller when status is 'rejected'. Present only when status is 'rejected'. |
+| `currency` | Single ISO 4217 denomination for total_budget, package budget constraints, and canonical BiddingPolicy monetary fields. Every selected pricing option on an AdCP-authored media buy MUST declare this currency. Legacy or externally-created mixed-currency buys must not expose canonical bidding until normalized or split. |
+| `total_budget` | Hard aggregate lifetime budget, denominated in media_buy.currency |
+| `daily_budget_cap` | Current hard aggregate spend ceiling per calendar day, denominated in media_buy.currency. It bounds total spend without allocating or reserving package spend. |
+| `frequency_cap` | Current hard MediaBuy-level cap. Sellers MUST echo it whenever set, separately from package targeting-overlay caps. |
+| `budget_cap_timezone` | IANA timezone defining the shared calendar-day boundary for every aggregate and package daily cap. Present whenever any daily cap is set on the media buy. |
+| `budget_allocation` | Current cross-package allocation configuration. Omitted means fixed allocation for legacy buys. |
+| `pacing` | Aggregate pacing strategy for the media-buy budget. |
+| `bidding` | Current media-buy-authored bidding policy with scope-specific goal binding and media-buy-currency denomination. Package entries omit bidding when they inherit this block; explicit package automatic overrides remain visible as `{automatic:true}`. |
+| `start_time` | ISO 8601 flight start time for this media buy (earliest package start_time). Avoids requiring buyers to compute min(packages[].start_time). |
+| `end_time` | ISO 8601 flight end time for this media buy (latest package end_time). Avoids requiring buyers to compute max(packages[].end_time). |
+| `creative_deadline` | ISO 8601 timestamp for creative upload deadline |
+| `confirmed_at` | ISO 8601 timestamp when the seller committed to this media buy. May be null until seller commitment occurs in deferred/manual approval flows. Once populated, remains stable through later pause, resume, activation, completion, cancellation, and reporting transitions. Commitment is keyed off this field, never off status: a buy with confirmed_at null is never active and reports the status it will have on confirmation. |
+| `expected_confirmation_at` | Optional, informational estimate of when the seller expects to confirm this provisional buy (`confirmed_at: null`). A seller MAY set it when it knows a booking round, review window, or ad-server read-back that confirmation waits on. Absent once `confirmed_at` is set. It is not an SLA or an expiry, no behavior depends on it, and a passed timestamp is not a failure. Buyers MUST key commitment off `confirmed_at`, never off this field. Added in 3.3. |
+| `cancellation` | Cancellation metadata. Present only when status is 'canceled'. |
+| `cancellation_effective_at` | Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the accepted purchase's cancellation_policy.notice_period, or the product's where the purchase carries none) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent. Experimental. Added in 3.3. |
+| `completed_at` | When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant. Added in 3.3. |
+| `flight_history` | Retroactive flight edits, oldest first, so a buyer can recompute which periods a reporting subscription owed (media_buy.reporting_subscriptions). The buy's flight runs from start_time to its stop time, as the reporting-subscription.json coverage rule defines it. An edit is retroactive when the start_time or stop time before or after it is earlier than the instant the seller recorded it. Each entry carries the flight in force before that edit. The flight in force at an instant X is the one in the earliest entry recorded after X, or the current flight when no entry is. Edits whose before and after values all lie after recorded_at change no elapsed period, so they are not listed. Sellers advertising media_buy.reporting_subscriptions MUST list every retroactive edit recorded within the last status_retention_days; an older entry MAY be dropped, because it governs only periods that ended before it was recorded. At most 64 entries are retained: a seller MUST refuse a retroactive edit that would exceed that with INVALID_STATE, and an edit it cannot refuse, such as one observed on a connected platform, it applies from the instant it records it (no start_time or stop time earlier than recorded_at), which needs no entry. Experimental. Added in 3.3. |
+| `revision` | Current optimistic concurrency token. Pass this in update_media_buy requests intended to change state. Sellers advance it on every committed change to state this read reports, whatever its origin (AdCP task, seller operator, seller automation, another authorized principal, or a connected platform), and reject stale tokens with CONFLICT when a revision token is provided. |
+| `created_at` | Creation timestamp |
+| `updated_at` | Last update timestamp |
+| `context` | Opaque media-buy-level correlation data echoed unchanged from the create_media_buy request. Sellers MUST include persisted context on read surfaces when the media buy was created through AdCP with context, so buyers can reconcile seller-assigned media_buy_id values with their own tracking state. Sellers MAY omit context for media buys created outside AdCP or created without context. Sellers MUST NOT parse this object for business logic. |
+| `available_actions` | Structured per-buy resolution of the actions buyer can perform right now. Required whenever accepted_proposal is present. Package-scoped actions may carry applicable_package_ids; omission means all relevant packages. Authoritative — divergence from product `allowed_actions[]` is expected because accepted proposal terms, current state, authorization, and governance delegation are buy-specific. Each entry carries the resolved mode, optional SLA commitment, and in 3.2 an optional change_term_id linking the accepted proposal right. Predicate queries via #4425's `requires` grammar address fields by dotted path, e.g. `available_actions.extend_flight.sla.response_max`. Absent SLA means no commitment, not zero commitment — callers composing duration predicates MUST also compose with `present: true` to avoid silently matching sellers who never declared one. |
+| `webhook_activity` | Recent webhook fires relevant to this buy for the calling principal, most-recent first. Includes per-buy delivery/health fires and account-anchored indicators.changed or creative.assignment_changed invalidations whose payload names this media_buy_id. Present only when include_webhook_activity was true and the seller surfaces this debug capability. Account-anchored records MUST include subscriber_id. Three-state presence and the 30-day retention floor follow snapshot-and-log.mdx § Webhook activity log pattern. |
+| `history` | Revision history entries, most recent first. Only present when include_history > 0 in the request. Each entry represents a state change or update to the media buy. Entries are append-only: sellers MUST NOT modify or delete previously emitted history entries. Callers MAY cache entries by revision number. Returns min(N, available entries) when include_history exceeds the total. |
+| `packages` | Packages within this media buy, augmented with creative approval status and optional delivery snapshots. Beginning with AdCP 3.3, sellers MUST retain all known package records for a returned canceled or completed buy, including individually canceled packages. On adopting 3.3, preserve records already held and durably record packages subsequently created through AdCP (including added packages), imported, discovered, or returned from the native platform. Preserve package_id, recorded product_id, persisted context, previously exposed platform identity mappings, and the underlying package-to-platform association needed to attribute historical delivery. If the platform no longer exposes packages, return persisted records reflecting the latest recorded committed configuration, including accepted AdCP updates and ingested changes from any other origin. Irrecoverable pre-adoption or never-observed external history need not be reconstructed, but incomplete history MUST be disclosed in a nonfatal errors[] entry using a seller-defined X_\{VENDOR\}_\{CODE\}, recovery: terminal, field: media_buys[N].packages, and details containing media_buy_id; the message explains the gap. This exception never permits dropping records held at or after adoption. Without this disclosure, an empty terminal list asserts no packages existed. Retention lasts as long as the seller returns the buy; no buy-retention period is established. Responses served as AdCP 3.2 permit empty terminal arrays and make no retention guarantee. Buyers use the echoed served adcp_version, not the requested pin or build version; absence gives no 3.3 assurance. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+| `indicators` | Current seller assertions for the indicator types and publisher/placement coverage named by the sibling evaluation fields. Omitted means unknown or not evaluated. A present empty array means evaluated with no current assertion for indicator_types_evaluated in the evaluated scope. |
+| `indicator_types_evaluated` | Indicator types covered by this snapshot. Required whenever indicators is present. Types omitted from this list remain unknown even when indicators is empty. Every returned indicator.type MUST appear in this list. |
+| `indicators_as_of` | When the seller completed this evaluation. Required whenever indicators is present, including an empty array. State changes require a strictly newer timestamp; equal-timestamp conflicts are invalid and buyers retain stored state. |
+| `indicators_evaluated_scope` | Optional publisher or placement coverage for this evaluation. Omit when the named indicator types were evaluated across the whole enclosing resource or relationship. Unlisted scopes remain unknown. When present, every returned indicator MUST include scope and every scope entry MUST be contained by this coverage. |
 
 ### Terminal package retention
 
@@ -180,6 +198,7 @@ For example, after a whole-buy cancellation, the package and its previously
 exposed platform mapping remain available even if the platform campaign has
 been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-media-buys-response.json",
@@ -201,9 +220,13 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
         {
           "package_id": "pkg_autumn_display",
           "product_id": "prod_display",
-          "context": { "buyer_ref": "nova_line_01" },
+          "context": {
+            "buyer_ref": "nova_line_01"
+          },
           "ext": {
-            "streamhaus": { "ad_set_id": "adset_789" }
+            "streamhaus": {
+              "ad_set_id": "adset_789"
+            }
           }
         }
       ]
@@ -214,59 +237,67 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
 
 ### Package Object
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items */}
 | Field | Description |
 |-------|-------------|
 | `package_id` | Seller's package identifier |
-| `product_id` | Product identifier this package is purchased from. For packages created from an explicit `create_media_buy` package request, sellers MUST echo the request package's `product_id` on every response package object that represents that requested package. |
-| `delivery_type` | Added in 4.0. The guarantee the seller booked for the package (`guaranteed` or `non_guaranteed`), which can differ from the product's declared [`delivery_type`](/docs/media-buy/product-discovery/media-products). Sellers that book the product as declared report its value; a seller that does not know what it booked omits the field. |
-| `budget` | Hard lifetime package spend cap in `media_buy.currency`. In seller-optimized mode this is not a current allocation and may be absent. |
-| `daily_budget_cap` | Optional subordinate hard package ceiling per shared media-buy cap day. It is not a reserved allocation. |
-| `min_spend_target` | Soft lifetime package spend target in `media_buy.currency` accepted for seller-optimized allocation. |
-| `pacing` | Package pacing preference. It is subordinate to media-buy aggregate `pacing` and cannot cause aggregate delivery to exceed that strategy. |
-| `currency` | Legacy/external-buy package denomination. For AdCP-authored buys this equals `media_buy.currency`; it does not reinterpret canonical budget or bidding amounts. |
-| `bidding` | Package-authored bidding override. `{automatic: true}` explicitly overrides media-buy controls; omission inherits media-buy `bidding`. |
-| `bid_price` | Deprecated legacy bid representation; 3.2 sellers should normalize and echo `bidding`. |
-| `optimization_goals` | Current package objective functions, separate from currency-bearing `bidding` policy. |
-| `format_option_refs` | Structured 3.1+ format option references supplied on `create_media_buy`, echoed whenever the original request included them. |
-| `format_kind` | Direct canonical selector supplied on `create_media_buy`, echoed whenever the original request included it, including informational-echo cases where another selector won precedence. |
-| `params` | Parameters for the direct canonical selector in `format_kind`, echoed whenever the original request included them; requires `format_kind`. |
-| `targeting_overlay` | Complete effective targeting currently applied to the package, including configured-product constraints and later buyer additions. Property, collection, and placement selection are represented here alongside audience and geography. |
-| `targeting_resolution` | Generic targeting execution readback. When demographics were requested or applied, `targeting_resolution.demographics` contains the exact-only `equivalent: true` predicate, execution mechanism, and effective determination bases. Other targeting dimensions can evolve inside the same envelope. |
-| `start_time` | Flight start time (ISO 8601). Check this before interpreting delivery status. |
-| `end_time` | Flight end time (ISO 8601) |
-| `reporting_delivery_offering_ids` | Optional (3.3, experimental). Reporting delivery offerings this package can satisfy: its product's list after account-level narrowing, fixed when the package is confirmed (at its `added_at` for a package added later). Sellers advertising `media_buy.reporting_subscriptions` include it on every package (`[]` when none applies), so a buyer resolves a [reporting subscription](/docs/protocol/sync_principal#reporting-subscriptions) per package. |
-| `added_at` | Optional (3.3, experimental). When the package was added, for a package added after the buy's `confirmed_at`. It is the package's own `confirmed_at` for [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed): the package is owed the periods that end after the later of `confirmed_at` and `added_at`, the one containing `added_at` in full. Absent means the package was part of the buy when it was confirmed. Sellers advertising `media_buy.reporting_subscriptions` include it on every package added after confirmation; it never changes. |
-| `paused` | Whether buyer has paused this package |
-| `start_requires_all_creatives_approved` | Added in 3.3. Effective initial-start policy, including `false` when defaulted. When `true`, every current assignment must have package approval before first release for serving. See the [creative start policy](/docs/media-buy/specification#starting-with-assigned-creatives-under-review). |
-| `canceled` | Whether this package has been canceled (irreversible) |
-| `cancellation` | Cancellation metadata (present only when `canceled` is true). Object with `canceled_at` (ISO 8601), `canceled_by` (`"buyer"` or `"seller"`), and optional `reason`. |
-| `creative_deadline` | Per-package creative deadline (ISO 8601). When absent, the media buy's `creative_deadline` applies. |
-| `context` | Opaque package-level correlation data echoed unchanged from the `create_media_buy` package request. Sellers MUST include persisted context when the package was created through AdCP with context, and MAY omit it for packages created outside AdCP or without context. Buyers targeting mixed seller populations can use the per-package correlation value they included on create, commonly `context.buyer_ref`, to map `package_id` back to their line items when a legacy create response did not echo `product_id`. |
-| `creative_approvals` | Array of creative approval states (see below) |
-| `creative_assignments_as_of` | When the seller last refreshed this package's creative assignment set (which creatives appear in `creative_approvals`) from its source of truth. A creative's absence is asserted only as of this time. Optional; omission makes no freshness assertion. See [creative state freshness](/docs/media-buy/specification#creative-state-freshness). |
-| `indicators` | Current package-level seller indicators such as diversity, audience saturation, inventory forecast, pacing, or budget constraint |
-| `formats_to_provide` | Immutable package-time `PackageFormatSnapshot` checklist. A contract-bearing snapshot remains present after creative coverage is complete and binds the effective Product declaration, product/option/placement identity, exact VAST/DAAST execution version, and contract/product digests used for assignment and serving. |
-| `formats_pending` | Canonically equal subset of `formats_to_provide` that still lacks creative coverage. It may be empty even while the retained contract-bearing snapshot remains in `formats_to_provide`; omission means readiness was not reported. |
-| `format_ids_pending` | **Deprecated in 3.2.** Legacy named-format projection of `formats_pending` for older 3.x peers. |
-| `snapshot_unavailable_reason` | Reason code when `include_snapshot: true` but no snapshot is returned for this package |
-| `snapshot` | Near-real-time delivery snapshot (when `include_snapshot: true`) |
+| `product_id` | Product identifier this package is purchased from. For packages created from an explicit create_media_buy package request, sellers MUST echo the request package's product_id on every response package object that represents that requested package. |
+| `delivery_type` | The delivery guarantee the seller booked for this package, which can differ from the delivery_type its product declares. A seller that books the product as declared reports the product's value. A seller that does not know what it booked omits the field rather than copying the product's declaration. Added in 4.0. |
+| `budget` | Hard lifetime package spend cap denominated in media_buy.currency. In seller-optimized mode this is not a current allocation and may be absent. |
+| `min_spend_target` | Accepted soft lifetime spend target for this package under seller-optimized allocation, denominated in media_buy.currency. |
+| `daily_budget_cap` | Current hard package spend ceiling per shared media-buy cap day, denominated in media_buy.currency. It is a subordinate ceiling, not a reserved allocation; media_buy.budget_cap_timezone defines the day boundary. |
+| `currency` | Legacy/readback package denomination for buys created outside the canonical 3.2 path. For AdCP-authored media buys this MUST equal media_buy.currency; canonical package budget and BiddingPolicy values always use media_buy.currency. Snapshot currency may still identify externally reported spend denomination. |
+| `bid_price` | DEPRECATED legacy bid representation. 3.2 sellers SHOULD normalize and echo package.bidding instead. |
+| `bidding` | Package-authored bidding override. `{automatic:true}` explicitly overrides media_buy.bidding with provider automatic delivery. Omitted when this package inherits; sellers MUST NOT copy an inherited block here. Monetary fields use media_buy.currency. |
+| `optimization_goals` | Current package objective functions. Currency-bearing execution controls are returned separately in package.bidding or inherited from media_buy.bidding. |
+| `format_option_refs` | Structured 3.1+ format option references supplied for this package on create_media_buy. Sellers SHOULD echo this field whenever the request included it. |
+| `format_kind` | Direct canonical selector supplied for this package on create_media_buy. Sellers SHOULD echo this field whenever the request included it, including informational-echo cases where another selector won precedence. |
+| `params` | Parameters for the direct canonical selector in `format_kind`, echoed from the create_media_buy request whenever the request included it. Requires `format_kind`. |
+| `impressions` | Goal impression count for impression-based packages |
+| `pacing` | Package-level pacing preference. Under seller-optimized allocation this is subordinate to the media-buy aggregate pacing and cannot cause aggregate delivery to exceed that strategy. |
+| `targeting_overlay` | Complete effective targeting applied to this package, including configured-product targeting and the most recent package-specific overlay. Sellers SHOULD echo persisted targeting so buyers can verify stored state without replaying requests. Sellers MUST echo geo_places and geo_places_exclude whenever either was persisted, including the exact applied system_version and normalized values, so buyers can audit catalog-backed targeting. Sellers using placement, property-list, or collection-list targeting MUST include the committed inventory selection here. placement_selection mode default SHOULD resolve to mode selected with committed refs when enumerable; collection_selection follows the same rule, materializing the committed selectors even when the selection was produced through collection_list references. |
+| `targeting_resolution` | Execution details for accepted package targeting. Sellers MUST include targeting_resolution.demographics whenever demographic targeting was requested or applied; its applied predicate and execution fields report the effective booked state. Other targeting dimensions can be added to the same envelope. |
+| `start_time` | ISO 8601 flight start time for this package. Use to determine whether the package is within its scheduled flight before interpreting delivery status. |
+| `end_time` | ISO 8601 flight end time for this package |
+| `reporting_delivery_offering_ids` | The reporting delivery offerings this package can satisfy (media_buy.reporting_subscriptions): its product's reporting_capabilities.reporting_delivery_offering_ids after account-level narrowing, fixed when the package is confirmed (for a package added to a confirmed buy, at its added_at). A later product or catalog change does not alter it, so a buyer resolves a subscription selector per package from this list and each offering's available_from and withdrawn_at. An offering in it stops being a candidate at its withdrawn_at. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package, [] when none applies. Experimental. Added in 3.3. |
+| `added_at` | When this package was added to the buy, for a package added after the buy's confirmed_at (media_buy.reporting_subscriptions). It is the package's own confirmed_at for reporting-subscription coverage: the package is owed the periods that end after the later of the buy's confirmed_at and added_at, so the period containing added_at is owed in full, and it resolves subscription selectors at the later of the subscription version's accepted_at and that instant. Absent means the package was part of the buy when it was confirmed. A value at or before confirmed_at, such as for a package added while the buy awaited confirmation, has the same effect as absence. Sellers advertising media_buy.reporting_subscriptions MUST include it on every package added after the buy's confirmed_at. Immutable once set, and retained with the package record. Experimental. Added in 3.3. |
+| `start_requires_all_creatives_approved` | AdCP 3.3 initial-start policy. False (default) serves eligible approved assignments. True MUST retain booking and inventory commitment but block first enablement for serving until every current assignment is approved in all applicable package scopes; an empty set or library approval alone is insufficient. Retain pending-review/rejected assignments; same-creative_id resubmission needs no reassignment. Flight, pause, format-coverage and commitment constraints still apply. After first enablement, ordinary serving and impairment rules apply. Opt-in requires media_buy.features.creative_start_policy: true; otherwise buyers MUST NOT send true and sellers MUST reject true with UNSUPPORTED_FEATURE before mutation. Stage the full initial set atomically or while paused; the gate cannot anticipate future assignments. Sellers MUST echo the effective value on package readback, including false when defaulted. Added in 3.3. |
+| `paused` | Whether this package is currently paused by the buyer |
+| `canceled` | Whether this package has been canceled independently of the buy's status. Canceled packages stop delivery and cannot be reactivated. The containing buy's terminal status also ends package serving; whole-buy cancellation MAY leave package cancellation fields unchanged rather than synthesizing per-package flags or metadata. Beginning with AdCP 3.3, preserve original flags and metadata for previously canceled packages and do not relabel previously completed packages as canceled. Package cancellation MUST NOT remove the package from readback. |
+| `cancellation` | Cancellation metadata. Present only when canceled is true. |
+| `creative_deadline` | ISO 8601 timestamp for creative upload or change deadline for this package. After this deadline, creative changes are rejected. When absent, the media buy's creative_deadline applies. |
+| `context` | Opaque package-level correlation data echoed unchanged from the create_media_buy package request. Sellers MUST include persisted package context on read surfaces when the package was created through AdCP with context, so buyers can reconcile seller-assigned package_id values with their own line items; this is the legacy-safe fallback when an older seller did not echo product_id on the create response. Sellers MAY omit context for packages created outside AdCP or created without context. Sellers MUST NOT parse this object for business logic. |
+| `creative_assignments_as_of` | When the seller last refreshed this package's creative assignment set (which creatives appear in creative_approvals) from its source of truth. Lets a buyer interpret a creative's absence: the set is asserted complete only as of this time. MUST NOT be later than the oldest upstream observation that could affect the set. Accepting an AdCP assignment write MUST NOT by itself advance this value; it advances only when the seller observes the resulting assignment in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted assignment write for this package means the seller has not yet confirmed that write. Sellers SHOULD include it when assignments are served from a cache or from a source that confirms asynchronously. Omit to make no freshness assertion; buyers MUST NOT infer that the set is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record. Added in 3.3. |
+| `creative_approvals` | Approval status for each creative assigned to this package. Absent when no creatives have been assigned. |
+| `formats_to_provide` | The immutable PackageFormatSnapshot checklist established for this package at booking time. Contract-bearing snapshots remain present after creative coverage is complete so readback, assignment, and serving never fall back to a mutable live Product declaration. |
+| `formats_pending` | PackageFormatSnapshot entries from formats_to_provide that do not yet have creative coverage. Each entry MUST be canonically equal to the corresponding checklist snapshot and, when product_snapshot_digest is present, carry the identical digest. An empty emitted array means all requirements are covered; absence means readiness was not reported. |
+| `format_ids_to_provide` | **DEPRECATED in 3.2.** Legacy named-format projection of formats_to_provide retained for older 3.x peers. New sellers emit canonical formats_to_provide declarations. |
+| `format_ids_pending` | **DEPRECATED in 3.2.** Legacy named-format projection of formats_pending retained for older 3.x peers. New sellers emit canonical formats_pending declarations. An empty emitted array means every projected requirement is covered. Absence means legacy readiness was not reported and MUST NOT be interpreted as full coverage. |
+| `snapshot_unavailable_reason` | Machine-readable reason the snapshot is omitted. Present only when include_snapshot was true and snapshot is unavailable for this package. |
+| `snapshot` | Near-real-time delivery snapshot for this package. Only present when include_snapshot was true in the request. Represents the latest available entity-level stats from the platform — not billing-grade data. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+| `indicators` | Current seller assertions for the indicator types and publisher/placement coverage named by the sibling evaluation fields. Omitted means unknown or not evaluated. A present empty array means evaluated with no current assertion for indicator_types_evaluated in the evaluated scope. |
+| `indicator_types_evaluated` | Indicator types covered by this snapshot. Required whenever indicators is present. Types omitted from this list remain unknown even when indicators is empty. Every returned indicator.type MUST appear in this list. |
+| `indicators_as_of` | When the seller completed this evaluation. Required whenever indicators is present, including an empty array. State changes require a strictly newer timestamp; equal-timestamp conflicts are invalid and buyers retain stored state. |
+| `indicators_evaluated_scope` | Optional publisher or placement coverage for this evaluation. Omit when the named indicator types were evaluated across the whole enclosing resource or relationship. Unlisted scopes remain unknown. When present, every returned indicator MUST include scope and every scope entry MUST be contained by this coverage. |
 
 ### Creative Approval Object
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items/properties/creative_approvals/items */}
 | Field | Description |
 |-------|-------------|
 | `creative_id` | Creative identifier |
-| `trackers` | Added in 3.3. Complete assignment-scoped measurement tracker list, preserving events, URL templates, order, and duplicate occurrences. Supporting sellers MUST return it, using `[]` when none exist. Excludes the creative's own trackers in `assets`; both sets fire. See [assignment trackers](/docs/creative/task-reference/sync_creatives#assignment-trackers). |
-| `landing_page_url` | Added in 3.3. Effective serving destination for this creative on this package, including an assignment override. Supporting sellers return the URL (or macro-bearing template) when unique; omit when no destination exists or an unoverridden creative has multiple destinations, whose URLs remain in its creative assets. See [assignment landing pages](/docs/creative/task-reference/sync_creatives#assignment-landing-pages). |
-| `installment_refs` | Added in 3.3, experimental (`media_buy.installment_creative_assignment`). The installments this assignment is limited to. Sellers that list the feature return it on every assignment with an installment scope and omit it when the assignment applies to every installment. See [assigning to specific installments](/docs/creative/task-reference/sync_creatives#assigning-to-specific-installments-experimental). |
-| `approval_status` | `pending_review`, `approved`, `partially_approved`, or `rejected` |
-| `rejection_reason` | Explanation of rejection (when `approval_status` is `rejected`) |
-| `approval_scopes` | Complete publisher/placement outcomes when `approval_status` is `partially_approved` |
-| `approval_status_as_of` | When the seller last refreshed `approval_status`, `rejection_reason`, and `approval_scopes` from its source of truth. Optional; omission makes no freshness assertion. A value earlier than your last accepted write for this relationship means the seller has not yet confirmed that write. See [creative state freshness](/docs/media-buy/specification#creative-state-freshness). |
-| `indicators` | Current seller indicators scoped to this package–creative relationship |
-| `indicator_types_evaluated` | Exact indicator types covered by this snapshot; omitted types remain unknown |
-| `indicators_as_of` | When the seller completed the evaluation represented by `indicators` |
-| `indicators_evaluated_scope` | Optional publisher or placement coverage; omission means the whole assignment was evaluated |
+| `trackers` | The complete assignment-scoped tracker list for this creative on this package, retaining the accepted URL templates, events, multiplicity, and order. Sellers supporting creative.supports_assignment_trackers MUST return this array, using [] when no assignment trackers exist. Excludes the creative's own trackers, which remain in its assets and also fire for this placement; this is not a combined effective tracker list. Added in 3.3. |
+| `landing_page_url` | The landing page actually served for this creative on this package: the assignment override when present, otherwise the creative's own click-through destination when unique. Sellers supporting creative.supports_assignment_landing_page MUST return that effective destination when it is unique. Omit when no destination exists or an unoverridden creative has multiple destinations; those remain available in the creative's assets. MUST NOT select one destination arbitrarily. Macro-bearing readback retains the effective URL template under the same rules as the creative's own click-through. Added in 3.3. |
+| `installment_refs` | Experimental (media_buy.installment_creative_assignment). The installments this assignment is limited to, as accepted from a sync_creatives assign or replace. Sellers that list the feature MUST return it on every assignment with an installment scope and omit it when the assignment applies to every installment of the package, so absent means every installment. Added in 3.3. |
+| `approval_status` | Aggregate approval state of a creative on a specific package. Mixed publisher or placement eligibility uses partially_approved plus approval_scopes on the assignment. |
+| `rejection_reason` | Human-readable explanation of why the creative was rejected. Present only when approval_status is 'rejected'. |
+| `approval_scopes` | Complete, disjoint publisher/placement approval partition when approval_status is partially_approved. A normalized scope appears once. For one publisher, use either one publisher-wide row or placement-specific rows, never both. Omit when one approval_status applies uniformly to the whole assignment. The same scoped outcomes are mirrored on list_creatives. |
+| `approval_status_as_of` | When the seller last refreshed approval_status, rejection_reason, and approval_scopes for this package–creative relationship from its source of truth. MUST NOT be later than the oldest upstream observation that could affect them. Accepting an AdCP write MUST NOT by itself advance this value; it advances only when the seller observes the resulting state in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted write for this relationship means the seller has not yet confirmed that write. Sellers SHOULD include it when approval state is served from a cache or from a source that confirms asynchronously. When list_creatives also carries it for the same relationship, the values MUST agree, like the approval fields they describe. Omit to make no freshness assertion; buyers MUST NOT infer that the state is live. A change that only advances this value MUST NOT fire creative.assignment_changed and MUST NOT write an account change record. Added in 3.3. |
+| `indicators` | Current seller indicators that are true for this creative in this package. The enclosing media buy, package, and creative approval supply the default delivery scope; an indicator may narrow further with scope. Omitted means unknown or not evaluated. A present empty array means the seller completed the evaluation identified by indicators_evaluated_scope at indicators_as_of and asserts no current indicator in that evaluated scope. |
+| `indicator_types_evaluated` | Indicator types covered by this assignment snapshot. Required whenever indicators is present; omitted types remain unknown. |
+| `indicators_as_of` | When the seller last completed the evaluation represented by indicators for this relationship. Required whenever indicators is present, including an empty array. |
+| `indicators_evaluated_scope` | Optional publisher or placement scopes covered by this evaluation. Omit when indicators covers the whole package–creative assignment. When present, scopes not listed remain unknown; every returned indicator.scope entry MUST be contained by this set. |
 
 Indicators are deliberately attached here rather than to the creative globally. A creative may be fatigued in one package or publisher context while remaining effective elsewhere.
 
@@ -294,15 +325,17 @@ Creative revisions are represented as `approval_status: "rejected"` with a speci
 
 ### History Entry Object
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items */}
 | Field | Required | Description |
 |-------|----------|-------------|
-| `revision` | Yes | Revision number after this change was applied |
-| `timestamp` | Yes | ISO 8601 timestamp when this change occurred |
-| `action` | Yes | What happened: `created`, `activated`, `paused`, `resumed`, `canceled`, `rejected`, `completed`, `updated_budget`, `updated_dates`, `updated_packages`, `package_canceled`, `package_paused`, `package_resumed` |
-| `actor` | No | Identity of who made the change (server-derived from auth context, not caller-provided) |
-| `origin` | No | Server-derived origin classification, `origin.kind` of `adcp`, `seller_operator`, `seller_system`, `connected_platform` or `unknown`, the same vocabulary as [`account.change.origin`](/docs/accounts/tasks/list_account_changes). Required when the change did not arrive through an AdCP task; entries recorded before a seller adopted it omit it. Added in 3.3. |
-| `summary` | No | Human-readable description (e.g., "Budget changed from $5,000 to $7,500 on pkg_abc") |
-| `package_id` | No | Package affected, when the change targeted a specific package |
+| `revision` | Yes | Revision number after this change was applied. |
+| `timestamp` | Yes | When this change occurred. |
+| `actor` | No | Identity of who made the change — derived from authentication context, not caller-provided. Format is seller-defined (e.g., agent URL, user email, API key label). For a change not made through an AdCP task, identify the seller operator, seller system, or connected platform at the granularity the caller is authorized to see, and classify it in origin. Sellers SHOULD omit direct personal identifiers for these changes unless the authenticated caller is authorized for them. |
+| `origin` | No | Server-derived origin classification of the change, using the same kind vocabulary as account.change.origin (adcp, seller_operator, seller_system, connected_platform, unknown). A seller MUST include it on every entry for a change that did not arrive through an AdCP task, using unknown when it cannot classify the origin or the caller is not authorized to see it, and SHOULD include kind adcp on entries for AdCP task changes. The seller MUST NOT trust a caller-supplied origin. Entries recorded before the seller adopted it omit it. Added in 3.3. |
+| `action` | Yes | What happened. Standard actions: created, activated, paused, resumed, canceled, rejected, completed, updated_budget, updated_dates, updated_packages, package_canceled, package_paused, package_resumed. Sellers MAY use additional platform-specific actions (e.g., creative_approved, targeting_updated) — use ext on the history entry for structured metadata about custom actions. |
+| `summary` | No | Human-readable summary of the change (e.g., 'Budget increased from \$5,000 to \$7,500 on pkg_abc'). |
+| `package_id` | No | Package affected, when the change targeted a specific package. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 History entries are **append-only** — sellers MUST NOT modify or delete previously emitted entries. Callers MAY cache entries by revision number.
 
@@ -312,19 +345,20 @@ History entries are **append-only** — sellers MUST NOT modify or delete previo
 
 ### Snapshot Object
 
+{/* schema-fields: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/packages/items/properties/snapshot */}
 | Field | Description |
 |-------|-------------|
-| `as_of` | ISO 8601 timestamp when the platform captured this snapshot |
-| `staleness_seconds` | Maximum data age in seconds. Use this to interpret zero delivery: 900 (15 min) means zero is likely real; 14400 (4 hr) means reporting may still be catching up. |
+| `as_of` | ISO 8601 timestamp when this snapshot was captured by the platform |
+| `staleness_seconds` | Maximum age of this data in seconds. For example, 900 means the data may be up to 15 minutes old. Use this to interpret zero delivery: a value of 900 means zero impressions is likely real; a value of 14400 means reporting may still be catching up. |
 | `impressions` | Total impressions delivered since package start |
-| `spend` | Total spend since package start |
-| `currency` | Optional snapshot currency override for `spend` |
+| `spend` | Total spend since package start, denominated in snapshot.currency when present, otherwise package.currency or media_buy.currency |
+| `currency` | ISO 4217 currency code for spend in this snapshot. Optional when unchanged from package.currency or media_buy.currency. |
 | `clicks` | Total clicks since package start (when available) |
-| `pacing_index` | Delivery pace (1.0 = on track, \<1.0 = behind, \>1.0 = ahead) |
-| `delivery_status` | `delivering`, `not_delivering`, `completed`, `budget_exhausted`, `flight_ended`, `goal_met` |
-| `ext` | Optional extension object for seller-specific operational fields |
+| `pacing_index` | Current delivery pace relative to expected (1.0 = on track, &lt;1.0 = behind, >1.0 = ahead). Absent when pacing cannot be determined. |
+| `delivery_status` | Operational delivery state of this package. 'not_delivering' means the package is within its scheduled flight but has delivered zero impressions for at least one full staleness cycle — the signal for automated price adjustments or buyer alerts. Implementers must not return 'not_delivering' until at least staleness_seconds have elapsed since package activation. |
+| `ext` | Optional extension object for seller-specific snapshot fields. |
 
-**`not_delivering`** means the package is within its scheduled flight but has delivered zero impressions for at least one full staleness cycle. Implementers must not return `not_delivering` until `staleness_seconds` have elapsed since package activation — a new package with no impressions in its first minutes is expected, not a problem. Check `start_time` to confirm the package is within its flight before acting on this status.
+The `not_delivering` wait exists because a new package with no impressions in its first minutes is expected, not a problem. Check `start_time` to confirm the package is within its flight before acting on `not_delivering`.
 
 For AdCP-authored buys, budget constraints and canonical bidding always use `media_buy.currency`. `snapshot.currency` identifies the reporting denomination for snapshot spend, and legacy/external buys may still carry `package.currency`; neither changes the denomination of buyer-authored 3.2 controls.
 
@@ -336,32 +370,24 @@ The record shape, request-field names, scoping, retention floor, three-state pre
 
 Per-buy delivery events (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`) and health events (`impairment`) use the buy's `push_notification_config`; their `subscriber_id` may be absent in a single-subscriber setup. Indicator and assignment invalidations use account `notification_configs[]`; their `subscriber_id` is required. Support for the latter is declared by `media_buy.relationship_notifications`, including whether this activity log is available. All share the same webhook delivery contract and buyer-side debug need.
 
+{/* schema-fields: core/webhook-activity-record.json# */}
 | Field | Description |
 |-------|-------------|
-| `idempotency_key` | Equals the `idempotency_key` carried in the webhook payload itself ([§ Dedup by `idempotency_key`](/docs/building/by-layer/L3/webhooks#dedup-by-idempotency_key)). Stable across retries of the same logical fire — buyers correlate this surface with their own endpoint logs via this exact field. Reference it when filing support tickets. |
-| `notification_id` | Optional event-layer id copied from the webhook payload when the notification type defines one. Sellers SHOULD populate it on newly recorded attempts and MUST preserve the payload value when they do. It may be absent on retained records created before 3.2; point-in-time delivery-report fires do not define it. |
-| `subscriber_id` | Identifies which registered webhook subscriber received this fire. Required for account-level indicator/assignment invalidations; may be absent for a single per-buy subscriber. Per-buy channels populate it once they support multiple subscribers (4.0+, see [#3009](https://github.com/adcontextprotocol/adcp/issues/3009)). |
-| `fired_at` | ISO 8601 timestamp when the seller initiated this attempt. |
-| `completed_at` | ISO 8601 timestamp when the response was observed (or terminal failure). Null while `status` is `pending`. |
-| `notification_type` | Verbatim from the webhook payload: `scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`, `indicators.changed`, or `creative.assignment_changed`. |
-| `sequence_number` | Sequence number from the webhook payload — useful for spotting stale-sequence drops or gaps. Absent when the notification type does not carry one. |
-| `attempt` | 1-indexed retry counter for this logical fire. Initial fire is `attempt: 1`. |
-| `status` | `success`, `failed`, `timeout`, `connection_error`, or `pending`. See semantics below. |
-| `url` | Target URL with **query string and fragment stripped**, and high-entropy / token-shaped path segments redacted. Match this against your registered URL by origin + path, not full URL. |
-| `http_status_code` | HTTP status from the buyer's endpoint. Null when no HTTP response was received (`timeout`, `connection_error`, `pending`). |
-| `response_time_ms` | Wall-clock latency between request send and response receipt. Null for non-completed attempts. |
-| `payload_size_bytes` | Size of the request body the seller sent — useful for diagnosing oversized-payload rejections. |
-| `error_message` | Short human-readable server-side classification of failure. Null for `success`. Sellers MUST NOT include request / response bodies or headers here. |
-
-**Status semantics:**
-
-- `success` — response received with a 2xx status. `http_status_code` populated.
-- `failed` — response received with a non-2xx status. `http_status_code` populated; `error_message` describes the response.
-- `timeout` — no response within the seller's configured timeout. `http_status_code` null. Operationally: the buyer's endpoint is reachable but slow / overloaded.
-- `connection_error` — DNS, TLS, or socket failure before any HTTP response. `http_status_code` null. Operationally: the buyer's endpoint is unreachable or misconfigured.
-- `pending` — attempt is in flight or queued for retry. `completed_at` is null; subsequent attempts appear with the same `idempotency_key` and incremented `attempt`.
-
-**Record cardinality:** one record per attempt. A successful first-attempt fire appears as a single record with `attempt: 1`. A 3-attempt retry trail (e.g., two failures then a success) appears as three records sharing `idempotency_key`.
+| `idempotency_key` | Equals the `idempotency_key` carried in the webhook payload itself (see docs/building/by-layer/L3/webhooks.mdx § Dedup by `idempotency_key`). Stable across retry attempts of the same logical fire — retries with `attempt` > 1 reuse this key. Buyers correlate this surface with their own endpoint logs via this exact field; the spec deliberately reuses the payload key rather than minting a parallel `delivery_id` so callers do not need a join table. Format is sender-defined; callers MUST treat as opaque. Reference it when filing support tickets. |
+| `notification_id` | Optional event-layer identifier copied verbatim from the webhook payload. For fires whose payload carries `notification_id`, sellers SHOULD populate this field on newly recorded attempts and, when populated, MUST copy the payload value without transformation. The field remains optional in AdCP 3.2 so sellers can return retained activity records created before they persisted event identity. Point-in-time delivery-report fires do not define `notification_id` and omit this field. Re-emissions of the same logical event have different `idempotency_key` values but reuse `notification_id`, allowing buyers to distinguish a re-emission from a transport retry. Callers MUST treat the value as opaque. |
+| `subscriber_id` | Identifies which registered webhook subscriber received this fire. **Required on records from account-anchored notification channels** (`notification_configs[]` registered via `sync_accounts`) — every subscriber has a `subscriber_id` at registration time, the seller MUST echo it on every fire and every activity record. **Optional on records from per-resource push channels** (`push_notification_config` on a media buy or task) — the calling principal is unambiguous in single-subscriber configurations and the field MAY be omitted; sellers MUST populate it once `reporting_webhook` adopts multi-subscriber (per #3009 in AdCP 4.0). Buyers MUST NOT use absence as a signal that no other subscribers exist; that information is not exposed by this surface. |
+| `fired_at` | ISO 8601 timestamp when the seller initiated the HTTP request for this attempt. |
+| `completed_at` | ISO 8601 timestamp when the seller observed the response (or terminal timeout / connection error — for `timeout` and `connection_error` outcomes, `completed_at` is set to the moment the seller declared the attempt terminal). Explicitly `null` when the attempt is still in flight or queued for retry (status `pending`); MUST be set as `null` rather than omitted so callers can distinguish 'still in flight' from 'field missing'. |
+| `notification_type` | Notification type carried by this fire, verbatim from the webhook payload. Includes media-buy-anchored delivery-report and health notifications and account-anchored indicator or creative-assignment invalidations from the shared registry. All share the same persistent-channel webhook contract and the same buyer-side debug need. |
+| `sequence_number` | Sequence number from the webhook payload. Surfaced here so the buyer can spot stale-sequence drops and gaps without correlating against their own endpoint log. Absent for notification types that do not carry a sequence number. |
+| `attempt` | 1-indexed retry counter for this logical fire. Initial fire is attempt=1; retries increment. Sellers MUST emit one record per attempt, so a successful first-attempt fire appears as a single record with `attempt: 1` and a 3-attempt retry trail appears as three records sharing `idempotency_key`. |
+| `status` | Outcome of this attempt. The `timeout` / `connection_error` split is intentional and operationally distinct. |
+| `url` | Target URL for this fire. Query string and fragment MUST be stripped before surfacing — buyers commonly stash bearer tokens in the query string and sellers MUST NOT echo those back through this debug surface. Sellers SHOULD additionally redact path segments matching obvious secret patterns (e.g., a path segment that is high-entropy random material or matches a UUID / token format). Buyers matching this against their own configured URL should compare by origin + path; query strings will not match and that mismatch is expected. |
+| `http_status_code` | HTTP status code returned by the buyer's endpoint. Explicitly `null` when no HTTP response was received (status `timeout`, `connection_error`, or `pending`); MUST be set as `null` rather than omitted. |
+| `response_time_ms` | Wall-clock latency between request send and response receipt, in milliseconds. Explicitly `null` when the attempt did not complete (`timeout`, `connection_error`, `pending`); MUST be set as `null` rather than omitted. |
+| `payload_size_bytes` | Size of the request body the seller sent, in bytes. Useful for diagnosing oversized-payload rejections from the buyer's gateway. |
+| `error_message` | Short human-readable server-side classification of why this attempt did not succeed (e.g., `connection refused`, `TLS handshake timeout`, `HTTP 503 Service Unavailable`). Explicitly `null` for `success` (MUST be set as `null` rather than omitted). Sellers MUST NOT include request headers, request body content, or response body content in this field — payload surfacing is reserved for a future `include_webhook_payloads` extension and is subject to stricter access controls. Sellers SHOULD also avoid including buyer-endpoint internal hostnames, stack traces, or other implementation detail leaked by the response — keep it a stable classification string. |
+| `ext` | Resource-specific extension slot. Adopters MAY surface a resource-specific cross-reference (e.g., `creative_id` on a creative-lifecycle record, `media_buy_id` on a record nested inside an account-level read) under `ext` rather than adding top-level fields — the canonical record shape stays uniform across resources and the `ext` envelope absorbs per-resource needs. |
 
 **Scoping (normative):**
 
@@ -507,6 +533,7 @@ asyncio.run(main())
 
 The `available_actions` array tells agents what operations are permitted on a media buy in its current state. Sellers SHOULD include this field. Expected `action` values by status:
 
+{/* schema-keys: enums/media-buy-status.json */}
 | Status | Expected `available_actions[].action` values |
 |--------|------------------------|
 | `pending_creatives` | `pause`, `cancel`, [`sync_creatives`](/docs/creative/task-reference/sync_creatives) |
@@ -521,7 +548,7 @@ Sellers MAY omit actions based on business rules (e.g., omit `cancel` when the m
 
 The mapping is by `status` alone. A provisional buy (`confirmed_at: null`) reports `pending_creatives` or `pending_start` and uses those rows; it does not get a separate row. A seller that does not accept buyer `pause` or `resume` on a buy it is still reviewing SHOULD omit them from `available_actions`. See [provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
 
-For creative changes, `sync_creatives` in `available_actions` is a legacy creative-change action label, not proof that the `sync_creatives` task exists. Use the creative path the seller advertises: `sync_creatives` and `creative_assignments` for sellers with `creative.has_creative_library: true`, or `packages[].creatives` on [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for inline-only sellers.
+For creative changes, [`sync_creatives`](/docs/creative/task-reference/sync_creatives) in `available_actions` is a legacy creative-change action label, not proof that the `sync_creatives` task exists. Use the creative path the seller advertises: `sync_creatives` and `creative_assignments` for sellers with `creative.has_creative_library: true`, or `packages[].creatives` on [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for inline-only sellers.
 
 ## Common Scenarios
 
@@ -529,18 +556,26 @@ For creative changes, `sync_creatives` in `available_actions` is a legacy creati
 
 A buyer renews `mb_pinnacle_q3` by creating a new buy with `predecessor_media_buy_id` and `lineage_reason` on [`buy_products`](/docs/media-buy/task-reference/buy_products) (or [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal)). The seller does not touch `mb_pinnacle_q3`; the link lives only on the successor. Creating the successor:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/media-buy/buy-products-request.json",
   "idempotency_key": "6f1d0a52-7c3e-4b1a-9e0d-2a5b8c4d7e91",
-  "account": { "account_id": "acct_nova_brands" },
-  "brand": { "domain": "novabrands.example" },
+  "account": {
+    "account_id": "acct_nova_brands"
+  },
+  "brand": {
+    "domain": "novabrands.example"
+  },
   "feed_version": "products-2026-09-15T12:00:00Z",
   "start_time": "2026-10-01T00:00:00Z",
   "end_time": "2026-12-31T23:59:59Z",
   "predecessor_media_buy_id": "mb_pinnacle_q3",
   "lineage_reason": "renewal",
-  "total_budget": { "amount": 40000, "currency": "USD" },
+  "total_budget": {
+    "amount": 40000,
+    "currency": "USD"
+  },
   "purchases": [
     {
       "product_id": "prod_d979b543",
@@ -553,6 +588,7 @@ A buyer renews `mb_pinnacle_q3` by creating a new buy with `predecessor_media_bu
 
 Reverse lookup finds the direct successors of the old buy in every status, since the filter suppresses the implicit `["active"]` default:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/media-buy/get-media-buys-request.json",
@@ -562,6 +598,7 @@ Reverse lookup finds the direct successors of the old buy in every status, since
 
 Each returned buy echoes the link. A buy that has not been renewed yields an empty page, not an error:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/media-buy/get-media-buys-response.json",

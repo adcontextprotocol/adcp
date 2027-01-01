@@ -107,7 +107,8 @@ describe.skipIf(!process.env.DATABASE_URL)('migration 651: sales-path labels in 
 
     const notes = (await readPlan()).key_concepts.find(concept => concept.topic === TOPIC)?.teaching_notes;
     for (const phrase of SHARED_DEFINITIONS) {
-      expect(ADAGENTS_SCHEMA, 'schema').toContain(phrase);
+      // The schema states each definition as its own value description, which starts a sentence.
+      expect(ADAGENTS_SCHEMA.toLowerCase(), 'schema').toContain(phrase);
       expect(notes, 'lesson').toContain(phrase);
     }
   });

@@ -31,22 +31,24 @@ Sellers configure the `account` section of [`get_adcp_capabilities`](/docs/proto
 
 The buyer must pass one of these values as `billing` in every `sync_accounts` entry. The seller either accepts or rejects.
 
-| Billing | Who is invoiced | Use case |
-|---------|----------------|----------|
-| `operator` | Operator (agency or brand buying direct) | Operator buying on their own terms |
-| `agent` | Agent | Agent consolidates billing across brands |
-| `advertiser` | Advertiser directly | Operator places orders but advertiser pays (common on social platforms and in DACH B2B workflows) |
+{/* schema-values: enums/billing-party.json */}
+| Billing | Who is invoiced |
+|---------|----------------|
+| `operator` | Seller invoices the operator — agency or brand buying direct — when the operator buys on its own terms |
+| `agent` | Agent consolidates billing across brands and is invoiced by the seller. When a platform provisions accounts on a seller's own agent for that agent's customer, see Provisioning on a seller's own agent in the sync_accounts reference |
+| `advertiser` | Seller invoices the advertiser directly, even when a different operator places orders on their behalf. Common on social platforms and in DACH B2B workflows. |
 
 This is an account-level invoiced-party choice. It does not select a payment rail, clearing intermediary, or settlement route for an individual media buy; AdCP payment and settlement remain out of protocol.
 
 **2. Which account currency models do you support?** (`supported_account_currency_modes`)
 
-Sellers implementing AdCP 3.2 advertiser-account provisioning advertise one or both values. The field remains optional in the shared 3.x wire schema so existing 3.0 and 3.1 responses continue to validate; absence means the older seller's currency model is not discoverable and does not imply support for either mode.
+Sellers implementing AdCP 3.2 advertiser-account provisioning advertise at least one of these values. The field remains optional in the shared 3.x wire schema so existing 3.0 and 3.1 responses continue to validate; absence means the older seller's currency model is not discoverable and does not imply support for either mode.
 
+{/* schema-values: enums/account-currency-mode.json */}
 | Mode | Provisioning behavior |
 |------|------------------------|
-| `fixed` | Include one ISO 4217 `currency`, an account attribute. |
-| `per_media_buy` | Omit account `currency`; select currency on each proposal or media buy. |
+| `fixed` | The advertiser account is bound to one ISO 4217 currency, an account attribute supplied when the account opens. |
+| `per_media_buy` | The advertiser account is not currency-bound; omit account currency and select currency in each proposal or media buy. |
 
 When both are present, the buyer selects the model by including or omitting `currency`.
 
@@ -349,11 +351,15 @@ Brands declare who can represent them in `/.well-known/brand.json` via the `auth
 }
 ```
 
+{/* schema-fields: brand.json#/definitions/authorized_operator */}
 | Field | Required | Description |
 |-------|----------|-------------|
-| `domain` | Yes | Operator's registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections), such as `pinnacle-media.com`, not a subdomain of it |
-| `brands` | Yes | Brand IDs this operator can represent. `["*"]` means all brands. |
-| `countries` | No | ISO 3166-1 alpha-2 country codes. Omit for global authorization. |
+| `domain` | Yes | Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the authorized operator, such as 'pinnacle-media.com', not a subdomain of it. It names the same organization as an account's operator. |
+| `brands` | Yes | Brand IDs this operator is authorized for. Use ['*'] for all brands in the portfolio. |
+| `countries` | No | ISO 3166-1 alpha-2 country codes where this authorization applies. Omit for global authorization. |
+| `scopes` | No | Activities this operator is authorized to perform for the listed brands and countries. Omit for backwards-compatible broad authorization. Use ['all'] only when every listed scope is delegated. |
+| `valid_from` | No | ISO 8601 timestamp when this operator authorization starts. Omit when authorization is already active or the start date is not tracked. |
+| `valid_until` | No | ISO 8601 timestamp when this operator authorization expires. Consumers MUST treat entries at or after this timestamp as inactive for authorization decisions. |
 
 ### Verification flow
 
@@ -487,16 +493,18 @@ Buyer-declared-account sellers SHOULD also expose `list_accounts` as the recover
 
 `sync_accounts` is the declaration tool. Each entry is a set of flags that tells the seller what the buyer needs:
 
-| Flag | What it tells the seller |
-|------|-------------------------|
-| `brand` (`domain` + optional `brand_id`/`countries[]`) | Which brand is advertising, and the countries the account serves; countries are an account attribute and do not target delivery |
-| `operator` | Who operates on the brand's behalf (agency, trading desk, or the brand itself) |
-| `operator_unit` | Optional operator-owned business unit, seat, or platform account, an account attribute with an `id` and a display `name` |
-| `currency` | Optional account currency when the seller's advertiser object is currency-bound |
-| `billing` | Who gets the invoice — `operator`, `agent`, or `advertiser` |
-| `billing_entity` | Structured business entity details for the party responsible for payment — legal name, VAT ID, tax ID, address, contacts, and bank details. Used for formal B2B invoicing. Bank details are write-only (never echoed in responses). A seller that does not retain them MUST declare `account.retains_bank_details: false` in `get_adcp_capabilities` and MUST NOT persist, log or forward them; buyers SHOULD then omit `bank`. |
-| `payment_terms` | Payment terms for this account (`net_15`, `net_30`, `net_45`, `net_60`, `net_90`, `prepay`). The seller must accept these terms or reject the account — terms are never silently remapped. |
-| `sandbox` | Whether this is a sandbox (test) account — no real spend. Only used with buyer-declared accounts; account-id namespace sandboxes are pre-existing and discovered through `list_accounts` or supplied out-of-band. |
+{/* schema-fields: account/sync-accounts-request.json#/properties/accounts/items fields=brand,operator,operator_unit,currency,timezone,billing,billing_entity,payment_terms,sandbox */}
+| Flag | Description |
+|------|-------------|
+| `brand` | Brand reference identifying the advertiser. Required for **provisioning mode**. `domain` and optional `brand_id` identify the brand; `countries` sets the account attribute. In settings-update mode, `brand` updates `countries`; its `domain` and `brand_id` MUST equal the account's, and the seller rejects a different brand with INVALID_REQUEST. A seller MAY review a countries change and report `pending_approval` on the entry's result row. Per-call BrandRef fields such as `industries`, `data_subject_contestation`, and `brand_kit_override` MUST NOT affect lookup, idempotency, or account creation. New 3.2 producers SHOULD send only the BrandKey fields; the broader BrandRef remains accepted on this existing 3.x task for compatibility. |
+| `operator` | Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the organization operating on the brand's behalf, such as 'pinnacle-media.com', not a subdomain of it such as 'team.pinnacle-media.com'. When the brand operates directly, this is the brand's domain. Verified against the brand's authorized_operators in brand.json and trust.json grants, which name organizations by registrable domain. A seller MAY refuse an operator that is neither a registrable domain nor the brand's domain, treating reserved .example names as account-ref.json says. Required for **provisioning mode**; MUST be absent in settings-update mode. |
+| `operator_unit` | Optional operator-owned business unit, agency seat, or platform account. An account attribute, set in provisioning mode and updatable in settings-update mode; name is mapping/display metadata. It is not the seller's account_id. |
+| `currency` | Optional ISO 4217 transaction currency for a currency-bound advertiser object. Consult `account.supported_account_currency_modes` before provisioning. An account attribute: all media buys on the account use it. Omit for per-media-buy currency selection. When an older 3.x seller omits that capability, its currency model is not discoverable and must be established out of band. Set when the account opens: a seller MAY refuse a change with UNSUPPORTED_FEATURE. |
+| `timezone` | Operational timezone selected for an account_fixed advertiser object. Required in provisioning mode when get_adcp_capabilities.account.timezone declares account_selection: buyer_selected, and the value MUST be one of supported_timezones. Omit for seller_fixed or seller_assigned modes. An account attribute set when the account opens: a seller MAY refuse a change with UNSUPPORTED_FEATURE. The seller echoes the effective timezone on sync_accounts and list_accounts. |
+| `billing` | Who the seller invoices for this buyer–storefront account relationship. Required for **provisioning mode**. An account attribute: in settings-update mode it changes the invoiced party on the same account, and a seller that cannot make that change rejects the entry with UNSUPPORTED_FEATURE. Supported values are in get_adcp_capabilities account.supported_billing. The seller accepts the requested invoiced party exactly or rejects the request with BILLING_NOT_SUPPORTED, and MAY also reject a supported value with BILLING_NOT_PERMITTED_FOR_AGENT when the calling buyer agent's commercial relationship does not permit it. This field does not select a payment rail, clearing intermediary, or per-media-buy settlement route; payment and settlement remain out of protocol. |
+| `billing_entity` | Business entity details for the account's current invoiced party; to stage a destination operator during a handoff, use destination_billing_entity instead. The agent provides this so the seller has the legal name, tax IDs, address, and bank details needed for formal B2B invoicing. Permitted in both modes — sellers MAY accept refinements in settings-update mode (e.g., updated bank details). |
+| `payment_terms` | Payment terms for this account. The seller must either accept these terms or reject the account — terms are never silently remapped. When omitted, the seller applies its default terms. Permitted in both modes. |
+| `sandbox` | When true, open this as a sandbox account with no real platform calls or billing. An account attribute set when the account opens; it never changes, and a seller refuses a different value in settings-update mode with UNSUPPORTED_FEATURE. Applicable to buyer-declared accounts (require_operator_auth: false). For account-id namespaces, sandbox accounts are pre-existing test accounts discovered via list_accounts or supplied out-of-band. |
 
 Every combination of flags that might require the seller to do something different — bill a different entity, set up a different rate card, create a sandbox — is a distinct declaration.
 
@@ -535,25 +543,27 @@ See [sync_accounts task reference](/docs/accounts/tasks/sync_accounts) for the f
 
 ### Account status
 
+{/* schema-values: enums/account-status.json */}
 | Status | Meaning | Next step |
 |--------|---------|-----------|
-| `active` | Ready to use | Place buys on this account |
-| `pending_approval` | Seller reviewing | Human may need to visit `setup.url`. Poll `list_accounts` for updates. |
-| `rejected` | Seller declined the request | Review rejection reason, adjust and re-sync, or contact seller |
-| `payment_required` | Credit limit reached | Add funds or route spend to other accounts |
-| `suspended` | Was active, now paused | Contact seller |
-| `closed` | Was active, now terminated | — |
+| `active` | Account is operational and can create media buys | Place buys on this account |
+| `pending_approval` | Seller is reviewing the account (credit, contracts) or a countries change on a settings-update row, or is waiting on a buyer-side human | Human may need to visit `setup.url`. Poll `list_accounts` for updates. |
+| `rejected` | Seller declined the account request — terminal state | Review rejection reason, adjust and re-sync, or contact seller |
+| `payment_required` | Credit limit reached or funds depleted | Add funds or route spend to other accounts |
+| `suspended` | Was active, now paused — operations gated | Contact seller |
+| `closed` | Was active, now terminated — terminal state | — |
 
 ### Account scope
 
 The agent requests accounts by natural key — `(brand, operator)`. The seller decides what granularity to assign. The `account_scope` field in the response tells the agent how the seller resolved the request:
 
+{/* schema-values: enums/account-scope.json */}
 | Scope | Meaning | Example |
 |-------|---------|---------|
-| `operator` | One account for all brands under this operator | Agent sends (Pinnacle Media, Acme) and (Pinnacle Media, Nova) — seller maps both to the Pinnacle Media account |
-| `brand` | One account for this brand regardless of operator | Agent sends (Acme, Pinnacle Media) and (Acme, Summit Agency) — seller maps both to the Acme account |
-| `operator_brand` | Dedicated account for this operator+brand pair | Agent sends (Pinnacle Media, Acme) — seller creates a specific Acme-via-Pinnacle account |
-| `agent` | Agent-scoped account with no brand- or operator-specific split | Agent sends any brand — seller maps the request to the standing agent-scoped account |
+| `operator` | Account is shared across all brands for this operator | Agent sends (Pinnacle Media, Acme) and (Pinnacle Media, Nova) — seller maps both to the Pinnacle Media account |
+| `brand` | Account is shared across all operators for this brand | Agent sends (Acme, Pinnacle Media) and (Acme, Summit Agency) — seller maps both to the Acme account |
+| `operator_brand` | Account is dedicated to a specific operator+brand combination | Agent sends (Pinnacle Media, Acme) — seller creates a specific Acme-via-Pinnacle account |
+| `agent` | Agent-scoped account with no brand- or operator-specific split. This is an account scoping result, not a hidden credential-implied default for requests that omit account. | Agent sends any brand — seller maps the request to the standing agent-scoped account |
 
 The agent does not choose the scope — the seller assigns it based on its own account policy. An agent requesting `(brand: {domain: "acme-corp.com"}, operator: "pinnacle-media.com")` might receive an operator-scoped account, a brand-scoped account, or a dedicated operator_brand account depending on the seller.
 

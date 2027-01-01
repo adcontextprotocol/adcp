@@ -47,13 +47,14 @@ chain. For a generation derived from a [reporting subscription](/docs/protocol/s
 (experimental), `offering_id` is part of the chain too, because one subscription
 version can resolve several offerings that share a report definition and period:
 
+{/* schema-values: core/reporting-consumer-status.json#/properties/consumer_status/enum */}
 | `consumer_status` | Meaning | Required evidence |
 |---|---|---|
 | `received` | The exact revision content was successfully consumed. | Seller obligation ID, revision ID, and the independently recomputed Core `revision_content_sha256`. |
-| `obligation_missing` | The period is required by the accepted configuration generation but the seller ledger omitted it. | Configuration generation, report definition, and exact period; no seller obligation or revision ID exists. |
-| `revision_missing` | The seller obligation exists, but no required revision was available after `expected_at` and the buyer's bounded retry/give-up window. | Seller obligation ID. |
-| `unreadable` | A revision was advertised, but its exact content could not be consumed. | Seller obligation ID, revision ID, and a closed `failure_code`. |
-| `content_mismatch` | The exact revision content was consumed but contradicts a fact the accepted configuration generation already fixed. | Seller obligation ID, revision ID, the recomputed Core `revision_content_sha256`, and a closed `mismatch_code`. |
+| `obligation_missing` | The independently expected period, required by the accepted configuration generation, was absent from the seller ledger. | Configuration generation, report definition, and exact period; no seller obligation or revision ID exists. |
+| `revision_missing` | The obligation existed but no required revision was available after expected_at and the buyer's bounded retry and give-up window. | Seller obligation ID. |
+| `unreadable` | A named revision was advertised but its exact content could not be consumed. | Seller obligation ID, revision ID, and a closed `failure_code`. |
+| `content_mismatch` | The exact revision content was read but contradicts a fact the accepted configuration generation already fixed, named by the closed mismatch_code. Not a measurement dispute. | Seller obligation ID, revision ID, the recomputed Core `revision_content_sha256`, and a closed `mismatch_code`. |
 
 `obligation_missing` is deliberately keyed without a seller-issued obligation
 ID. Requiring that ID would make the first missing report invisible again. The
@@ -66,14 +67,15 @@ configuration generation instead.
 what the buyer and seller already agreed the feed would contain. The closed
 `mismatch_code` names which agreed fact is contradicted:
 
+{/* schema-values: core/reporting-consumer-status.json#/properties/mismatch_code/enum */}
 | `mismatch_code` | The revision contradicts |
 |---|---|
-| `scope_media_buy_missing` | A media buy frozen in the obligation's `media_buy_ids` denominator has neither rows nor an explicit zero and is absent from the revision’s `coverage.not_owed_media_buy_ids`. |
-| `coverage_short` | An ID in the obligation’s `coverage.covered_package_ids` is in neither the revision’s `coverage.covered_package_ids` nor its `coverage.not_owed_package_ids`. |
-| `metric_missing` | A metric the pinned `report_definition_id` promises is absent where owed. A constituent outside its flight requires no metric row when validly classified as not owed. |
-| `schema_nonconformant` | Rows do not conform to the reporting profile's pinned schema URI and digest. |
-| `currency_mismatch` | A monetary value uses a currency the configuration generation did not select. |
-| `period_mismatch` | Row timestamps fall outside the obligation's half-open period. |
+| `scope_media_buy_missing` | A media buy frozen in the obligation's media_buy_ids denominator has neither rows nor an explicit zero and is absent from the revision's coverage.not_owed_media_buy_ids. |
+| `coverage_short` | An ID in the obligation's coverage.covered_package_ids is in neither covered_package_ids nor not_owed_package_ids of the revision coverage. Only valid not-owed classifications exempt those exact IDs; an omitted exemption array is empty. |
+| `metric_missing` | A metric named in the pinned report definition's metrics[].name is absent where owed. A valid not-owed classification requires no metric row for that ID. A metric that is simply absent uses metric_missing even when the pinned schema declares it required. |
+| `schema_nonconformant` | Rows do not validate against the reporting profile's pinned schema_uri and schema_sha256. Used only when the failure is structural validation against the pinned schema. |
+| `currency_mismatch` | A value's unit, such as a monetary value's currency, disagrees with the unit the pinned report definition fixed for that metric, or a control total's unit disagrees with the profile-defined unit for that name. |
+| `period_mismatch` | The revision carries a time dimension declared by the pinned grain whose values fall outside the obligation's half-open period. |
 
 Only IDs validly [classified as not owed](/docs/media-buy/task-reference/get_reporting_status#revision-coverage)
 for this period qualify for these two exemptions. Omitted arrays count as empty.
@@ -97,9 +99,13 @@ about billing acceptance.
 
 ## Example
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "account": { "account_id": "acc_123" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/sync-reporting-status-request.json",
+  "account": {
+    "account_id": "acc_123"
+  },
   "idempotency_key": "019db314-4f2a-7c91-bf38-e0df4020bb0b",
   "statuses": [
     {

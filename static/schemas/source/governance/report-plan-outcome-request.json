@@ -105,7 +105,7 @@
     },
     "delivery": {
       "type": "object",
-      "description": "Buyer-attributed observation compared with the canonical seller delivery statement identified by check_id. This evidence never overwrites seller evidence or creates a second commitment. A conflict produces an explicit disputed reconciliation state while the operational period is open; the plan owner may close it without asserting final billing truth.",
+      "description": "Buyer-attributed observation compared with the canonical seller delivery statement identified by check_id. This evidence never overwrites seller evidence or creates a second commitment. A conflict produces an explicit disputed reconciliation state while the operational period is open; the plan owner may close it without asserting final billing truth. Required when outcome is delivery.",
       "properties": {
         "observation_id": {
           "type": "string",
@@ -123,7 +123,8 @@
           "description": "Whether the buyer is forwarding the seller statement it received or reporting an independently measured observation. A forwarded seller statement is not independent evidence."
         },
         "observed_at": {
-          "$ref": "/schemas/core/timestamp.json"
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "When the buyer recorded the observation."
         },
         "seller_statement_id": {
           "type": "string",
@@ -134,7 +135,7 @@
         "seller_statement_digest": {
           "type": "string",
           "pattern": "^sha256:[a-f0-9]{64}$",
-          "description": "Digest received with the seller statement. Governance compares it to the seller-authenticated canonical digest."
+          "description": "Digest received with the seller statement. Governance compares it to the seller-authenticated canonical digest. Required for seller_statement_copy."
         },
         "reporting_period": {
           "type": "object",
@@ -160,14 +161,15 @@
         },
         "currency": {
           "type": "string",
-          "pattern": "^[A-Z]{3}$"
+          "pattern": "^[A-Z]{3}$",
+          "description": "Currency of cumulative_spend; must match the compared evidence."
         },
         "period_closed": {
           "type": "boolean",
           "default": false,
           "description": "Buyer-declared operational closure of this governance reporting period. When true, governance freezes the period after recording this observation. An unresolved mismatch becomes closed_unresolved and no longer blocks later governance. Closure is not final billing or commercial settlement. Only the authenticated plan owner may set this to true; the governance agent MUST reject it from any other authenticated reporter."
         },
-        "impressions": { "type": "integer", "minimum": 0 }
+        "impressions": { "type": "integer", "minimum": 0, "description": "Buyer-attributed impressions." }
       },
       "required": [
         "observation_id",

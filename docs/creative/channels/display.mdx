@@ -64,11 +64,12 @@ Use min/max width and height for a genuinely responsive envelope. Exact-size, mu
 
 Display tags have three delivery types:
 
+{/* schema-values: core/assets/display-tag-asset.json#/oneOf */}
 | Delivery type | Asset contract |
 |---|---|
-| `tag_url` | One `url` asset with `url_type: "ad_request"`, or a `display_tag` asset with `delivery_type: "tag_url"` |
-| `inline_markup` | One `display_tag` asset with byte-preserved markup and its markup type |
-| `paired_redirect` | One `display_tag` asset containing both `ad_request_url` and `clickthrough_url` |
+| `tag_url` | One ad-request URL in `url`, equivalent to a `url` asset with `url_type: "ad_request"`. |
+| `inline_markup` | Byte-preserved third-party markup in `markup`, with its `markup_type`. |
+| `paired_redirect` | An `ad_request_url` and a `clickthrough_url` that travel together. |
 
 The existing `tag_url` slot remains the backward-compatible default. A seller accepting inline or paired delivery publishes an explicit option with a `display_tag` slot.
 
@@ -78,23 +79,27 @@ Starting in AdCP 3.3, `zip`, `html`, and `display_tag` assets can describe their
 
 Use `width` and `height` together for a fixed size. Both are positive integers in logical entry-canvas pixels, independent of embedded image density. For expandable units, these describe the initial canvas; `sizes` lists alternative entry sizes rather than expanded states. For example, this bundle renders at 300×250:
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
   "format_kind": "html5",
   "assets": {
-    "html5_bundle": [{
-      "asset_type": "zip",
-      "url": "https://cdn.acme.example/creatives/spring-300x250.zip",
-      "width": 300,
-      "height": 250
-    }]
+    "html5_bundle": [
+      {
+        "asset_type": "zip",
+        "url": "https://cdn.acme.example/creatives/spring-300x250.zip",
+        "width": 300,
+        "height": 250
+      }
+    ]
   }
 }
 ```
 
 Use `sizes` for an asset that can render at any one of several discrete sizes. Each entry contains positive integer `width` and `height`, with no additional fields. For example, a third-party tag capable of either size carries:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/assets/display-tag-asset.json",
@@ -102,8 +107,14 @@ Use `sizes` for an asset that can render at any one of several discrete sizes. E
   "delivery_type": "tag_url",
   "url": "https://ads.acme.example/render",
   "sizes": [
-    { "width": 300, "height": 250 },
-    { "width": 728, "height": 90 }
+    {
+      "width": 300,
+      "height": 250
+    },
+    {
+      "width": 728,
+      "height": 90
+    }
   ]
 }
 ```

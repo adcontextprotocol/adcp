@@ -45,18 +45,26 @@ This shows the recommended order. In practice, media buys can be created before 
 
 An event source represents a channel through which conversion or marketing events are collected — a website pixel, mobile SDK, server-to-server integration, CRM import, or seller- or platform-native owned property such as a channel, profile, feed, podcast, or newsletter list.
 
-Configure event sources with [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). You provide an `event_source_id`, optional `name`, `event_types`, `value_currencies`, `action_source`, `surface`, and `allowed_domains`. `value_currencies` is required when the source will feed canonical ROAS. A multi-currency source may list several currencies; each buy consumes only records matching its media-buy currency, with no conversion. The response includes additional fields for each source:
+Configure event sources with [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). You provide an `event_source_id`, optional `name`, `event_types`, `value_currencies`, `action_source`, `surface`, and `allowed_domains`. `value_currencies` is required when the source will feed canonical ROAS. A multi-currency source may list several currencies; each buy consumes only records matching its media-buy currency, with no conversion. Each source in the response carries these fields:
 
+{/* schema-fields: media-buy/sync-event-sources-response.json#/oneOf/0/properties/event_sources/items */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `platform_id` | string | ID assigned to the event source by the seller's ad platform (new in AdCP 3.3) |
-| `seller_id` | string | Deprecated alias for `platform_id`; see [Platform identifier migration](/docs/media-buy/task-reference/sync_event_sources#platform-identifier-migration-adcp-3-3) |
-| `action` | string | What happened: `created`, `updated`, `unchanged`, `deleted`, `failed` |
-| `managed_by` | string | `buyer` (you configured it) or `seller` (always-on, seller-managed) |
-| `value_currencies` | string[] | Currencies accepted for monetary event values and eligible for canonical ROAS |
-| `action_source` | [ActionSource](#action-sources) | Flat source type for legacy and broad compatibility (website pixel, app SDK, in-store, etc.) |
-| `surface` | [EventSurface](#event-surfaces) | Optional structured surface, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `setup` | object | Implementation details — snippet code, snippet type, instructions |
+| `event_source_id` | string | Event source ID from the request |
+| `name` | string | Name of the event source |
+| `platform_id` | string; at most 255 characters | Platform-specific ID assigned to the event source by the seller's ad platform. Introduced in AdCP 3.3. When reporting a platform identifier in 3.3 and later 3.x responses, sellers MUST emit both platform_id and the deprecated seller_id alias with identical values. Buyers MUST prefer platform_id and fall back to seller_id only when platform_id is absent. This identifies the object on the platform, not the seller. Added in 3.3. |
+| `seller_id` | string | Deprecated in AdCP 3.3. Alias for platform_id, retained throughout 3.x; removal is no earlier than AdCP 4.0 and subject to the deprecation policy. When both fields are present, their values MUST be identical. Buyers MUST prefer platform_id and fall back to this field only when platform_id is absent. This remains the object's platform identifier, never the seller's identity. |
+| `event_types` | Event Type[] | Event types this source handles |
+| `value_currencies` | string[]; at least 1 item | ISO 4217 currencies accepted for monetary event values from this source. Canonical ROAS buys require their media-buy currency in this list. |
+| `action_source` | Action Source | Type of event source (website pixel, app SDK, in-store, etc.) |
+| `surface` | Event Surface | Optional structured surface this source represents, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements `action_source`; use it when optimization-relevant source meaning would otherwise live only in platform-specific `ext` metadata. |
+| `managed_by` | `buyer` \| `seller` | Who manages this event source. 'buyer' = configured via this sync. 'seller' = always-on, managed by the seller (e.g. Amazon sales attribution for Amazon advertisers). |
+| `setup` | object | Implementation details for activating this event source (e.g. JavaScript tag, pixel URL) |
+| `action` | `created` \| `updated` \| `unchanged` \| `deleted` \| `archived` \| `failed` | Action taken for this event source. |
+| `archived` | boolean | Whether the source is archived. Archived sources keep their configuration but stop accepting events and stop resolving for new optimization goals. Sellers MAY omit it for sources that are not archived. Added in 3.3. |
+| `health` | Event Source Health | Health assessment for this event source. Reflects event volume, data quality, and parameter completeness. Sellers that support health scoring include this on every source (buyer-managed and seller-managed). Absent when the seller does not evaluate event source health. |
+| `errors` | Error[] | Errors for this event source (only present when action='failed') |
+| `ext` | Extension Object | Per-source extension metadata that travels with this event source result, such as platform-native conversion IDs, attribution-window handles, raw origin strings, or implementation details not yet standardized. Semantic fields such as `event_types`, `action_source`, and `surface` remain authoritative; `ext` complements them and is not a substitute. |
 
 ### Buyer-managed vs seller-managed
 
@@ -66,11 +74,14 @@ Configure event sources with [`sync_event_sources`](/docs/media-buy/task-referen
 
 To discover all sources on an account (including seller-managed), call `sync_event_sources` without an `event_sources` array:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/sync-event-sources-request.json",
   "idempotency_key": "c9f3d6a7-5678-48e4-5678-9012345abcde",
-  "account": { "account_id": "acct_12345" }
+  "account": {
+    "account_id": "acct_12345"
+  }
 }
 ```
 
@@ -80,6 +91,7 @@ An event represents a user action — a purchase, lead submission, page view, ap
 
 Send events with [`log_event`](/docs/media-buy/task-reference/log_event):
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/event.json",
@@ -102,17 +114,19 @@ Send events with [`log_event`](/docs/media-buy/task-reference/log_event):
 }
 ```
 
+{/* schema-fields: core/event.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `event_id` | string | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id). Max 256 chars. |
-| `event_type` | [EventType](#event-types) | Yes | Standard event type |
-| `event_time` | date-time | Yes | ISO 8601 timestamp when the event occurred |
-| `user_match` | [UserMatch](#user-match) | No | User identifiers for attribution matching |
-| `custom_data` | [CustomData](#custom-data) | No | Event-specific data (value, currency, items) |
-| `action_source` | [ActionSource](#action-sources) | No | Where the event occurred |
-| `surface` | [EventSurface](#event-surfaces) | No | Structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `event_source_url` | uri | No | URL where the event occurred (required when action_source is `website`) |
-| `custom_event_name` | string | No | Name for custom events (when event_type is `custom`) |
+| `event_id` | string; 1–256 characters | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id) |
+| `event_type` | Event Type | Yes | Standard event type |
+| `event_time` | Timestamp | Yes | ISO 8601 timestamp when the event occurred |
+| `user_match` | User Match | No | User identifiers for attribution matching |
+| `custom_data` | Event Custom Data | No | Event-specific data (value, currency, items, etc.) |
+| `action_source` | Action Source | No | Where the event originated |
+| `surface` | Event Surface | No | Optional structured surface context for the event, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements `action_source`; use it when optimization-relevant meaning would otherwise live only in platform-specific `ext` metadata. |
+| `event_source_url` | string (uri) | No | URL where the event occurred (required when action_source is 'website') |
+| `custom_event_name` | string | No | Name for custom events (used when event_type is 'custom') |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Events are deduplicated by `event_id` + `event_type` + `event_source_id`. Sending the same event multiple times is safe.
 
@@ -134,15 +148,17 @@ User identifiers enable the seller to attribute conversions to ad impressions. P
 
 At least one identifier is required. The hierarchy from strongest to weakest:
 
-| Field | Type | Match quality | Description |
-|-------|------|---------------|-------------|
-| `uids` | UID[] | Deterministic | Universal ID values (`rampid`, `id5`, `uid2`, `euid`, `pairid`, `maid`) |
-| `hashed_email` | string | Deterministic | SHA-256 hash of lowercase, trimmed email (64-char hex) |
-| `hashed_phone` | string | Deterministic | SHA-256 hash of E.164 phone number (64-char hex) |
-| `click_id` | string | Deterministic | Platform click identifier (fbclid, gclid, ttclid, etc.) |
-| `click_id_type` | string | — | Type of click identifier |
-| `client_ip` | string | Probabilistic | Client IP address (requires `client_user_agent`) |
-| `client_user_agent` | string | Probabilistic | Client user agent (requires `client_ip`) |
+{/* schema-fields: core/user-match.json# */}
+| Field | Type | Description |
+|---|---|---|
+| `uids` | object[]; at least 1 item | Universal ID values for deterministic user matching |
+| `hashed_email` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of lowercase, trimmed email address, for deterministic matching. Buyer must normalize before hashing: lowercase, trim whitespace. Pseudonymous PII, not anonymous — the email namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `hashed_phone` | string; pattern `^[a-f0-9]{64}$` | SHA-256 hash of E.164-formatted phone number (e.g. +12065551234), for deterministic matching. Buyer must normalize to E.164 before hashing. Pseudonymous PII, not anonymous — the E.164 namespace is small enough that an unsalted SHA-256 is recoverable via precomputed dictionaries. Treat as PII for retention, consent, and access-control purposes. See docs/reference/privacy-considerations#unsalted-hashed-identifiers-are-pseudonymous-not-anonymous. |
+| `click_id` | string | Platform click identifier (fbclid, gclid, ttclid, ScCid, etc.) for deterministic matching |
+| `click_id_type` | string | Type of click identifier (e.g. fbclid, gclid, ttclid, msclkid, ScCid). si_offering_token (experimental, Sponsored Intelligence): click_id carries the offering_token a brand agent returned from si_get_offering. |
+| `client_ip` | string | Client IP address for probabilistic matching; send it with client_user_agent |
+| `client_user_agent` | string | Client user agent string for probabilistic matching; send it with client_ip |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 **Hashing**: Normalize before hashing — emails to lowercase with whitespace trimmed, phone numbers to E.164 format (e.g., `+12065551234`). Hash with SHA-256, output as 64-character lowercase hex.
 
@@ -152,6 +168,7 @@ Send multiple identifier types when available. The seller uses the best availabl
 
 Event-specific data for attribution and reporting. Sources used for canonical ROAS declare `value_currencies`; monetary records from those sources require `currency` from that list. Legacy sources without the contract remain valid for non-ROAS use.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/event-custom-data.json",
@@ -161,36 +178,49 @@ Event-specific data for attribution and reporting. Sources used for canonical RO
   "content_ids": ["SKU-1234", "SKU-5678"],
   "num_items": 3,
   "contents": [
-    { "id": "SKU-1234", "quantity": 2, "price": 49.99, "brand": "Acme" },
-    { "id": "SKU-5678", "quantity": 1, "price": 50.01, "brand": "Nova" }
+    {
+      "id": "SKU-1234",
+      "quantity": 2,
+      "price": 49.99,
+      "brand": "Acme"
+    },
+    {
+      "id": "SKU-5678",
+      "quantity": 1,
+      "price": 50.01,
+      "brand": "Nova"
+    }
   ]
 }
 ```
 
+{/* schema-fields: core/event-custom-data.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `value` | number | Monetary value of the event |
-| `currency` | string | ISO 4217 currency code (e.g., `USD`, `EUR`, `GBP`) |
+| `value` | number; at least 0 | Monetary value of the event. For an event source that declares value_currencies, currency is required and MUST appear in that list. Legacy sources without the new contract remain schema-compatible but are ineligible for canonical ROAS. |
+| `currency` | string; pattern `^[A-Z]{3}$` | ISO 4217 currency code. For a source declaring value_currencies, monetary records MUST carry a currency from that list. |
 | `order_id` | string | Unique order or transaction identifier |
-| `content_ids` | string[] | Product or content identifiers |
-| `content_type` | string | Category of content (product, service, etc.) |
+| `content_ids` | string[] | Item identifiers for catalog attribution. Values are matched against catalog items using the identifier type declared by the catalog's content_id_type field (e.g., SKUs, GTINs, or vertical-specific IDs like job_id). |
+| `content_type` | string | Category of content associated with the event (e.g., 'product', 'job', 'hotel'). Corresponds to the catalog type when used for catalog attribution. |
 | `content_name` | string | Name of the product or content |
 | `content_category` | string | Category of the product or content |
-| `num_items` | integer | Number of items in the event |
-| `search_string` | string | Search query (for search events) |
-| `progress_percent` | number | Content progress percentage reached, primarily for `watch_milestone` events |
-| `progress_seconds` | number | Content progress duration reached in seconds, primarily for time-based `watch_milestone` events |
-| `contents` | Content[] | Per-item details: `id` (required), `quantity`, `price`, `brand` |
+| `num_items` | integer; at least 0 | Number of items in the event |
+| `search_string` | string | Search query for search events |
+| `progress_percent` | number; 0–100 | Content progress percentage reached, primarily for `watch_milestone` events. Use 25, 50, 75, or 100 for quartiles, or another publisher-defined threshold. Do not use `value` for non-monetary progress. |
+| `progress_seconds` | number; at least 0 | Content progress duration reached in seconds, primarily for `watch_milestone` events. Use when the milestone is time-based rather than percentage-based. |
+| `contents` | object[] | Per-item details for e-commerce events |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Event types
 
 Standard marketing event types, aligned with IAB ECAPI:
 
+{/* schema-values: enums/event-type.json */}
 | Event type | Description |
 |------------|-------------|
 | `page_view` | User viewed a page |
 | `view_content` | User viewed specific content (product, article, etc.) |
-| `select_content` | User selected or clicked on content |
+| `select_content` | User selected or clicked on content (article, video, etc.) |
 | `select_item` | User selected a specific product or item from a list |
 | `search` | User performed a search |
 | `share` | User shared content via social or messaging |
@@ -218,7 +248,7 @@ Standard marketing event types, aligned with IAB ECAPI:
 | `schedule` | User scheduled an appointment or event |
 | `donate` | User made a donation |
 | `submit_application` | User submitted an application (loan, job, etc.) |
-| `custom` | Custom event type (specify in `custom_event_name`) |
+| `custom` | Custom event type (specify in custom_event_name) |
 
 Use `view_content` for a product, article, or page content view where the view is mostly context for a lower-funnel goal. Use `content_view` when meaningful consumption of the content unit is itself the event being optimized or attributed. For `watch_milestone`, put the threshold in `custom_data.progress_percent` or `custom_data.progress_seconds`; reserve `custom_data.value` for monetary event value.
 
@@ -226,6 +256,7 @@ Use `view_content` for a product, article, or page content view where the view i
 
 Where the conversion event originated:
 
+{/* schema-values: enums/action-source.json */}
 | Action source | Description |
 |---------------|-------------|
 | `website` | Event occurred on a website |
@@ -236,12 +267,13 @@ Where the conversion event originated:
 | `email` | Event originated from an email interaction |
 | `in_store` | Event occurred at a physical retail location |
 | `system_generated` | Event generated by an automated system |
-| `other` | Other source (specify in `ext`) |
+| `other` | Other source (specify in ext) |
 
 ## Event surfaces
 
 `action_source` stays intentionally flat for compatibility. Use `surface` when the optimization-relevant source needs more structure, especially for creator and content engagement on owned platform properties.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/event-surface.json",
@@ -252,12 +284,30 @@ Where the conversion event originated:
 }
 ```
 
+{/* schema-fields: core/event-surface.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `category` | enum | Closed generic category: `owned_property`, `website`, `app`, `offline`, `phone_call`, `chat`, `email`, `in_store`, `system_generated`, or `other` |
-| `property_type` | string | Open vocabulary for the property kind, such as `channel`, `profile`, `feed`, `list`, `podcast`, `playlist`, or `newsletter` |
-| `namespace` | string | Free-form platform, publisher, or system namespace, such as `video_platform`, `short_video_app`, or `audio_service`; this is not an enum |
-| `property_id` | string | Optional identifier for the property within `namespace` |
+| `category` | `owned_property` \| `website` \| `app` \| `offline` \| `phone_call` \| `chat` \| `email` \| `in_store` \| `system_generated` \| `other` | Generic surface category. `owned_property` covers durable creator or brand-controlled properties hosted by a platform, such as channels, profiles, feeds, lists, podcasts, or playlists. |
+| `property_type` | string; 1–128 characters | Open vocabulary describing the kind of property, for example `channel`, `profile`, `feed`, `list`, `podcast`, `playlist`, or `newsletter`. Required by convention when `category` is `owned_property`; optional for other categories. |
+| `namespace` | string; 1–128 characters | Platform, publisher, or system namespace for the property, such as `video_platform`, `short_video_app`, `audio_service`, or a seller-defined namespace. This is intentionally not an enum. |
+| `property_id` | string; 1–256 characters | Optional identifier for the property within `namespace`. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+`category` is a closed list:
+
+{/* schema-values: core/event-surface.json#/properties/category/enum */}
+| `category` | Meaning |
+|---|---|
+| `owned_property` | Event occurred on or against a durable creator or brand-controlled platform property |
+| `website` | Event occurred on a website |
+| `app` | Event occurred in a mobile or desktop app |
+| `offline` | Event occurred offline or was imported from offline data |
+| `phone_call` | Event originated from a phone call |
+| `chat` | Event originated from a chat conversation |
+| `email` | Event originated from an email interaction |
+| `in_store` | Event occurred at a physical retail location |
+| `system_generated` | Event was generated by an automated system |
+| `other` | Other surface category |
 
 For `owned_property`, set both `property_type` and `namespace`, and include `property_id` whenever the platform exposes a stable property identifier.
 
@@ -269,6 +319,7 @@ Sellers that evaluate event source quality include a `health` object on each sou
 
 The `status` field is the AdCP-standardized score — comparable across all sellers:
 
+{/* schema-values: enums/assessment-status.json */}
 | Status | Meaning |
 |--------|---------|
 | `insufficient` | Setup incomplete or event quality too low — optimization cannot run |
@@ -278,15 +329,16 @@ The `status` field is the AdCP-standardized score — comparable across all sell
 
 Buyer agents should key decisions off `status`, not `detail`. The optional `detail` object contains seller-specific scoring (e.g., Snap's 0-10 EQS, Meta's 0-10 EMQ) for human dashboards or advanced diagnostics, but scales vary by seller and cannot be compared across platforms.
 
+{/* schema-fields: core/event-source-health.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | AdCP-standardized health level. Use for cross-seller decisions. |
-| `detail` | object | Seller-specific `score`, `max_score`, and optional `label`. Only present when the seller has a native quality score. |
-| `match_rate` | number | Fraction of events matched to ad interactions (0.0-1.0). Low rates indicate weak user_match identifiers. Only available from sellers that compute match rates (Snap, Meta). |
-| `last_event_at` | date-time | Timestamp of the most recent event received. |
-| `evaluated_at` | date-time | When this health assessment was computed. Use to detect stale assessments. |
-| `events_received_24h` | integer | Events received in the last 24 hours. |
-| `issues` | array | Actionable problems with `severity` and `message`. Sellers should limit to the top 3-5 most actionable items. Buyer agents should sort by severity rather than relying on array position. |
+| `status` | Assessment Status | Overall health status. Use this for cross-seller decisions — do not rely on detail.score for comparability. 'insufficient' covers the source-offline case (zero events received over the seller's evaluation window) — disambiguate via `events_received_24h: 0` and a stale `last_event_at`. Sellers MUST surface a corresponding impairment (reason_code: source_offline) on any active media buy whose conversion goals depend on an event source that has gone offline. |
+| `detail` | object | Seller-specific scoring detail. Only present when the seller has a native quality score to relay. Buyer agents should use status (not detail) for cross-seller decisions. Detail is supplementary context for human review or advanced diagnostics. |
+| `match_rate` | number; 0–1 | Fraction of events from this source that the seller successfully matched to ad interactions (0.0-1.0). Low match rates indicate weak user_match identifiers. Absent when the seller does not compute match rates. |
+| `last_event_at` | Timestamp | ISO 8601 timestamp of the most recent event received from this source. Absent when no events have been received. |
+| `evaluated_at` | Timestamp | ISO 8601 timestamp of when this health assessment was computed. When health is derived from reporting data, this may lag real-time. Buyer agents can use this to decide whether to trust stale assessments or re-request. |
+| `events_received_24h` | integer; at least 0 | Number of events received from this source in the last 24 hours. Zero indicates the source is configured but not firing. |
+| `issues` | Diagnostic Issue[] | Actionable issues detected with this event source. Sellers should limit to the top 3-5 most actionable items. Buyer agents should sort by severity rather than relying on array position. |
 
 Health is reported per event source, not per account. A buyer with a healthy website pixel and a broken app SDK will see different health on each.
 
@@ -309,13 +361,14 @@ When sellers compute health from reporting data, the `evaluated_at` timestamp te
 
 Products that support event-based optimization can include a `measurement_readiness` object in [`get_products`](/docs/media-buy/task-reference/get_products) responses. This tells the buyer whether their event setup is sufficient for the product to optimize effectively.
 
+{/* schema-fields: core/measurement-readiness.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | AdCP-standardized level: `insufficient`, `minimum`, `good`, `excellent` |
-| `required_event_types` | EventType[] | Event types this product needs |
-| `missing_event_types` | EventType[] | Required types the buyer hasn't configured |
-| `issues` | array | Actionable problems with `severity` and `message` |
-| `notes` | string | Seller explanation or recommendations |
+| `status` | Assessment Status | Overall measurement readiness level for this product given the buyer's event setup. 'insufficient' means the product cannot optimize effectively with the current setup. |
+| `required_event_types` | Event Type[]; at least 1 item | Event types this product needs for effective optimization. Buyers should ensure their event sources cover these types. |
+| `missing_event_types` | Event Type[] | Event types this product requires that the buyer has not configured. Empty or absent when all required types are covered. |
+| `issues` | Diagnostic Issue[] | Actionable issues preventing full measurement readiness. Sellers should limit to the top 3-5 most actionable items. Buyer agents should sort by severity rather than relying on array position. |
+| `notes` | string | Seller explanation of the readiness assessment, recommendations for improvement, or context about what the buyer needs to change. |
 
 Measurement readiness is evaluated per product in the context of the buyer's account. The same product shows different readiness for different buyers depending on their event source configuration.
 
@@ -435,19 +488,30 @@ For `per_ad_spend` targets, each event source entry specifies a `value_field` (w
 
 A `maximize_value` target steers spend toward higher-value conversions without committing to a specific return ratio. Requires `value_field` on at least one event source entry.
 
+{/* schema-fields: core/optimization-goal.json#/oneOf/1 */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `kind` | `"event"` | Yes | Discriminator |
-| `event_sources` | array | Yes | Source-type pairs feeding this goal. Seller deduplicates by `event_id` across entries — when the same `event_id` arrives from multiple sources with different `value_field`s, the seller uses the `value_field` and `value_factor` from the first matching entry in this array. |
-| `event_sources[].event_source_id` | string | Yes | Event source (must be configured via `sync_event_sources`) |
-| `event_sources[].event_type` | [EventType](#event-types) | Yes | Event type to include (e.g., `purchase`, `lead`, `refund`) |
-| `event_sources[].custom_event_name` | string | When event_type is `custom` | Platform-specific custom event name |
-| `event_sources[].value_field` | string | When target is `per_ad_spend` or `maximize_value` | Which field on `custom_data` carries the monetary value. The seller must use this for value extraction and aggregation — it is not passed directly to underlying platform APIs. |
-| `event_sources[].value_factor` | number | No | Multiplier the seller must apply to `value_field` before aggregation (default 1). Use -1 for refunds, 0.01 for cents, 0 to zero out a source's value contribution while still counting it for dedup. |
-| `target.kind` | `"cost_per"` \| `"per_ad_spend"` \| `"maximize_value"` | No | Target type. When omitted, the seller maximizes conversion count within budget (see [default behavior](#default-behavior-for-event-goals)). |
-| `target.value` | number | Yes (if target set) | Cost per event in buy currency, or return ratio (e.g., 4.0 = \$4 per \$1 spent) |
-| `attribution_window` | object | No | Click-through and view-through windows. When omitted, the seller uses their default. |
-| `priority` | integer | No | Lower values rank first. Ties use array order; unprioritized goals follow explicitly prioritized goals. |
+| `kind` | `"event"` | Yes | Goal kind discriminator. |
+| `event_sources` | object[]; at least 1 item | Yes | Event source and type pairs that feed this goal. Each entry identifies a source and event type to include. When the seller supports multi_source_event_dedup (declared in get_adcp_capabilities), they deduplicate by event_id across all entries — the same business event from multiple sources counts once, using value_field and value_factor from the first matching entry. When multi_source_event_dedup is false or absent, buyers should use a single entry per goal; the seller will use only the first entry. All event sources must be configured via sync_event_sources. |
+| `target` | object | No | Target cost or return for this event goal. When omitted, the seller optimizes for maximum conversion count within budget — regardless of whether value_field is present on event sources. The presence of value_field alone does not change the optimization objective; it only makes value available for reporting. An explicit target of maximize_value or per_ad_spend is required to steer toward value. |
+| `attribution_window` | Attribution Window | No | Attribution window for this optimization goal — references the canonical `attribution-window` shape (post_click, post_view, model). Values must match an option declared in the seller's `conversion_tracking.attribution_windows` capability. Sellers MUST reject windows not in their declared capabilities. When the entire field is omitted, the seller uses their default window. |
+| `priority` | integer; at least 1 | No | Relative priority among sibling goals. Lower numbers rank first. Goals without priority follow explicitly prioritized goals. Ties use array order, so the earliest goal at the lowest explicit priority is primary; when all priorities are omitted, the first goal is primary. |
+
+Each `event_sources` entry takes these fields:
+
+{/* schema-fields: core/optimization-goal.json#/oneOf/1/properties/event_sources/items */}
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `event_source_id` | string; at least 1 character | Yes | Event source to include (must be configured on this account via sync_event_sources) |
+| `event_type` | Event Type | Yes | Event type to include from this source. |
+| `custom_event_name` | string | No | Required when event_type is 'custom'. Platform-specific name for the custom event. |
+| `value_field` | string | No | Which field in the event's custom_data carries the monetary value. The seller must use this field for value extraction and aggregation when computing ROAS and conversion value metrics. Required on at least one entry when target.kind is 'per_ad_spend' or 'maximize_value' — sellers must reject these target kinds when no event source entry includes value_field. When canonical bidding.roas binds to this goal, every referenced value-bearing source MUST declare value_currencies containing the media-buy currency; the seller validates this at buy creation. Once that source contract is declared, log_event rejects monetary records whose currency is missing or absent from the list. For each buy, only records exactly matching its media-buy currency contribute to ROAS; records in other declared currencies remain available to matching buys, and sellers MUST NOT convert between them. When present without a value-oriented target, the seller may use it for delivery reporting but must not change the objective. Common values: 'value', 'order_total', 'profit_margin'. This is not passed as a parameter to underlying platform APIs — the seller maps it to their platform's value ingestion mechanism. |
+| `value_factor` | number; default `1` | No | Unit-scaling multiplier the seller must apply to value_field before aggregation. Use -1 for refund events (negate the value), 0.01 for values in cents, -0.01 for refunds in cents. It MUST NOT be used for currency conversion. A value of 0 zeroes out this source's value contribution (the source still counts for event dedup). Defaults to 1. This is not passed as a parameter to underlying platform APIs — the seller applies it when computing aggregated value metrics. |
+
+`target` takes one of the event target kinds that
+[Default behavior for event goals](#default-behavior-for-event-goals) lists. A
+target with a numeric goal carries it in `value`: a cost per event in the buy
+currency, or a return ratio such as 4.0 for \$4 of value per \$1 spent.
 
 For canonical `bidding.roas`, every value-bearing source must declare the media-buy currency in `value_currencies` before buy creation. Monetary `log_event` records require `custom_data.currency` from the source's declared list. A USD buy uses only USD records; EUR records from the same source remain available to EUR buys. Sellers never convert value currencies.
 
@@ -532,33 +596,44 @@ Optimize for a seller-tracked delivery metric. No event source needed — the se
 }
 ```
 
+{/* schema-fields: core/optimization-goal.json#/oneOf/0 */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `kind` | `"metric"` | Yes | Discriminator |
-| `metric` | string | Yes | Seller-native metric (see metrics table below) |
-| `standard` | `"mrc"` \| `"groupm"` | Conditional | Viewability standard the goal is judged against. Required when metric is `viewable_rate`; optional for `viewed_seconds` (the seller's default standard applies when omitted); rejected for other metrics. Must be listed in `metric_optimization.supported_viewability_standards` when the product declares that list. |
-| `vendor` | BrandRef | No | Measurement vendor whose viewability measurement judges a `viewable_rate` or `viewed_seconds` goal; rejected for other metrics. The canonical 3.2 goal shape carries the BrandKey projection (`domain`, `brand_id`, `countries`). When omitted, the seller's default viewability measurement for the package applies. Sellers MUST reject a vendor they cannot optimize against rather than substituting another vendor's measurement. |
-| `view_duration_seconds` | number | No | Minimum video view duration (in seconds) that qualifies as a `completed_views` event. Only applicable when metric is `completed_views`. When omitted, the seller uses their platform default. Must be a value listed in the product's `metric_optimization.supported_view_durations` — sellers reject unsupported values. |
-| `target.kind` | `"cost_per"` \| `"threshold_rate"` | No | Target type. When omitted, the seller maximizes metric volume within budget. |
-| `target.value` | number | Yes (if target set) | Cost per metric unit in buy currency, or minimum per-impression value |
-| `priority` | integer | No | 1 = highest priority. When omitted, sellers use array position. |
+| `kind` | `"metric"` | Yes | Goal kind discriminator. |
+| `metric` | `clicks` \| `views` \| `completed_views` \| `viewed_seconds` \| `viewable_rate` \| `attention_seconds` \| `attention_score` \| `engagements` \| `follows` \| `saves` \| `profile_visits` \| `reach` | Yes | Seller-native metric to optimize for. **DEPRECATED values** (slated for removal at next major): `attention_seconds` and `attention_score` — these have no industry-graduated definition (DoubleVerify, IAS, Adelaide, TVision, Lumen each define them differently) and cannot be meaningfully optimized for without a vendor binding. Use `kind: 'vendor_metric'` with an explicit `vendor` and `metric_id` instead — that path binds the goal to a specific measurement vendor and reconciles to the same `(vendor, metric_id)` key in delivery's `vendor_metric_values[]`. Sellers MAY reject the deprecated values with `TERMS_REJECTED` and a suggestion to use the `vendor_metric` kind. |
+| `standard` | Viewability Standard | No | Viewability standard the goal is judged against. Required when metric is 'viewable_rate'; optional for 'viewed_seconds' (seller default standard when omitted); not allowed for other metrics. Must be in metric_optimization.supported_viewability_standards when declared. A goal below a same-standard viewability performance_standard never relaxes that standard. |
+| `vendor` | Brand Reference | No | Measurement vendor judging a viewable_rate or viewed_seconds goal; not allowed for other metrics. When omitted, the seller's default viewability measurement applies. Sellers MUST reject a vendor they cannot optimize against rather than substitute another. |
+| `reach_unit` | Reach Unit | No | Unit for reach measurement. Required when metric is 'reach'. Must be a value declared in the product's metric_optimization.supported_reach_units. |
+| `target_frequency` | object | No | Target frequency band for reach optimization. Only applicable when metric is 'reach'. Frames frequency as an optimization signal: the seller should treat impressions toward entities already within the [min, max] band as lower-value, and impressions toward unreached entities as higher-value. This shifts budget toward fresh reach rather than re-reaching known users. When omitted, the seller maximizes unique reach without a frequency constraint. A hard cap can still be layered via targeting_overlay.frequency_cap if a ceiling is needed. |
+| `view_duration_seconds` | number; greater than 0 | No | Minimum video view duration in seconds that qualifies as a completed_view for this goal. Only applicable when metric is 'completed_views'. When omitted, the seller uses their platform default (typically 2–15 seconds). Common values: 2 (Snap/LinkedIn default), 6 (TikTok), 15 (Snap 15-second views, Meta ThruPlay). Sellers declare which durations they support in metric_optimization.supported_view_durations. Sellers must reject goals with unsupported values — silent rounding would create measurement discrepancies. |
+| `target` | object | No | Target for this metric. When omitted, the seller optimizes for maximum metric volume within budget. |
+| `priority` | integer; at least 1 | No | Relative priority among sibling goals. Lower numbers rank first. Goals without priority follow explicitly prioritized goals. Ties use array order, so the earliest goal at the lowest explicit priority is primary; when all priorities are omitted, the first goal is primary. |
+
+`target` takes one of these kinds, each with a numeric `value`:
+
+{/* schema-values: core/optimization-goal.json#/oneOf/0/properties/target/oneOf */}
+| `target.kind` | Meaning |
+|---|---|
+| `cost_per` | DEPRECATED legacy target cost per unit of the metric, in the buy currency. Normalize to package.bidding.cost_per with strength target while retaining this goal as the objective. |
+| `threshold_rate` | Minimum per-impression rate for this metric. The metric defines the units: proportions for count metrics (e.g., 0.001 for 0.1% CTR, 0.70 for 70% viewable_rate), seconds for duration metrics (e.g., 3.0 for 3s in view), or score for score metrics. |
 
 **Metrics**:
 
-| Metric | Unit | `threshold_rate` example | Description |
-|---|---|---|---|
-| `clicks` | count/impression | 0.001 (0.1% CTR) | Link clicks, swipe-throughs, CTA taps that navigate away |
-| `views` | count/impression | — | Content views counted at the billable view threshold, as defined by delivery-metrics `views` (the quantity CPV bills on). For a viewability rate target, use `viewable_rate`, which names the standard and vendor. |
-| `completed_views` | count/impression | 0.85 (85% VCR) | Video or audio completions. Use `view_duration_seconds` to control the qualifying threshold (e.g., 2s, 6s, 15s). |
-| `viewed_seconds` | seconds/impression | 3.0 (3s in view) | Time in view per impression. Reported via `viewability.viewed_seconds`; governed by the viewability `standard`. Optionally set `standard` and `vendor` on the goal; otherwise the seller's default viewability measurement applies. |
-| `viewable_rate` | proportion (0–1) | 0.70 (70% MRC viewable) | Viewable impressions / measurable impressions under the goal's `standard`, optionally judged by the goal's `vendor`. Requires `standard`; accepts only `threshold_rate` targets, and `threshold_rate.value` MUST NOT exceed 1. Same leaf identity reported as `viewability.viewable_rate`. See [viewability goals and performance standards](#viewability-goals-and-performance-standards). |
-| `attention_seconds` | seconds/impression | — | **Deprecated** — has no industry-graduated definition. Use `kind: "vendor_metric"` with `vendor` + `metric_id: "attention_seconds"` instead. |
-| `attention_score` | score/impression | — | **Deprecated** — has no industry-graduated definition. Use `kind: "vendor_metric"` with `vendor` + `metric_id: "attention_score"` instead. |
-| `engagements` | count/impression | — | Direct interaction beyond viewing — social reactions/comments/shares, story/unit opens, interactive overlay taps on CTV, companion banner interactions on audio |
-| `follows` | count/impression | — | New followers, page likes, artist/podcast/channel follows, or free channel/feed subscribes |
-| `saves` | count/impression | — | Saves, bookmarks, playlist adds, pins — signals of intent to return |
-| `profile_visits` | count/impression | — | Visits to the brand's in-platform page — profile, artist page, channel, or storefront. Does not include external website clicks (use `clicks` for that). |
-| `reach` | unique entities/window | — | Unique audience reach within a frequency window. Requires `reach_unit` (e.g., `households`, `individuals`). Use `target_frequency` to set the frequency band for optimization. |
+{/* schema-values: core/optimization-goal.json#/oneOf/0/properties/metric/enum */}
+| Metric | Description |
+|---|---|
+| `clicks` | Link clicks, swipe-throughs, and CTA taps that navigate away. Unit: count per impression; a threshold_rate target of 0.001 means a 0.1% click-through rate. |
+| `views` | Content views counted at the billable view threshold, as defined by delivery-metrics `views` (the quantity CPV bills on). Unit: count per impression. For a viewability rate target, use viewable_rate, which names the standard and vendor. |
+| `completed_views` | Video or audio completions. view_duration_seconds sets the qualifying threshold (for example 2, 6 or 15 seconds). Unit: count per impression; a threshold_rate target of 0.85 means an 85% completion rate. |
+| `viewed_seconds` | Time in view per impression, reported in delivery-metrics `viewability.viewed_seconds` and governed by the viewability `standard`. The goal may set `standard` and `vendor`; otherwise the seller's default viewability measurement applies. Unit: seconds per impression; a threshold_rate target of 3.0 means 3 seconds in view. |
+| `viewable_rate` | Viewable impressions divided by measurable impressions under the goal's `standard`, optionally judged by the goal's `vendor`. Requires `standard`, accepts only threshold_rate targets, and threshold_rate.value MUST NOT exceed 1. The same leaf identity is reported as `viewability.viewable_rate`. Unit: proportion from 0 to 1; a threshold_rate target of 0.70 means 70% viewable. |
+| `attention_seconds` | Deprecated: has no industry-graduated definition. Use kind: 'vendor_metric' with a `vendor` and metric_id: 'attention_seconds' instead. Unit: seconds per impression. |
+| `attention_score` | Deprecated: has no industry-graduated definition. Use kind: 'vendor_metric' with a `vendor` and metric_id: 'attention_score' instead. Unit: score per impression. |
+| `engagements` | Direct interaction with the ad unit beyond viewing: social reactions, comments and shares, story or unit opens, interactive overlay taps, and companion banner interactions on audio and CTV. Unit: count per impression. |
+| `follows` | New followers, page likes, artist, podcast or channel follows, or free channel and feed subscribes; paid subscriptions use event_type: subscribe. Unit: count per impression. |
+| `saves` | Saves, bookmarks, playlist adds and pins: signals of intent to return. Unit: count per impression. |
+| `profile_visits` | Visits to the brand's in-platform page: profile, artist page, channel or storefront. Does not include external website clicks, which clicks covers. Unit: count per impression. |
+| `reach` | Unique audience reach within a frequency window. Requires `reach_unit` (for example households or individuals); target_frequency sets the frequency band for optimization. Unit: unique entities per window. |
 
 #### Viewability goals and performance standards
 
@@ -587,14 +662,17 @@ For vendor-attested measurement where the metric has no industry-graduated defin
 }
 ```
 
+{/* schema-fields: core/optimization-goal.json#/oneOf/2 */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `kind` | `"vendor_metric"` | Yes | Discriminator |
-| `vendor` | BrandRef | Yes | Vendor that defines and computes this metric. Anchored on the vendor's `brand.json` `agents[type='measurement']`. Same shape used across `vendor_metric_values`, `reporting_capabilities.vendor_metrics`, `committed_metrics` (vendor-scope entries), and `performance_standards.vendor`. |
-| `metric_id` | string | Yes | Identifier in the vendor's vocabulary (e.g., `attention_score`, `awareness_lift`, `gco2e_per_impression`). MUST be in the vendor's published `measurement.metrics[]` catalog. |
-| `target.kind` | `"cost_per"` \| `"threshold_rate"` | No | Target type. When omitted, the seller maximizes metric value within budget. |
-| `target.value` | number | Yes (if target set) | Cost per metric unit (currency) or minimum per-impression value. Units are vendor-defined. |
-| `priority` | integer | No | 1 = highest priority. When omitted, sellers use array position. |
+| `kind` | `"vendor_metric"` | Yes | Goal kind discriminator. |
+| `vendor` | Brand Reference | Yes | Vendor that defines and computes this metric. Same shape as `vendor_metric_values.vendor`, `reporting_capabilities.vendor_metrics[].vendor`, and `vendor_metric_optimization.supported_metrics[].vendor` — symmetric across discovery, capability, commitment, optimization, and reporting surfaces. |
+| `metric_id` | Vendor Metric ID | Yes | Identifier for the metric within the vendor's vocabulary (e.g., `attention_score`, `attention_seconds`, `gco2e_per_impression`, `awareness_lift`). MUST be present in the vendor's published `measurement.metrics[]` catalog and in the product's `vendor_metric_optimization.supported_metrics[]`. |
+| `target` | object | No | Target for this vendor metric. When omitted, the seller optimizes for maximum metric volume / score within budget. `cost_per` and `threshold_rate` semantics mirror the same target kinds on the `metric` kind — units are vendor-defined and depend on the vendor's `measurement.metrics[]` declaration for this `metric_id`. |
+| `priority` | integer; at least 1 | No | Relative priority among sibling goals. Lower numbers rank first. Goals without priority follow explicitly prioritized goals. Ties use array order, so the earliest goal at the lowest explicit priority is primary; when all priorities are omitted, the first goal is primary. |
+
+`target` takes the vendor-metric target kinds that [Target kinds](#target-kinds)
+lists, each with a `value` in vendor-defined units.
 
 **Three preconditions for goal acceptance.** Sellers MUST reject `vendor_metric` goals that fail the capability or reporting-coherence preconditions; sellers SHOULD verify the discovery precondition:
 
@@ -617,6 +695,8 @@ All target kinds across the three goal kinds:
 | `per_ad_spend` | — | — | Target return on ad spend | `sum(value_field * value_factor) / spend` |
 | `maximize_value` | — | — | Maximize total conversion value | Steers spend toward higher-value conversions. Requires `value_field`. |
 
+On event goals, `cost_per` and `per_ad_spend` are deprecated legacy targets: normalize them to `package.bidding` (`cost_per` or `roas` with strength `target`) while keeping the event goal as the objective. The event-goal target table below renders their status from the schema.
+
 ### Choosing a strategy
 
 | Goal | When to use | What you set |
@@ -638,7 +718,7 @@ All target kinds across the three goal kinds:
 | Max saves | Maximize saves/bookmarks/playlist adds | `kind: "metric"`, `metric: "saves"`, no target |
 | Max profile visits | Drive traffic to brand page/profile | `kind: "metric"`, `metric: "profile_visits"`, no target |
 | Max unique reach | Maximize unique audience within budget | `kind: "metric"`, `metric: "reach"` + `reach_unit: "households"`, no target |
-| Reach with frequency | Reach at 1-3x/week frequency band | `kind: "metric"`, `metric: "reach"` + `reach_unit` + `target_frequency: { min: 1, max: 3, window: "7d" }` |
+| Reach with frequency | Reach at 1-3x/week frequency band | `kind: "metric"`, `metric: "reach"` + `reach_unit` + `target_frequency: { min: 1, max: 3, window: { interval: 7, unit: "days" } }` |
 
 ### Multiple goals and priority
 
@@ -670,15 +750,14 @@ The seller focuses on the `priority: 1` goal (installs at \$10 cost per, dedupli
 
 When `target` is omitted from an event goal, the seller maximizes conversion count within budget. This is true regardless of whether `value_field` is present on event sources — `value_field` without an explicit value-oriented target enables reporting (conversion_value, ROAS in delivery reports) but does not change the optimization objective.
 
-| `target` | `value_field` | Seller behavior |
-|-----------|---------------|-----------------|
-| omitted | omitted | Maximize event count within budget |
-| omitted | present | Maximize event count within budget. Value available for reporting only. |
-| `cost_per` | either | Target cost per conversion. Value used for reporting if present. |
-| `per_ad_spend` | present | Target return on ad spend. |
-| `per_ad_spend` | **missing** | **Validation error** — seller must reject. No value dimension to compute return. |
-| `maximize_value` | present | Steer toward higher-value conversions. |
-| `maximize_value` | **missing** | **Validation error** — seller must reject. No value dimension to maximize. |
+Each `target.kind` behaves as follows, by whether at least one event source declares `value_field`:
+
+{/* schema-values: core/optimization-goal.json#/oneOf/1/properties/target/oneOf */}
+| `target.kind` | Meaning | With `value_field` | Without `value_field` |
+|---|---|---|---|
+| `cost_per` | DEPRECATED legacy target cost per conversion event. Normalize to package.bidding.cost_per with strength target while retaining this event goal as the objective. | Target cost per conversion. Value used for reporting. | Target cost per conversion. |
+| `per_ad_spend` | DEPRECATED legacy target return per unit of ad spend. Normalize to package.bidding.roas with strength target while retaining this event goal and its value-bearing event source. Requires value_field on at least one event_sources entry. | Target return on ad spend. | **Validation error**: the seller must reject. No value dimension to compute return. |
+| `maximize_value` | Maximize total conversion value within budget, without a specific return ratio target. Steers spend toward higher-value conversions rather than maximizing conversion count. Requires value_field on at least one event_sources entry. | Steer toward higher-value conversions. | **Validation error**: the seller must reject. No value dimension to maximize. |
 
 ### Blending vs. sequencing goals
 
@@ -731,14 +810,14 @@ The pricing model (CPC, CPM, CPA, etc.) determines what the buyer pays. The opti
 Reach-based optimization uses `metric: "reach"` with two additional fields:
 
 - **`reach_unit`** (required): The unit of measurement — must be a value declared in the product's `metric_optimization.supported_reach_units` (e.g., `households`, `individuals`).
-- **`target_frequency`** (optional): Frequency band that guides optimization. The seller treats impressions toward unreached entities as higher-value and impressions toward already-saturated entities as lower-value. Includes `min`, `max`, and `window` (e.g., `"7d"`, `"campaign"`). When omitted, the seller maximizes unique reach.
+- **`target_frequency`** (optional): Frequency band that guides optimization. The seller treats impressions toward unreached entities as higher-value and impressions toward already-saturated entities as lower-value. Includes `min`, `max`, and `window`, a duration such as `{ "interval": 7, "unit": "days" }`, or `{ "interval": 1, "unit": "campaign" }` for the full flight. When omitted, the seller maximizes unique reach.
 
 ```json
 {
   "kind": "metric",
   "metric": "reach",
   "reach_unit": "households",
-  "target_frequency": { "min": 1, "max": 3, "window": "7d" },
+  "target_frequency": { "min": 1, "max": 3, "window": { "interval": 7, "unit": "days" } },
   "priority": 1
 }
 ```

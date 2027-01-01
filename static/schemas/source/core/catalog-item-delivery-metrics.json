@@ -16,7 +16,7 @@
         },
         "content_id_type": {
           "$ref": "/schemas/enums/content-id-type.json",
-          "description": "Identifier type for this content_id"
+          "description": "Identifier type for this content_id, matching the catalog's content_id_type"
         }
       },
       "required": [

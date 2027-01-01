@@ -148,17 +148,21 @@ A product can declare a separate `creative_policy.review_sla` for time to an app
 
 ## Request parameters
 
+{/* schema-fields: creative/sync-creatives-request.json# scope=own */}
 | Parameter         | Type       | Required | Description                                                                                                                                                              |
 | ----------------- | ---------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `account`         | object     | Yes      | Account reference identifying the advertiser/workspace for this sync ([account-ref](/docs/accounts/overview)) |
-| `idempotency_key` | string     | Yes      | Client-generated key that makes retries safe. Use a fresh UUID or other unique value per request. |
-| `creatives`       | Creative[] | Conditional | Creative assets to upload/update (max 100); at least one of `creatives`, `assignments`, or `assignment_operations` is required.                                                                                                                               |
-| `creative_ids`    | string[]   | No       | Optional filter to limit sync scope to specific creative IDs. Only these creatives are affected, others remain untouched. Useful for partial updates and error recovery. |
-| `assignments`     | array      | No       | Deprecated additive `{creative_id, package_id}` shorthand. Optional `weight` and `placement_ids` per assignment. It does not carry `landing_page_url` or `trackers`; send those on an `assign` operation. |
-| `assignment_operations` | array | Conditional | Ordered `assign`, `unassign`, `replace`, or `merge` operations for existing creative IDs, without requiring creative uploads. Send only operations the seller lists in `creative.assignment_operations` ([Which operations a seller accepts](#which-operations-a-seller-accepts)). Only `assign` accepts capability-gated `landing_page_url` and `trackers`; `replace` transfers the replaced assignment's settings, including those, to the replacement ([Replacing a creative on a package](#replacing-a-creative-on-a-package)). `assign` and `replace` also accept experimental `installment_refs` ([Assigning to specific installments](#assigning-to-specific-installments-experimental)). The request is atomic and requires strict validation. |
-| `dry_run`         | boolean    | No       | When true, rehearse this exact sync operation without applying it (default: false). Use this for seller trafficking acceptance checks; use [`validate_input`](https://adcontextprotocol.org/schemas/v3/creative/validate-input-request.json) for manifest-only preflight against canonical/product format targets. |
-| `validation_mode` | string     | No       | Validation strictness: `"strict"` (default) or `"lenient"`                                                                                                               |
-| `delete_missing`  | boolean    | No       | When true, creatives not in this sync are archived (default: false). Cannot be combined with `creative_ids`. Cannot delete creatives assigned to active, non-paused packages. Sellers that declare `creative.stable_creative_ids` never archive [seller-created creatives](#seller-assigned-creative-ids); others may. |
+| `account` | Account Reference | Yes | Account that owns these creatives. |
+| `creatives` | Creative Asset[]; 1–100 items | No | Array of creative assets to sync (create or update). At least one of creatives, assignments, or assignment_operations is required. |
+| `creative_ids` | string[]; 1–100 items | No | Optional filter to limit sync scope to specific creative IDs. When provided, only these creatives will be created/updated. Other creatives in the library are unaffected. Useful for partial updates and error recovery. |
+| `assignments` | object[]; at least 1 item | No | Deprecated additive assignment shorthand. Each entry upserts one creative-to-package assignment. Use assignment_operations for explicit assign, unassign, and replace semantics. Standalone creative agents that do not manage media buys ignore this field. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. See the package start_requires_all_creatives_approved policy and docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review. |
+| `assignment_operations` | object[]; 1–500 items | No | Explicit, ordered assignment mutations. These operations may be sent without creatives to traffic existing creative IDs independently from MediaBuy commercial control. The entire request is atomic under idempotency_key and therefore requires strict validation; lenient partial processing is not permitted. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. See the package start_requires_all_creatives_approved policy and docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review. Buyers MUST NOT send an operation the seller does not list in get_adcp_capabilities creative.assignment_operations; a seller rejects an unlisted operation with UNSUPPORTED_FEATURE and applies nothing. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated idempotency key for safe retries. If a sync fails without a response, resending with the same idempotency_key guarantees at-most-once execution. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `delete_missing` | boolean; default `false` | No | When true, creatives not included in this sync will be archived. Use with caution for full library replacement. A seller that declares creative.stable_creative_ids never archives creatives that entered its library outside sync_creatives; other sellers may archive them, so buyers SHOULD NOT use delete_missing against such sellers when seller-created creatives matter. Invalid when creative_ids is provided — delete_missing applies to the entire library scope, not a filtered subset. It cannot delete creatives assigned to active, non-paused packages. |
+| `dry_run` | boolean; default `false` | No | When true, rehearse this sync_creatives operation without applying it. Validates the actual trafficking request in the seller's current context, including library upsert semantics, creative IDs, assignments, account-scoped gates, and seller policies, then returns what would be created/updated/deleted. This is distinct from validate_input, which only validates manifest structure against canonical/product format targets. |
+| `validation_mode` | Validation Mode; default `"strict"` | No | Validation strictness. 'strict' fails entire sync on any validation error. 'lenient' processes valid creatives and reports errors. |
+| `push_notification_config` | Push Notification Config | No | Optional webhook configuration for async sync notifications. The agent will send a webhook when sync completes if the operation takes longer than immediate response time (typically for large bulk operations or manual approval/HITL). |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Every `creatives[]` item in one request MUST have a unique `creative_id`.
 Duplicate IDs make response correlation and write ordering ambiguous, so the
@@ -197,14 +201,26 @@ After an assignment `merge`, the buyer creative's landing page for that package 
 
 After checking the capability and setting an override with an `assign` operation, the buyer can restore inheritance with this atomic reset. This reset uses existing operations, so its example references the released `v3` request schema.
 
+{/* schema-example: #/examples/5 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
-  "account": { "account_id": "acct_acme" },
+  "account": {
+    "account_id": "acct_acme"
+  },
   "idempotency_key": "assignment-landing-page-reset-0001",
   "assignment_operations": [
-    { "operation": "unassign", "creative_id": "hero", "package_id": "pkg_display" },
-    { "operation": "assign", "creative_id": "hero", "package_id": "pkg_display", "weight": 50 }
+    {
+      "operation": "unassign",
+      "creative_id": "hero",
+      "package_id": "pkg_display"
+    },
+    {
+      "operation": "assign",
+      "creative_id": "hero",
+      "package_id": "pkg_display",
+      "weight": 50
+    }
   ]
 }
 ```
@@ -238,9 +254,13 @@ Supporting sellers MUST return `trackers` in [`list_creatives`](/docs/creative/t
 
 This request assigns one existing creative to two packages with different measurement values. It requires the unreleased 3.3 assignment fields; each tracker follows the [assignment tracker schema](https://adcontextprotocol.org/schemas/v3/core/assignment-tracker.json). The request is validated against the source schema by the assignment-tracker tests.
 
+{/* schema-example: #/examples/6 */}
 ```json
 {
-  "account": { "account_id": "acct_acme" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
+  "account": {
+    "account_id": "acct_acme"
+  },
   "idempotency_key": "assignment-trackers-example-0001",
   "assignment_operations": [
     {
@@ -248,8 +268,15 @@ This request assigns one existing creative to two packages with different measur
       "creative_id": "hero",
       "package_id": "pkg_display_a",
       "trackers": [
-        { "event": "impression", "url": "https://measurement.example/imp?mb=mb_a&pkg=pkg_display_a&cb={CACHEBUSTER}" },
-        { "event": "custom", "custom_event_name": "engagement_3s", "url": "https://measurement.example/engagement?mb=mb_a" }
+        {
+          "event": "impression",
+          "url": "https://measurement.example/imp?mb=mb_a&pkg=pkg_display_a&cb={CACHEBUSTER}"
+        },
+        {
+          "event": "custom",
+          "custom_event_name": "engagement_3s",
+          "url": "https://measurement.example/engagement?mb=mb_a"
+        }
       ]
     },
     {
@@ -257,7 +284,10 @@ This request assigns one existing creative to two packages with different measur
       "creative_id": "hero",
       "package_id": "pkg_display_b",
       "trackers": [
-        { "event": "impression", "url": "https://measurement.example/imp?mb=mb_b&pkg=pkg_display_b&cb={CACHEBUSTER}" }
+        {
+          "event": "impression",
+          "url": "https://measurement.example/imp?mb=mb_b&pkg=pkg_display_b&cb={CACHEBUSTER}"
+        }
       ]
     }
   ]
@@ -283,10 +313,13 @@ A `weight` supplied on the operation replaces the transferred weight. So does a 
 
 The seller MUST validate every transferred setting against the replacement, including tracker-slot capacity and events for its format, whether the landing-page override can apply to its clicks, and any destination review, and MUST reject the atomic request with the existing assignment errors rather than drop or partially apply a setting. Readback in [`list_creatives`](/docs/creative/task-reference/list_creatives) and [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) `creative_approvals[]` shows the transferred settings on the replacement's row.
 
+{/* schema-example: #/examples/7 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
-  "account": { "account_id": "acct_acme" },
+  "account": {
+    "account_id": "acct_acme"
+  },
   "idempotency_key": "replace-hero-v2-0001",
   "assignment_operations": [
     {
@@ -313,9 +346,13 @@ Buyers MUST NOT send `installment_refs` unless the seller lists `media_buy.insta
 
 This request gives each post of a two-post creator package its own creative: the awareness brief for the first post and the offer, with its discount code, for the second. It uses the unreleased experimental `installment_refs`; the installment creative assignment tests validate it against the source schema.
 
+{/* schema-example: #/examples/8 */}
 ```json
 {
-  "account": { "account_id": "acct_acme" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
+  "account": {
+    "account_id": "acct_acme"
+  },
   "idempotency_key": "juniper-vale-posts-0001",
   "assignment_operations": [
     {
@@ -324,7 +361,10 @@ This request gives each post of a two-post creator package its own creative: the
       "package_id": "pkg_juniper_vale",
       "installment_refs": [
         {
-          "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
+          "collection_ref": {
+            "publisher_domain": "creatorloop.example",
+            "collection_id": "creatorloop_channel_juniper_vale"
+          },
           "installment_id": "juniper_vale_slot_1"
         }
       ]
@@ -335,7 +375,10 @@ This request gives each post of a two-post creator package its own creative: the
       "package_id": "pkg_juniper_vale",
       "installment_refs": [
         {
-          "collection_ref": { "publisher_domain": "creatorloop.example", "collection_id": "creatorloop_channel_juniper_vale" },
+          "collection_ref": {
+            "publisher_domain": "creatorloop.example",
+            "collection_id": "creatorloop_channel_juniper_vale"
+          },
           "installment_id": "juniper_vale_slot_2"
         }
       ]
@@ -348,17 +391,28 @@ To change the creative for later installments once an earlier one is past its cu
 
 ### Creative object
 
+{/* schema-fields: creative/sync-creatives-request.json#/properties/creatives/items */}
 | Field               | Type                | Required    | Description                                                        |
 | ------------------- | ------------------- | ----------- | ------------------------------------------------------------------ |
-| `creative_id`       | string              | Yes         | Unique identifier for this creative                                |
-| `revision_id`       | string              | No          | Buyer-assigned input-content revision scoped to `creative_id`. May be sent to any 3.2 peer; `creative.supports_revisions: true` gates reliance on its guarantees. |
-| `name`              | string              | Yes         | Human-readable name                                                |
-| `format_kind`       | CanonicalFormatKind | Yes for 3.2 authoring | Portable canonical format path. Pair with `format_option_ref` when exact routing is required. |
-| `format_id`         | FormatId            | Deprecated | Named-format compatibility path for older 3.x peers; mutually exclusive with `format_kind`. |
-| `format_option_ref` | FormatOptionRef     | No          | Optional structured reference to a product or publisher format option. Required when the target product has multiple options with the same `format_kind`. |
-| `assets`            | object              | Yes         | Assets keyed by the selected format's slot name (`asset_group_id` for canonical formats). Catalogs are included as assets with `asset_type: "catalog"`. See [Catalogs](/docs/creative/catalogs). |
-| `localization`      | object \| null       | No          | Sync-only explicit source and target locale variants. Requires `get_adcp_capabilities.creative.localization`. An object replaces the complete locale set; null removes it. Omission preserves existing localization only when source assets are exactly unchanged. |
-| `tags`              | string[]            | No          | Searchable tags for creative organization                          |
+| `creative_id` | string | Yes | Unique identifier for the creative. Stable across legacy named-format and 3.1+ canonical-format paths — a creative registered against `format_id` retains the same `creative_id` when later viewed through a canonical-format flatten. |
+| `name` | string | Yes | Human-readable creative name |
+| `format_id` | Format Reference (Structured Object) | No | **DEPRECATED in 3.2.** Legacy named-format path retained for older 3.x peers. New creative assets use `format_kind` and optional `format_option_ref`. |
+| `format_kind` | Canonical Format Kind | No | Canonical format name this creative targets (e.g., `image`, `video_hosted`). Mutually exclusive with deprecated `format_id`; one of the two is required. |
+| `format_option_ref` | Format Option Reference | No | 3.1+ format-option path, optional. Structured format option reference matching one of the target product's `format_options[]` declarations. Publisher-catalog-backed options match by `{ scope: "publisher", publisher_domain, format_option_id }`; product-local options match by `{ scope: "product", format_option_id }`. Required when the target product has multiple `format_options` entries sharing the same `format_kind`; optional when `format_kind` alone routes the creative to a single declaration. Product-scoped refs require an enclosing target product/package context. |
+| `representation_selection` | Representation Selection | No | Readback lineage to the complete CreativeRepresentationSet revision and representation selected before this seller-bound creative was synced. |
+| `assets` | object | Yes | Assets required by the format, keyed by asset_id or canonical asset_group_id. Each slot value is either a single asset object or an array of asset objects (for slots with `min`/`max > 1` like carousel `cards` or responsive_creative `headlines`). Each asset value carries an `asset_type` discriminator that selects the matching asset schema, including reference assets such as `published_post` when a product accepts already-published post references. Catalogs are assets too, with `asset_type: "catalog"`. |
+| `component_assets` | object | When `format_kind` is `coordinated_placements` | Component-addressed canonical asset maps for `coordinated_placements`. Keys match coordinated component IDs. This field is preserved by creative-library sync and list readback; it MUST be absent for every other format kind. |
+| `inputs` | object[] | No | Preview contexts for generative formats - defines what scenarios to generate previews for |
+| `tags` | string[] | No | User-defined tags for organization and searchability |
+| `status` | Creative Status | No | For generative creatives: set to 'approved' to finalize, 'rejected' to request regeneration with updated assets/message. Omit for non-generative creatives (the system sets it as it processes the creative). |
+| `weight` | number; 0–100 | No | Optional delivery weight for creative rotation when uploading via create_media_buy or update_media_buy (0-100). If omitted, platform determines rotation. Only used during upload to media buy - not stored in creative library. |
+| `placement_refs` | Placement Reference[]; at least 1 item | No | Optional structured product-context placement references where this uploaded creative should run when uploading via create_media_buy or update_media_buy. These items always use placement-ref product-context semantics, even when tolerated additional members make an item resemble placement-identity. Receivers match only against the target package's committed placement set; kind and seller_agent are non-authoritative for routing and MUST NOT expand or reinterpret that set. A receiver MUST reject a ref when the enclosing product and committed set do not yield one unambiguous match. New senders SHOULD include publisher_domain for publisher-catalog placements. If omitted, creative runs on all buyer-targetable placements. If both `placement_refs` and legacy `placement_ids` are present, `placement_refs` wins and receivers MUST ignore `placement_ids`. Only used during upload to media buy - not stored in creative library. |
+| `placement_ids` | string[]; at least 1 item | No | Legacy shorthand array of placement IDs where this creative should run when uploading via create_media_buy or update_media_buy. New senders SHOULD use `placement_refs` because placement IDs are publisher-scoped and strings are ambiguous in multi-publisher products. If omitted, creative runs on all buyer-targetable placements. If `placement_refs` is also present, receivers MUST ignore this field. Only used during upload to media buy - not stored in creative library. Deprecated. |
+| `industry_identifiers` | Industry Identifier[] | No | Industry-standard or market-specific identifiers for this creative (e.g., Ad-ID, ISCI, Clearcast clock number, IDcrea). In broadcast and scheduled audio/video buying, these identifiers tie the creative to rotation instructions, clearance records, and traffic systems. A creative may have multiple identifiers when different systems reference the same asset. Add a PR to extend creative-identifier-type when another shared identifier scheme needs first-class support. |
+| `provenance` | Provenance | No | Provenance metadata for this creative. Serves as the default provenance for all manifests and assets within this creative. A manifest or asset with its own provenance replaces this object entirely (no field-level merging). |
+| `rights` | Rights Constraint[]; at least 1 item | No | Rights constraints that MUST survive sync, package assignment, and list readback. Buyer-carried constraints and references do not authorize serving; the seller evaluates them under media_buy.rights_attestations and its adcp.attestations policy. |
+| `revision_id` | Creative Revision ID | No | Optional buyer-assigned identity for this exact input-content state. Buyers may send it to any 3.2 peer; creative.supports_revisions gates reliance on immutability, echo, readback, and delivery correlation, not whether the open request shape may carry the field. Within a supporting seller, a revision_id is immutable under one creative_id: reusing it with different canonical revision content MUST fail with CREATIVE_REVISION_CONTENT_MISMATCH. Metadata and assignment fields excluded from revision content may change without minting a new revision. |
+| `localization` | Creative Localization \| null | No | Sync-only materialized-localization mutation. The top-level assets are the source variant; optional locale_fallbacks declare buyer-approved language-family substitutions, and default_locale_variant_id selects the final serving fallback. An object transactionally replaces the source assets and complete locale set, omission preserves existing localization only when the top-level source assets are unchanged, and null removes localization. This field never requests translation or generation. Receivers MUST advertise get_adcp_capabilities creative.localization before accepting it. |
 
 New 3.2 integrations use `format_kind` with `format_option_ref` when routing depends on a product's declared option. A compatibility implementation may accept the legacy branch from an older peer, but never mixes both shapes.
 
@@ -506,12 +560,13 @@ A creative is **live** when its `status` is `approved` and it has at least one a
 
 **Change kinds.** Buyer and seller classify a sync item by diffing it against the version of the creative that serves, after applying ordinary upsert semantics, so both compute the same answer:
 
+{/* schema-values: enums/creative-change-kind.json */}
 | Kind | Changed fields |
 |---|---|
-| `clickthrough` | A `url` asset with `url_type: "clickthrough"` |
-| `trackers` | A `url` asset with `url_type` `tracker_pixel` or `tracker_script`, or a `pixel_tracker`, `vast_tracker`, or `daast_tracker` asset |
-| `format` | `format_id`, `format_kind`, or `format_option_ref` |
-| `asset_content` | Any other field of [canonical revision content](#creative-revisions), including future ones: any other asset (markup or VAST that embeds clicks or trackers included), `component_assets`, `localization`, `representation_selection`, `inputs`, `provenance`, `rights`, `industry_identifiers` |
+| `clickthrough` | A url asset with url_type clickthrough was added, removed, or changed. |
+| `trackers` | A url asset with url_type tracker_pixel or tracker_script, or a pixel_tracker, vast_tracker, or daast_tracker asset, was added, removed, or changed. |
+| `asset_content` | Any other asset was added, removed, or changed, including markup or VAST that embeds clicks or trackers; or localization or representation_selection changed. Covers any other field of canonical revision content, including fields added later: component_assets, inputs, provenance, rights, and industry_identifiers among them. |
+| `format` | format_id, format_kind, or format_option_ref changed. |
 
 Adding, removing, and changing an asset all count. `name` and `tags` are not a kind: a declaring seller always accepts changes to them on a live creative, without review. `status`, `weight`, and placement fields keep their own rules.
 
@@ -521,11 +576,12 @@ Adding, removing, and changing an asset all count. `name` and `tags` are not a k
 
 **Serving modes.** For each kind it applies in place, the seller declares one mode. `in_place` has at most one entry per kind.
 
-| Mode | While the seller decides | Sync result |
+{/* schema-values: enums/live-update-serving-mode.json */}
+| Mode | Meaning | Sync result |
 |---|---|---|
-| `uninterrupted` | The seller decides inside the `sync_creatives` call, for every assignment. | Accepted: `action: "updated"`, `status: "approved"`, and the changed creative serves. Refused on review grounds: the item fails with [`CREATIVE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-rejected), and the creative and its serving are unchanged. |
-| `staged` | The approved prior version keeps serving under the same `creative_id`. The change is reviewed as a staged update. | `action: "updated"`, `status` of the version that keeps serving, and `staged_update`. |
-| `paused_for_review` | The creative enters `pending_review` and does not serve until approved: the ordinary revision lifecycle above. | `action: "updated"`, `status: "pending_review"` or `"processing"`. |
+| `uninterrupted` | The seller decides the change inside the sync_creatives call, for every assignment. Accepted: the item returns action updated with status approved and the changed creative serves. Refused: the item fails and the creative and its serving are unchanged. The in-call decision is the review of the change. | Accepted: `action: "updated"`, `status: "approved"`, and the changed creative serves. Refused on review grounds: the item fails with [`CREATIVE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-rejected), and the creative and its serving are unchanged. |
+| `staged` | The approved prior version keeps serving under the same creative_id while the change is reviewed as a staged update. On approval the seller promotes it on every assignment. on_rejection says what serves if review rejects it. | `action: "updated"`, `status` of the version that keeps serving, and `staged_update`. |
+| `paused_for_review` | The creative enters pending_review and does not serve until the change is approved (the ordinary revision lifecycle). | `action: "updated"`, `status: "pending_review"` or `"processing"`. |
 
 Modes rank from least to most disruptive: `uninterrupted`, `staged` with `on_rejection: "keeps_prior"`, `staged` with `on_rejection: "stops"`, `paused_for_review`. When one item makes several kinds of change, the most disruptive applies, and the item is refused if any kind is refused. For `uninterrupted`, the seller's decision inside the call is its review of the change: prior approval still does not transfer to changed content, the seller re-approves it synchronously. A seller whose review is asynchronous, or split across publishers, cannot declare `uninterrupted` for kinds it reviews.
 
@@ -548,6 +604,7 @@ Modes rank from least to most disruptive: `uninterrupted`, `staged` with `on_rej
 
 **Refusal.** A declaring seller fails an item it does not apply in place to a live creative with [`CREATIVE_LIVE_UPDATE_UNSUPPORTED`](/docs/building/verification/compliance-catalog#error-code-creative-live-update-unsupported), and leaves the creative, its review state, and its serving unchanged. Other items in the request still process. `error.details` SHOULD conform to [`error-details/creative-live-update-unsupported.json`](https://adcontextprotocol.org/schemas/v3/error-details/creative-live-update-unsupported.json): `refused_changes` and `live_package_ids`. To make the change anyway, sync it as a new `creative_id` and swap it in with an `assignment_operations` `replace` on each live package. A declaring seller MUST list `replace` in [`creative.assignment_operations`](#which-operations-a-seller-accepts), so this swap is always available. A seller that does not declare `creative.live_updates` is not covered by this section: the original rule applies unchanged (creatives on active, non-paused packages cannot be updated, and the refusal is [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state)), so buyers handle both codes.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-response.json",
@@ -585,29 +642,36 @@ This is the only localization mutation surface. Inline package creatives in
 [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) reject `localization`; sync the
 localized library creative here, then assign it by `creative_id`.
 
+{/* schema-example: #/examples/9 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
   "adcp_version": "3.1",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
-  "account": { "account_id": "acct_nova" },
+  "account": {
+    "account_id": "acct_nova"
+  },
   "creatives": [
     {
       "creative_id": "summer_image_localized",
       "name": "Summer image — localized",
       "format_kind": "image",
       "assets": {
-        "image": [{
-          "asset_type": "image",
-          "url": "https://cdn.nova.example/summer-en.jpg",
-          "width": 1080,
-          "height": 1080
-        }],
-        "headline": [{
-          "asset_type": "text",
-          "content": "Summer starts here",
-          "language": "en-US"
-        }]
+        "image": [
+          {
+            "asset_type": "image",
+            "url": "https://cdn.nova.example/summer-en.jpg",
+            "width": 1080,
+            "height": 1080
+          }
+        ],
+        "headline": [
+          {
+            "asset_type": "text",
+            "content": "Summer starts here",
+            "language": "en-US"
+          }
+        ]
       },
       "localization": {
         "source": {
@@ -619,17 +683,21 @@ localized library creative here, then assign it by `creative_id`.
             "locale_variant_id": "loc_es_mx",
             "locale": "es-MX",
             "assets": {
-              "image": [{
-                "asset_type": "image",
-                "url": "https://cdn.nova.example/summer-es-mx.jpg",
-                "width": 1080,
-                "height": 1080
-              }],
-              "headline": [{
-                "asset_type": "text",
-                "content": "El verano empieza aquí",
-                "language": "es-MX"
-              }]
+              "image": [
+                {
+                  "asset_type": "image",
+                  "url": "https://cdn.nova.example/summer-es-mx.jpg",
+                  "width": 1080,
+                  "height": 1080
+                }
+              ],
+              "headline": [
+                {
+                  "asset_type": "text",
+                  "content": "El verano empieza aquí",
+                  "language": "es-MX"
+                }
+              ]
             }
           }
         ],
@@ -712,26 +780,34 @@ update protection applies to all three operations.
 
 When a buyer keeps a produced build leaf, the canonical promotion is to use the kept `build_variant_id` as the new `creative_id`. The seller does not need to hold a separate lineage mapping; delivery reporting can join back to the build leaf through the normal `creative_id`.
 
+{/* schema-example: #/examples/10 */}
 ```json test=false
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
   "idempotency_key": "550e8400-e29b-41d4-a716-446655440000",
-  "account": { "account_id": "acct_acmecorp" },
+  "account": {
+    "account_id": "acct_acmecorp"
+  },
   "creatives": [
     {
       "creative_id": "bv_card01_a",
       "name": "Summer card - studio take",
       "format_kind": "image",
       "assets": {
-        "headline_0_text": [{
-          "asset_type": "text",
-          "content": "Summer Sale - 50% Off"
-        }],
-        "image_0_url": [{
-          "asset_type": "image",
-          "url": "https://cdn.example.com/beach-hero.jpg",
-          "width": 300,
-          "height": 250
-        }]
+        "headline_0_text": [
+          {
+            "asset_type": "text",
+            "content": "Summer Sale - 50% Off"
+          }
+        ],
+        "image_0_url": [
+          {
+            "asset_type": "image",
+            "url": "https://cdn.example.com/beach-hero.jpg",
+            "width": 300,
+            "height": 250
+          }
+        ]
       }
     }
   ]
@@ -1332,17 +1408,22 @@ Invoke [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get
 
 A seller's operator or system can create its own copy of a creative the buyer already synced and attach it to a package. `list_creatives` then shows two rows for one creative: the buyer's `acme_video_001` and, on `pkg_premium_video`, seller-assigned `slr_88412`. A `replace` operation would swap them, but the seller traffics the replacement as a new serving object, so it is reviewed again and delivery restarts. A `merge` operation says "`slr_88412` on this package is my `acme_video_001`": the seller keeps the existing serving object, approval, and delivery, and reports them under the buyer's `creative_id`.
 
+{/* schema-example: #/examples/11 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-request.json",
-  "account": { "account_id": "acct_acme_2026" },
+  "account": {
+    "account_id": "acct_acme_2026"
+  },
   "idempotency_key": "7d4f2a90-3c1e-4b8a-9f62-0e5d8c1b7a34",
-  "assignment_operations": [{
-    "operation": "merge",
-    "creative_id": "acme_video_001",
-    "package_id": "pkg_premium_video",
-    "merged_creative_id": "slr_88412"
-  }]
+  "assignment_operations": [
+    {
+      "operation": "merge",
+      "creative_id": "acme_video_001",
+      "package_id": "pkg_premium_video",
+      "merged_creative_id": "slr_88412"
+    }
+  ]
 }
 ```
 
@@ -1350,12 +1431,13 @@ Buyers MUST NOT send `merge` unless the seller lists it in [`creative.assignment
 
 **Verification.** The seller verifies every `merge` in the request. Assignment operations are atomic, so if any merge fails, the seller applies no operation and returns one [`CREATIVE_MERGE_REJECTED`](/docs/building/verification/compliance-catalog#error-code-creative-merge-rejected) error. `error.field` points at the first rejected operation, and `error.details` SHOULD conform to [`error-details/creative-merge-rejected.json`](https://adcontextprotocol.org/schemas/v3/error-details/creative-merge-rejected.json), listing every rejected merge with its `operation_index` and a `reason`:
 
+{/* schema-values: enums/creative-merge-rejection-reason.json */}
 | `reason` | Meaning | Who acts |
 |---|---|---|
-| `content_mismatch` | The seller judges that `merged_creative_id` is a different creative. | Nobody: the seller's copy is not this creative. To run `creative_id` on the package, use `replace` where the seller lists it. |
-| `format_mismatch` | `creative_id` can't take over the copy's serving object because its format differs. | The buyer: sync a matching format of the creative and retry. |
-| `not_on_package` | `merged_creative_id` is not a seller-assigned creative currently assigned to `package_id` in this account. Reported the same way for unknown IDs, so the response doesn't reveal whether an ID exists elsewhere. | The buyer: reread [`list_creatives`](/docs/creative/task-reference/list_creatives) or [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) and correct the pairing. |
-| `not_supported` | The seller supports `merge` but can't merge this pairing on this package. | The buyer: use `replace` where the seller lists it. |
+| `content_mismatch` | The seller judges that merged_creative_id is not the same creative as creative_id: its content differs. The seller's copy is a different creative; to run creative_id on the package, use replace where the seller lists replace in creative.assignment_operations, or another assignment path the seller supports. | Nobody: the seller's copy is not this creative. To run `creative_id` on the package, use `replace` where the seller lists it. |
+| `format_mismatch` | creative_id cannot take over the serving object because its format differs from merged_creative_id's (for example, a different format kind or dimensions). The buyer can sync a matching format of creative_id and retry. | The buyer: sync a matching format of the creative and retry. |
+| `not_on_package` | merged_creative_id is not a seller-assigned creative currently assigned to package_id in this account. Covers unknown IDs, buyer-assigned creatives, and creatives assigned elsewhere, so the response does not reveal whether an ID exists outside this package. | The buyer: reread [`list_creatives`](/docs/creative/task-reference/list_creatives) or [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) and correct the pairing. |
+| `not_supported` | The seller supports merge but cannot merge this pairing on this package (for example, a channel or object type the seller cannot hand over without re-trafficking). Use replace where the seller lists replace in creative.assignment_operations, or another assignment path the seller supports. | The buyer: use `replace` where the seller lists it. |
 
 The buyer can drop or fix the rejected merges and resubmit the rest in one request.
 
@@ -1363,17 +1445,20 @@ If the seller needs a person to confirm a match, it returns the [`submitted` env
 
 **Response.** A successful response carries `merges[]`, one entry per applied merge in request order: `creative_id`, `package_id`, `merged_creative_id`, and the inherited `approval_status`. The buyer learns each merge's outcome from the response itself, without a follow-up read. A merge-only request returns an empty `creatives` array.
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/creative/sync-creatives-response.json",
   "status": "completed",
   "creatives": [],
-  "merges": [{
-    "creative_id": "acme_video_001",
-    "package_id": "pkg_premium_video",
-    "merged_creative_id": "slr_88412",
-    "approval_status": "approved"
-  }]
+  "merges": [
+    {
+      "creative_id": "acme_video_001",
+      "package_id": "pkg_premium_video",
+      "merged_creative_id": "slr_88412",
+      "approval_status": "approved"
+    }
+  ]
 }
 ```
 

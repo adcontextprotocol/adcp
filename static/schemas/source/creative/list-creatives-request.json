@@ -126,7 +126,7 @@
     },
     "fields": {
       "type": "array",
-      "description": "Specific fields to include in response (omit for all fields). The 'concept' value returns both concept_id and concept_name. `format_id` is a deprecated 3.x compatibility projection; new integrations request `format_kind` and `format_option_ref`. Selecting localization automatically includes creative_id, status, assets, the selected format identity, and localization_unavailable when applicable. Selecting rights_attestation_evaluations automatically includes rights so each seller-produced result can be reconciled with the exact retained constraint and reference. staged_update is experimental (creative.live_updates); selecting it automatically includes status so the serving state and the staged update are read together.",
+      "description": "Specific fields to include in response (omit for all fields). Every returned creative still carries the fields the response requires.",
       "minItems": 1,
       "items": {
         "type": "string",
@@ -153,7 +153,14 @@
           "concept",
           "pricing_options",
           "staged_update"
-        ]
+        ],
+        "enumDescriptions": {
+          "format_id": "A deprecated 3.x compatibility projection; new integrations request `format_kind` and `format_option_ref`.",
+          "rights_attestation_evaluations": "Selecting rights_attestation_evaluations automatically includes rights so each seller-produced result can be reconciled with the exact retained constraint and reference.",
+          "localization": "Selecting localization automatically includes creative_id, status, assets, the selected format identity, and localization_unavailable when applicable.",
+          "concept": "Returns both concept_id and concept_name.",
+          "staged_update": "Experimental (creative.live_updates); selecting it automatically includes status so the serving state and the staged update are read together."
+        }
       }
     },
     "context": {
@@ -218,6 +225,73 @@
       "include_purged": true,
       "include_webhook_activity": true,
       "webhook_activity_limit": 25
+    },
+    {
+      "include_assignments": true,
+      "filters": {
+        "indicator_types": [
+          "creative_fatigue"
+        ]
+      },
+      "fields": [
+        "creative_id",
+        "assignments"
+      ],
+      "assignment_projection": "matching",
+      "assignment_limit": 50,
+      "pagination": {
+        "max_results": 100
+      }
+    },
+    {
+      "filters": {
+        "concept_ids": [
+          "concept_holiday_2026"
+        ],
+        "statuses": [
+          "approved"
+        ]
+      },
+      "include_variables": true,
+      "sort": {
+        "field": "created_at",
+        "direction": "desc"
+      }
+    },
+    {
+      "fields": [
+        "creative_id",
+        "name",
+        "format_kind",
+        "status"
+      ],
+      "include_assignments": false,
+      "filters": {
+        "statuses": [
+          "approved"
+        ]
+      },
+      "sort": {
+        "field": "name",
+        "direction": "asc"
+      }
+    },
+    {
+      "filters": {
+        "media_buy_ids": [
+          "mb_summer_2026",
+          "mb_spring_2026"
+        ],
+        "statuses": [
+          "approved"
+        ]
+      },
+      "include_assignments": true,
+      "include_snapshot": true,
+      "sort": {
+        "field": "updated_at",
+        "direction": "desc"
+      }
     }
   ]
 }

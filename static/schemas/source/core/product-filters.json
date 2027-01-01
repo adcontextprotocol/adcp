@@ -18,7 +18,7 @@
     },
     "pricing_structures": {
       "type": "array",
-      "description": "Filter by how the payable price is determined. fixed selects options with fixed_price, auction selects options established through bid_price, and contingent selects options calculated from a measured business outcome after delivery (currently revenue_share). Products match when at least one pricing option has a requested structure. Sellers MUST return only matching pricing_options entries. When combined with is_fixed_price, both filters apply and the returned entries must satisfy both.",
+      "description": "Filter by how the payable price is determined. Products match when at least one pricing option has a requested structure. Sellers MUST return only matching pricing_options entries. When combined with is_fixed_price, both filters apply and the returned entries must satisfy both.",
       "items": {
         "$ref": "/schemas/enums/pricing-structure.json"
       },
@@ -77,12 +77,12 @@
       "properties": {
         "min": {
           "type": "number",
-          "description": "Minimum budget amount",
+          "description": "Minimum budget amount. At least one of min or max is required.",
           "minimum": 0
         },
         "max": {
           "type": "number",
-          "description": "Maximum budget amount",
+          "description": "Maximum budget amount. At least one of min or max is required.",
           "minimum": 0
         },
         "currency": {
@@ -145,7 +145,7 @@
     },
     "channels": {
       "type": "array",
-      "description": "Filter by advertising channels (e.g., ['display', 'ctv', 'dooh'])",
+      "description": "Filter by advertising channels.",
       "items": {
         "$ref": "/schemas/enums/channels.json"
       },
@@ -183,7 +183,7 @@
     },
     "social_placement_surfaces": {
       "type": "array",
-      "description": "Filter social-product metadata by declared placement surfaces (feed, stories, short_video, explore, or search). A product matches when its declared array intersects the requested array. This is discovery classification only and does not promise delivery exclusively on a requested surface; buyers needing an exact public placement use targeting_overlay.placement_selection. This filter has set semantics for wholesale feed canonicalization.",
+      "description": "Filter social-product metadata by declared placement surfaces. A product matches when its declared array intersects the requested array. This is discovery classification only and does not promise delivery exclusively on a requested surface; buyers needing an exact public placement use targeting_overlay.placement_selection. This filter has set semantics for wholesale feed canonicalization.",
       "items": {
         "$ref": "/schemas/enums/social-placement-surface.json"
       },
@@ -232,7 +232,7 @@
         },
         "response_types": {
           "type": "array",
-          "description": "Filter to products supporting specific TMP response types (e.g., 'activation', 'creative', 'catalog_items'). Products must support at least one of the listed types.",
+          "description": "Filter to products supporting specific TMP response types. Products must support at least one of the listed types.",
           "items": {
             "$ref": "/schemas/enums/response-type.json"
           },
@@ -360,7 +360,7 @@
         "properties": {
           "level": {
             "$ref": "/schemas/enums/geo-level.json",
-            "description": "Geographic targeting level (country, region, metro, postal_area)"
+            "description": "Geographic targeting level."
           },
           "country": {
             "type": "string",
@@ -445,7 +445,7 @@
     },
     "signal_targeting": {
       "type": "array",
-      "description": "DEPRECATED legacy signal-option eligibility filter. Retained get_products handlers MUST preserve the signal identity, value predicate, and requested include/exclude capability. This does not activate delivery targeting. Native buyers use criteria.targeting_overlay.signal_targeting_groups only for concrete delivery selections, preserving exclusion through group operators; copying targeting_mode into targeting_overlay.signal_targeting does not preserve it.",
+      "description": "DEPRECATED legacy signal-option eligibility filter. Retained get_products handlers MUST preserve the signal identity, value predicate, and requested include/exclude capability. This does not activate delivery targeting. Native buyers use targeting_overlay.signal_targeting_groups (criteria.targeting_overlay on compact discovery tasks) only for concrete delivery selections, preserving exclusion through group operators, or required_overlay_support.signal_targeting_groups for later selection; copying targeting_mode into targeting_overlay.signal_targeting does not preserve it.",
       "deprecated": true,
       "items": {
         "type": "object",
@@ -595,7 +595,7 @@
     },
     "required_metrics": {
       "type": "array",
-      "description": "Filter to products whose `reporting_capabilities.available_metrics` is a superset of these metrics — i.e., products that commit to reporting all listed metrics in delivery responses. Use this for capability-level discovery (e.g., 'I need products that report `completed_views` for a CTV CPCV buy'); guarantee-level requirements with thresholds belong in `required_performance_standards` and `measurement_terms`. Sellers MUST silently exclude products that cannot meet this list (filter-not-fail; do not return an error). Under the container-subsumption rule in `enums/available-metric.json`, `viewability` satisfies numeric leaves such as `viewable_rate`; structured distributions require explicit `viewed_seconds_percentiles` or `viewed_seconds_histogram` declarations. The product's declared `available_metrics` becomes the binding reporting contract carried into the resulting media buy — the same metric vocabulary is used to compute `missing_metrics` on `get_media_buy_delivery`.",
+      "description": "Filter to products whose `reporting_capabilities.available_metrics` is a superset of these metrics — i.e., products that commit to reporting all listed metrics in delivery responses. Use this for capability-level discovery (e.g., 'I need products that report `completed_views` for a CTV CPCV buy'); guarantee-level requirements with thresholds belong in `required_performance_standards` and `measurement_terms`. Sellers MUST silently exclude products that cannot meet this list (filter-not-fail; do not return an error). The container-subsumption rule in `enums/available-metric.json` applies: a container satisfies its numeric leaves, and structured distributions require explicit declarations. The product's declared `available_metrics` becomes the binding reporting contract carried into the resulting media buy — the same metric vocabulary is used to compute `missing_metrics` on `get_media_buy_delivery`.",
       "items": {
         "$ref": "/schemas/enums/available-metric.json"
       },
@@ -642,7 +642,7 @@
     },
     "keywords": {
       "type": "array",
-      "description": "DEPRECATED legacy product eligibility filter. Retained get_products handlers MUST preserve the requested keyword eligibility and match_type (default broad). This is not an instruction to add package keyword targeting. Native buyers use criteria.targeting_overlay.keyword_targets only when they intend a delivery constraint, or criteria.required_overlay_support.keyword_targets for future selectability.",
+      "description": "DEPRECATED legacy product eligibility filter. Retained get_products handlers MUST preserve the requested keyword eligibility and match_type (default broad). This is not an instruction to add package keyword targeting. Native buyers use targeting_overlay.keyword_targets (criteria.targeting_overlay on compact discovery tasks) only when they intend a delivery constraint, or required_overlay_support.keyword_targets for future selectability; broad thematic intent remains in brief.",
       "deprecated": true,
       "items": {
         "type": "object",

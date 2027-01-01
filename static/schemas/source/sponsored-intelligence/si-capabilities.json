@@ -92,7 +92,15 @@
           "type": "array",
           "items": {
             "type": "string",
-            "enum": ["text", "link", "image", "product_card", "carousel", "action_button"]
+            "enum": ["text", "link", "image", "product_card", "carousel", "action_button"],
+            "enumDescriptions": {
+              "text": "Conversational message.",
+              "link": "URL with a label.",
+              "image": "Single image.",
+              "product_card": "Product display with a call to action.",
+              "carousel": "Array of cards or images.",
+              "action_button": "Call to action that triggers a callback."
+            }
           },
           "description": "Standard components that all SI hosts must render",
           "maxItems": 16

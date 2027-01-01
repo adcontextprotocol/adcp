@@ -29,14 +29,15 @@ The buyer-side orchestrator calls [`check_governance`](/docs/governance/campaign
 
 The intent check sends:
 
-| Field | Required | Purpose |
-|-------|----------|---------|
-| `plan_id` | Yes | Identifies the campaign plan being enforced. |
-| `caller` | Yes | Identifies the buyer-side orchestrator making the governance check. |
-| `target_agent` | Yes | Exact downstream service URL; becomes the signed token audience and stays outside the business payload. |
-| `tool` | Yes | Names the action the orchestrator intends to perform, such as `create_media_buy`, `update_media_buy`, `activate_signal`, or `build_creative`. |
-| `payload` | Yes | Carries the exact request body the orchestrator intends to send. |
-| `governance_context` | No | Not sent on initial intent negotiation. It is issued only after approval. |
+{/* schema-fields: governance/check-governance-request.json# fields=plan_id,caller,target_agent,tool,payload,governance_context */}
+| Field | Purpose |
+|-------|---------|
+| `plan_id` | Campaign governance plan identifier. Required on the initial intent or availability check, before a governance_context exists. Optional on subsequent checks: the governance agent derives the plan from its own signed governance_context. If both are present, the governance agent MUST reject the request when plan_id does not match the token's plan binding. Services MUST treat governance_context as authoritative and MUST NOT require a buyer to disclose plan_id. A plan is owned by the authenticated buyer principal that synchronized it; plan_id is an identifier, not an account credential. |
+| `caller` | Claimed URL of the agent making the request. The transport credential MUST resolve to an agent URL; the governance agent requires an exact match and uses only that resolved URL for authorization, audit, and signed context issuance. On intent checks the authenticated buyer must be the plan owner or hold an active delegation, while approved_sellers is evaluated against the target service that becomes the token audience. On execution checks the authenticated caller MUST equal that preserved audience. An unresolved body assertion never grants plan access or authorization. |
+| `target_agent` | Exact agent URL of the downstream service that will receive the governed task. Required on intent checks and copied byte-for-byte into the signed governance_context aud claim. This routing and authorization field is not part of payload: payload remains exactly the downstream task arguments. A consultation re-check MUST use the same target_agent. |
+| `tool` | The AdCP tool being checked (e.g., 'create_media_buy', 'acquire_rights', 'activate_signal'). Present on intent checks (orchestrator). The governance agent uses the presence of tool+payload to identify an intent check. |
+| `payload` | The full downstream tool arguments exactly as they will be sent to target_agent. Present on intent checks. Governance routing metadata is carried by target_agent, never injected into this object. The governance agent can inspect any field to validate against the plan. |
+| `governance_context` | Opaque authorization context from a prior approved check_governance response. Never sent on intent checks. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile. Required with planned_delivery or delivery_metrics. |
 
 Only `approved` returns a `governance_context` token. The orchestrator attaches that token to the request it sends to the service. A `conditions` response instead carries `consultation_context`, a non-authorizing negotiation handle that the orchestrator returns only with the adjusted intent re-check. The governance agent binds the handle to the authenticated principal, caller, plan, tool, purchase type, and target audience and rejects a mismatch.
 
@@ -46,13 +47,14 @@ When a seller receives a governed spend-commit request, it performs an independe
 
 The seller-side check sends:
 
-| Field | Required | Purpose |
-|-------|----------|---------|
-| `caller` | Yes | Identifies the seller making the execution check. |
-| `governance_context` | Yes | The signed, opaque context from the buyer-side approval. It is the authoritative plan binding. |
-| `planned_delivery` | Yes | The seller's actual planned execution: budget, dates, channels, geography, placements, pacing, and other delivery parameters. |
-| `phase` | Yes for lifecycle clarity | Indicates whether this is a purchase, modification, or delivery check. |
-| `delivery_metrics` | Delivery phase | Required when `phase` is `delivery`; carries the seller-attributed canonical statement used for pacing, spend, geography, channel, and audience-drift checks. |
+{/* schema-fields: governance/check-governance-request.json# fields=caller,governance_context,planned_delivery,phase,delivery_metrics */}
+| Field | Purpose |
+|-------|---------|
+| `caller` | Claimed URL of the agent making the request. The transport credential MUST resolve to an agent URL; the governance agent requires an exact match and uses only that resolved URL for authorization, audit, and signed context issuance. On intent checks the authenticated buyer must be the plan owner or hold an active delegation, while approved_sellers is evaluated against the target service that becomes the token audience. On execution checks the authenticated caller MUST equal that preserved audience. An unresolved body assertion never grants plan access or authorization. |
+| `governance_context` | Opaque authorization context from a prior approved check_governance response. Never sent on intent checks. Services pass it verbatim on execution and lifecycle checks; the issuing governance agent derives the plan and prior decision from the token. Intermediaries MUST NOT parse it for business logic. Governance agents MUST emit a compact JWS per the AdCP JWS profile. Required with planned_delivery or delivery_metrics. |
+| `phase` | The phase of an execution-shaped governed action. Ignored for intent-shaped tool+payload requests. Defaults to purchase if omitted. Each phase value's description says whether planned_delivery.media_buy_id is required. |
+| `planned_delivery` | What the seller will actually deliver. Present on execution checks. On an update, total_budget stays the post-update delivery total; the positive delta goes in execution_commitment. |
+| `delivery_metrics` | Seller-attributed canonical delivery statement, used for pacing, spend, geography, channel, and audience-drift checks. MUST be present for 'delivery' phase. The authenticated seller binds one immutable statement_id and digest to a monotonically increasing sequence; the buyer can later submit the copy it received or an independent observation through report_plan_outcome. It describes an existing commitment and is never charged again. |
 
 The seller must not treat the buyer's intent check as sufficient by itself. The seller checks what it will actually deliver, which may differ from the buyer's request because of inventory availability, seller defaults, or implementation constraints.
 

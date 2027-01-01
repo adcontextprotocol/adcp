@@ -88,24 +88,29 @@ asyncio.run(main())
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/sync-event-sources-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | Yes | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. |
-| `event_sources` | [EventSource](/docs/media-buy/conversion-tracking/#event-source)[] | No | Event sources to sync. When omitted, the call is discovery-only and returns all existing event sources without modification. |
-| `delete_missing` | boolean | No | When true, buyer-managed event sources on the account not in this request are removed (default: false) |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. `event_source_id` gives resource-level dedup per source, but the sync envelope emits audit events and can trigger downstream pixel provisioning — this key prevents those side effects from firing twice on retry. Also serves as a request ID on discovery-only calls (when `event_sources` is omitted). MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each request. |
+| `account` | Account Reference | Yes | Account to configure event sources for. |
+| `event_sources` | object[]; at least 1 item | No | Event sources to sync (create or update). When omitted, the call is discovery-only and returns all existing event sources on the account without modification. |
+| `delete_missing` | boolean; default `false` | No | When true, buyer-managed event sources on the account not included in this sync will be removed |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Event Source Object
 
+{/* schema-fields: media-buy/sync-event-sources-request.json#/properties/event_sources/items */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `event_source_id` | string | Yes | Unique identifier for this event source |
-| `name` | string | No | Human-readable name |
-| `event_types` | [EventType](/docs/media-buy/conversion-tracking/#event-types)[] | No | Event types this source handles. If omitted, accepts all event types. |
-| `value_currencies` | string[] | No | ISO 4217 currencies accepted for monetary event values. Required before using this source for canonical ROAS. One source may support multiple currencies; each buy uses only records matching its media-buy currency. |
-| `action_source` | [ActionSource](/docs/media-buy/conversion-tracking/#action-sources) | No | Flat source category for compatibility (`website`, `app`, `system_generated`, etc.). Pair with `surface` when the flat value is too coarse. |
-| `allowed_domains` | string[] | No | Domains authorized to send events for this source |
-| `surface` | [EventSurface](/docs/media-buy/conversion-tracking/#event-surfaces) | No | Structured surface this source represents, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store |
-| `archived` | boolean | No | `true` archives the source, `false` undoes the archive. When present it is the item's only change: every field except `event_source_id` is ignored. Requires `media_buy.event_source_archive`. See [Archiving an event source](#archiving-an-event-source). |
+| `name` | string | No | Human-readable name for this event source |
+| `event_types` | Event Type[]; at least 1 item | No | Event types this source handles (e.g. purchase, lead). If omitted, accepts all event types. |
+| `value_currencies` | string[]; at least 1 item | No | ISO 4217 currencies this source accepts for monetary custom_data values. Required for a source used by canonical ROAS. Once declared, log_event monetary records for this source MUST include a currency from this list. Sources omitting the field retain legacy event compatibility but are ineligible for canonical ROAS. One source may list multiple currencies; each media buy consumes only records matching its own currency and no conversion occurs. |
+| `action_source` | Action Source | No | Flat action-source category for this event source. Producers SHOULD also populate `surface` when the flat value is too coarse, and SHOULD keep this field aligned with `surface.category` when the category is also an ActionSource value. |
+| `allowed_domains` | string[]; at least 1 item | No | Domains authorized to send events for this event source |
+| `surface` | Event Surface | No | Optional structured surface this source represents, such as an owned channel, profile, feed, podcast, newsletter list, website, app, or store. Complements the flat `action_source` returned by sellers and avoids putting optimization-relevant surface meaning only in `ext`. |
+| `archived` | boolean | No | `true` archives the source and `false` undoes the archive. When present it is the item's only change: every field except `event_source_id` is ignored. An archived source keeps its configuration, stops accepting events, and stops resolving for new optimization goals. Buyers SHOULD omit `archived` unless changing archive state. Sellers that do not declare `media_buy.event_source_archive` in `get_adcp_capabilities` MUST reject the whole request with an operation-level `UNSUPPORTED_FEATURE` error and apply none of its items. Added in 3.3. |
 
 ## Response
 
@@ -148,15 +153,16 @@ The alias remains functional throughout 3.x. Removal is no earlier than AdCP 4.0
 
 Sellers that evaluate event source quality include a `health` object on each source in the response. This is analogous to Snap's Event Quality Score or Meta's Event Match Quality — it tells the buyer whether their event integration is working well enough for optimization.
 
+{/* schema-fields: core/event-source-health.json# */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `status` | string | AdCP-standardized health level: `insufficient`, `minimum`, `good`, `excellent`. Use this for cross-seller decisions. |
-| `detail` | object | Seller-specific scoring (optional). Contains `score`, `max_score`, and optional `label`. Only present when the seller has a native quality score. |
-| `match_rate` | number | Fraction of events matched to ad interactions (0.0-1.0). |
-| `last_event_at` | date-time | Timestamp of the most recent event received. |
-| `evaluated_at` | date-time | When this health assessment was computed. Stale for sellers computing from reporting data. |
-| `events_received_24h` | integer | Events received in the last 24 hours (0 = not firing). |
-| `issues` | array | Actionable problems with severity (`error`, `warning`, `info`) and message. Sort by severity — don't rely on array position. |
+| `status` | Assessment Status | Overall health status. Use this for cross-seller decisions — do not rely on detail.score for comparability. 'insufficient' covers the source-offline case (zero events received over the seller's evaluation window) — disambiguate via `events_received_24h: 0` and a stale `last_event_at`. Sellers MUST surface a corresponding impairment (reason_code: source_offline) on any active media buy whose conversion goals depend on an event source that has gone offline. |
+| `detail` | object | Seller-specific scoring detail. Only present when the seller has a native quality score to relay. Buyer agents should use status (not detail) for cross-seller decisions. Detail is supplementary context for human review or advanced diagnostics. |
+| `match_rate` | number; 0–1 | Fraction of events from this source that the seller successfully matched to ad interactions (0.0-1.0). Low match rates indicate weak user_match identifiers. Absent when the seller does not compute match rates. |
+| `last_event_at` | Timestamp | ISO 8601 timestamp of the most recent event received from this source. Absent when no events have been received. |
+| `evaluated_at` | Timestamp | ISO 8601 timestamp of when this health assessment was computed. When health is derived from reporting data, this may lag real-time. Buyer agents can use this to decide whether to trust stale assessments or re-request. |
+| `events_received_24h` | integer; at least 0 | Number of events received from this source in the last 24 hours. Zero indicates the source is configured but not firing. |
+| `issues` | Diagnostic Issue[] | Actionable issues detected with this event source. Sellers should limit to the top 3-5 most actionable items. Buyer agents should sort by severity rather than relying on array position. |
 
 ```json test=false
 {
@@ -325,6 +331,7 @@ asyncio.run(main())
 
 Sellers may provide always-on event sources (e.g. Amazon sales attribution). These appear in the response with `managed_by: "seller"` alongside your buyer-managed sources:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/sync-event-sources-response.json",
@@ -362,6 +369,7 @@ Products with `conversion_tracking.platform_managed: true` indicate the seller p
 
 Seller-managed creator or owned-property sources use the same `event_sources` array, with a flat `action_source` for compatibility and `surface` for structured context:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/sync-event-sources-response.json",
@@ -468,12 +476,19 @@ asyncio.run(main())
 
 `delete_missing` is the only way to remove sources in bulk, and it cannot be undone. To take one source out of use and keep its configuration, send `archived: true` on that item. To bring it back, send `archived: false`.
 
+{/* schema-example: #/examples/1 */}
 ```json test=false
 {
-  "idempotency_key": "ce4148c4-349c-44c8-adc4-b9ea105c1c98",
-  "account": { "account_id": "acct_12345" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/sync-event-sources-request.json",
+  "idempotency_key": "909a0027-9874-448d-a514-6fa5f74b6932",
+  "account": {
+    "account_id": "acct_12345"
+  },
   "event_sources": [
-    { "event_source_id": "web_pixel", "archived": true }
+    {
+      "event_source_id": "web_pixel",
+      "archived": true
+    }
   ]
 }
 ```
@@ -500,12 +515,13 @@ The response reports `action: "archived"` and echoes `archived: true`. This and 
 
 The response includes setup details for each event source. The `setup` object tells you how to activate the source:
 
+{/* schema-values: media-buy/sync-event-sources-response.json#/oneOf/0/properties/event_sources/items/properties/setup/properties/snippet_type/enum */}
 | `snippet_type` | Description | Action Required |
 |-----------------|-------------|-----------------|
-| `javascript` | JavaScript tag for website pages | Place in `<head>` of tracked pages |
-| `html` | HTML pixel/iframe | Place before `</body>` |
-| `pixel_url` | URL that fires on events | Send GET request on each event |
-| `server_only` | No client-side tag needed | Use [`log_event`](/docs/media-buy/task-reference/log_event) API directly |
+| `javascript` | A JavaScript tag for website pages. | Place in `<head>` of tracked pages |
+| `html` | An HTML pixel or iframe. | Place before `</body>` |
+| `pixel_url` | A URL that fires on each event. | Send GET request on each event |
+| `server_only` | No client-side tag is needed; events are sent server-side through log_event. | Use [`log_event`](/docs/media-buy/task-reference/log_event) API directly |
 
 ## Error Handling
 

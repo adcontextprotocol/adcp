@@ -29,6 +29,7 @@ Call it only when [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities
 
 ## Lifecycle
 
+{/* schema-keys: enums/account-request-state.json */}
 | `state` | Carries | What the buyer does |
 | --- | --- | --- |
 | `in_review` | `pending_action` | `waiting_on: seller`: wait for `account_request.changed` or poll [`list_accounts`](/docs/accounts/tasks/list_accounts) with `request_ids`. `waiting_on: buyer`: show `pending_action.url` to a human, then keep waiting. |
@@ -42,33 +43,46 @@ Call it only when [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities
 
 ## Request
 
+{/* schema-fields: account/request-account-request.json# scope=own */}
 | Field | Required | Description |
 | --- | --- | --- |
-| `idempotency_key` | Yes | Makes retries of this call safe. A replayed key returns the original request; see [deduplication](#deduplication). |
-| `brand` | To open | BrandKey: `domain`, optional `brand_id`, optional `countries[]`. With `account_id`, send it only to change countries; `domain` and `brand_id` must equal the account's. |
-| `operator` | To open | Registrable domain (eTLD+1) of the organization operating for the brand, not a subdomain of it; the brand's own domain when it buys direct. A seller MAY refuse an operator that is neither a registrable domain nor the brand's domain; see [Account identity](/docs/accounts/overview#account-identity). |
-| `operator_unit` | No | Operator-owned unit or seat. `id` is an account attribute; `name` is display metadata. |
-| `currency` | No | ISO 4217 currency for a currency-bound advertiser object. An account attribute set when the account opens. |
-| `timezone` | Conditional | Buyer-selected timezone, as in [`sync_accounts`](/docs/accounts/tasks/sync_accounts). An account attribute set when the account opens. |
-| `sandbox` | No | Request a sandbox account. An account attribute. |
-| `billing` | No | Requested invoiced party: `operator`, `agent`, or `advertiser`. Accepted exactly or rejected. |
-| `billing_entity` | No | Requested business entity for the invoiced party. Bank details are write-only. |
-| `payment_terms` | No | Requested terms. Accepted or rejected, never silently remapped. |
-| `request_id` | No | Continue one of your own open requests: with `account_id` and no change fields, pick a candidate from an `ambiguous` request or name the account a human created after a `sign_up` action (the request resolves as `matched`). Change requests are never edited in place; send a new one, which supersedes the open one. |
-| `account_id` | To change or select | Change this account: every other field present is a requested change. With no other fields, select it: a candidate from an `ambiguous` result, or an account the credential doesn't reach yet. |
-| `revision` | For money changes | With `account_id`: the account revision a change is based on. **Required** when the change touches `billing`, `billing_entity`, or `payment_terms`, since a lost update there costs money; optional otherwise. A stale revision fails with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) and changes nothing. |
+| `adcp_version` | No | Release-precision AdCP version (VERSION.RELEASE, e.g. "3.0", "3.1", "3.1-beta"). On a request: the buyer's release pin — the seller validates against its supported_versions and returns VERSION_UNSUPPORTED on cross-major mismatch, or downshifts to the highest supported release within the same major. On a response: the release the seller actually served — clients SHOULD validate the response against that release's schema, not against their pin. Patches are not negotiated; surface them as build_version on capabilities for operational visibility. When omitted, falls back to adcp_major_version (deprecated) or server default. Buyers SHOULD emit both adcp_version and adcp_major_version through 3.x to remain compatible with sellers that only read the legacy field. NORMALIZATION: SDKs that read full-semver values from bundle metadata (e.g. ComplianceIndex.published_version = "3.1.0-beta.1") MUST normalize to release-precision ("3.1-beta.1") before emitting on the wire — meta-field values are NOT valid wire values. |
+| `adcp_major_version` | No | DEPRECATED in favor of adcp_version (release-precision string). Servers MUST continue to honor this field through 3.x. Removed in 4.0. Original semantics: the AdCP major version the buyer's payloads conform to. Sellers validate against their supported major_versions and return VERSION_UNSUPPORTED if unsupported. Sent alone, it is served the oldest release in that major (DR-0034). |
+| `idempotency_key` | Yes | Client-generated key that makes retries of this call safe, with the standard replay semantics. A replayed key returns the original request; a new key is a new request. Use a fresh UUID v4 for each logical call. |
+| `account_id` | No | Change, or select, an existing account. With other fields present, the request changes those attributes on this account; the account keeps its account_id, media buys, and history. With no other fields, it selects the account: a candidate from an ambiguous request, or, on a platform that owns its account namespace, an account the caller's credential does not reach yet. For an account_id the caller cannot reach, the seller MUST answer the same way whether or not the account exists: either always rejected with ACCOUNT_NOT_FOUND, or, for sellers that support access requests, always in_review with waiting_on: buyer and kind: grant. Mutually exclusive with operator; brand is allowed only to change countries. |
+| `request_id` | No | Continue one of the caller's own open requests. With account_id and no change fields: pick a candidate from an ambiguous request, or name the account a human created after a sign_up action; the open request resolves as matched. Change requests are never edited in place: send a new change request instead, which supersedes the open one. Unknown request_ids, or another caller's, are treated as not found. |
+| `revision` | No | Guard when changing an account (with account_id): the account revision the change is based on. Required when the change touches billing, billing_entity, or payment_terms, because a lost update there costs money; optional for other changes. Sellers enforce this at runtime and reject a money change without revision with INVALID_REQUEST. A stale revision fails the call with CONFLICT and changes nothing. Read it from list_accounts. |
+| `allow_separate_account` | No | Change requests only (with account_id and change fields): whether the seller may answer by opening a separate account that carries the requested change, leaving this account unchanged (resolution: created). When false or absent, a seller that would accept the change only as a separate account rejects the request with ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT instead. It never permits changing or retiring the named account, and it is ignored when opening an account. |
+| `brand` | No | Advertiser identity. Required to open an account. Sellers matching on brand use domain and brand_id; countries is an attribute. With account_id, send brand only to change countries; domain and brand_id must equal the account's. |
+| `operator` | No | Registrable domain (eTLD+1 under the Public Suffix List, ICANN and private sections) of the organization operating on the brand's behalf, not a subdomain of it. When the brand operates directly, the brand's domain. The seller verifies it against the brand's authorized_operators and, where grants are supported, the operator's grant to the calling agent, and MAY refuse an operator that is neither a registrable domain nor the brand's domain, treating reserved .example names as account-ref.json says. Required unless account_id is sent. |
+| `operator_unit` | No | Optional operator-owned business unit or seat. An account attribute; name is display metadata. |
+| `currency` | No | ISO 4217 currency for a currency-bound advertiser object, as in sync_accounts. An account attribute set when the account opens. |
+| `timezone` | No | Buyer-selected timezone when the seller declares account_fixed, buyer_selected timezones, as in sync_accounts. An account attribute set when the account opens. |
+| `sandbox` | No | Request a sandbox account. An account attribute: a sandbox request does not match a production account. |
+| `billing` | No | Requested invoiced party. A requested term, not account identity. The seller accepts it exactly or rejects the request; billing is never silently remapped. |
+| `billing_entity` | No | Requested business entity for the invoiced party. A requested term, not account identity. Bank details are write-only. |
+| `payment_terms` | No | Requested payment terms. A requested term, not account identity. The seller accepts them or rejects the request. |
+| `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Send either `account_id` (to change or select), or `brand` and `operator` (to open). A request with `account_id` and `operator`, or with neither, fails with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request).
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-request.json",
   "adcp_version": "3.3",
   "idempotency_key": "3f1d2a8c-6b0e-4c7a-9d51-8e2f4a6b9c10",
-  "brand": { "domain": "renault.fr", "countries": ["FR"] },
+  "brand": {
+    "domain": "renault.fr",
+    "countries": ["FR"]
+  },
   "operator": "wppmedia.fr",
   "currency": "EUR",
   "billing": "operator",
-  "billing_entity": { "legal_name": "WPP Media France SAS" }
+  "billing_entity": {
+    "legal_name": "WPP Media France SAS"
+  }
 }
 ```
 
@@ -76,13 +90,18 @@ Send either `account_id` (to change or select), or `brand` and `operator` (to op
 
 Send the `account_id` and only the attributes to change. The seller lists the attributes it changes in `account.requests.changeable_attributes`, from the brand's `countries`, `operator_unit`, `billing`, `billing_entity`, `payment_terms`, `currency`, and `timezone`. `currency` and `timezone` are set when the account opens and change only on a seller that lists them; anywhere else the change is refused with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature). A timezone change is a reporting cutover: account-timezone periods switch at the first old-timezone boundary at or after it, as [reporting subscriptions](/docs/protocol/sync_principal#reporting-subscriptions) describe. `sandbox` never changes. Set `allow_separate_account: true` if you would accept the change on a separate new account when the seller can't make it on this one; it defaults to `false`.
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-request.json",
   "adcp_version": "3.3",
   "idempotency_key": "9d4e1b7a-2c6f-4a83-b5e0-7f1a3c8d2b64",
   "account_id": "acc_nova_pinnacle",
   "revision": 7,
-  "brand": { "domain": "nova-athletics.example", "countries": ["BE", "DE", "NL"] }
+  "brand": {
+    "domain": "nova-athletics.example",
+    "countries": ["BE", "DE", "NL"]
+  }
 }
 ```
 
@@ -109,14 +128,19 @@ When a change is applied, the account keeps its `account_id`, media buys, and re
 
 A completed response always carries the request, whatever its state. `in_review` and `rejected` are normal outcomes, not task failures; `status: "failed"` is reserved for calls the seller couldn't process.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/account/request-account-response.json",
   "status": "completed",
   "request": {
     "request_id": "areq_01K4F8M2Q7",
     "state": "in_review",
     "requested": {
-      "brand": { "domain": "renault.fr", "countries": ["FR"] },
+      "brand": {
+        "domain": "renault.fr",
+        "countries": ["FR"]
+      },
       "operator": "wppmedia.fr",
       "currency": "EUR",
       "billing": "operator"
@@ -203,11 +227,11 @@ A seller that does deduplicate typically answers a repeated *open* request as fo
 
 [`sync_accounts`](/docs/accounts/tasks/sync_accounts) stays stable and available in 3.3; its formal deprecation follows `account.requests` leaving experimental status. A seller offering both keeps one internal request record behind them: `sync_accounts` provisioning rows are a projection of it. A `sync_accounts` settings update that lands while a `request_account` change is `in_review` advances the account's revision, so that change fails its revision re-check and is rejected with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict).
 
+{/* schema-keys: enums/account-request-state.json */}
 | Request state | `sync_accounts` row |
 | --- | --- |
 | `in_review` | `status: pending_approval`, `setup` with `waiting_on` and `kind`, `request_id`. `account_id` only when it can never change. |
-| `resolved` / `created` | `action: created` (then `unchanged` on repeats), `account_id`, `resolution: created` |
-| `resolved` / `matched` | `action: unchanged`, `account_id`, `resolution: matched` |
+| `resolved` | For `resolution: created`: `action: created` (then `unchanged` on repeats), `account_id`, `resolution: created`. For `resolution: matched`: `action: unchanged`, `account_id`, `resolution: matched`. |
 | `ambiguous` | `action: failed`, [`ACCOUNT_AMBIGUOUS`](/docs/building/verification/compliance-catalog#error-code-account-ambiguous) with `error.details.candidates[]` |
 | `rejected` | `status: rejected` with the reason in `warnings`, as `sync_accounts` already reports a declined account. `action: failed` with `errors[]` stays reserved for entries the seller couldn't process. |
 

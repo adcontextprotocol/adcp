@@ -23,7 +23,12 @@
     "output_modality": {
       "type": "string",
       "enum": ["text", "audio", "card"],
-      "description": "How the surface presents the mention. `text` = inline text (chat, search snippet). `audio` = TTS-synthesized voice. `card` = structured card with optional image + text."
+      "description": "How the surface presents the mention.",
+      "enumDescriptions": {
+        "text": "Inline text (chat, search snippet).",
+        "audio": "TTS-synthesized voice.",
+        "card": "Structured card with optional image + text."
+      }
     },
     "max_mention_length_chars": {
       "type": "integer",

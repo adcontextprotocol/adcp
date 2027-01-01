@@ -9,7 +9,7 @@
   "properties": {
     "uid_type": {
       "$ref": "/schemas/enums/uid-type.json",
-      "description": "Identifier type. Match keys draw from uid-type only; supported_identifier_types is not a match-key source."
+      "description": "Identifier type. Match keys draw from uid-type only; supported_identifier_types, the PII-derived identifiers that sync_audiences accepts, is not a match-key source."
     },
     "vendor": {
       "$ref": "/schemas/core/brand-ref.json",
@@ -17,7 +17,7 @@
     },
     "scopes": {
       "type": "array",
-      "description": "Entity granularities this key resolves at; list each when there are several. custom is not comparable across parties and is excluded.",
+      "description": "Entity granularities (reach-unit values) this key resolves at; list each when there are several. custom is not comparable across parties and is excluded.",
       "items": {
         "allOf": [
           { "$ref": "/schemas/enums/reach-unit.json" },

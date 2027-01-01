@@ -53,17 +53,19 @@ sequenceDiagram
 
 The protocol supports Keller's brand architecture models:
 
-| Type | Description | Example |
+{/* schema-values: brand.json#/definitions/keller_type/enum */}
+| Type | Description |
 |------|-------------|---------|
-| `master` | Primary brand of house | Nike for Nike, Inc. |
-| `sub_brand` | Carries parent name | Nike SB |
-| `endorsed` | Independent identity, backed by parent | Air Jordan "by Nike" |
-| `independent` | Operates separately | Converse under Nike, Inc. |
+| `master` | Primary brand of the house, for example Acme for Acme Corp. |
+| `sub_brand` | Carries the parent brand name, for example Acme Sport. |
+| `endorsed` | Independent identity, endorsed and backed by the parent, for example Summit "by Acme". |
+| `independent` | Operates separately from the house, for example Nova Brands under Acme Corp. |
 
 ## Example: house portfolio
 
 A house domain with multiple brands:
 
+{/* schema-example: #/examples/25 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/brand.json",
@@ -76,21 +78,49 @@ A house domain with multiple brands:
   "brands": [
     {
       "id": "nike",
-      "names": [{"en": "Nike"}, {"zh": "耐克"}],
+      "names": [
+        {
+          "en": "Nike"
+        },
+        {
+          "zh": "耐克"
+        }
+      ],
       "keller_type": "master",
       "properties": [
-        {"type": "website", "identifier": "nike.com", "primary": true},
-        {"type": "mobile_app", "store": "apple", "identifier": "com.nike.omega"}
+        {
+          "type": "website",
+          "identifier": "nike.com",
+          "primary": true
+        },
+        {
+          "type": "mobile_app",
+          "store": "apple",
+          "identifier": "com.nike.omega"
+        }
       ]
     },
     {
       "id": "air_jordan",
-      "names": [{"en": "Air Jordan"}, {"en": "Jordan"}],
+      "names": [
+        {
+          "en": "Air Jordan"
+        },
+        {
+          "en": "Jordan"
+        }
+      ],
       "keller_type": "endorsed",
       "parent_brand": "nike",
       "properties": [
-        {"type": "website", "identifier": "jordan.com"},
-        {"type": "website", "identifier": "jumpman23.com"}
+        {
+          "type": "website",
+          "identifier": "jordan.com"
+        },
+        {
+          "type": "website",
+          "identifier": "jumpman23.com"
+        }
       ]
     }
   ]
@@ -105,6 +135,7 @@ Properties can also represent inventory you sell but don't own. Use `relationshi
 
 A brand with an MCP agent that provides brand information:
 
+{/* schema-example: #/examples/13 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/brand.json",
@@ -125,6 +156,7 @@ The agent provides brand identity data (logos, colors, tone) on behalf of the br
 
 A brand domain pointing to its house:
 
+{/* schema-example: #/examples/26 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/brand.json",

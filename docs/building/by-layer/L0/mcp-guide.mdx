@@ -290,17 +290,18 @@ After retrieving the `CallToolResult`, inspect the AdCP response payload. If it 
 
 AdCP uses a richer set of statuses than MCP Tasks. If an implementation mirrors AdCP progress into a transport-native MCP Task, use this mapping only for the MCP wrapper. The AdCP payload remains the source of truth for domain workflow state:
 
+{/* schema-keys: enums/task-status.json */}
 | AdCP Status | MCP Task Status | Notes |
 |-------------|-----------------|-------|
-| `working` | `working` | Direct mapping |
 | `submitted` | `working` | Use `statusMessage` to indicate queued state |
+| `working` | `working` | Direct mapping |
 | `input-required` | `input_required` | Server moves task to `input_required`, sends elicitation via `tasks/result` |
 | `completed` | `completed` | Direct mapping |
-| `failed` | `failed` | Direct mapping |
-| `rejected` (transport lifecycle) | `failed` | MCP Tasks has no native rejected state; use `statusMessage` for the invocation-level rejection reason |
-| `rejected` (task-specific business outcome) | `completed` | Store the AdCP result unchanged with payload `status: "rejected"`; direct tool calls use `isError: false` |
 | `canceled` | `cancelled` | Spelling difference (AdCP uses American, MCP uses British) |
+| `failed` | `failed` | Direct mapping |
+| `rejected` | `failed` for a transport-lifecycle rejection; `completed` for a task-specific business outcome | Transport lifecycle: MCP Tasks has no native rejected state; use `statusMessage` for the invocation-level rejection reason. Business outcome: store the AdCP result unchanged with payload `status: "rejected"`; direct tool calls use `isError: false` |
 | `auth-required` | `input_required` | Elicitation requests credentials |
+| `unknown` | — | MCP Tasks has no indeterminate state; the AdCP payload remains the source of truth |
 
 ### Webhooks for Long-Lived Operations
 

@@ -7,7 +7,7 @@
   "properties": {
     "catalog_id": {
       "type": "string",
-      "description": "Buyer's identifier for this catalog. Required when syncing via sync_catalogs. When used in creatives, references a previously synced catalog on the account.",
+      "description": "Buyer's identifier for this catalog. Required when syncing via sync_catalogs, where it matches existing catalogs for upsert. When used in creatives, references a previously synced catalog on the account.",
       "x-entity": "catalog"
     },
     "name": {
@@ -16,12 +16,12 @@
     },
     "type": {
       "$ref": "/schemas/enums/catalog-type.json",
-      "description": "Catalog type. Structural types: 'offering' (AdCP Offering objects), 'product' (ecommerce entries), 'inventory' (stock per location), 'store' (physical locations), 'promotion' (deals and pricing). Vertical types: 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination', 'app' — each with an industry-specific item schema."
+      "description": "Catalog type: a structural type or a vertical type with an industry-specific item schema."
     },
     "url": {
       "type": "string",
       "format": "uri",
-      "description": "URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog."
+      "description": "URL to an external catalog feed. The platform fetches and resolves items from this URL. For offering-type catalogs, the feed contains an array of Offering objects. For other types, the feed format is determined by feed_format. When omitted with type 'product', the platform uses its synced copy of the brand's product catalog. Mutually exclusive with items."
     },
     "feed_format": {
       "$ref": "/schemas/enums/feed-format.json",

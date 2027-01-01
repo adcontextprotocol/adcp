@@ -31,38 +31,31 @@ v3 channels consistently match how agencies structure media plans.
 
 ## Complete v3 channel enum
 
-All 20 values from the `channels.json` schema:
+The values of the `channels.json` schema:
 
-```
-display, olv, social, search, ctv, linear_tv,
-radio, streaming_audio, podcast, dooh, ooh,
-print, cinema, email, gaming, retail_media,
-influencer, affiliate, product_placement,
-sponsored_intelligence
-```
-
+{/* schema-values: enums/channels.json */}
 | Channel | Description |
 |---------|-------------|
 | `display` | Digital display advertising (banners, native, rich media) across web and app |
 | `olv` | Online video advertising outside CTV (pre-roll, outstream, in-app video) |
-| `social` | Social media platforms |
+| `social` | Social media platforms (Facebook, Instagram, TikTok, LinkedIn, etc.) |
 | `search` | Search engine advertising and search networks |
 | `ctv` | Connected TV and streaming on television screens |
 | `linear_tv` | Traditional broadcast and cable television |
 | `radio` | Traditional AM/FM radio broadcast |
-| `streaming_audio` | Digital audio streaming services |
+| `streaming_audio` | Digital audio streaming services (Spotify, Pandora, etc.) |
 | `podcast` | Podcast advertising (host-read or dynamically inserted) |
-| `dooh` | Digital out-of-home buying context, including venue-operated screens and audio players |
+| `dooh` | Digital out-of-home buying context, including inventory on venue-operated screens and audio players |
 | `ooh` | Classic out-of-home (physical billboards, transit, etc.) |
 | `print` | Newspapers, magazines, and other print publications |
 | `cinema` | Movie theater advertising |
 | `email` | Email advertising and sponsored newsletter content |
 | `gaming` | In-game advertising across platforms (intrinsic in-game, rewarded video, playable ads) |
-| `retail_media` | Retail media networks and commerce marketplaces |
+| `retail_media` | Retail media networks and commerce marketplaces (Amazon, Walmart, Instacart) |
 | `influencer` | Creator and influencer marketing partnerships |
 | `affiliate` | Affiliate networks, comparison sites, and performance-based partnerships |
 | `product_placement` | Product placement, branded content, and sponsorship integrations |
-| `sponsored_intelligence` | Sponsored Intelligence — advertising within AI assistants, AI search, and generative AI experiences via the reversed data flow (net-new in v3; no v2 equivalent) |
+| `sponsored_intelligence` | Sponsored Intelligence — advertising within AI assistants, AI search, and generative AI experiences via the reversed data flow |
 
 <Note>
 The `gaming` channel covers all in-game advertising. Rewarded video in gaming apps could also be classified as `olv` — use `gaming` when the inventory comes from a gaming budget, `olv` when it comes from a video budget.
@@ -102,13 +95,17 @@ Simple rename from `retail` to `retail_media`.
 
 v3 products declare an array of channels, so a single product can span multiple channels. Here's a capabilities response showing a seller that supports multiple channels:
 
+{/* schema-example: #/examples/9 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json",
   "status": "completed",
   "adcp": {
     "supported_versions": ["4.0"],
-    "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
+    "idempotency": {
+      "supported": true,
+      "replay_ttl_seconds": 86400
+    }
   },
   "supported_protocols": ["media_buy"],
   "account": {

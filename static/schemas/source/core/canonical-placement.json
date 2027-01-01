@@ -58,14 +58,17 @@
         "slot_duration_seconds": {
           "type": "integer",
           "minimum": 1,
-          "description": "Scheduled duration of one ad slot in seconds; not the creative-duration contract."
+          "description": "Scheduled duration of one ad slot in seconds (e.g., 10, 15, 30); not the creative-duration contract."
         },
         "loop_duration_seconds": {
           "type": "integer",
           "minimum": 1,
-          "description": "Duration of the full ad loop rotation in seconds and the canonical source for loop duration."
+          "description": "Duration of the full ad loop rotation in seconds and the canonical source for loop duration; it supersedes the pricing-layer field in flat-rate-option. Buyers derive nominal slot share as slot_duration_seconds / loop_duration_seconds."
         },
-        "screen_resolution": { "$ref": "#/definitions/CanonicalDoohScreenResolution" },
+        "screen_resolution": {
+          "$ref": "#/definitions/CanonicalDoohScreenResolution",
+          "description": "Physical screen resolution in pixels. Buyers derive aspect ratio from width / height. Omit for audio-only placements."
+        },
         "motion": {
           "$ref": "/schemas/enums/dooh-motion-type.json",
           "description": "Physical motion capability of a visual DOOH screen, not an accepted-format declaration. Omit for audio-only placements."
@@ -75,14 +78,14 @@
           "$ref": "/schemas/enums/impression-estimation-basis.json",
           "x-status": "experimental",
           "x-added-in": "3.3.0",
-          "description": "Experimental (media_buy.dooh_impression_basis). Methodology tier the seller plans to estimate this placement's audience on, so a buyer can compare and filter products before buying. A product mixing screens on different tiers declares it per placement. Delivery reports the realised tiers, which can include the seller's model on a sensor-equipped screen while its sensor is not reporting. Sellers that emit it MUST list `media_buy.dooh_impression_basis` in `experimental_features`."
+          "description": "Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Methodology tier the seller plans to estimate this placement's audience on, so a buyer can compare and filter products before buying. A product mixing screens on different tiers declares it per placement. Delivery reports the realised tiers, which can include the seller's model on a sensor-equipped screen while its sensor is not reporting. Sellers that emit it MUST list `media_buy.dooh_impression_basis` in `experimental_features`."
         },
         "audience_multiplier": {
           "type": "number",
           "minimum": 0,
           "x-status": "experimental",
           "x-added-in": "3.3.0",
-          "description": "Experimental (media_buy.dooh_impression_basis). Planning audience per play for this placement: the `impressions / plays` the seller's forecasts use. Optional on `currency_measured` placements."
+          "description": "Experimental (media_buy.dooh_impression_basis). Product and canonical placements only. Planning audience per play for this placement: the `impressions / plays` the seller's forecasts use. Optional on `currency_measured` placements."
         }
       },
       "x-adcp-validation": {

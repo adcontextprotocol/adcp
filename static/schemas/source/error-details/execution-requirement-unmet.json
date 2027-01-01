@@ -25,7 +25,12 @@
           "reason": {
             "type": "string",
             "enum": ["not_bound", "not_found", "ineligible"],
-            "description": "`not_bound`: the package does not reference a resource of this kind. `not_found`: the referenced resource is not available to the account (for example an `event_source_id` that was never registered through `sync_event_sources`); register or sync it, then retry. `ineligible`: the referenced resource exists but does not satisfy the requirement (for example an event type or catalog type the requirement does not list)."
+            "enumDescriptions": {
+              "not_bound": "The package does not reference a resource of this kind.",
+              "not_found": "The referenced resource is not available to the account (for example an `event_source_id` that was never registered through `sync_event_sources`); register or sync it, then retry.",
+              "ineligible": "The referenced resource exists but does not satisfy the requirement (for example an event type or catalog type the requirement does not list)."
+            },
+            "description": "Why the requirement is unmet."
           },
           "requirement": {
             "$ref": "/schemas/core/product-execution-requirement.json",

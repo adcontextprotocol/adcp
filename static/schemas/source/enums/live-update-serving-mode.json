@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/live-update-serving-mode.json",
   "title": "Live Update Serving Mode",
-  "description": "How a live creative serves while a seller decides an in-place change to it. Ordered from least to most disruptive: uninterrupted, staged, paused_for_review.",
+  "description": "How a live creative serves while a seller decides an in-place change to it. The enum lists the modes from least to most disruptive.",
   "type": "string",
   "enum": [
     "uninterrupted",

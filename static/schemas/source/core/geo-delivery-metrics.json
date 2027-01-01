@@ -12,7 +12,7 @@
       "properties": {
         "geo_level": {
           "$ref": "/schemas/enums/geo-level.json",
-          "description": "Geographic level of this entry (country, region, metro, postal_area)"
+          "description": "Geographic level of this entry."
         },
         "system": {
           "type": "string",

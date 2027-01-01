@@ -35,6 +35,7 @@ AdCP 3.0 renames attribution window fields and replaces integer day counts with 
 
 ### After (v3)
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/attribution-window.json",
@@ -69,12 +70,14 @@ The `Duration` type is shared across frequency caps, attribution windows, and ot
 }
 ```
 
+{/* schema-values: core/duration.json#/properties/unit/enum */}
 | Unit | Meaning |
 |------|---------|
-| `minutes` | Clock minutes |
-| `hours` | Clock hours |
-| `days` | Calendar days |
-| `campaign` | Full campaign flight (interval must be `1`) |
+| `seconds` | Clock seconds, for sub-minute precision. |
+| `minutes` | Clock minutes. |
+| `hours` | Clock hours. |
+| `days` | Calendar days. |
+| `campaign` | The full campaign flight. `interval` must be 1. |
 
 ---
 

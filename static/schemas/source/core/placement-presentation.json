@@ -36,7 +36,12 @@
         "fit": {
           "type": "string",
           "enum": ["contain", "cover", "stretch"],
-          "description": "How the creative render is scaled into the slot. contain preserves the whole render, cover fills and crops, and stretch fills without preserving aspect ratio."
+          "enumDescriptions": {
+            "contain": "Preserves the whole render.",
+            "cover": "Fills and crops.",
+            "stretch": "Fills without preserving aspect ratio."
+          },
+          "description": "How the creative render is scaled into the slot."
         },
         "clip": {
           "type": "boolean",

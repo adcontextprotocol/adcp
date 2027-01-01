@@ -239,6 +239,8 @@ const MODEL_CONTEXT_BUDGET_KIB = {
 // The 3.3 bounds slice (#8512) adds maxItems/maxLength to the new and
 // experimental fields in the controller closure; rebased on the above, the
 // controller measures 1_352_802 bytes, within the bound.
+// With no projection carrying examples, x-entity or x-concept, the controller
+// measures 1_342_307 bytes on main at 8dbbcecadc, within the bound.
 const PARITY_COMPILE_LIMIT = 1_388_000;
 
 function readJson(filename) {
@@ -1324,6 +1326,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
   // cap moves to 24 MiB.
+  // No projection carries `examples`, x-entity or x-concept: agents validate
+  // against the projection, and those annotations add only bytes. Main at
+  // 8dbbcecadc measures 24,752,397 bytes; with the docs payload examples in
+  // the schema `examples` and none of them projected, 24,252,052.
   assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
@@ -2023,4 +2029,33 @@ test('generated role profiles are host-compatible discovery catalogs with bounde
   assert.ok(creativeTools.has('sync_catalogs'));
   assert.ok(creativeTools.has('sync_creatives'));
   assert.ok(!creativeTools.has('list_products'));
+});
+
+test('no projection carries examples or the annotations the schema lints read', () => {
+  // The published schemas keep their examples; only the projection drops them.
+  assert.ok(readJson(path.join(LATEST_DIR, 'core', 'error.json')).examples?.length > 0);
+  const MAP_KEYWORDS = new Set(['properties', 'patternProperties', '$defs', 'definitions', 'dependentSchemas']);
+  const found = [];
+  (function visitDir(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) visitDir(full);
+      else if (entry.name.endsWith('.json')) {
+        (function visit(node, pointer, parentKey) {
+          if (Array.isArray(node)) { node.forEach((child, i) => visit(child, `${pointer}/${i}`)); return; }
+          if (!node || typeof node !== 'object') return;
+          // A key of a properties-like map names a member, not an annotation.
+          if (!MAP_KEYWORDS.has(parentKey)) {
+            for (const key of ['examples', 'x-concept', 'x-entity']) {
+              if (key in node) found.push(`${path.relative(PROJECTION_DIR, full)}#${pointer} ${key}`);
+            }
+          }
+          for (const [key, child] of Object.entries(node)) {
+            if (key !== 'const' && key !== 'default' && key !== 'enum' && key !== 'examples') visit(child, `${pointer}/${key}`, key);
+          }
+        })(readJson(full), '');
+      }
+    }
+  })(PROJECTION_DIR);
+  assert.deepEqual(found.slice(0, 5), [], `${found.length} projected nodes carry examples, x-concept or x-entity`);
 });

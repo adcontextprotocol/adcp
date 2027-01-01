@@ -72,14 +72,15 @@ If consent is denied, create an anonymous session with `consent_granted: false`.
 
 Hosts must render all standard UI components defined in the SI protocol:
 
-| Component | Purpose | Required Fields |
-|-----------|---------|-----------------|
-| `text` | Conversational message | `message` |
-| `link` | URL with label | `url`, `label` |
-| `image` | Single image | `url`, `alt` |
-| `product_card` | Product display with CTA | `title`, `price` |
-| `carousel` | Array of cards/images | `items` |
-| `action_button` | CTA that triggers callback | `label`, `action` |
+{/* schema-values: sponsored-intelligence/si-capabilities.json#/properties/components/properties/standard/items/enum fields=sponsored-intelligence/si-ui-element.json#/allOf */}
+| Component | Purpose | Data fields |
+|-----------|---------|-------------|
+| `text` | Conversational message. | `message` |
+| `link` | URL with a label. | `url`, `label`; optional `preview` |
+| `image` | Single image. | `url`, `alt`; optional `caption` |
+| `product_card` | Product display with a call to action. | `title`, `price`; optional `subtitle`, `image_url`, `description`, `badge`, `cta` |
+| `carousel` | Array of cards or images. | `items`; optional `title` |
+| `action_button` | Call to action that triggers a callback. | `label`, `action`; optional `payload` |
 
 When a user clicks an `action_button`, send an `action_response` via `si_send_message` with the action identifier and any payload.
 

@@ -29,6 +29,7 @@ The key difference: an HTTP redirect is invisible to the consumer. A validator f
 Each managed domain hosts a minimal pointer file at `/.well-known/adagents.json`. The pointer references one centralized authoritative file that the network maintains.
 
 **Pointer file** (on each domain):
+{/* schema-example: #/examples/18 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
@@ -40,6 +41,7 @@ Each managed domain hosts a minimal pointer file at `/.well-known/adagents.json`
 The `last_updated` timestamp in the pointer file reflects when the pointer itself was last modified (e.g., when the `authoritative_location` URL changed), not when the authoritative file was updated. The authoritative file carries its own `last_updated`.
 
 **Authoritative file** (at the network):
+{/* schema-example: #/examples/19 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
@@ -53,7 +55,12 @@ The `last_updated` timestamp in the pointer file reflects when the pointer itsel
       "property_id": "site_cooking_daily",
       "property_type": "website",
       "name": "Cooking Daily",
-      "identifiers": [{"type": "domain", "value": "cookingdaily.com"}],
+      "identifiers": [
+        {
+          "type": "domain",
+          "value": "cookingdaily.com"
+        }
+      ],
       "tags": ["food", "managed_network"],
       "publisher_domain": "cookingdaily.com"
     },
@@ -61,7 +68,12 @@ The `last_updated` timestamp in the pointer file reflects when the pointer itsel
       "property_id": "site_garden_weekly",
       "property_type": "website",
       "name": "Garden Weekly",
-      "identifiers": [{"type": "domain", "value": "gardenweekly.com"}],
+      "identifiers": [
+        {
+          "type": "domain",
+          "value": "gardenweekly.com"
+        }
+      ],
       "tags": ["home", "managed_network"],
       "publisher_domain": "gardenweekly.com"
     }
@@ -150,11 +162,12 @@ Those problems are about using a redirect to express **delegation** — a cross-
 
 When a network authorizes agents on behalf of managed publishers, the `delegation_type` field says who makes the sales decisions: what is offered, at what price, and whether to accept a buy. The [adagents.json reference](/docs/governance/property/adagents#delegation_type) has the full definitions.
 
-| `delegation_type` | Use when | Example |
-|-------------------|----------|---------|
-| `direct` | The publisher makes the sales decisions, even though the network operates the agent | A white-label sales agent branded as the publisher, where the publisher sets the products and prices |
-| `delegated` | The network makes the sales decisions for the publisher, and sells the inventory as the publisher's | A rep firm that sells the publisher by name |
-| `ad_network` | The network makes the sales decisions, and sells the inventory inside its own offer, together with other publishers' inventory | A managed network that sells packages across its portfolio |
+{/* schema-values: adagents.json#/oneOf/1/properties/authorized_agents/items/oneOf/0/properties/delegation_type/enum */}
+| `delegation_type` | Use when |
+|-------------------|----------|
+| `direct` | The owner makes the sales decisions, even if another company runs the software or the endpoint; an agent that applies rules set by the owner counts as the owner. 'direct' does not mean that no other company is in the path, or that the buyer contracts with the owner or pays it. For example, a white-label sales agent branded as the publisher, where the publisher sets the products and prices. |
+| `delegated` | Another company makes the sales decisions for the owner, and sells the inventory as the owner's. For example, a rep firm that sells the publisher by name. |
+| `ad_network` | Another company makes the sales decisions, and sells the inventory inside its own offer, together with inventory from other owners. For example, a managed network that sells packages across its portfolio. |
 
 Most managed networks will use `ad_network`. Use `delegated` when the network sells an individual publisher's inventory by name. Use `direct` only when the publisher makes the sales decisions and the network just operates the agent.
 

@@ -13,9 +13,13 @@ testable: false
 
 **Request schema:** [`/schemas/v3/media-buy/list-proposals-request.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-request.json)
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "account": { "account_id": "acc_nova_za" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-request.json",
+  "account": {
+    "account_id": "acc_nova_za"
+  },
   "opportunity_ids": ["opp_nova_za_q4"],
   "dispositions": ["available"]
 }
@@ -23,22 +27,28 @@ testable: false
 
 To repair after a `proposal.offered` notification, read the proposal named in it with `proposal_ids`. To catch up on a buy after missed notifications, filter by buy:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "account": { "account_id": "acc_nova_za" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-request.json",
+  "account": {
+    "account_id": "acc_nova_za"
+  },
   "media_buy_ids": ["mb_nova_za_0412"],
   "dispositions": ["available"]
 }
 ```
 
+{/* schema-fields: media-buy/list-proposals-request.json# fields=account,opportunity_ids,media_buy_ids,proposal_ids,dispositions,cursor,max_results */}
 | Field | Notes |
 | --- | --- |
-| `account` | Required. Results never cross accounts. |
-| `opportunity_ids` | Optional. Proposals created without an opportunity appear only when this filter is absent. |
-| `media_buy_ids` | Optional. Returns proposals whose snapshot `media_buy_id` is one of these buys: seller offers and other amendments against them, plus the accepted snapshots that created them. Proposals with no `media_buy_id` appear only when this filter is absent. Unknown or inaccessible IDs are omitted. Filters combine as an AND, so `media_buy_ids` with `dispositions: ["available"]` is the repair scan for live offers on a buy. |
-| `proposal_ids` | Optional. Unknown or inaccessible IDs are omitted, not errors. |
-| `dispositions` | Optional. Defaults to every disposition the seller still retains. |
-| `cursor`, `max_results` | Paging, as on [`list_products`](/docs/media-buy/task-reference/list_products). |
+| `account` | Account whose proposals to read. Results never cross accounts. |
+| `opportunity_ids` | Return only proposals associated with these opportunities. Proposals created without an opportunity are returned only when no opportunity_ids filter is supplied. |
+| `media_buy_ids` | Return only proposals whose snapshot media_buy_id is one of these buys: seller offers and other amendments against those buys, plus the accepted snapshots that created them. Proposals with no media_buy_id are returned only when no media_buy_ids filter is supplied. Unknown or inaccessible IDs are omitted, not errors. Combines with the other filters as an AND. |
+| `proposal_ids` | Return only these proposals. Unknown or inaccessible IDs are omitted, not errors. |
+| `dispositions` | Return only proposals in these dispositions. Defaults to every disposition. Terminal snapshots are retained for at least 30 days after their disposition changed. |
+| `cursor` | Opaque cursor from a prior list_proposals response, to fetch the next page. |
+| `max_results` | Maximum proposals to return per page. |
 
 **Response schema:** [`/schemas/v3/media-buy/list-proposals-response.json`](https://adcontextprotocol.org/schemas/v3/media-buy/list-proposals-response.json)
 
@@ -76,24 +86,26 @@ To repair after a `proposal.offered` notification, read the proposal named in it
 
 Each `proposal` is the snapshot exactly as the seller issued it, so its `terms_digest` still verifies. Lifecycle state sits beside it in `disposition`, because a snapshot's `proposal_status` (`draft`, `committed`, `accepted`) never changes after issue.
 
+{/* schema-values: enums/proposal-disposition.json */}
 | Disposition | Meaning |
 | --- | --- |
-| `available` | Can still be refined, declined, or, when committed and before `expires_at`, accepted. A refined source stays `available`; refinement creates new snapshots and does not retire the source. |
-| `accepted` | Executed through [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal) or [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy). |
-| `declined` | Declined through [`decline_proposals`](/docs/media-buy/task-reference/decline_proposals). Terminal. |
-| `expired` | `expires_at` passed before acceptance. Terminal. |
-| `withdrawn` | The seller retracted a draft before expiry. Terminal. A seller must not withdraw a committed proposal before its `expires_at`, except an outstanding seller offer made stale by a revision of its media buy (see [Seller offers](#seller-offers)). |
+| `available` | The snapshot can still be acted on: refined, declined, or, when committed and before expires_at, accepted. An outstanding seller offer whose base_media_buy_revision no longer matches the media buy is never available; see withdrawn. Buyers MUST NOT cache this value, because it can change without a notification. A refined source stays available unless the seller withdraws it; refinement creates new snapshots and does not retire the source. |
+| `accepted` | The snapshot was executed through accept_proposal or create_media_buy. proposal_status on the snapshot is unchanged; the acceptance record is on the resulting media buy. |
+| `declined` | The buyer declined the snapshot through decline_proposals. Terminal. |
+| `expired` | expires_at passed before acceptance. For a committed snapshot the inventory hold is released. Terminal. |
+| `withdrawn` | The seller retracted a draft snapshot before expiry, for example because the inventory sold. Terminal. A seller MUST NOT withdraw a committed snapshot before its expires_at, with one exception: an outstanding seller offer (origin seller_offer, not yet accepted, declined, or expired) made stale by a revision of the media buy, meaning its base_media_buy_revision no longer matches the buy's current revision. The seller MUST derive that state from the buy's current revision at read time and report such an offer withdrawn, never available, with disposition_changed_at set to the revision time. A revision made by accepting the offer itself is not a staleness event, and terminal dispositions never change. The offer stays readable under the retention rule and cannot be accepted. Sellers reject refine_proposals and accept_proposal for a withdrawn snapshot with INVALID_STATE, as for a declined one. There is no withdrawal notification: buyers see it through list_proposals or, when the seller implements the account change feed, a status_changed proposal record. |
 
-Sellers keep a snapshot readable while it is `available` and for at least 30 days after it becomes `accepted`, `declined`, `expired`, or `withdrawn`. After that the snapshot may be gone; [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) remains the record of accepted terms, and an older change-feed record repairs as unavailable. Refining or accepting a `withdrawn` snapshot fails with [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state), as for a declined one. There is no withdrawal notification.
+Sellers keep a snapshot readable while it is `available` and for at least 30 days after it becomes `accepted`, `declined`, `expired`, or `withdrawn`. After that the snapshot may be gone; [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) remains the record of accepted terms, and an older change-feed record repairs as unavailable.
 
 `origin` says how the snapshot was created:
 
+{/* schema-values: media-buy/list-proposals-response.json#/properties/proposals/items/properties/origin/enum */}
 | Origin | Snapshot rules |
 | --- | --- |
-| `request` | Returned by [`request_proposals`](/docs/media-buy/task-reference/request_proposals). |
-| `refinement` | Created by [`refine_proposals`](/docs/media-buy/task-reference/refine_proposals). |
-| `later` | Created by the seller after the creating task completed, under `later_proposals` consent. Always a `draft` `new_media_buy` with `opportunity_id` and `expires_at`, and carries `later_reason`. |
-| `seller_offer` | A seller offer against an accepted media buy, defined under `media_buy.seller_offers`. Requires `proposal_initiator: "seller"` on the snapshot and an `offer_reason` on the row, a `media_buy_update` or `media_buy_cancellation` kind, and `proposal_status` `committed` (`accepted` once the buyer accepts it). Never carries `later_reason`. |
+| `request` | Returned in a request_proposals response. |
+| `refinement` | Created by refine_proposals. |
+| `later` | Created by the seller after the creating task completed, under later_proposals consent. Always a draft new_media_buy with opportunity_id and expires_at, and carries later_reason. |
+| `seller_offer` | A seller offer against an accepted media buy, defined under media_buy.seller_offers and distinct from later proposals. Requires proposal_initiator seller on the snapshot and an offer_reason on the row, a media_buy_update or media_buy_cancellation kind, and proposal_status committed (accepted once the buyer accepts it). Never carries later_reason. |
 
 A snapshot with `proposal_initiator: "seller"` is always listed with `origin: "seller_offer"`.
 

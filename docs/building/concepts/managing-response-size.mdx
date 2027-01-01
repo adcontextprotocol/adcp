@@ -125,23 +125,13 @@ Without `fields`, the seller returns the full product object — including visua
 
 ## Pagination for cardinality control
 
-`list_products` uses cursor-based pagination:
+`list_products` uses cursor-based pagination: `max_results` sets the page
+size, and each response returns `next_cursor` until the final page, alongside
+the feed versions and their `cache_scope`. The
+[`list_products` reference](/docs/media-buy/task-reference/list_products#response)
+lists every field.
 
-| Parameter | Description |
-|---|---|
-| `max_results` | Maximum products per page |
-| `cursor` | Opaque cursor from the previous response |
-
-Response:
-
-| Field | Description |
-|---|---|
-| `next_cursor` | Cursor for the next page; omitted on the terminal page |
-| `feed_version` | Opaque version of the selected offer feed |
-| `pricing_version` | Optional separately versioned pricing layer |
-| `cache_scope` | Whether versions describe the public or account layer |
-
-Pass `next_cursor` into the next `list_products` request. A mirror stores
+Pass `next_cursor` as `cursor` in the next `list_products` request. A mirror stores
 `feed_version` with its `cache_scope` and uses account-level product webhooks
 for routine changes. Conditional reads with `if_feed_version` repair gaps or
 confirm that a selected feed is unchanged; they do not replace a healthy

@@ -18,5 +18,20 @@
     "education",
     "destination",
     "app"
-  ]
+  ],
+  "enumDescriptions": {
+    "offering": "Structural type: AdCP Offering objects.",
+    "product": "Structural type: ecommerce entries.",
+    "inventory": "Structural type: stock per location.",
+    "store": "Structural type: physical locations.",
+    "promotion": "Structural type: deals and pricing.",
+    "hotel": "Vertical type with an industry-specific item schema.",
+    "flight": "Vertical type with an industry-specific item schema.",
+    "job": "Vertical type with an industry-specific item schema.",
+    "vehicle": "Vertical type with an industry-specific item schema.",
+    "real_estate": "Vertical type with an industry-specific item schema.",
+    "education": "Vertical type with an industry-specific item schema.",
+    "destination": "Vertical type with an industry-specific item schema.",
+    "app": "Vertical type with an industry-specific item schema."
+  }
 }

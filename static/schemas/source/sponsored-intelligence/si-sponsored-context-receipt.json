@@ -24,7 +24,7 @@
         },
         "accepted_context_use": {
           "$ref": "/schemas/sponsored-intelligence/si-context-use.json",
-          "description": "Use mode the host accepted. When host_receipt.status is accepted, this MUST match the declaration's context_use; a host that cannot honor the declared use mode rejects the sponsored context instead of down-scoping it."
+          "description": "Use mode the host accepted. Required when host_receipt.status is accepted, and then MUST match the declaration's context_use; a host that cannot honor the declared use mode rejects the sponsored context instead of down-scoping it."
         },
         "received_at": {
           "$ref": "/schemas/core/timestamp.json",

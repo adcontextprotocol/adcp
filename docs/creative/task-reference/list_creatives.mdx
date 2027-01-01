@@ -37,56 +37,56 @@ Implemented by any agent that hosts a creative library — creative agents (ad s
      Update to correct version alias after the next release. */}
 **Schema**: [`creative/list-creatives-request.json`](https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json)
 
-### Core parameters
-
+{/* schema-fields: creative/list-creatives-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `filters` | object | No | Filter criteria — see [filtering options](#filtering-options) below |
+| `filters` | Creative Filters | No | Filter criteria for querying creatives from a creative library. By default, archived creatives are excluded from results. To include archived creatives, explicitly filter by status='archived' or include 'archived' in the statuses array. |
 | `sort` | object | No | Sorting parameters |
-| `pagination` | object | No | Pagination controls |
-
-### Data inclusion options
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `include_assignments` | boolean | No | Include package assignment information (default: true) |
-| `assignment_projection` | string | No | `all` (default) returns active assignments; `matching` returns only assignments matching `filters.indicator_types` and requires that filter. |
-| `assignment_limit` | integer | No | Maximum nested assignment rows per creative (default: 50, maximum: 200). |
-| `include_snapshot` | boolean | No | Include a lightweight delivery snapshot — lifetime impressions and last-served date (default: false). For detailed analytics, use [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery). |
-| `include_items` | boolean | No | Include items for multi-asset formats like carousels and native ads (default: false) |
-| `include_variables` | boolean | No | Include dynamic content variable definitions (default: false) |
-| `include_pricing` | boolean | No | Include `pricing_options` on each creative (default: false). Requires `account`. |
-| `include_purged` | boolean | No | Include soft-purged creative tombstones (default: false). See [Purged tombstones](#purged-tombstones). |
-| `include_webhook_activity` | boolean | No | Include recent webhook fires per creative (default: false). See [Webhook activity](#webhook-activity). |
-| `webhook_activity_limit` | integer | No | Maximum `webhook_activity[]` records per creative when `include_webhook_activity: true` (default: 50, range 1–200). |
-| `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference for pricing. When provided with `include_pricing`, the agent returns `pricing_options` from this account's rate card on each creative. |
-| `fields` | array | No | Specific optional fields to return (omit for all fields). Every row still includes the released base envelope: `creative_id`, `name`, `status`, `created_at`, `updated_at`, and exactly one of `format_id` or `format_kind`. Optional selections include `"assignments"`, `"assets"`, `"pricing_options"`, the experimental `"staged_update"` (which also returns `status`), and `"rights"` / `"rights_attestation_evaluations"`; selecting rights evaluations automatically includes `rights`. |
+| `pagination` | Pagination Request | No | Standard cursor-based pagination parameters for list operations |
+| `include_assignments` | boolean; default `true` | No | Include package assignment information in response |
+| `assignment_projection` | `all` \| `matching`; default `"all"` | No | Controls nested assigned_packages projection when assignments are included. all returns up to assignment_limit active assignments per creative. matching returns only assignments matching filters.indicator_types and requires that filter. Use matching for compact indicator discovery; get_media_buys remains the complete authoritative repair path when assignments_truncated is true. |
+| `assignment_limit` | integer; 1–200; default `50` | No | Maximum assigned_packages rows returned per creative. Sellers MUST set assignments.assignments_truncated when additional qualifying rows exist. |
+| `include_snapshot` | boolean; default `false` | No | Include a lightweight delivery snapshot per creative (lifetime impressions and last-served date). For detailed performance analytics, use get_creative_delivery. |
+| `include_items` | boolean; default `false` | No | Include items for multi-asset formats like carousels and native ads |
+| `include_variables` | boolean; default `false` | No | Include dynamic content variable definitions (DCO slots) for each creative |
+| `include_pricing` | boolean; default `false` | No | Include pricing_options on each creative. Requires account to be provided. When false or omitted, pricing is not computed. |
+| `include_purged` | boolean; default `false` | No | Include soft-purged creative tombstones in the result set. When true, creatives destroyed via `creative.purged` with `purge_kind: soft` surface as tombstone records carrying a `purge` block (`purge.kind: soft`, `purge.at`, and `purge.reason_code`) — within the seller's webhook activity retention window (30 days from `purge.at`, MUST match `webhook-activity-record` retention). Hard-purged creatives MUST NOT appear regardless of this flag. When false or omitted, the result set excludes all purged creatives — same default as today. |
+| `include_webhook_activity` | boolean; default `false` | No | Include recent webhook activity per creative. When true, each returned creative carries a `webhook_activity[]` array of the most recent fires scoped to that creative — `creative.status_changed`, `creative.staged_update_changed`, `creative.purged`, `creative.assignment_changed`, and assignment-level `indicators.changed` deliveries. Adoption of the `webhook_activity[]` pattern per `snapshot-and-log.mdx § Webhook activity log pattern`. Retention is 30 days from `completed_at` (MUST). Three-state presence applies: omitted = seller does not surface; `[]` = persists but no recent fires; non-empty = actual records. |
+| `webhook_activity_limit` | integer; 1–200; default `50` | No | Maximum number of `webhook_activity[]` records to return per creative. Only meaningful when `include_webhook_activity: true`. Sellers MUST respect the cap; structural enforcement is provided by the response schema's `maxItems: 200` on the array. |
+| `account` | Account Reference | No | Account reference for pricing and access. When provided with include_pricing, the agent returns pricing_options from this account's rate card on each creative. |
+| `fields` | string, one of 22 values in the schema[]; at least 1 item | No | Specific fields to include in response (omit for all fields). Every returned creative still carries the fields the response requires. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Filtering options
 
 The `filters` object supports these optional, composable filters:
 
+{/* schema-fields: core/creative-filters.json# */}
 | Filter | Type | Description |
 |--------|------|-------------|
-| `accounts` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references)[] | Filter by owning accounts |
-| `format_kinds` | CanonicalFormatKind[] | Filter by canonical format kinds |
-| `asset_types` | AssetContentType[] | Filter by asset types in top-level creative asset slots; values within the array use OR logic |
-| `statuses` | [CreativeStatus](/docs/creative/specification#creative-status-lifecycle)[] | Filter by approval status |
-| `tags` | string[] | Filter by tags (all must match) |
-| `tags_any` | string[] | Filter by tags (any must match) |
-| `name_contains` | string | Case-insensitive name search |
-| `creative_ids` | string[] | Filter by specific creative IDs (max 100) |
-| `concept_ids` | string[] | Filter by concept groupings |
-| `has_variables` | boolean | Filter for DCO creatives with dynamic variables |
-| `created_after` / `created_before` | date-time | Filter by creation date range |
-| `updated_after` / `updated_before` | date-time | Filter by last-modified date range |
-| `assigned_to_packages` | string[] | Filter by package assignments * |
-| `media_buy_ids` | string[] | Filter by media buy assignments * |
-| `unassigned` | boolean | Filter for unassigned creatives * |
-| `has_served` | boolean | Filter for creatives that have served at least one impression * |
-| `indicator_types` | `IndicatorType[]` | Filter for creatives with at least one package assignment carrying any requested current indicator type. See the [standard indicator catalog](/docs/media-buy/media-buys/indicators#standard-indicator-catalog). * |
+| `accounts` | Account Reference[]; at least 1 item | Filter creatives by owning accounts. Useful for agencies managing multiple client accounts. |
+| `statuses` | Creative Status[]; at least 1 item | Filter by creative approval statuses |
+| `tags` | string[]; at least 1 item | Filter by creative tags (all tags must match) |
+| `tags_any` | string[]; at least 1 item | Filter by creative tags (any tag must match) |
+| `name_contains` | string | Filter by creative names containing this text (case-insensitive) |
+| `creative_ids` | string[]; 1–100 items | Filter by specific creative IDs |
+| `created_after` | Timestamp | Filter creatives created after this date (ISO 8601) |
+| `created_before` | Timestamp | Filter creatives created before this date (ISO 8601) |
+| `updated_after` | Timestamp | Filter creatives last updated after this date (ISO 8601) |
+| `updated_before` | Timestamp | Filter creatives last updated before this date (ISO 8601) |
+| `assigned_to_packages` | string[]; at least 1 item | Filter creatives assigned to any of these packages. Sales-agent-specific — standalone creative agents SHOULD ignore this filter. |
+| `media_buy_ids` | string[]; at least 1 item | Filter creatives assigned to any of these media buys. Sales-agent-specific — standalone creative agents SHOULD ignore this filter. |
+| `unassigned` | boolean | Filter for unassigned creatives when true, assigned creatives when false. Sales-agent-specific — standalone creative agents SHOULD ignore this filter. |
+| `has_served` | boolean | When true, return only creatives that have served at least one impression. When false, return only creatives that have never served. Sales-agent-specific — standalone creative agents SHOULD ignore this filter. |
+| `indicator_types` | Indicator Type[]; at least 1 item | Return creatives with at least one package assignment carrying any requested current indicator type. Values within this field use OR logic; this field composes with other filters using AND logic. Sales-agent-specific: sellers support this filter only when media_buy.relationship_notifications.projection_tasks includes list_creatives. Other agents SHOULD ignore it and apply remaining filters. Buyers needing exact results MUST verify capability support and paginate the outer result set; assignment_projection: matching bounds nested rows. |
+| `concept_ids` | string[]; at least 1 item | Filter by creative concept IDs. Concepts group related creatives across sizes and formats (e.g., Flashtalking concepts, Celtra campaign folders, CM360 creative groups). |
+| `format_kinds` | Canonical Format Kind[]; at least 1 item | Filter by canonical format kinds. Returns creatives matching any supplied kind. |
+| `asset_types` | Asset Content Type[]; at least 1 item | Filter by asset types present in the creative's top-level `assets` map. A creative matches when any asset in a top-level slot's array has an `asset_type` in this array (OR within this field); this filter is conjunctive with every other active filter (AND across fields). Do not recurse into nested asset fields such as `cards[].media`; broader traversal is deferred. 3.x matched only single-object slot values; 4.0 removes that form, so matching inspects the items of each slot array (#8477). Agents that do not implement this filter MUST ignore it and apply the remaining filters rather than reject the request. Exact asset-type values use the shared AssetContentType vocabulary; `published_post` selects existing-published-post reference creatives without relying on publisher-specific format IDs. |
+| `has_variables` | boolean | When true, return only creatives with dynamic variables (DCO). When false, return only static creatives. |
+| `ext` | Extension Object | Vendor-namespaced extension parameters for seller- or platform-specific creative filter criteria not covered by standard fields. Keys MUST be namespaced under a vendor or platform key (e.g., ext.gam, ext.platform_x). Sellers MUST treat all values as untrusted buyer input; avoid unbounded logging or labels, and do not interpolate values into caller-visible error strings, LLM prompts, SQL queries, or system commands without sanitization. Persistent use of an extension key across multiple buyers is a signal to propose standardization. |
 
-\* Assignment-related filters are specific to sales agents. Standalone creative agents ignore these.
+See the [creative status lifecycle](/docs/creative/specification#creative-status-lifecycle) and the [standard indicator catalog](/docs/media-buy/media-buys/indicators#standard-indicator-catalog).
 
 ### Asset-type matching
 
@@ -170,8 +170,10 @@ Control result set size with cursor-based pagination:
 
 The response provides creative data with optional enrichment:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-response.json",
   "status": "completed",
   "query_summary": {
     "total_matching": 1,
@@ -252,36 +254,44 @@ not maintain it omits it and the buyer falls back to rereading.
 
 ### Per-creative fields
 
+{/* schema-fields: creative/list-creatives-response.json#/properties/creatives/items */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `creative_id` | string | Unique creative identifier. Assigned by the seller for creatives created outside AdCP. |
-| `platform_id` | string | The seller's identifier for the creative in its source of truth. Same value `sync_creatives` returns. |
-| `revision_id` | string | Current buyer-authored input revision when the current content is revision-bound. Omitted for legacy/unversioned current content. |
-| `seller_revision` | integer or string | Optional seller-maintained, monotonic, opaque change token, distinct from `revision_id`. Advances on every committed change to the creative from any origin. See [Seller revision](#seller-revision). Added in 3.3. |
-| `name` | string | Human-readable name |
-| `format_kind` | string | Canonical format kind |
-| `format_option_ref` | object | Optional exact publisher/product option reference |
-| `format_id` | object | Deprecated 3.x named-format compatibility field |
-| `status` | string | Approval status |
-| `staged_update` | object | Experimental. A change accepted in `staged` mode and not yet promoted. While present, `assets`, `revision_id`, and `status` describe the version that serves. See [Staged update readback](#staged-update-readback). |
-| `status_as_of` | string | When the seller last refreshed `status` from its source of truth. Optional; omission makes no freshness assertion. A value earlier than your last accepted write for this creative means the seller has not yet confirmed that write. See [creative state freshness](/docs/media-buy/specification#creative-state-freshness). |
-| `created_at` | string | Creation timestamp |
-| `updated_at` | string | Last modified timestamp |
-| `assets` | object | Creative assets (images, text, URLs, etc.) |
-| `localization` | object | Exact materialized locale assets, buyer-assigned variant identities, and default/unmatched policy for localized creatives. |
-| `localization_unavailable` | object | Fail-closed per-item errors and retryability when exact localization readback cannot be constructed. Mutually exclusive with `localization`. |
-| `provenance` | object | Read-only echo of the creative-level [provenance](/docs/creative/provenance) accepted on `sync_creatives` for the returned revision. Omitted when none was declared. |
-| `tags` | string[] | Tags for categorization |
-| `rights` | array | Exact retained rights constraints and portable references. Presentation only; not proof of seller verification. |
-| `rights_attestation_evaluations` | array | Seller-produced, freshness-bounded grant evaluations. Each reference must exactly match one reference in the returned `rights` array. |
-| `concept_id` | string | Creative concept ID |
+| `creative_id` | string | Unique identifier for the creative. For a creative that entered the library outside sync_creatives, the seller assigns it. Sellers SHOULD keep it stable for the creative's lifetime and unique within the account, and MUST when they declare creative.stable_creative_ids. |
+| `platform_id` | string; at most 255 characters | The seller's identifier for this creative in its source of truth. Same meaning as platform_id in the sync_creatives response, readable after that response is gone. May equal creative_id for seller-assigned creatives. Added in 3.3. |
+| `revision_id` | Creative Revision ID | Current buyer-authored input revision for this creative. Present when the current effective content has revision identity and the seller advertises creative.supports_revisions; omitted after an accepted content-bearing legacy update without revision_id. Sellers MUST NOT mint one for a creative that entered the library outside sync_creatives; it appears only after a buyer supplies one through sync_creatives. |
+| `staged_update` | Creative Staged Update | A change accepted in staged mode and not yet promoted. While present, assets, revision_id, and status describe the version that serves; the staged content is the buyer's last synced content. Removed on promotion (the staged content and revision become current) and on withdrawal. Stays with status rejected under on_rejection keeps_prior until the buyer supersedes or withdraws it. Experimental. Added in 3.3. |
+| `seller_revision` | integer \| string | Seller-maintained change token for this creative, distinct from the buyer-assigned revision_id. Sellers MUST use a positive integer or a string of 1 to 255 characters; the schema does not encode these bounds because JSON Schema bounds on an integer-or-string type break SDK code generation. The seller advances it on every committed change to state this read reports, whatever its origin: an AdCP task, a seller operator, seller automation, another authorized principal, or a connected platform. An externally observed change advances it when the seller ingests it. Reads, validation-only calls, and exact idempotency replays do not advance it. Sellers MUST NOT reuse a value for a different state of the same creative or move it backward. Buyers MUST treat the value as opaque: equal values mean the same state as the seller has observed and a different value means the state changed. Integer values also order numerically. A change record's resource_revision is the value immediately after that change, in the same JSON type; a read that returns a different value reflects later changes. Sellers MUST NOT use it as the buyer revision_id, and a buyer revision_id never substitutes for it. Optional; a seller that does not maintain it omits it. Added in 3.3. |
+| `representation_selection` | Representation Selection | Exact source-set and selected-output lineage retained when the current stored creative was resolved from a CreativeRepresentationSet. |
+| `account` | Account | Account that owns this creative |
+| `name` | string | Human-readable creative name |
+| `format_id` | Format Reference (Structured Object) | **DEPRECATED in 3.2.** Legacy named-format path. New listed creatives use `format_kind` and optional `format_option_ref`. |
+| `format_kind` | Canonical Format Kind | Canonical 3.2 path. The canonical format kind this creative targets. Mutually exclusive with deprecated `format_id`. |
+| `format_option_ref` | Format Option Reference | Optional reference to the concrete canonical format option this creative targets. Required when `format_kind` alone is ambiguous in the enclosing product context. |
+| `status` | Creative Status | Current approval status of the creative |
+| `status_as_of` | Timestamp | When the seller last refreshed status from its source of truth. Travels with status and is not separately selectable in fields. MUST NOT be later than the oldest upstream observation that could affect status. Accepting an AdCP write MUST NOT by itself advance this value; it advances only when the seller observes the resulting status in its source of truth (at commit time when the seller's AdCP store is that source). A value earlier than the buyer's last accepted write for this creative means the seller has not yet confirmed that write. Sellers SHOULD include it when status is served from a cache or from a source that confirms asynchronously. Omit to make no freshness assertion; buyers MUST NOT infer that status is live. A change that only advances this value MUST NOT fire creative.status_changed and MUST NOT write an account change record. Added in 3.3. |
+| `created_at` | Timestamp | When the creative was created |
+| `updated_at` | Timestamp | When the creative was last modified |
+| `assets` | object | Assets for this creative, keyed by asset_id. Each slot value is an array of asset objects, a one-item array for a single-valued slot; slots with `min`/`max > 1` carry more. Each asset carries an `asset_type` discriminator that selects the matching asset schema. 4.0 removes the single-object slot value (#8477). |
+| `component_assets` | object | Preserved component-addressed asset maps for `coordinated_placements`, keyed by coordinated component ID. |
+| `localization` | Creative Localization Readback | Authoritative exact materialized locale-variant state. Present for localized creatives when complete. The enclosing creative status is the single review lifecycle for all variants. |
+| `localization_unavailable` | object | Per-creative fail-closed state returned instead of localization when the seller knows the creative is localized but cannot construct complete exact readback. The creative remains in this page and counts toward query_summary.returned and pagination; buyers may continue using the base creative fields but MUST NOT infer locale eligibility. |
+| `provenance` | Provenance | Read-only echo of the creative-level provenance accepted on sync_creatives for the returned revision. Default for assets in this creative; an asset's own provenance replaces it entirely. Omitted when none was declared. Added in 3.3. |
+| `tags` | string[] | User-defined tags for organization and searchability |
+| `rights` | Rights Constraint[]; at least 1 item | Exact rights constraints retained from the buyer's creative submission. Presence is presentation readback, not proof that the seller accepted or verified the rights. |
+| `rights_attestation_evaluations` | Rights Attestation Evaluation[]; at least 1 item | Complete seller-produced verifier-of-record results for retained rights references. Buyers MUST ignore any evaluation they originally supplied and rely only on this seller readback for this seller's eligibility decision. This array has no independent item ceiling because rights is not capped; under a required policy every applicable retained constraint needs a corresponding current verified result. Evaluations are freshness-bounded, and each one's reference exactly matches one reference in the returned rights array. |
+| `concept_id` | string | Creative concept this creative belongs to. Concepts group related creatives across sizes and formats. |
 | `concept_name` | string | Human-readable concept name |
-| `variables` | array | DCO variable definitions (when `include_variables=true`) |
-| `assignments` | object | Package assignments (when `include_assignments=true`) |
-| `snapshot` | object | Delivery snapshot (when `include_snapshot=true`) |
-| `snapshot_unavailable_reason` | string | Why snapshot is missing — `SNAPSHOT_UNSUPPORTED`, `SNAPSHOT_TEMPORARILY_UNAVAILABLE`, or `SNAPSHOT_PERMISSION_DENIED` |
-| `items` | array | Items for multi-asset formats (when `include_items=true`) |
-| `pricing_options` | [VendorPricingOption](/docs/creative/specification#pricing)[] | Pricing options for this creative (when `include_pricing=true` and `account` provided). Vendors may offer multiple options (volume tiers, context-specific rates, different models per product line). Same pattern as [`get_signals`](/docs/signals/tasks/get_signals) and [`list_content_standards`](/docs/governance/content-standards/tasks/list_content_standards). |
+| `variables` | Creative Variable[] | Dynamic content variables (DCO slots) for this creative. Included when include_variables=true. |
+| `assignments` | object | Current package assignments (included when include_assignments=true) |
+| `snapshot` | object | Lightweight delivery snapshot (included when include_snapshot=true). For detailed performance analytics, use get_creative_delivery. |
+| `snapshot_unavailable_reason` | Snapshot Unavailable Reason | Machine-readable reason the snapshot is omitted. Present only when include_snapshot was true and snapshot data is unavailable for this creative. |
+| `items` | Creative Item[] | Items for multi-asset formats like carousels and native ads (included when include_items=true) |
+| `pricing_options` | Vendor Pricing Option[]; at least 1 item | Pricing options for using this creative (serving, delivery). Used by ad servers and library agents. Transformation agents expose build pricing on canonical transformer.pricing_options entries from list_transformers instead. Present when include_pricing=true and account provided. Vendors may offer multiple options (volume tiers, context-specific rates, different models per product line). The buyer passes the applied pricing_option_id in report_usage. |
+| `purge` | object | Tombstone block — present only when this record is a soft-purged creative surfaced via `include_purged: true`. The record's `status` field reflects the last status before purge (frozen — buyers MUST treat the creative as gone; assignments, snapshot, and serving operations no longer apply). Tombstones surface for the seller's webhook activity retention window (30 days from `purge.at`). Hard purges (`purge_kind: hard` on the webhook) do not surface on this read — the `creative.purged` webhook is the only signal. |
+| `webhook_activity` | Webhook Activity Record[]; at most 200 items | Recent webhook fires scoped to this creative — creative.status_changed, creative.staged_update_changed, creative.purged, creative.assignment_changed, and assignment-level indicators.changed deliveries. Present only when include_webhook_activity is true. Account-anchored records include subscriber_id; the parent creative_id disambiguates the record. Retention: 30 days from completed_at. See snapshot-and-log.mdx § Webhook activity log pattern. |
+
+See [seller revision](#seller-revision), [staged update readback](#staged-update-readback), [vendor pricing](/docs/creative/specification#pricing), and [`list_content_standards`](/docs/governance/content-standards/tasks/list_content_standards).
 
 ### Staged update readback
 
@@ -333,8 +343,10 @@ Creative-library sellers that advertise `list_creatives` in `media_buy.relations
 
 An assignment row MAY carry `approval_status_as_of`: when the seller last refreshed `approval_status`, `rejection_reason`, and `approval_scopes` for that relationship from its source of truth. It follows the same rules as `creative_approvals[].approval_status_as_of` on `get_media_buys`. When both reads carry it for the same relationship, the values agree. See [creative state freshness](/docs/media-buy/specification#creative-state-freshness).
 
+{/* schema-example: #/examples/6 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json",
   "include_assignments": true,
   "filters": {
     "indicator_types": ["creative_fatigue"]
@@ -434,12 +446,13 @@ When `include_snapshot=true`, each creative includes a lightweight delivery snap
 }
 ```
 
+{/* schema-fields: creative/list-creatives-response.json#/properties/creatives/items/properties/snapshot */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `as_of` | date-time | Yes | When this snapshot was captured |
-| `staleness_seconds` | integer | Yes | Maximum age of data in seconds |
-| `impressions` | integer | Yes | Lifetime impressions (not scoped to any date range) |
-| `last_served` | date-time | No | Last time this creative served. Absent when it has never served. |
+| `as_of` | Timestamp | Yes | When this snapshot was captured by the platform |
+| `staleness_seconds` | integer; at least 0 | Yes | Maximum age of this data in seconds. For example, 3600 means the data may be up to 1 hour old. |
+| `impressions` | integer; at least 0 | Yes | Lifetime impressions across all assignments. Not scoped to any date range. |
+| `last_served` | Timestamp | No | Last time this creative served an impression. Absent when the creative has never served. |
 
 ### Purged tombstones
 
@@ -544,8 +557,10 @@ Creative agents that host a library should implement the [accounts protocol](/do
 
 List all approved creatives in a specific concept, including DCO variable definitions:
 
+{/* schema-example: #/examples/7 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json",
   "filters": {
     "concept_ids": ["concept_holiday_2026"],
     "statuses": ["approved"]
@@ -575,8 +590,10 @@ Find canonical image creatives across concepts:
 
 Find creatives with dynamic content variables for personalized campaigns:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json",
   "filters": {
     "has_variables": true,
     "statuses": ["approved"]
@@ -589,8 +606,10 @@ Find creatives with dynamic content variables for personalized campaigns:
 
 Get minimal creative data for a selection dropdown:
 
+{/* schema-example: #/examples/8 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json",
   "fields": ["creative_id", "name", "format_kind", "status"],
   "include_assignments": false,
   "filters": {
@@ -607,8 +626,10 @@ Get minimal creative data for a selection dropdown:
 
 Find active creatives with delivery snapshots to identify stale or dormant assets:
 
+{/* schema-example: #/examples/9 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/list-creatives-request.json",
   "filters": {
     "media_buy_ids": ["mb_summer_2026", "mb_spring_2026"],
     "statuses": ["approved"]

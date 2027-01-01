@@ -30,14 +30,17 @@ The buyer retrieves artifacts the seller has collected per the sampling configur
 
 **Schema**: [get-media-buy-artifacts-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/get-media-buy-artifacts-request.json)
 
+{/* schema-fields: content-standards/get-media-buy-artifacts-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Only returns artifacts for media buys belonging to this account. When omitted, returns artifacts across all accessible accounts. |
+| `account` | Account Reference | No | Filter artifacts to a specific account. When omitted, returns artifacts across all accessible accounts. |
 | `media_buy_id` | string | Yes | Media buy to get artifacts from |
-| `package_ids` | array | No | Filter to specific packages |
-| `failures_only` | boolean | No | Only return artifacts where the seller's local model returned `local_verdict: "fail"` (see [behavior with unevaluated records](#failures_only-and-unevaluated-records)) |
+| `package_ids` | string[]; at least 1 item | No | Filter to specific packages within the media buy |
+| `failures_only` | boolean; default `false` | No | When true, only return artifacts where the seller's local model returned local_verdict: 'fail'. Useful for auditing false positives. Not useful when the seller does not run a local evaluation model (all verdicts are 'unevaluated'). |
 | `time_range` | object | No | Filter to specific time period |
-| `pagination` | object | No | Pagination parameters (see below) |
+| `pagination` | object | No | Pagination parameters. Uses higher limits than standard pagination because artifact result sets can be very large. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 <Info>
 **Sampling is configured at buy creation time**, not at retrieval time. The sampling rate, method, and per-channel configuration are part of the media buy's `governance.content_standards` agreement. `get_media_buy_artifacts` retrieves artifacts that the seller has already collected per that agreement. For push-based delivery, configure `artifact_webhook` in [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy).
@@ -58,6 +61,7 @@ Uses higher limits than standard pagination because artifact result sets can be 
 
 ### Success Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/content-standards/get-media-buy-artifacts-response.json",
@@ -72,14 +76,31 @@ Uses higher limits than standard pagination because artifact result sets can be 
         "property_rid": "01916f3a-a1d3-7000-8000-000000000040",
         "artifact_id": "r_fitness_abc123",
         "assets": [
-          {"type": "text", "role": "title", "content": "Best protein sources for muscle building", "language": "en"},
-          {"type": "text", "role": "paragraph", "content": "Looking for recommendations on high-quality protein sources for recovery", "language": "en"},
-          {"type": "image", "url": "https://cdn.reddit.com/fitness-image.jpg", "alt_text": "Person lifting weights"}
+          {
+            "type": "text",
+            "role": "title",
+            "content": "Best protein sources for muscle building",
+            "language": "en"
+          },
+          {
+            "type": "text",
+            "role": "paragraph",
+            "content": "Looking for recommendations on high-quality protein sources for recovery",
+            "language": "en"
+          },
+          {
+            "type": "image",
+            "url": "https://cdn.reddit.com/fitness-image.jpg",
+            "alt_text": "Person lifting weights"
+          }
         ]
       },
       "country": "US",
       "channel": "social",
-      "brand_context": {"brand_id": "nike_global", "sku_id": "air_max_2025"},
+      "brand_context": {
+        "brand_id": "nike_global",
+        "sku_id": "air_max_2025"
+      },
       "local_verdict": "passed"
     },
     {
@@ -90,13 +111,26 @@ Uses higher limits than standard pagination because artifact result sets can be 
         "property_rid": "01916f3a-a1d3-7000-8000-000000000040",
         "artifact_id": "r_news_politics_456",
         "assets": [
-          {"type": "text", "role": "title", "content": "Election Results Analysis", "language": "en"},
-          {"type": "text", "role": "paragraph", "content": "The latest polling data shows a tight race between candidates", "language": "en"}
+          {
+            "type": "text",
+            "role": "title",
+            "content": "Election Results Analysis",
+            "language": "en"
+          },
+          {
+            "type": "text",
+            "role": "paragraph",
+            "content": "The latest polling data shows a tight race between candidates",
+            "language": "en"
+          }
         ]
       },
       "country": "US",
       "channel": "social",
-      "brand_context": {"brand_id": "nike_global", "sku_id": "air_max_2025"},
+      "brand_context": {
+        "brand_id": "nike_global",
+        "sku_id": "air_max_2025"
+      },
       "local_verdict": "fail"
     }
   ],
@@ -115,15 +149,29 @@ Uses higher limits than standard pagination because artifact result sets can be 
 
 ### Response Fields
 
+{/* schema-fields: content-standards/get-media-buy-artifacts-response.json#/oneOf/0 */}
 | Field | Description |
 |-------|-------------|
-| `artifacts` | Array of delivery records with full artifact content |
-| `artifacts[].country` | ISO 3166-1 alpha-2 country code where delivery occurred |
-| `artifacts[].channel` | Channel type (display, olv, ctv, podcast, social, etc.) |
-| `artifacts[].brand_context` | Brand/SKU information for policy evaluation (schema TBD) |
-| `artifacts[].local_verdict` | Seller's local model verdict: `passed`, `fail`, or `unevaluated`. 4.0 removes `pass`, the 3.x spelling of `passed` ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)). |
-| `collection_info` | Artifact collection statistics — what the seller collected per the buy agreement |
-| `pagination` | Cursor for fetching more results |
+| `media_buy_id` | Media buy these artifacts belong to |
+| `artifacts` | Delivery records with full artifact content |
+| `collection_info` | Information about artifact collection for this media buy. Sampling is configured at buy creation time — this reports what was actually collected. |
+| `pagination` | Standard cursor-based pagination metadata for list responses |
+| `context` | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+Each `artifacts` entry:
+
+{/* schema-fields: content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items */}
+| Field | Description |
+|-------|-------------|
+| `record_id` | Unique identifier for this delivery record |
+| `timestamp` | When the delivery occurred |
+| `package_id` | Which package this delivery belongs to |
+| `artifact` | Full artifact with content assets |
+| `country` | ISO 3166-1 alpha-2 country code where delivery occurred |
+| `channel` | Channel type (e.g., display, video, audio, social) |
+| `brand_context` | Brand information for policy evaluation. Schema TBD - placeholder for brand identifiers. |
+| `local_verdict` | Seller's local model verdict for this artifact. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791). |
 
 ## Use Cases
 
@@ -191,11 +239,12 @@ When a seller does not run a local evaluation model, all records have `local_ver
 
 Governance agents receiving validation results where every `local_verdict` is `"unevaluated"` should treat this as **no local enforcement**. The validation still works — the verification agent evaluates the artifacts normally — but there is no drift comparison to perform. Buyers can check `content_standards.supports_local_evaluation` in [get_adcp_capabilities](/docs/protocol/get_adcp_capabilities#content_standards) to know whether `failures_only` will be useful before creating a buy.
 
+{/* schema-keys: content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/artifacts/items/properties/local_verdict/enum */}
 | `local_verdict` | `failures_only` returns? | Drift comparison possible? |
 |-----------------|--------------------------|---------------------------|
 | `fail` | Yes | Yes |
-| `passed` | No | N/A (not in result set) |
 | `unevaluated` | No | No — omit `failures_only` to retrieve all collected artifacts |
+| `passed` | No | N/A (not in result set) |
 
 ## Non-Web Artifact Examples
 

@@ -32,11 +32,11 @@
             "subsidiary_brand_id": {
               "type": "string",
               "pattern": "^[a-z0-9_]+$",
-              "description": "Stable brand identifier the leaf uses for itself. Optional but recommended."
+              "description": "Stable brand identifier the leaf uses for itself. Optional but recommended: it helps the agent disambiguate when multiple brands share a domain."
             },
             "observed_at": {
               "$ref": "/schemas/core/timestamp.json",
-              "description": "When the caller observed the leaf's claim."
+              "description": "When the caller observed the leaf's claim. Helps the agent age claims and prioritize fresh ones in its internal queue."
             }
           },
           "required": ["subsidiary_domain"],
@@ -67,7 +67,8 @@
               "description": "Optional context — what the claimant published or said. Helps the agent disambiguate competing claims."
             },
             "observed_at": {
-              "$ref": "/schemas/core/timestamp.json"
+              "$ref": "/schemas/core/timestamp.json",
+              "description": "When the caller observed the parent claim."
             }
           },
           "required": ["parent_domain"],
@@ -95,12 +96,19 @@
                 "type": {
                   "$ref": "/schemas/enums/property-type.json"
                 },
-                "identifier": { "type": "string" },
+                "identifier": {
+                  "type": "string",
+                  "description": "Property identifier: the domain for a website or podcast, the bundle ID for an app."
+                },
                 "store": {
                   "type": "string",
-                  "enum": ["apple", "google", "amazon", "roku", "fire_tv", "samsung", "lg", "vizio", "other"]
+                  "enum": ["apple", "google", "amazon", "roku", "fire_tv", "samsung", "lg", "vizio", "other"],
+                  "description": "App store. Required when the property is an app."
                 },
-                "region": { "type": "string" }
+                "region": {
+                  "type": "string",
+                  "description": "The one region the caller cares about: an ISO 3166-1 alpha-2 code, or global. The response's details.regions carries the full applicable set."
+                }
               },
               "required": ["type", "identifier"],
               "additionalProperties": true
@@ -108,7 +116,7 @@
             "use_case": {
               "type": "string",
               "maxLength": 100,
-              "description": "Optional caller-declared use case. The agent MAY scope its answer."
+              "description": "Optional caller-declared use case, as free text such as advertising. The agent MAY scope its answer."
             }
           },
           "required": ["property"],
@@ -157,6 +165,42 @@
       },
       "required": ["claim_type", "claim"],
       "additionalProperties": true
+    }
+  ],
+  "examples": [
+    {
+      "claim_type": "subsidiary",
+      "claim": {
+        "subsidiary_domain": "converse.com",
+        "subsidiary_brand_id": "converse",
+        "observed_at": "2026-05-14T10:00:00Z"
+      }
+    },
+    {
+      "claim_type": "parent",
+      "claim": {
+        "parent_domain": "nikeinc.com",
+        "claimant_says": "Nike's brand_refs[] lists converse.com"
+      }
+    },
+    {
+      "claim_type": "property",
+      "claim": {
+        "property": {
+          "type": "website",
+          "identifier": "nike.cn",
+          "region": "CN"
+        },
+        "use_case": "advertising"
+      }
+    },
+    {
+      "claim_type": "trademark",
+      "claim": {
+        "mark": "AIR JORDAN",
+        "registry": "USPTO",
+        "number": "1234567"
+      }
     }
   ]
 }

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/device-type.json",
   "title": "Device Type",
-  "description": "Device form factor categories for targeting and reporting. Complements device-platform (operating system) with hardware classification. OpenRTB mapping: 1 (Mobile/Tablet General) → mobile, 2 (PC) → desktop, 4 (Phone) → mobile, 5 (Tablet) → tablet, 6 (Connected Device) → ctv, 7 (Set Top Box) → ctv. DOOH inventory uses dooh.",
+  "description": "Device form factor categories for targeting and reporting. Complements device-platform (operating system) with hardware classification. Each value's description gives its OpenRTB device type mapping.",
   "type": "string",
   "enum": [
     "desktop",
@@ -11,5 +11,12 @@
     "ctv",
     "dooh",
     "unknown"
-  ]
+  ],
+  "enumDescriptions": {
+    "desktop": "OpenRTB mapping: 2 (PC).",
+    "mobile": "OpenRTB mapping: 1 (Mobile/Tablet General), 4 (Phone).",
+    "tablet": "OpenRTB mapping: 5 (Tablet).",
+    "ctv": "OpenRTB mapping: 6 (Connected Device), 7 (Set Top Box).",
+    "dooh": "DOOH inventory."
+  }
 }

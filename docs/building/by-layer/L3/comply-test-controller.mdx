@@ -122,13 +122,14 @@ Transitions a creative to the specified status. The seller MUST enforce valid tr
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=creative_id,status,rejection_reason,reason_code,reason_detail */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `creative_id` | string | Yes | Creative to transition |
-| `status` | `processing` \| `pending_review` \| `approved` \| `suspended` \| `rejected` \| `archived` | Yes | Target status |
-| `rejection_reason` | string | When `status` = `rejected` | Reason for rejection |
-| `reason_code` | CreativeEventReasonCode | No | Reason code for the lifecycle transition |
-| `reason_detail` | string | No | Human-readable detail for the lifecycle transition |
+|---|---|---|---|
+| `creative_id` | string | When `scenario` is `force_creative_status`, `force_creative_purge`, `seed_creative`, or `query_provenance_audit_observations` | Creative to transition (force_creative_status) or seed (seed_creative). |
+| `status` | string | When `scenario` is `force_creative_status`, `force_account_status`, `force_media_buy_status`, or `force_session_status` | Target status for the resource. Type depends on scenario: creative-status for force_creative_status, account-status for force_account_status, media-buy-status for force_media_buy_status. For force_session_status, must be 'complete' or 'terminated'. |
+| `rejection_reason` | string | No | Reason for rejection. Used by force_creative_status and force_media_buy_status when status = rejected. |
+| `reason_code` | Creative Event Reason Code | No | Creative lifecycle reason code for force_creative_status and force_creative_purge. |
+| `reason_detail` | string | No | Human-readable detail for force_creative_status and force_creative_purge. |
 
 **Example:**
 
@@ -152,10 +153,11 @@ Transitions an account to the specified status. The seller MUST enforce the [acc
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=account_id,status */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `account_id` | string | Yes | Account to transition |
-| `status` | `active` \| `pending_approval` \| `rejected` \| `payment_required` \| `suspended` \| `closed` | Yes | Target status |
+|---|---|---|---|
+| `account_id` | string | When `scenario` is `force_account_status`, `simulate_later_proposal`, or `seed_account` | Account to transition, simulate, or seed. Used by force_account_status, simulate_budget_spend (for an account-level budget), and seed_account. |
+| `status` | string | When `scenario` is `force_creative_status`, `force_account_status`, `force_media_buy_status`, or `force_session_status` | Target status for the resource. Type depends on scenario: creative-status for force_creative_status, account-status for force_account_status, media-buy-status for force_media_buy_status. For force_session_status, must be 'complete' or 'terminated'. |
 
 **Example:**
 
@@ -175,11 +177,12 @@ Transitions a media buy to the specified status. The seller MUST enforce the med
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=media_buy_id,status,rejection_reason */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `media_buy_id` | string | Yes | Media buy to transition |
-| `status` | `pending_creatives` \| `pending_start` \| `active` \| `paused` \| `completed` \| `rejected` \| `canceled` | Yes | Target status |
-| `rejection_reason` | string | When `status` = `rejected` | Reason for rejection |
+|---|---|---|---|
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
+| `status` | string | When `scenario` is `force_creative_status`, `force_account_status`, `force_media_buy_status`, or `force_session_status` | Target status for the resource. Type depends on scenario: creative-status for force_creative_status, account-status for force_account_status, media-buy-status for force_media_buy_status. For force_session_status, must be 'complete' or 'terminated'. |
+| `rejection_reason` | string | No | Reason for rejection. Used by force_creative_status and force_media_buy_status when status = rejected. |
 
 **Example:**
 
@@ -207,12 +210,15 @@ production data.
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=media_buy_id */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `media_buy_id` | string | Yes | Sandbox MediaBuy to purge without touching its idempotency ledger |
+|---|---|---|---|
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
 
+{/* schema-example: #/examples/12 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "scenario": "force_media_buy_purge",
   "params": {
     "media_buy_id": "mb-789"
@@ -276,19 +282,22 @@ committed hold, or whose hold ended through another transition, returns
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=operation,product_id,proposal_id */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `operation` | `prepare` \| `expire_proposal` | Yes | Probe operation |
-| `product_id` | string | When `operation` = `prepare` | Seeded product whose compact lifecycle becomes deterministic |
-| `proposal_id` | string | When `operation` = `expire_proposal` | Committed proposal whose effective clock advances strictly beyond its stored hold deadline |
+|---|---|---|---|
+| `product_id` | string | When `scenario` is `seed_product`, `seed_pricing_option`, or `compact_direct_buy_lifecycle_probe` | Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare. For seed_pricing_option it names the parent product, which must already exist (seed it first). |
+| `proposal_id` | string; at least 1 character | When `scenario` is `force_hold_unavailable` | Committed proposal whose hold the compact_product_lifecycle_probe expires, the holdable draft proposal, owned by the calling sandbox account, whose next finalize force_hold_unavailable fails with hold_unavailable. |
+| `operation` | string, one of 23 values in the schema | When `scenario` is `catalog_item_availability_probe`, `compact_product_lifecycle_probe`, `compact_direct_buy_lifecycle_probe`, `reporting_core_lifecycle_probe`, or `reporting_subscription_probe` | Scenario-specific probe operation. The operations each scenario accepts are set by this schema's per-scenario if/then rules. reporting_core_lifecycle_probe operations exercise obligation availability, health deadlines, explicit reporting, provisional restatement, stale-received grace, buyer-side missing-obligation detection, counted consumer-status silence, and consumer-mismatch escalation. reporting_subscription_probe (experimental, media_buy.reporting_subscriptions) operations drive grants, account timezone cutovers, and the sandbox clock for reporting-subscription coverage. |
 
 The two identity parameters are mutually exclusive. Supplying the identity for
 the other operation is invalid.
 
 **Prepare request:**
 
+{/* schema-example: #/examples/13 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "account": {
     "sandbox": true
   },
@@ -302,8 +311,10 @@ the other operation is invalid.
 
 **Prepare response:**
 
+{/* schema-example: #/examples/10 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "simulated": {
@@ -315,8 +326,10 @@ the other operation is invalid.
 
 **Expiry request:**
 
+{/* schema-example: #/examples/14 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "account": {
     "sandbox": true
   },
@@ -330,8 +343,10 @@ the other operation is invalid.
 
 **Expiry response:**
 
+{/* schema-example: #/examples/11 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "simulated": {
@@ -384,15 +399,18 @@ out-of-envelope increase valid.
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=operation,product_id */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `operation` | `prepare` | Yes | Prepare the seeded direct-buy lifecycle |
-| `product_id` | string | Yes | Seeded product whose direct-buy lifecycle becomes deterministic |
+|---|---|---|---|
+| `product_id` | string | When `scenario` is `seed_product`, `seed_pricing_option`, or `compact_direct_buy_lifecycle_probe` | Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare. For seed_pricing_option it names the parent product, which must already exist (seed it first). |
+| `operation` | string, one of 23 values in the schema | When `scenario` is `catalog_item_availability_probe`, `compact_product_lifecycle_probe`, `compact_direct_buy_lifecycle_probe`, `reporting_core_lifecycle_probe`, or `reporting_subscription_probe` | Scenario-specific probe operation. The operations each scenario accepts are set by this schema's per-scenario if/then rules. reporting_core_lifecycle_probe operations exercise obligation availability, health deadlines, explicit reporting, provisional restatement, stale-received grace, buyer-side missing-obligation detection, counted consumer-status silence, and consumer-mismatch escalation. reporting_subscription_probe (experimental, media_buy.reporting_subscriptions) operations drive grants, account timezone cutovers, and the sandbox clock for reporting-subscription coverage. |
 
 **Prepare request:**
 
+{/* schema-example: #/examples/15 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "account": {
     "sandbox": true
   },
@@ -406,8 +424,10 @@ out-of-envelope increase valid.
 
 **Prepare response:**
 
+{/* schema-example: #/examples/12 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "simulated": {
@@ -513,12 +533,19 @@ and status call below.
 }
 ```
 
+{/* schema-example: #/examples/16 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "prepare" }
+  "params": {
+    "operation": "prepare"
+  }
 }
 ```
 
@@ -534,10 +561,15 @@ Read the waiting obligation through [`get_reporting_status`](/docs/media-buy/tas
 
 Then advance past its SLA to make the missing revision operationally visible:
 
+{/* schema-example: #/examples/17 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
   "params": {
     "operation": "advance_time",
@@ -548,31 +580,51 @@ Then advance past its SLA to make the missing revision operationally visible:
 
 The corresponding escalation, publication, and deliberate omission calls are:
 
+{/* schema-example: #/examples/18 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "advance_time", "target_health": "action_required" }
+  "params": {
+    "operation": "advance_time",
+    "target_health": "action_required"
+  }
 }
 ```
 
+{/* schema-example: #/examples/19 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "publish_zero_row" }
+  "params": {
+    "operation": "publish_zero_row"
+  }
 }
 ```
 
 To grade the stale-received grace window, first publish a revision and record a
 `received` consumer status for it, then restate it against that exact ID:
 
+{/* schema-example: #/examples/20 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
   "params": {
     "operation": "restate_after_received",
@@ -590,21 +642,35 @@ The two consumer-status boundaries have their own operations. Neither takes
 parameters, because the seller — not the caller — owns the windows being
 crossed:
 
+{/* schema-example: #/examples/21 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "advance_past_status_deadline" }
+  "params": {
+    "operation": "advance_past_status_deadline"
+  }
 }
 ```
 
+{/* schema-example: #/examples/22 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "advance_past_escalation" }
+  "params": {
+    "operation": "advance_past_escalation"
+  }
 }
 ```
 
@@ -619,12 +685,19 @@ a re-emission cannot reset the window.
 
 Reset with `prepare` before the negative fixture, then call:
 
+{/* schema-example: #/examples/23 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
-  "account": { "account_id": "acc_copy_from_sync_accounts", "sandbox": true },
+  "account": {
+    "account_id": "acc_copy_from_sync_accounts",
+    "sandbox": true
+  },
   "scenario": "reporting_core_lifecycle_probe",
-  "params": { "operation": "omit_obligation" }
+  "params": {
+    "operation": "omit_obligation"
+  }
 }
 ```
 
@@ -667,17 +740,21 @@ none mutates state outside the caller's sandbox accounts.
 `set_account_timezone` returns `SetAccountTimezoneResult`
 (`comply-test-controller-response.json#/definitions/SetAccountTimezoneResult`):
 
+{/* schema-fields: compliance/comply-test-controller-response.json#/definitions/SetAccountTimezoneResult */}
 | Field | Required | Meaning |
 |---|---|---|
 | `simulated_now` | Yes | The caller's sandbox clock after the call. |
-| `account_id` | Yes | The account named in `params.account_id`. |
-| `previous_timezone` | Yes | The account's IANA timezone before the change. Equal to `timezone` when the call changed nothing. |
-| `timezone` | Yes | The account's IANA timezone after the call, as `list_accounts` shows it. |
-| `changed_at` | When the timezone changed | The instant on the sandbox clock at which the change applied: the `simulated_now` of the call that made it, as `revoke_grant` returns `unauthorized_at`. A repeat at the same `simulated_now` returns the same value. |
-| `timezone_cutovers` | Yes | One entry per `account_timezone`-aligned offering, shaped as a `subscription_coverage[].timezone_cutovers[]` entry with `offering_id` and `previous_timezone` always present: `effective_at` is the end of that offering's last old-timezone period that started before `changed_at`. Coverage lists the same instants for the offerings a subscription covers, and may merge entries that share boundaries. Empty when nothing changed or no offering is `account_timezone`-aligned. |
+| `account_id` | Yes | The account whose timezone the call set, as params.account_id named it. |
+| `previous_timezone` | Yes | The account's IANA timezone before the change. list_accounts shows only the new zone, so this is the only place a caller recovers the old one before reading coverage. Equal to timezone when the call changed nothing. |
+| `timezone` | Yes | The account's IANA timezone after the call, as list_accounts shows it: params.timezone. |
+| `changed_at` | No | The instant on the caller's sandbox clock at which the change applied: the simulated_now of the call that made it, as revoke_grant returns unauthorized_at. Account-timezone periods cut over at the first old-timezone boundary at or after this instant. A repeat at the same simulated_now returns the same value. Absent when the call named the account's current timezone and changed nothing. Experimental. Added in 3.3. |
+| `timezone_cutovers` | Yes | The cutovers the change records, shaped as get_reporting_status subscription_coverage[].timezone_cutovers[] entries: one per account_timezone-aligned offering the seller offers, each naming offering_id, previous_timezone, timezone, and effective_at, the end of that offering's last old-timezone period that started before changed_at. Coverage lists the same instants for the offerings a subscription covers, and MAY merge entries that share boundaries into one without offering_id. Empty when the call changed nothing or the seller offers no account_timezone-aligned offering. Experimental. Added in 3.3. |
 
+{/* schema-example: #/examples/13 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
+  "status": "completed",
   "success": true,
   "simulated": {
     "simulated_now": "2030-11-04T18:00:00Z",
@@ -724,11 +801,12 @@ The submitted-arm wire shape is otherwise implementation-dependent: most sellers
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=arm,task_id,message */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `arm` | `submitted` \| `input-required` | Yes | Target response arm for the next `create_media_buy` call |
-| `task_id` | string | When `arm` = `submitted` | Deterministic task handle (max 128 chars) the seller MUST emit verbatim on the submitted envelope and MUST accept on subsequent `tasks/get` polls. Sandbox task_ids are caller-opaque strings; production task-id format rules do not apply. |
-| `message` | string | No | Human-readable explanation surfaced verbatim on the seller's `create_media_buy` response. Plain text, max 2000 characters. Buyers consuming the resulting response MUST apply the prompt-injection sanitization documented for [`message` on the submitted envelope](https://adcontextprotocol.org/schemas/v3/media-buy/create-media-buy-response.json) — this scenario is the natural place for a runner to inject adversarial strings to test that buyer-side sanitization. |
+|---|---|---|---|
+| `arm` | `submitted` \| `completed` \| `input-required` \| `rejected` | When `scenario` is `force_create_media_buy_arm`, `force_get_products_arm`, or `force_get_signals_arm` | Response arm for the next forced operation call. Used by the force_*_arm scenarios; the arms each scenario accepts are set by this schema's per-scenario if/then rules. A forced 'completed' arm carries a deterministic result. Async completion after a submitted task is covered by force_task_completion; 'working' is an out-of-band progress signal, not an initial response arm. |
+| `task_id` | Task ID; at most 128 characters | When `scenario` is `force_task_completion` | Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. As the force_task_completion parameter, it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and the controller MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account. |
+| `message` | string; at most 2000 characters | No | Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm, and surfaced verbatim. Plain text only. For force_create_media_buy_arm, buyers consuming the resulting create_media_buy response MUST apply the prompt-injection sanitization documented for message on the submitted envelope; this is where a runner injects adversarial strings to test that sanitization. |
 
 **Example:**
 
@@ -745,8 +823,11 @@ The submitted-arm wire shape is otherwise implementation-dependent: most sellers
 
 **Response.** A `ForcedDirectiveSuccess` shape carrying the registered directive:
 
+{/* schema-example: #/examples/14 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
+  "status": "completed",
   "success": true,
   "forced": {
     "arm": "submitted",
@@ -768,26 +849,33 @@ One scenario covers both halves through `action`.
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=action,media_buy_id */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `action` | `hold` \| `confirm` | Yes | `hold` registers a single-shot directive. `confirm` commits a held media buy. |
-| `media_buy_id` | string | When `action` = `confirm` | Held media buy to confirm. MUST resolve within the caller's authenticated sandbox account; otherwise `NOT_FOUND`. |
+|---|---|---|---|
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
+| `action` | `hold` \| `confirm` | When `scenario` is `force_media_buy_confirmation` | force_media_buy_confirmation: hold registers a single-shot directive that holds the next create_media_buy (confirmed_at null); confirm commits the held media buy named by media_buy_id. |
 
 **`hold`.** Registers a directive keyed to the caller's authenticated sandbox account (account + principal pair). The next `create_media_buy` from that account that creates a media buy MUST return synchronous success with `media_buy_id`, `packages`, `confirmed_at: null`, and a `media_buy_status` of `pending_creatives` or `pending_start`, and the directive is then consumed. A request that fails validation, an idempotency replay, and a request answered with the `submitted` arm do not consume it. Subsequent creates use the seller's default behavior, and a second `hold` before consumption leaves one directive registered. `hold` and `force_create_media_buy_arm` are independent directives: if both are registered, the forced `submitted` arm wins that create (no `media_buy_id` is issued), and the hold stays registered for the next create that actually creates a buy. The response is a `SimulationSuccess` (`simulated` echoes the registered action):
 
+{/* schema-example: #/examples/15 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
-  "simulated": { "action": "hold" },
+  "simulated": {
+    "action": "hold"
+  },
   "message": "Next create_media_buy call from this sandbox account will return synchronous success with confirmed_at null"
 }
 ```
 
 **`confirm`.** Commits the held buy as the seller would on approval: it sets `confirmed_at` exactly once and increments `revision`. The resulting `status` follows the ordinary lifecycle for the buy's creative readiness and flight (it never becomes `active` while `confirmed_at` is null, and it MAY advance once `confirmed_at` is set). The response is a `StateTransitionSuccess`:
 
+{/* schema-example: #/examples/16 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "previous_state": "unconfirmed",
@@ -840,20 +928,23 @@ products, proposals, errors, or envelope-level adcp_error.
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=arm,task_id,evaluation_id,result,message,reason,suggestions */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `arm` | `submitted` \| `completed` \| `rejected` | Yes | Target response arm for the next matching call. `completed` is valid only for `force_get_creative_features_arm`; `rejected` is valid only for `force_get_products_arm`. |
-| `task_id` | string | When `arm` = `submitted` | Deterministic task handle (max 128 chars) the seller MUST emit verbatim on the submitted envelope and MUST accept on subsequent polling. |
-| `evaluation_id` | string | For the creative `submitted` arm | Deterministic provider evaluation identity returned on the submitted acknowledgement and terminal success. |
-| `result` | object | For the creative `completed` arm | Schema-valid `get_creative_features` terminal success returned verbatim on the next matching call. |
-| `message` | string | No | Human-readable explanation surfaced verbatim on the submitted discovery response. Plain text, max 2000 characters. |
-| `reason` | string | When `arm` = `rejected` | Sanitized buyer-facing decline reason emitted verbatim on the next get_products response. Plain text, max 2000 characters. |
-| `suggestions` | string[] | No | Actionable alternatives emitted on the next get_products rejection. |
+|---|---|---|---|
+| `arm` | `submitted` \| `completed` \| `input-required` \| `rejected` | When `scenario` is `force_create_media_buy_arm`, `force_get_products_arm`, or `force_get_signals_arm` | Response arm for the next forced operation call. Used by the force_*_arm scenarios; the arms each scenario accepts are set by this schema's per-scenario if/then rules. A forced 'completed' arm carries a deterministic result. Async completion after a submitted task is covered by force_task_completion; 'working' is an out-of-band progress signal, not an initial response arm. |
+| `task_id` | Task ID; at most 128 characters | When `scenario` is `force_task_completion` | Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. As the force_task_completion parameter, it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and the controller MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account. |
+| `evaluation_id` | string; 1–255 characters | No | Deterministic provider evaluation identity the seller MUST emit on the next forced get_creative_features submitted acknowledgement and preserve on its terminal completion result. |
+| `message` | string; at most 2000 characters | No | Optional human-readable explanation surfaced on the next forced operation response. Used by force_create_media_buy_arm, force_get_products_arm, force_get_signals_arm, and force_get_creative_features_arm for the submitted arm, and surfaced verbatim. Plain text only. For force_create_media_buy_arm, buyers consuming the resulting create_media_buy response MUST apply the prompt-injection sanitization documented for message on the submitted envelope; this is where a runner injects adversarial strings to test that sanitization. |
+| `reason` | string; 1–2000 characters | No | Deterministic, sanitized buyer-facing reason the seller MUST emit verbatim on the next get_products response when force_get_products_arm uses arm 'rejected'. Plain text only; MUST NOT expose confidential internal rules, inventory identifiers, credentials, or stack traces. |
+| `suggestions` | string[]; 1–20 items | No | Optional deterministic alternatives the seller MUST emit on the next get_products rejection. Used only by force_get_products_arm with arm 'rejected'. |
+| `result` | Compliance Task Completion Data | When `scenario` is `force_task_completion` | Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_products, get_signals, create_media_buy, and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB; storyboards MUST stay below this. |
 
 **Examples:**
 
+{/* schema-example: #/examples/24 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "scenario": "force_get_products_arm",
   "account": {
     "brand": {
@@ -870,8 +961,10 @@ products, proposals, errors, or envelope-level adcp_error.
 }
 ```
 
+{/* schema-example: #/examples/25 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "adcp_version": "3.2",
   "adcp_major_version": 3,
   "scenario": "force_get_products_arm",
@@ -890,8 +983,10 @@ products, proposals, errors, or envelope-level adcp_error.
 }
 ```
 
+{/* schema-example: #/examples/26 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "scenario": "force_get_signals_arm",
   "account": {
     "brand": {
@@ -933,12 +1028,15 @@ Experimental (`media_buy.hold_policy`). Makes the next [`refine_proposals`](/doc
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=proposal_id */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `proposal_id` | string | Yes | Draft proposal, owned by the calling sandbox account, whose next finalize fails |
+|---|---|---|---|
+| `proposal_id` | string; at least 1 character | When `scenario` is `force_hold_unavailable` | Committed proposal whose hold the compact_product_lifecycle_probe expires, the holdable draft proposal, owned by the calling sandbox account, whose next finalize force_hold_unavailable fails with hold_unavailable. |
 
+{/* schema-example: #/examples/27 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-request.json",
   "scenario": "force_hold_unavailable",
   "params": {
     "proposal_id": "prop_draft_ctv"
@@ -969,10 +1067,11 @@ The submitted → completed lifecycle is otherwise non-deterministic — real ta
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=task_id,result */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `task_id` | string | Yes | Task to resolve. MUST resolve within the caller's authenticated sandbox account; sellers MUST return [`NOT_FOUND`](/docs/building/by-layer/L3/comply-test-controller#error-codes) (not [`FORBIDDEN`](/docs/building/by-layer/L3/comply-test-controller#error-codes), per the multi-tenant convention above) for `task_id`s belonging to other accounts. Typically captured from the prior `create_media_buy` submitted-envelope response (or registered via `force_create_media_buy_arm`). |
-| `result` | [`async-response-data`](https://adcontextprotocol.org/schemas/v3/core/async-response-data.json) | Yes | Completion payload to record. Validates against the same `anyOf` union the push-notification webhook and `tasks/get` polling responses use. For `create_media_buy`, this is a `CreateMediaBuyResponse` with `media_buy_id` and `packages`. Sellers MUST emit [`INVALID_PARAMS`](/docs/building/by-layer/L3/comply-test-controller#error-codes) if `result` does not validate against the response branch for the task's original method. Sellers MAY reject `result` payloads exceeding 256 KB with `INVALID_PARAMS`; storyboards MUST stay below this. |
+|---|---|---|---|
+| `task_id` | Task ID; at most 128 characters | When `scenario` is `force_task_completion` | Deterministic task handle the seller MUST emit verbatim on the next forced operation response when arm is 'submitted'. The seller MUST accept this exact value on subsequent tasks/get or get_task_status calls within the same authenticated sandbox account + principal pair and MUST return REFERENCE_NOT_FOUND for the same task_id under any other account or principal. Sandbox task_ids are caller-opaque strings - the seller's production task-id format rules do not apply. As the force_task_completion parameter, it names the task to resolve, typically captured from a prior submitted response or registered via force_create_media_buy_arm; it MUST resolve within the caller's authenticated sandbox account, and the controller MUST return NOT_FOUND (not FORBIDDEN) for a task_id that belongs to another account. |
+| `result` | Compliance Task Completion Data | When `scenario` is `force_task_completion` | Deterministic result payload. force_get_creative_features_arm uses it when arm is completed and returns it on the next matching operation call. force_task_completion records it against an existing task and supports the bounded get_products, get_signals, create_media_buy, and get_creative_features completion union; polling and production SDKs resolve all task results through the originating task's manifest response mapping instead of embedding a global result union. The seller MUST preserve caller-supplied fields. Sellers MUST emit INVALID_PARAMS when the payload does not match the required response branch and MAY reject payloads exceeding 256 KB; storyboards MUST stay below this. |
 
 **Example:**
 
@@ -994,8 +1093,10 @@ The submitted → completed lifecycle is otherwise non-deterministic — real ta
 
 **Response.** Returns a state-transition success shape:
 
+{/* schema-example: #/examples/17 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "previous_state": "submitted",
@@ -1020,11 +1121,12 @@ Transitions an SI session to a terminal status. Enables testing timeout and term
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=session_id,status,termination_reason */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `session_id` | string | Yes | Session to transition |
-| `status` | `complete` \| `terminated` | Yes | Target terminal status |
-| `termination_reason` | string | When `status` = `terminated` | Reason for termination (e.g., `session_timeout`, `host_terminated`, `policy_violation`) |
+|---|---|---|---|
+| `session_id` | string | When `scenario` is `force_session_status` | Session to transition. Used by force_session_status. |
+| `status` | string | When `scenario` is `force_creative_status`, `force_account_status`, `force_media_buy_status`, or `force_session_status` | Target status for the resource. Type depends on scenario: creative-status for force_creative_status, account-status for force_account_status, media-buy-status for force_media_buy_status. For force_session_status, must be 'complete' or 'terminated'. |
+| `termination_reason` | string | No | Reason for termination (e.g., session_timeout, host_terminated, policy_violation). Used by force_session_status when status = terminated. |
 
 **Example:**
 
@@ -1047,26 +1149,36 @@ Injects synthetic delivery data for a media buy. Subsequent calls to [`get_media
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=media_buy_id,delivery_date,impressions,clicks,plays,dooh_metrics,conversions,conversion_value,commissionable_value,reported_spend,reach,frequency,reach_unit,reach_window,viewability,vendor_metric_values,vendor_metric_values_by_package,not_yet_measurable_vendor_metrics,not_yet_measurable_vendor_metrics_by_package,property_delivery,installment_delivery,installment_property_delivery */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `media_buy_id` | string | Yes | Media buy to add delivery to |
-| `delivery_date` | string (`YYYY-MM-DD`) | No | Calendar date, in the product's reporting timezone, assigned to this simulated batch for reporting-period tests |
-| `impressions` | integer | No | Impressions to simulate |
-| `clicks` | integer | No | Clicks to simulate |
-| `reported_spend` | object | No | `{ amount: number, currency: string }` — spend as reported in delivery data, does not affect budget |
-| `conversions` | integer | No | Conversions to simulate |
-| `reach` | number | No | Unique reach count to surface at `totals.reach` |
-| `frequency` | number | No | Average frequency per reach unit to surface at `totals.frequency` |
-| `reach_window` | object | No | Measurement window for simulated reach/frequency. Shape: `{ kind: "cumulative" }`, `{ kind: "period", period: Duration }`, or `{ kind: "rolling", period: Duration }` |
-| `viewability` | object | No | Canonical viewability block to surface at both the sole package's `viewability` and `totals.viewability`, including `measurable_impressions`, `viewable_impressions`, `viewable_rate`, `viewed_seconds`, optional `viewed_seconds_percentiles` / `viewed_seconds_histogram`, and `standard`. This media-buy-scoped form is valid only when the buy has one package; multi-package callers receive `INVALID_PARAMS` because the package attribution would be ambiguous. `standard` SHOULD be supplied whenever measured values are present |
-| `property_delivery` | array | No | Property-grain rows to surface as `by_property`, each a complete [`property-delivery-metrics`](https://adcontextprotocol.org/schemas/v3/core/property-delivery-metrics.json) row (`publisher_domain`, `identifier`, `impressions`, `spend` required by the controller, which is stricter than the response row, where `impressions` is optional from 3.3). Single-package buys only; multi-package callers receive `INVALID_PARAMS`. The latest array replaces the previous one; it is undated and not added to totals |
-| `installment_delivery` | array | No | Experimental in AdCP 3.3 (`media_buy.installment_lifecycle`). Installment rows to surface as `by_installment`, each a complete [`installment-delivery-metrics`](https://adcontextprotocol.org/schemas/v3/core/installment-delivery-metrics.json) row (`installment_ref` and `spend` required; `installment_status` and `publication` when set). Same single-package, replace, undated rules as `installment_property_delivery` |
-| `installment_property_delivery` | array | No | Installment × property rows to surface as `by_installment_property`, each a complete [`installment-property-delivery-metrics`](https://adcontextprotocol.org/schemas/v3/core/installment-property-delivery-metrics.json) row (`installment_ref`, `publisher_domain`, `identifier`, `impressions`, `spend` required by the controller, which is stricter than the response row). Same single-package, replace, undated rules as `property_delivery` |
+|---|---|---|---|
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
+| `impressions` | integer; at least 0 | No | Impressions to simulate. Used by simulate_delivery. |
+| `clicks` | integer; at least 0 | No | Clicks to simulate. Used by simulate_delivery. |
+| `plays` | integer; at least 0 | No | Raw DOOH or broadcast plays to add to delivery. Used by simulate_delivery for single-package buys; sellers MUST surface the cumulative value at totals.plays and by_package[0].plays in the next get_media_buy_delivery response. Multi-package simulations require a future package-scoped form and MUST reject this media-buy-scoped field. |
+| `dooh_metrics` | object | No | DOOH delivery detail to inject. Used by simulate_delivery for single-package buys; the latest injected block replaces the previous simulated DOOH detail and MUST surface at totals.dooh_metrics and by_package[0].dooh_metrics. Multi-package simulations require a future package-scoped form and MUST reject this media-buy-scoped field. |
+| `property_delivery` | object[]; at least 1 item | No | Property-grain rows for simulate_delivery on single-package buys; each MUST be a complete core/property-delivery-metrics.json row, and the controller requires impressions, which is stricter than the response row, where impressions is optional from 3.3. The latest array replaces the previous one and is neither dated nor added to totals. Sandbox sellers MUST build by_property from exactly these rows (applying limit, sort_by, sort_direction), MUST NOT synthesize property delivery from catalog eligibility, and SHOULD validate each row against the full row schema. Injected rows are exempt from threshold suppression. Multi-package buys or delivery_date MUST be rejected with INVALID_PARAMS. |
+| `installment_property_delivery` | object[]; at least 1 item | No | Installment x property rows for simulate_delivery on single-package buys; each MUST be a complete core/installment-property-delivery-metrics.json row, where installment_ref.collection_ref.publisher_domain is the collection owner and publisher_domain namespaces the host property; the controller's required fields are stricter than the response row. Same replace, undated, suppression-exempt, and rejection rules as property_delivery; sandbox sellers MUST build by_installment_property from exactly these rows. |
+| `installment_delivery` | object[]; 1–100 items | No | Installment rows for simulate_delivery on single-package buys (media_buy.installment_lifecycle); each MUST be a complete core/installment-delivery-metrics.json row, including installment_status and publication when set; this item schema is loose, so sellers SHOULD validate each row against the full row schema. Same replace, undated, and rejection rules as installment_property_delivery; sandbox sellers MUST build by_installment from exactly these rows. Experimental. Added in 3.3. |
+| `conversions` | integer; at least 0 | No | Conversions to simulate. Used by simulate_delivery. |
+| `delivery_date` | Calendar Date | No | Calendar date, in the product's reporting_capabilities.timezone, attributable to this simulated delivery batch. Used by simulate_delivery to seed deterministic date-range tests. When get_media_buy_delivery supplies start_date or end_date, dated batches are included when delivery_date is greater than or equal to start_date and strictly less than end_date. Omit to preserve cumulative, unfiltered simulation behavior. |
+| `conversion_value` | number; at least 0 | No | Total attributed conversion value to simulate in the delivery reporting currency. Used by simulate_delivery. |
+| `commissionable_value` | number; at least 0 | No | Settled attributed value eligible for revenue-share commission to simulate in the delivery reporting currency. Used by simulate_delivery. |
+| `reported_spend` | object | No | Spend as reported in delivery data. Does not affect budget. Used by simulate_delivery. |
+| `reach` | number; at least 0 | No | Unique reach count to inject into the simulated delivery row. Used by simulate_delivery. The unit of measurement matches the reach_unit declared on the media buy's optimization goal. When supplied, sellers MUST surface this value at `totals.reach` in the next get_media_buy_delivery response. |
+| `frequency` | number; at least 0 | No | Average frequency per reach unit to inject. Used by simulate_delivery. When supplied, sellers MUST surface this value at `totals.frequency`, including frequency-only delivery. The measurement window for this frequency value is declared in `reach_window` when also present. |
+| `reach_unit` | Reach Unit | No | Unit for an injected reach or frequency value. Used by simulate_delivery. When supplied with reach or frequency, sellers MUST surface it on the corresponding delivery row. |
+| `reach_window` | object | No | Measurement window semantics to attach to the simulated reach and frequency values. Used by simulate_delivery. When present, sellers MUST populate `reach_window` on the delivery row so buyers can determine the window semantics (cumulative vs. period vs. rolling). Omitting this param produces a row with no `reach_window` — valid per schema but sum-unsafe. Mirrors the `reach_window` shape in delivery-metrics.json. |
+| `viewability` | object | No | Viewability metrics to inject into simulated delivery. Uses the canonical delivery viewability shape, including viewed-seconds distributions. This media-buy-scoped form is valid only for a single-package buy, where the reference seller surfaces the same values at package and media-buy totals grain. Multi-package callers receive INVALID_PARAMS because the package attribution would be ambiguous. standard SHOULD be supplied whenever measured values are present. |
+| `vendor_metric_values` | Vendor Metric Value[] | No | Vendor-defined metric values to inject into the next delivery report. Used by simulate_delivery. The reference seller reconciles these rows against each package's seller-stamped committed_metrics contract. |
+| `vendor_metric_values_by_package` | object | No | Package-scoped vendor-defined values to inject, keyed by package_id. Used by simulate_delivery for multi-package buys. Sellers MUST use this form whenever more than one package could carry the same vendor/metric_id key; the legacy media-buy-scoped vendor_metric_values form is unambiguous only for a single-package buy. |
+| `not_yet_measurable_vendor_metrics` | object[] | No | Committed vendor metrics that are not yet measurable for the simulated measurement window. Used by simulate_delivery to prove that a future metric is omitted from missing_metrics until its measurement window matures. |
+| `not_yet_measurable_vendor_metrics_by_package` | object | No | Package-scoped committed vendor metrics that are not yet measurable for the simulated window, keyed by package_id. Used by simulate_delivery for multi-package buys so a deferral on one package never suppresses another package's overdue gap. |
 
 **Property-grain injection.** Property delivery is observed data the controller cannot derive. For a media buy that has injected rows, a sandbox seller MUST NOT synthesize `by_property` or `by_installment_property` from catalog eligibility, `publisher_properties`, or collection carriage. When `get_media_buy_delivery` requests `reporting_dimensions.property` (or `installment_property`) on a product declaring the matching per-product `reporting_capabilities.supports_*_breakdown` flag, the seller MUST build the array from exactly the injected rows, apply the request's `limit`, `sort_by`, and `sort_direction`, and return `*_truncated`, `*_suppressed`, `*_sorted_by`, and `*_sort_direction`. With no injected rows the seller returns an empty array with `*_truncated: false` and `*_suppressed: false`.
 
 - **Replace, not add.** Each call that includes the field replaces the previous array. A later call that omits it keeps the earlier rows. There is no clear operation: create a new media buy. An empty array is invalid (`minItems: 1`).
-- **Undated.** Combining either field with `delivery_date` is `INVALID_PARAMS`. Rows are returned for date-bounded delivery requests as well, because they are not period-scoped.
+- **Undated.** Combining either field with `delivery_date` is [`INVALID_PARAMS`](/docs/building/by-layer/L3/comply-test-controller#error-codes). Rows are returned for date-bounded delivery requests as well, because they are not period-scoped.
 - **Single-package buys only.** Multi-package callers receive `INVALID_PARAMS` and no state changes.
 - **No reconciliation.** Rows need not sum to `totals`, and injecting them does not change `totals`.
 - **No threshold suppression.** Injected rows are exempt from privacy or measurement thresholds, so the conformance scenarios assert `*_suppressed: false`. Injection carries no suppression control.
@@ -1124,11 +1236,12 @@ After calling `simulate_budget_spend`, the seller MUST reflect the simulated con
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=account_id,media_buy_id,spend_percentage */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `account_id` | string | No | Account (for account-level budget) |
-| `media_buy_id` | string | No | Media buy (for buy-level budget) |
-| `spend_percentage` | number | Yes | Spend to this % of budget (0–100) |
+|---|---|---|---|
+| `account_id` | string | When `scenario` is `force_account_status`, `simulate_later_proposal`, or `seed_account` | Account to transition, simulate, or seed. Used by force_account_status, simulate_budget_spend (for an account-level budget), and seed_account. |
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
+| `spend_percentage` | number; 0–100 | When `scenario` is `simulate_budget_spend` | Spend to this percentage of budget (0–100). Used by simulate_budget_spend. |
 
 At least one of `account_id` or `media_buy_id` is required. The target entity MUST have a non-zero budget configured — the controller SHOULD return `INVALID_PARAMS` if it does not.
 
@@ -1162,10 +1275,11 @@ seller is an implementation workaround, not a runner precondition.
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=product_id,fixture */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `product_id` | string | Yes | Stable identifier the storyboard will reference |
-| `fixture` | object | No | Product shape. Minimum useful fields: `delivery_type`, `channels`, `pricing_options[]`, `format_options[]`. Sellers MAY fill in defaults for omitted fields. |
+|---|---|---|---|
+| `product_id` | string | When `scenario` is `seed_product`, `seed_pricing_option`, or `compact_direct_buy_lifecycle_probe` | Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare. For seed_pricing_option it names the parent product, which must already exist (seed it first). |
+| `fixture` | object | No | Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema. |
 
 For vendor-metric precondition tests, prefer `seed_measurement_catalog` for the external vendor catalog. A product fixture may also carry `measurement_catalogs[]` entries shaped as `{ vendor, metrics[] }` as a compatibility fallback for local harnesses that need the product contract and referenced measurement snapshot in one fixture. If both are supplied for the same vendor, the explicit `seed_measurement_catalog` snapshot takes precedence for that compliance session.
 
@@ -1194,11 +1308,12 @@ Adds (or upserts) a pricing option on an existing seeded product. Use this when 
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=product_id,pricing_option_id,fixture */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `product_id` | string | Yes | Parent product (must already exist — seed it first) |
-| `pricing_option_id` | string | Yes | Stable identifier for the pricing option |
-| `fixture` | object | No | Pricing option shape per the [`PricingOption`](https://adcontextprotocol.org/schemas/v3/core/pricing-option.json) schema (`pricing_model`, `currency`, `floor_price` for auction-based, `fixed_price` for fixed, etc.) |
+|---|---|---|---|
+| `product_id` | string | When `scenario` is `seed_product`, `seed_pricing_option`, or `compact_direct_buy_lifecycle_probe` | Product to seed or prepare for deterministic compact lifecycle testing. Used by seed_product, seed_pricing_option, compact_product_lifecycle_probe prepare, and compact_direct_buy_lifecycle_probe prepare. For seed_pricing_option it names the parent product, which must already exist (seed it first). |
+| `pricing_option_id` | string | When `scenario` is `seed_pricing_option` | Pricing option to seed, scoped to a product. Used by seed_pricing_option. |
+| `fixture` | object | No | Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema. |
 
 **Example:**
 
@@ -1223,10 +1338,11 @@ Creates a creative fixture at a specific lifecycle status. Lets governance and d
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=creative_id,fixture */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `creative_id` | string | Yes | Stable identifier |
-| `fixture` | object | No | Creative shape. Typical fields: `status`, `format_kind`, `assets`, `click_through_url`. |
+|---|---|---|---|
+| `creative_id` | string | When `scenario` is `force_creative_status`, `force_creative_purge`, `seed_creative`, or `query_provenance_audit_observations` | Creative to transition (force_creative_status) or seed (seed_creative). |
+| `fixture` | object | No | Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema. |
 
 **Example:**
 
@@ -1250,10 +1366,11 @@ Creates a media plan fixture. Used by governance storyboards that assert against
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=plan_id,fixture */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `plan_id` | string | Yes | Stable identifier |
-| `fixture` | object | No | Plan shape. Typical fields: `budget`, `brand`, `flight`, `line_items[]`. |
+|---|---|---|---|
+| `plan_id` | string | When `scenario` is `seed_plan` | Plan to seed. Used by seed_plan. |
+| `fixture` | object | No | Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema. |
 
 **Example:**
 
@@ -1277,10 +1394,11 @@ Creates a media buy fixture at a specified lifecycle state, bypassing the `creat
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=media_buy_id,fixture */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `media_buy_id` | string | Yes | Stable identifier |
-| `fixture` | object | No | Media buy shape. Typical fields: `status`, `packages[]`, `budget`, `flight`. |
+|---|---|---|---|
+| `media_buy_id` | string | When `scenario` is `force_media_buy_status`, `force_media_buy_purge`, `simulate_delivery`, or `seed_media_buy` | Media buy to transition or purge (force_media_buy_status, force_media_buy_purge), simulate (simulate_delivery, simulate_budget_spend for a buy-level budget), seed (seed_media_buy), or confirm (force_media_buy_confirmation, required when action is confirm). A held media buy to confirm MUST resolve within the caller's authenticated sandbox account; otherwise NOT_FOUND. |
+| `fixture` | object | No | Arbitrary fixture payload carried by seed_* scenarios. Shape matches the domain object the seed scenario creates (account, product, creative, plan, media buy, pricing option, rights grant). Seller MAY reject malformed fixtures with INVALID_PARAMS. Kept permissive so storyboard authors can declare the minimum shape each test needs without the spec locking down every field. Sellers MAY fill in defaults for omitted fields. A pricing option fixture follows the PricingOption schema. |
 
 **Example:**
 
@@ -1303,10 +1421,11 @@ Seeds a measurement vendor's `get_adcp_capabilities.measurement.metrics[]` snaps
 
 **Params:**
 
+{/* schema-fields: compliance/comply-test-controller-request.json#/properties/params fields=vendor,metrics */}
 | Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `vendor` | BrandRef | Yes | Measurement vendor whose catalog is being seeded |
-| `metrics` | object[] | Yes | Catalog entries; each entry must include `metric_id` and may include the optional fields from `measurement.metrics[]` |
+|---|---|---|---|
+| `vendor` | Brand Reference | When `scenario` is `seed_measurement_catalog` | Measurement vendor whose catalog is being seeded. Used by seed_measurement_catalog. The seller MUST treat `metrics[]` as this vendor's `get_adcp_capabilities.measurement.metrics[]` snapshot for the duration of the compliance session. |
+| `metrics` | object[]; at least 1 item | When `scenario` is `seed_measurement_catalog` | Measurement catalog entries to seed for the vendor. Used by seed_measurement_catalog. Shape mirrors `get_adcp_capabilities.measurement.metrics[]`; each metric_id is unique within the seeded vendor catalog. |
 
 **Example:**
 
@@ -1380,8 +1499,10 @@ and defines what it resets.
 
 **Success:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "previous_state": "processing",
@@ -1392,8 +1513,11 @@ and defines what it resets.
 
 **Failure (invalid transition):**
 
+{/* schema-example: #/examples/5 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
+  "status": "completed",
   "success": false,
   "error": "INVALID_TRANSITION",
   "error_detail": "Cannot transition from archived to processing — archived is terminal",
@@ -1403,8 +1527,11 @@ and defines what it resets.
 
 **Failure (unknown entity):**
 
+{/* schema-example: #/examples/6 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
+  "status": "completed",
   "success": false,
   "error": "NOT_FOUND",
   "error_detail": "Creative cr-unknown not found",
@@ -1416,8 +1543,10 @@ and defines what it resets.
 
 **`simulate_delivery` response:**
 
+{/* schema-example: #/examples/18 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "simulated": {
@@ -1426,7 +1555,13 @@ and defines what it resets.
     "clicks": 150,
     "reach": 4000,
     "frequency": 2.5,
-    "reach_window": { "kind": "rolling", "period": { "interval": 7, "unit": "days" } },
+    "reach_window": {
+      "kind": "rolling",
+      "period": {
+        "interval": 7,
+        "unit": "days"
+      }
+    },
     "viewability": {
       "measurable_impressions": 9000,
       "viewable_impressions": 7200,
@@ -1434,14 +1569,23 @@ and defines what it resets.
       "viewed_seconds": 4.3,
       "standard": "mrc"
     },
-    "reported_spend": { "amount": 150.00, "currency": "USD" }
+    "reported_spend": {
+      "amount": 150,
+      "currency": "USD"
+    }
   },
   "cumulative": {
     "impressions": 25000,
     "clicks": 380,
     "reach": 4000,
     "frequency": 2.5,
-    "reach_window": { "kind": "rolling", "period": { "interval": 7, "unit": "days" } },
+    "reach_window": {
+      "kind": "rolling",
+      "period": {
+        "interval": 7,
+        "unit": "days"
+      }
+    },
     "viewability": {
       "measurable_impressions": 9000,
       "viewable_impressions": 7200,
@@ -1449,7 +1593,10 @@ and defines what it resets.
       "viewed_seconds": 4.3,
       "standard": "mrc"
     },
-    "reported_spend": { "amount": 375.00, "currency": "USD" }
+    "reported_spend": {
+      "amount": 375,
+      "currency": "USD"
+    }
   },
   "message": "Delivery simulated for mb-789: 10000 impressions, 150 clicks, $150.00 spend"
 }
@@ -1459,14 +1606,22 @@ The `simulated` field echoes back the values injected by this call. The `cumulat
 
 **`simulate_budget_spend` response:**
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
   "status": "completed",
   "success": true,
   "simulated": {
     "spend_percentage": 95,
-    "computed_spend": { "amount": 950.00, "currency": "USD" },
-    "budget": { "amount": 1000.00, "currency": "USD" }
+    "computed_spend": {
+      "amount": 950,
+      "currency": "USD"
+    },
+    "budget": {
+      "amount": 1000,
+      "currency": "USD"
+    }
   },
   "message": "Budget for mb-789 set to 95% consumed ($950.00 of $1000.00)"
 }
@@ -1512,8 +1667,11 @@ The presence of `comply_test_controller` in a seller's tool list determines whic
 
 A seller may implement the test controller without supporting every scenario. The storyboard runner SHOULD call `comply_test_controller` with `scenario: "list_scenarios"` as the first interaction. Sellers that support this return the list of implemented scenarios:
 
+{/* schema-example: #/examples/19 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/compliance/comply-test-controller-response.json",
+  "status": "completed",
   "success": true,
   "scenarios": [
     "force_creative_status",

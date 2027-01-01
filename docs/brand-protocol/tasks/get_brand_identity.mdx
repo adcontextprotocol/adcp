@@ -42,48 +42,88 @@ If a request includes `fields` that require authorization the caller does not ha
 }
 ```
 
+{/* schema-example: #/examples/0 */}
 ```json Response (public)
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-response.json",
   "status": "completed",
   "brand_id": "daan_janssen",
-  "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
-  "names": [{"en": "Daan Janssen"}],
+  "house": {
+    "domain": "lotientertainment.com",
+    "name": "Loti Entertainment"
+  },
+  "names": [
+    {
+      "en": "Daan Janssen"
+    }
+  ],
   "description": "Dutch Olympic speed skater, 2x gold medalist",
   "industries": ["sports_fitness"],
   "keller_type": "independent",
   "logos": [
-    { "url": "https://cdn.lotientertainment.com/janssen/headshot.jpg", "variant": "primary" }
+    {
+      "url": "https://cdn.lotientertainment.com/janssen/headshot.jpg",
+      "variant": "primary"
+    }
   ],
-  "tagline": [{"en-US": "Speed is a choice"}, {"nl-NL": "Snelheid is een keuze"}],
+  "tagline": [
+    {
+      "en-US": "Speed is a choice"
+    },
+    {
+      "nl-NL": "Snelheid is een keuze"
+    }
+  ],
   "available_fields": ["tone", "voice_synthesis", "assets", "rights"]
 }
 ```
 </CodeGroup>
 
 <CodeGroup>
+{/* schema-example: #/examples/0 */}
 ```json Request (authorized, specific fields)
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-request.json",
   "brand_id": "daan_janssen",
   "fields": ["logos", "tone", "voice_synthesis"],
   "use_case": "endorsement"
 }
 ```
 
+{/* schema-example: #/examples/1 */}
 ```json Response (authorized)
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-response.json",
   "status": "completed",
   "brand_id": "daan_janssen",
-  "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
-  "names": [{"en": "Daan Janssen"}],
+  "house": {
+    "domain": "lotientertainment.com",
+    "name": "Loti Entertainment"
+  },
+  "names": [
+    {
+      "en": "Daan Janssen"
+    }
+  ],
   "logos": [
-    { "url": "https://cdn.lotientertainment.com/janssen/headshot.jpg", "variant": "primary" },
-    { "url": "https://assets.lotientertainment.com/janssen/hero_01_highres.jpg", "variant": "full-lockup", "width": 3000, "height": 2000 }
+    {
+      "url": "https://cdn.lotientertainment.com/janssen/headshot.jpg",
+      "variant": "primary"
+    },
+    {
+      "url": "https://assets.lotientertainment.com/janssen/hero_01_highres.jpg",
+      "variant": "full-lockup",
+      "width": 3000,
+      "height": 2000
+    }
   ],
   "voice_synthesis": {
     "provider": "elevenlabs",
     "voice_id": "janssen_v2",
     "rights_offering_id": "loti_dj_voice_2026",
-    "settings": { "stability": 0.7 }
+    "settings": {
+      "stability": 0.7
+    }
   },
   "tone": {
     "voice": "enthusiastic, warm, competitive",
@@ -96,20 +136,31 @@ If a request includes `fields` that require authorization the caller does not ha
 </CodeGroup>
 
 <CodeGroup>
+{/* schema-example: #/examples/1 */}
 ```json Request (creative production)
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-request.json",
   "brand_id": "daan_janssen",
   "fields": ["colors", "fonts", "visual_guidelines"],
   "use_case": "creative_production"
 }
 ```
 
+{/* schema-example: #/examples/2 */}
 ```json Response (authorized)
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-response.json",
   "status": "completed",
   "brand_id": "daan_janssen",
-  "house": { "domain": "lotientertainment.com", "name": "Loti Entertainment" },
-  "names": [{"en": "Daan Janssen"}],
+  "house": {
+    "domain": "lotientertainment.com",
+    "name": "Loti Entertainment"
+  },
+  "names": [
+    {
+      "en": "Daan Janssen"
+    }
+  ],
   "colors": {
     "primary": ["#FF6600"],
     "secondary": ["#1A1A2E"],
@@ -119,7 +170,11 @@ If a request includes `fields` that require authorization the caller does not ha
     "primary": {
       "family": "Montserrat",
       "files": [
-        { "url": "https://cdn.example.com/fonts/montserrat-vf.woff2", "weight_range": [100, 900], "style": "normal" }
+        {
+          "url": "https://cdn.example.com/fonts/montserrat-vf.woff2",
+          "weight_range": [100, 900],
+          "style": "normal"
+        }
       ],
       "opentype_features": ["tnum"],
       "fallbacks": ["Helvetica Neue", "Arial", "sans-serif"]
@@ -132,10 +187,7 @@ If a request includes `fields` that require authorization the caller does not ha
       "lighting": "bright, natural",
       "framing": ["medium shot", "action shot"]
     },
-    "restrictions": [
-      "Never place text over the athlete",
-      "No competitor brand logos in frame"
-    ]
+    "restrictions": ["Never place text over the athlete", "No competitor brand logos in frame"]
   }
 }
 ```
@@ -156,11 +208,14 @@ If a request includes `fields` that require authorization the caller does not ha
 
 ### Request
 
+{/* schema-fields: brand/get-brand-identity-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `brand_id` | string | Yes | Brand identifier from the agent's brand.json brands array |
-| `fields` | string[] | No | Optional sections to include (e.g., `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`). Omit for all authorized sections. Core fields (`brand_id`, `house`, `names`) are always returned and do not need to be requested. |
-| `use_case` | string | No | Intended use case (e.g., "endorsement", "voice_synthesis", "likeness"). Agent tailors content within the returned sections — a "likeness" use case returns action photos, a "voice_synthesis" use case returns voice configs. Does not override `fields`. |
+| `brand_id` | string | Yes | Brand identifier from brand.json brands array |
+| `fields` | string, one of 14 values in the schema[]; at least 1 item | No | Optional identity sections to include in the response. When omitted, all sections the caller is authorized to see are returned. Core fields (brand_id, house, names) are always returned and do not need to be requested. The collections value is experimental (brand.collection_links). |
+| `use_case` | string | No | Intended use case, so the agent can tailor the response. A 'voice_synthesis' use case returns voice configs; a 'likeness' use case returns high-res photos and appearance guidelines. The agent tailors content within the returned sections; use_case does not override fields. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Valid `fields` values: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental), `prohibited_terms`
 
@@ -180,37 +235,55 @@ Recommended `use_case` values:
 
 The response mirrors the brand.json brand definition, extended with dynamic data the agent controls:
 
+{/* schema-fields: brand/get-brand-identity-response.json#/oneOf/0 */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `brand_id` | string | Yes | Brand identifier |
-| `house` | object | Yes | House (corporate entity): `domain` and `name` |
-| `names` | object[] | Yes | Localized names |
+| `house` | object | Yes | The house (corporate entity) this brand belongs to. Always returned regardless of authorization level. |
+| `names` | object[] | Yes | Localized brand names with BCP 47 locale code keys (e.g., 'en_US', 'fr_CA'). Bare language codes ('en') are accepted as wildcards for backwards compatibility. |
 | `description` | string | No | Brand description |
-| `industries` | string[] | No | Industries or categories |
-| `keller_type` | string | No | Brand architecture type: `master`, `sub_brand`, `endorsed`, `independent` |
-| `logos` | object[] | No | Brand logos (matches brand.json logo shape: `url`, `variant`, `orientation`, `background`, `tags`) |
-| `colors` | object | No | Brand color palette with structured roles (`primary`, `secondary`, `accent`, `background`, `text`). Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form ([#8477](https://github.com/adcontextprotocol/adcp/issues/8477)), which brand.json keeps until 5.0. |
-| `fonts` | object | No | Brand typography. Keys are role names (`primary`, `secondary`). Values are a CSS font-family string or an object with `family`, `files` (array of `{url, weight, weight_range, style}`), `opentype_features`, and `fallbacks` |
-| `visual_guidelines` | object | No | Photography, graphic style, colorways, type scale, motion rules, restrictions |
-| `tone` | object | No | Brand voice and messaging guidelines. Sub-fields: `voice` (personality adjectives), `attributes` (prompt guidance traits), `dos` (approved approaches), `donts` (prohibited topics) |
-| `tagline` | string | No | Brand tagline or slogan |
-| `prohibited_terms` | string[] | No | Words or phrases the brand never uses in copy, as published in brand.json `prohibited_terms`. Requires authorization. |
-| `voice_synthesis` | object | No | TTS voice synthesis configuration (`provider`, `voice_id`, `settings`, optional `rights_offering_id`). The offering ID is advisory provenance from [`get_rights`](/docs/brand-protocol/tasks/get_rights), not a buyer-specific grant; resolve it through [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights) before synthesis. |
-| `assets` | object[] | No | Available brand assets — matches brand.json asset shape (`asset_id`, `asset_type`, `url`, `tags`) |
-| `rights` | object | No | Rights availability summary (for pricing, use `get_rights`) |
-| `collections` | object[] | No | Experimental (`brand.collection_links`). The person's or brand's channels, mirroring brand.json brand-level `collections`: `publisher_domain`, `collection_id` and `name` (required), plus optional `role` and `seller_agent_url`. `publisher_domain` plus `collection_id` form the selector a product uses. `seller_agent_url` is a routing hint, not authorization evidence; only the publisher's `adagents.json` says which agent may sell the collection. Public. |
-| `available_fields` | string[] | No | Sections available but not returned due to authorization level. Tells the caller what linking their account would unlock. |
+| `industries` | string[]; at least 1 item | No | Brand industries. |
+| `keller_type` | `master` \| `sub_brand` \| `endorsed` \| `independent` | No | Brand architecture type. |
+| `logos` | object[] | No | Brand logos. Public callers get standard logos; authorized callers also receive high-res variants. Shape matches brand.json logo definition. |
+| `colors` | object | No | Brand color palette. Each role is an array of hex colors; send a one-item array for one color. 4.0 removes the single-string form that 3.x and brand.json accept (#8477); brand.json keeps it until 5.0. |
+| `fonts` | object | No | Brand typography. Each key is a role name (e.g., 'primary', 'secondary') referenced by type_scale entries. Values are either a CSS font-family string or a structured object with family name and font files. Shape matches brand.json fonts definition. |
+| `visual_guidelines` | object | No | Structured visual rules for generative creative systems (photography, graphic_style, colorways, type_scale, motion). Matches brand.json visual_guidelines definition. Authorized callers only. |
+| `tone` | object | No | Brand voice and messaging guidelines |
+| `prohibited_terms` | string[]; at most 100 items | No | Words or phrases the brand never uses in copy, across all formats and sellers. Same meaning as brand.json prohibited_terms: plain strings that apply regardless of copy language, enforcement advisory. For a text slot the effective list is the union of this list and the slot's text-asset-requirements.prohibited_terms. Requires authorization. Added in 4.0. |
+| `tagline` | string \| object[] | No | Brand tagline or slogan. Accepts a plain string or a localized array matching the names pattern. |
+| `voice_synthesis` | object | No | Voice synthesis configuration for AI-generated audio |
+| `assets` | object[] | No | Available brand assets (images, audio, video). Authorized callers only. Shape matches brand.json asset definition. |
+| `rights` | object | No | Rights availability summary. For detailed pricing, use get_rights. |
+| `collections` | object[] | No | Experimental (brand.collection_links). Collections this person or brand is associated with, mirroring the brand.json brand-level collections links, so a buyer can go from a person's identity to their channels without fetching the static file. Public, like brand.json. Each link names the collection by publisher_domain and collection_id, which together form a product collections selector; full collection objects come from the selling agent's responses or the publisher's adagents.json. These are the brand's own claims: a collection's talent[].brand_ref link is confirmed when this list names the same \{publisher_domain, collection_id\} back. Added in 3.3. |
+| `available_fields` | string, one of 14 values in the schema[] | No | Fields available but not returned in this response due to authorization level. Tells the caller what they would gain by linking their account via sync_accounts. Values match the request fields enum. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### People behind collections
 
 A collection's `talent[].brand_ref` points at a person's brand identity. The collection carries the channel facts; the person's details come from their brand or rights agent through this task. The person's picture is in `logos`, which is always public. brand.json's `avatar` is not exposed here: it is a synthesis configuration (`provider`, `avatar_id`, `settings`), not a profile picture. `collections` (experimental, `brand.collection_links`) links back from the person to their channels, so a buyer can go from person to channel to product selector. A collection's `brand_ref` is the publisher's claim; buyers SHOULD treat it as confirmed only when the person's `collections` lists the same `{publisher_domain, collection_id}` back. Displaying the person's picture from `logos` is not a likeness license; likeness use in ads goes through [`get_rights`](/docs/brand-protocol/tasks/get_rights) and [`acquire_rights`](/docs/brand-protocol/tasks/acquire_rights). Brand agents that return `collections` list `brand.collection_links` in `experimental_features`:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/brand/get-brand-identity-response.json",
+  "status": "completed",
   "brand_id": "jordan_vega",
-  "house": { "domain": "jordanvega.example.com", "name": "Jordan Vega Media" },
-  "names": [{ "en": "Jordan Vega" }],
-  "logos": [{ "url": "https://cdn.jordanvega.example.com/headshot.jpg", "variant": "primary" }],
+  "house": {
+    "domain": "jordanvega.example.com",
+    "name": "Jordan Vega Media"
+  },
+  "names": [
+    {
+      "en": "Jordan Vega"
+    }
+  ],
+  "logos": [
+    {
+      "url": "https://cdn.jordanvega.example.com/headshot.jpg",
+      "variant": "primary"
+    }
+  ],
   "collections": [
     {
       "publisher_domain": "acmestreaming.example.com",

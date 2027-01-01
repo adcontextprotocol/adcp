@@ -15,7 +15,7 @@
     }
   },
   "properties": {
-    "contract_version": { "type": "string", "enum": ["1.0", "1.1", "1.2"], "description": "1.1 adds immutable official closes with adjustments_only correction semantics for Reliable Reporting 1.0. `1.2`, added in 3.3, keeps every 1.1 rule and requires a package_id dimension on a media-buy definition, one whose dimensions include media_buy_id. Versions 1.0 and 1.1 remain accepted unchanged; 1.0 is kept for compatibility with the preceding experimental managed-reporting contract. Callers pinned below 3.3 accept only 1.0 and 1.1, so a 1.2 definition serves 3.3 callers only." },
+    "contract_version": { "type": "string", "enum": ["1.0", "1.1", "1.2"], "enumDescriptions": { "1.0": "The preceding experimental managed-reporting contract, kept for compatibility. Remains accepted unchanged.", "1.1": "Immutable official closes with adjustments_only correction semantics for Reliable Reporting 1.0: restatement_policy.official_correction_mode is adjustments_only. Remains accepted unchanged.", "1.2": "Added in 3.3. Every 1.1 rule, plus a required package_id dimension on media-buy definitions (definitions whose dimensions include media_buy_id) and code-valued geography dimensions. Callers pinned below 3.3 do not accept it, so a 1.2 definition serves 3.3 callers only." }, "description":"Report definition contract version." },
     "media_type": { "type": "string", "const": "application/vnd.adcp.reporting-definition+json" },
     "report_definition_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$" },
     "reporting_profile": { "type": "string", "minLength": 1, "maxLength": 128 },

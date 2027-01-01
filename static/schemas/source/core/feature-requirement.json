@@ -26,8 +26,12 @@
     "if_not_covered": {
       "type": "string",
       "enum": ["exclude", "include"],
+      "enumDescriptions": {
+        "exclude": "Default. The property is removed from the list: strict enforcement that keeps only properties with verified data.",
+        "include": "The property passes this requirement (fail-open): lenient enforcement that does not penalize coverage gaps."
+      },
       "default": "exclude",
-      "description": "How to handle properties where this feature is not covered. 'exclude' (default): property is removed from the list. 'include': property passes this requirement (fail-open)."
+      "description": "How to handle properties where this feature is not covered."
     },
     "policy_id": {
       "type": "string",

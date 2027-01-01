@@ -5,6 +5,7 @@
   "description": "One exact first-class manifest tracker selector in a seller production execution contract. AdCP 3.2 supports pixel_tracker, vast_tracker, and daast_tracker only; URL-slot selectors are not part of this union.",
   "oneOf": [
     {
+      "description": "Image-pixel tracker selected by event and method img. JavaScript tracker execution is not supported. event custom requires a nonempty custom_event_name. The playback events start, first_quartile, midpoint, third_quartile, and complete are valid on video_hosted and audio_hosted: list the ones the seller fires; under complete: true a buyer reads any unlisted one as not fired, for example start on a seller whose ad server does not fire it.",
       "type": "object",
       "properties": {
         "selector_id": {
@@ -60,6 +61,7 @@
       "additionalProperties": true
     },
     {
+      "description": "VAST tracker selected by vast_versions, vast_event, and target. progress requires offset; other events forbid it. The event/target pair must be valid in every listed version.",
       "type": "object",
       "properties": {
         "selector_id": {
@@ -110,6 +112,7 @@
       "additionalProperties": true
     },
     {
+      "description": "DAAST tracker selected by daast_versions, daast_event, and target. progress requires offset; other events forbid it. The event/target pair must be valid in every listed version.",
       "type": "object",
       "properties": {
         "selector_id": {

@@ -16,7 +16,7 @@
     },
     "event_type": {
       "allOf": [{ "$ref": "/schemas/enums/event-type.json" }],
-      "description": "The conversion event type that triggers billing (e.g., purchase, lead, app_install)"
+      "description": "The conversion event type that triggers billing."
     },
     "custom_event_name": {
       "type": "string",
@@ -56,5 +56,14 @@
     }
   },
   "required": ["pricing_option_id", "pricing_model", "event_type", "currency", "fixed_price"],
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "pricing_option_id": "cpa_usd_purchase",
+      "pricing_model": "cpa",
+      "event_type": "purchase",
+      "fixed_price": 5,
+      "currency": "USD"
+    }
+  ]
 }

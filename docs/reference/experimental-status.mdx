@@ -104,6 +104,7 @@ There is no general wire-level refusal field in 3.0. Buyer-side filtering remain
 
 Schemas marked with `x-status: experimental` are the authoritative source. The canonical list of feature ids for `experimental_features` in AdCP 3.x:
 
+{/* schema-none: experimental feature ids; source: this page (no schema lists the ids) */}
 | Feature id | Surface | Why experimental |
 |---|---|---|
 | `protocol.principal` | [`sync_principal`](/docs/protocol/sync_principal), [`get_principal`](/docs/protocol/get_principal), `adcp.principal` capability discovery, and the caller-scoped reusable reporting destination schemas | Introduces a durable authenticated-principal relationship layer between global seller capabilities and advertiser accounts. Stable-principal mapping, key rotation, optimistic concurrency, destination proof, suspension/revocation timing, and multi-account destination reuse need cross-party implementation experience before freezing. |

@@ -13,8 +13,14 @@
     "sandbox": {
       "type": "string",
       "enum": ["none", "iframe", "safeframe", "fencedframe"],
+      "enumDescriptions": {
+        "none": "Direct DOM access.",
+        "iframe": "Standard iframe isolation.",
+        "safeframe": "IAB SafeFrame container.",
+        "fencedframe": "Privacy Sandbox fenced frame."
+      },
       "default": "none",
-      "description": "Sandbox environment the HTML must be compatible with. 'none' = direct DOM access, 'iframe' = standard iframe isolation, 'safeframe' = IAB SafeFrame container, 'fencedframe' = Privacy Sandbox fenced frame"
+      "description": "Sandbox environment the HTML must be compatible with."
     },
     "external_resources_allowed": {
       "type": "boolean",

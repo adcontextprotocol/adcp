@@ -56,7 +56,7 @@
       "type": "array",
       "items": { "$ref": "/schemas/enums/media-buy-status.json" },
       "minItems": 1,
-      "description": "Filter by status, as an array of statuses. 4.0 removes the single-status form (#8477)."
+      "description": "Filter by status, as an array of statuses. Defaults to [\"active\"] when omitted. 4.0 removes the single-status form (#8477)."
     },
     "start_date": {
       "type": "string",
@@ -81,14 +81,14 @@
     },
     "requested_metrics": {
       "type": "array",
-      "description": "Optional list of metrics to include in the response. When omitted, all available metrics are included (unchanged behavior). Applies to every metrics-bearing object in the response: totals, by_package, daily and window slices, and breakdown rows. impressions and spend are always included regardless of this list (impressions only on rows where the seller measured it), except that a legacy or externally created mixed-currency buy MUST omit monetary and money-derived values from media-buy and window totals, MUST omit daily_breakdown, and MUST report monetary values only on currency-qualified package rows (including window package rows). Requesting a leaf metric identity returns its canonical nested carrier — e.g. requesting viewable_rate returns the viewability object, requesting quartile_75 returns quartile_data — never a flat duplicate. Metrics requested but not available for this buy are omitted from the response without error; contract accountability is unchanged — missing_metrics still reconciles against committed_metrics, but sellers MUST NOT list a metric in missing_metrics when its absence is solely due to this narrowing. Must be a subset of the product's reporting_capabilities.available_metrics; values outside the declared set are ignored. Subset evaluation follows the container-subsumption rule in enums/available-metric.json. Sort is evaluated before narrowing: excluding a metric from this list never triggers the sort_by fallback, and breakdown rows may be ordered by a metric absent from the narrowed payload — the applied-sort echo still names it. Same narrowing semantics as reporting_webhook.requested_metrics, with one shape difference: this field requires at least one entry when present (omit it entirely for full payloads), while the webhook field permits an empty array with the same meaning as omission.",
+      "description": "Optional list of metrics to include in the response. When omitted, all available metrics are included (unchanged behavior). Applies to every metrics-bearing object in the response: totals, by_package, daily and window slices, and breakdown rows. impressions and spend are always included regardless of this list (impressions only on rows where the seller measured it), except that a legacy or externally created mixed-currency buy MUST omit monetary and money-derived values from media-buy and window totals, MUST omit daily_breakdown, and MUST report monetary values only on currency-qualified package rows (including window package rows). Requesting a leaf metric identity returns its canonical nested carrier, never a flat duplicate. Metrics requested but not available for this buy are omitted from the response without error; contract accountability is unchanged — missing_metrics still reconciles against committed_metrics, but sellers MUST NOT list a metric in missing_metrics when its absence is solely due to this narrowing. Must be a subset of the product's reporting_capabilities.available_metrics; values outside the declared set are ignored. Subset evaluation applies the container-subsumption rule in enums/available-metric.json. Sort is evaluated before narrowing: excluding a metric from this list never triggers the sort_by fallback, and breakdown rows may be ordered by a metric absent from the narrowed payload — the applied-sort echo still names it. Same narrowing semantics as reporting_webhook.requested_metrics, with one shape difference: this field requires at least one entry when present (omit it entirely for full payloads), while the webhook field permits an empty array with the same meaning as omission.",
       "items": { "$ref": "/schemas/enums/available-metric.json" },
       "uniqueItems": true,
       "minItems": 1
     },
     "time_granularity": {
       "$ref": "/schemas/enums/reporting-frequency.json",
-      "description": "Per-window slice granularity for the pull, using the same vocabulary as reporting_webhook.reporting_frequency. When set, the seller returns per-window delivery slices over the date range — useful for reconstructing data a buyer's webhook receiver missed, since the slice payload is shape-aligned with what reporting_webhook would have delivered for the same window. Capability-scoped: the value MUST be one of the seller's declared reporting_capabilities.windowed_pull_granularities; otherwise the seller MUST return UNSUPPORTED_GRANULARITY. When set to daily, weekly, monthly, or quarterly and the in-scope packages span more than one reporting timezone, the seller MUST return VALIDATION_ERROR. When omitted, behavior is unchanged (cumulative aggregates plus optional daily breakdowns per existing fields)."
+      "description": "Per-window slice granularity for the pull, using the same vocabulary as reporting_webhook.reporting_frequency. When set, the seller returns per-window delivery slices over the date range — useful for reconstructing data a buyer's webhook receiver missed, since the slice payload is shape-aligned with what reporting_webhook would have delivered for the same window. Capability-scoped: the value MUST be one of the seller's declared reporting_capabilities.windowed_pull_granularities; otherwise the seller MUST return UNSUPPORTED_GRANULARITY. Some values also require a single reporting timezone across the in-scope packages; each value's description says so. When omitted, behavior is unchanged (cumulative aggregates plus optional daily breakdowns per existing fields)."
     },
     "include_window_breakdown": {
       "type": "boolean",
@@ -359,7 +359,7 @@
         },
         "format": {
           "type": "object",
-          "description": "Request delivery broken down by canonical creative format kind. This dimension is negotiated on the GET path. Reporting webhook configuration does not negotiate or guarantee dimensional breakdowns, although a webhook payload may carry the same fields as an extension.",
+          "description": "Request delivery broken down by canonical creative format kind. Rows group by format_kind, not duration or other format-option parameters. This dimension is negotiated on the GET path. Reporting webhook configuration does not negotiate or guarantee dimensional breakdowns, although a webhook payload may carry the same fields as an extension.",
           "properties": {
             "limit": {
               "type": "integer",
@@ -511,5 +511,81 @@
       "$ref": "/schemas/core/ext.json"
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "account": {
+        "brand": {
+          "domain": "novabrands.example"
+        },
+        "operator": "pinnacle-media.example"
+      },
+      "media_buy_ids": [
+        "mb_harbor_a2554"
+      ],
+      "start_date": "2026-08-03",
+      "end_date": "2026-08-24",
+      "reporting_dimensions": {
+        "demographic": {
+          "age_ranges": [
+            {
+              "min": 25,
+              "max": 54,
+              "include_unknown": false
+            }
+          ]
+        },
+        "spot": {
+          "limit": 4
+        }
+      }
+    },
+    {
+      "media_buy_ids": [
+        "mb_12345"
+      ],
+      "start_date": "2026-06-01",
+      "end_date": "2026-06-02",
+      "time_granularity": "hourly",
+      "include_window_breakdown": true
+    },
+    {
+      "media_buy_ids": [
+        "mb_123"
+      ],
+      "reporting_dimensions": {
+        "geo": {
+          "geo_level": "metro",
+          "system": "nielsen_dma",
+          "limit": 10
+        },
+        "device_type": {},
+        "format": {
+          "sort_by": "spend"
+        },
+        "demographic": {
+          "age_ranges": [
+            {
+              "min": 26,
+              "max": 30,
+              "include_unknown": false
+            }
+          ]
+        },
+        "placement": {
+          "limit": 5,
+          "sort_by": "roas"
+        },
+        "property": {},
+        "collection": {},
+        "installment": {},
+        "collection_property": {
+          "sort_by": "impressions"
+        },
+        "installment_property": {},
+        "placement_property": {},
+        "spot": {}
+      }
+    }
+  ]
 }

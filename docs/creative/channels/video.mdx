@@ -104,11 +104,12 @@ Format-layer validation of `vast` assets is structural: the manifest must satisf
 
 AdCP defines three validation levels for `vast` assets. Sellers declare the level they perform via `creative_specs.vast_validation` in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities); absent means `structural`. Validation runs at `sync_creatives` time, including `dry_run`. `validate_input` remains manifest-structure-only at every level.
 
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/creative_specs/properties/vast_validation/enum */}
 | Level | What the seller checks |
 |-------|------------------------|
-| `structural` (default) | Manifest shape and format `requirements` only. The VAST document is not inspected. |
-| `document` | Everything in `structural`, plus the VAST document itself. |
-| `wrapper` | Everything in `document`, plus wrapper-chain resolution. |
+| `structural` | Default. Checks manifest shape and format requirements only and never inspects the VAST document. |
+| `document` | Everything in structural, plus parsing the VAST document; can return VAST_PARSE_FAILED or VAST_VERSION_MISMATCH. |
+| `wrapper` | Everything in document, plus resolving the wrapper chain; can return VAST_WRAPPER_DEPTH_EXCEEDED. |
 
 **Document-level validation.** Sellers declaring `document` or `wrapper`:
 

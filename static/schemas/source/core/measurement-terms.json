@@ -11,13 +11,13 @@
       "properties": {
         "vendor": {
           "$ref": "/schemas/core/brand-ref.json",
-          "description": "Vendor whose measurement of the billing metric is authoritative for invoicing (e.g., { domain: 'campaignmanager.google.com' } for buyer's DCM, { domain: 'admanager.google.com' } for seller's GAM)."
+          "description": "Vendor whose measurement of the billing metric is authoritative for invoicing (e.g., { domain: 'campaignmanager.google.com' } for buyer's DCM, { domain: 'admanager.google.com' } for seller's GAM). The same shape names the seller's ad server, the buyer's 3PAS, or a third-party vendor; the domain tells them apart."
         },
         "max_variance_percent": {
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 100,
-          "description": "Maximum acceptable variance between the billing vendor's count and the other party's count before resolution is triggered (e.g., 10 means a 10% divergence triggers review)."
+          "description": "Maximum acceptable variance between the billing vendor's count and the other party's count before resolution under makegood_policy is triggered (e.g., 10 means a 10% divergence triggers review). The IAB default is 10; broadcast and CTV often use 5."
         },
         "measurement_window": {
           "type": "string",

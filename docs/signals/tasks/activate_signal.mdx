@@ -19,15 +19,18 @@ The `activate_signal` task handles the entire activation lifecycle, including:
 
 ## Request Parameters
 
+{/* schema-fields: signals/activate-signal-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request. Prevents duplicate activations on retries. MUST be unique per (seller, request) pair. Min 16 chars. See [Idempotency](/docs/building/by-layer/L1/security#idempotency) for normative semantics. |
-| `signal_agent_segment_id` | string | Yes | Opaque signal handle from [`get_signals`](/docs/signals/tasks/get_signals) for the signal to activate |
-| `action` | string | No | `"activate"` (default) or `"deactivate"`. Deactivating removes segments from downstream platforms for data governance compliance (GDPR, CCPA). |
-| `destinations` | Destination[] | Yes | Target destination(s) for activation (see Destination Object below) |
-| `account` | [AccountRef](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account for this activation. Associates with a commercial relationship established via [`sync_accounts`](/docs/accounts/tasks/sync_accounts). |
-| `pricing_option_id` | string | Yes (if signal has pricing options) | The pricing option selected from `pricing_options` in the [`get_signals`](/docs/signals/tasks/get_signals) response. Records the buyer's pricing commitment at activation time. Pass this same value in subsequent [`report_usage`](/docs/accounts/tasks/report_usage) calls. |
-| `governance_context` | string | Conditional | Opaque approval context returned by [`check_governance`](/docs/governance/campaign/tasks/check_governance) for this activation. Required when the activation account has a registered governance agent. |
+| `action` | `activate` \| `deactivate`; default `"activate"` | No | Whether to activate or deactivate the signal. Deactivating removes the segment from downstream platforms, required when campaigns end to comply with data governance policies (GDPR, CCPA). Defaults to 'activate' when omitted. |
+| `signal_agent_segment_id` | string | Yes | Opaque activation handle returned in the signal_agent_segment_id field of each get_signals response entry. Pass this string verbatim — do not pass the signal_id object. |
+| `destinations` | Destination[]; at least 1 item | Yes | Target destination(s) for activation. If the authenticated caller matches one of these destinations, activation keys will be included in the response. |
+| `pricing_option_id` | string | No | The pricing option selected from the signal's pricing_options in the get_signals response. Required when the signal has pricing options. Records the buyer's pricing commitment at activation time; pass this same value in report_usage for billing verification. |
+| `governance_context` | string; 1–4096 characters; pattern `^[\x20-\x7E]+$` | No | Opaque authorization context returned by an approved check_governance decision for this signal activation. Required when the account has a registered governance agent; signal agents MUST reject governed activations that omit a valid context. Conditions and denied decisions never produce this value. |
+| `account` | Account Reference | No | Account for this activation. Associates with a commercial relationship established via sync_accounts. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate activations on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Governance
 
@@ -39,15 +42,24 @@ When `check_governance` approves the activation, pass the returned `governance_c
 
 Each deployment target uses a `type` field to discriminate between platform-based and agent-based deployments:
 
+Platform destination (`type: "platform"`):
+
+{/* schema-fields: core/destination.json#/oneOf/0 */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `type` | string | Yes | Discriminator: "platform" for DSPs, "agent" for sales agents |
-| `platform` | string | Conditional* | Platform identifier (e.g., 'the-trade-desk', 'amazon-dsp'). Required when type="platform" |
-| `agent_url` | string (URI) | Conditional* | URL identifying the sales agent. Required when type="agent" |
-| `account` | string | No | Account identifier on the platform or agent |
-| `delivery_method` | object | No | **Experimental** (`signals.delivery_methods`). Operator pin for the delivery rail on `type="agent"` destinations — `pattern` plus optional `vendor`. See [Delivering membership to agent destinations](#delivering-membership-to-agent-destinations-experimental). |
+| `type` | `"platform"` | Yes | Discriminator indicating this is a platform-based deployment |
+| `platform` | string | Yes | Platform identifier for DSPs (e.g., 'the-trade-desk', 'amazon-dsp') |
+| `account` | string | No | Optional account identifier on the platform |
 
-*`platform` is required when `type="platform"`, `agent_url` is required when `type="agent"`.
+Agent destination (`type: "agent"`):
+
+{/* schema-fields: core/destination.json#/oneOf/1 */}
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| `type` | `"agent"` | Yes | Discriminator indicating this is an agent URL-based deployment |
+| `agent_url` | string (uri) | Yes | URL identifying the deployment agent (for sales agents, etc.) |
+| `account` | string | No | Optional account identifier on the agent |
+| `delivery_method` | object | No | Optional operator pin for provider-initiated delivery to this agent destination. The signal agent MUST use a matching rail or fail this destination with UNSUPPORTED_FEATURE, never falling back. Agents that do not list signals.delivery_methods MUST reject a pin. Without a pin it chooses from the pattern+vendor intersection. Applies to activate_signal only; ignored on get_signals destinations, where it neither filters nor errors. Experimental (signals.delivery_methods). Added in 3.3. |
 
 **Activation Keys**: If the authenticated caller has access to any of the deployment targets in the request, the signal agent will include `activation_key` in the response for those deployments.
 
@@ -141,67 +153,84 @@ A segment delivered this way surfaces on the seller as **signal inventory**, tar
 
 Initial response, with membership shipped and awaiting the seller's read:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
-  "deployments": [{
-    "type": "agent",
-    "agent_url": "https://wonderstruck.salesagents.com",
-    "is_live": false,
-    "delivery_status": "awaiting_read",
-    "delivery": {
-      "kind": "platform_segment",
-      "vendor": { "domain": "activation-hub.example" },
-      "segment_ref": "seg_88213"
-    },
-    "estimated_activation_duration_minutes": 2880
-  }]
+  "deployments": [
+    {
+      "type": "agent",
+      "agent_url": "https://wonderstruck.salesagents.com",
+      "is_live": false,
+      "delivery_status": "awaiting_read",
+      "delivery": {
+        "kind": "platform_segment",
+        "vendor": {
+          "domain": "activation-hub.example"
+        },
+        "segment_ref": "seg_88213"
+      },
+      "estimated_activation_duration_minutes": 2880
+    }
+  ]
 }
 ```
 
 After the seller reads and matches:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
-  "deployments": [{
-    "type": "agent",
-    "agent_url": "https://wonderstruck.salesagents.com",
-    "is_live": true,
-    "delivery_status": "delivered",
-    "delivery": {
-      "kind": "platform_segment",
-      "vendor": { "domain": "activation-hub.example" },
-      "segment_ref": "seg_88213"
-    },
-    "match_status": "ready",
-    "matched_count": 412000,
-    "effective_match_rate": 0.58,
-    "activation_key": { "type": "key_value", "key": "audience_segment", "value": "luxury_auto_intenders_v2" },
-    "deployed_at": "2026-10-07T09:14:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "agent",
+      "agent_url": "https://wonderstruck.salesagents.com",
+      "is_live": true,
+      "delivery_status": "delivered",
+      "delivery": {
+        "kind": "platform_segment",
+        "vendor": {
+          "domain": "activation-hub.example"
+        },
+        "segment_ref": "seg_88213"
+      },
+      "match_status": "ready",
+      "matched_count": 412000,
+      "effective_match_rate": 0.58,
+      "activation_key": {
+        "type": "key_value",
+        "key": "audience_segment",
+        "value": "luxury_auto_intenders_v2"
+      },
+      "deployed_at": "2026-10-07T09:14:00Z"
+    }
+  ]
 }
 ```
 
 No rail in common with the destination:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
-  "deployments": [{
-    "type": "agent",
-    "agent_url": "https://wonderstruck.salesagents.com",
-    "is_live": false,
-    "delivery_status": "failed",
-    "delivery_error": {
-      "code": "UNSUPPORTED_FEATURE",
-      "message": "Destination declares no delivery rail in common with this signal agent.",
-      "field": "destinations[0]"
+  "deployments": [
+    {
+      "type": "agent",
+      "agent_url": "https://wonderstruck.salesagents.com",
+      "is_live": false,
+      "delivery_status": "failed",
+      "delivery_error": {
+        "code": "UNSUPPORTED_FEATURE",
+        "message": "Destination declares no delivery rail in common with this signal agent.",
+        "field": "destinations[0]"
+      }
     }
-  }]
+  ]
 }
 ```
 
@@ -224,6 +253,7 @@ For asynchronous operations like activation, both protocols support:
 
 A successful response carries `deployments`. A failed one carries `errors` instead; the two are mutually exclusive (see [Error Response](#error-response-failed)).
 
+{/* schema-example: #/examples/11 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
@@ -314,23 +344,26 @@ The AdCP payload is identical across protocols. Only the request/response wrappe
 
 ### MCP Response - Synchronous (Key-Value)
 Immediate response with activation key:
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Signal successfully activated on Wonderstruck sales agent",
   "context_id": "ctx-signals-123",
-  "deployments": [{
-    "type": "agent",
-    "agent_url": "https://wonderstruck.salesagents.com",
-    "is_live": true,
-    "activation_key": {
-      "type": "key_value",
-      "key": "audience_segment",
-      "value": "luxury_auto_intenders_v2"
-    },
-    "deployed_at": "2025-01-15T14:30:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "agent",
+      "agent_url": "https://wonderstruck.salesagents.com",
+      "is_live": true,
+      "activation_key": {
+        "type": "key_value",
+        "key": "audience_segment",
+        "value": "luxury_auto_intenders_v2"
+      },
+      "deployed_at": "2025-01-15T14:30:00Z"
+    }
+  ]
 }
 ```
 
@@ -353,40 +386,46 @@ Immediate response with activation key:
 
 ### MCP Response - Asynchronous (Segment ID)
 Initial response:
+{/* schema-example: #/examples/4 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Initiating activation of 'Luxury Auto Intenders' on The Trade Desk",
   "context_id": "ctx-signals-123",
-  "deployments": [{
-    "type": "platform",
-    "platform": "the-trade-desk",
-    "account": "agency-123-ttd",
-    "is_live": false,
-    "estimated_activation_duration_minutes": 30
-  }]
+  "deployments": [
+    {
+      "type": "platform",
+      "platform": "the-trade-desk",
+      "account": "agency-123-ttd",
+      "is_live": false,
+      "estimated_activation_duration_minutes": 30
+    }
+  ]
 }
 ```
 
 After polling for completion:
+{/* schema-example: #/examples/5 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Signal successfully activated on The Trade Desk",
   "context_id": "ctx-signals-123",
-  "deployments": [{
-    "type": "platform",
-    "platform": "the-trade-desk",
-    "account": "agency-123-ttd",
-    "is_live": true,
-    "activation_key": {
-      "type": "segment_id",
-      "segment_id": "ttd_agency123_lux_auto"
-    },
-    "deployed_at": "2025-01-15T14:30:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "platform",
+      "platform": "the-trade-desk",
+      "account": "agency-123-ttd",
+      "is_live": true,
+      "activation_key": {
+        "type": "segment_id",
+        "segment_id": "ttd_agency123_lux_auto"
+      },
+      "deployed_at": "2025-01-15T14:30:00Z"
+    }
+  ]
 }
 ```
 
@@ -516,19 +555,22 @@ See **[Webhooks](/docs/building/by-layer/L3/webhooks)** for complete details on 
 **Message**: "I've initiated activation of 'Luxury Automotive Context' on PubMatic for account brand-456-pm. This typically takes about 60 minutes. I'll monitor the progress and notify you when it's ready to use."
 
 **Complete Response**:
+{/* schema-example: #/examples/6 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "I've initiated activation of 'Luxury Automotive Context' on PubMatic for account brand-456-pm. This typically takes about 60 minutes. I'll monitor the progress and notify you when it's ready to use.",
   "context_id": "ctx-signals-def456",
-  "deployments": [{
-    "type": "platform",
-    "platform": "pubmatic",
-    "account": "brand-456-pm",
-    "is_live": false,
-    "estimated_activation_duration_minutes": 60
-  }]
+  "deployments": [
+    {
+      "type": "platform",
+      "platform": "pubmatic",
+      "account": "brand-456-pm",
+      "is_live": false,
+      "estimated_activation_duration_minutes": 60
+    }
+  ]
 }
 ```
 
@@ -536,23 +578,26 @@ See **[Webhooks](/docs/building/by-layer/L3/webhooks)** for complete details on 
 **Message**: "Excellent! The 'Luxury Automotive Context' signal is now live on PubMatic. You can start using it immediately with the activation key provided. The activation completed faster than expected - just 52 minutes."
 
 **Complete Response**:
+{/* schema-example: #/examples/7 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Excellent! The 'Luxury Automotive Context' signal is now live on PubMatic. You can start using it immediately with the activation key provided. The activation completed faster than expected - just 52 minutes.",
   "context_id": "ctx-signals-def456",
-  "deployments": [{
-    "type": "platform",
-    "platform": "pubmatic",
-    "account": "brand-456-pm",
-    "is_live": true,
-    "activation_key": {
-      "type": "segment_id",
-      "segment_id": "pm_brand456_peer39_lux_auto"
-    },
-    "deployed_at": "2025-01-15T14:30:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "platform",
+      "platform": "pubmatic",
+      "account": "brand-456-pm",
+      "is_live": true,
+      "activation_key": {
+        "type": "segment_id",
+        "segment_id": "pm_brand456_peer39_lux_auto"
+      },
+      "deployed_at": "2025-01-15T14:30:00Z"
+    }
+  ]
 }
 ```
 
@@ -560,23 +605,26 @@ See **[Webhooks](/docs/building/by-layer/L3/webhooks)** for complete details on 
 **Message**: "Signal successfully activated on Wonderstruck sales agent. Use the key-value pair in your targeting configuration."
 
 **Complete Response**:
+{/* schema-example: #/examples/8 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Signal successfully activated on Wonderstruck sales agent. Use the key-value pair in your targeting configuration.",
   "context_id": "ctx-signals-ghi789",
-  "deployments": [{
-    "type": "agent",
-    "agent_url": "https://wonderstruck.salesagents.com",
-    "is_live": true,
-    "activation_key": {
-      "type": "key_value",
-      "key": "audience_segment",
-      "value": "luxury_auto_context_v2"
-    },
-    "deployed_at": "2025-01-15T14:31:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "agent",
+      "agent_url": "https://wonderstruck.salesagents.com",
+      "is_live": true,
+      "activation_key": {
+        "type": "key_value",
+        "key": "audience_segment",
+        "value": "luxury_auto_context_v2"
+      },
+      "deployed_at": "2025-01-15T14:31:00Z"
+    }
+  ]
 }
 ```
 
@@ -584,23 +632,26 @@ See **[Webhooks](/docs/building/by-layer/L3/webhooks)** for complete details on 
 **Message**: "Successfully activated 'Luxury Automotive Context' on PubMatic, but noted some configuration issues. The signal is live and ready to use, though performance may be sub-optimal until the account settings are updated."
 
 **Complete Response**:
+{/* schema-example: #/examples/9 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",
   "status": "completed",
   "message": "Successfully activated 'Luxury Automotive Context' on PubMatic, but noted some configuration issues. The signal is live and ready to use, though performance may be sub-optimal until the account settings are updated.",
   "context_id": "ctx-signals-def456",
-  "deployments": [{
-    "type": "platform",
-    "platform": "pubmatic",
-    "account": "brand-456-pm",
-    "is_live": true,
-    "activation_key": {
-      "type": "segment_id",
-      "segment_id": "pm_brand456_peer39_lux_auto"
-    },
-    "deployed_at": "2025-01-15T14:30:00Z"
-  }]
+  "deployments": [
+    {
+      "type": "platform",
+      "platform": "pubmatic",
+      "account": "brand-456-pm",
+      "is_live": true,
+      "activation_key": {
+        "type": "segment_id",
+        "segment_id": "pm_brand456_peer39_lux_auto"
+      },
+      "deployed_at": "2025-01-15T14:30:00Z"
+    }
+  ]
 }
 ```
 
@@ -612,6 +663,7 @@ Warnings about suboptimal configuration are conveyed in the `message` field. The
 **Message**: "I couldn't activate the signal on PubMatic. Your account 'brand-456-pm' doesn't have permission to use Peer39 data. Please contact your PubMatic account manager to enable Peer39 access, then we can try again."
 
 **Complete Response**:
+{/* schema-example: #/examples/10 */}
 ```json
 {
   "$schema": "/schemas/signals/activate-signal-response.json",

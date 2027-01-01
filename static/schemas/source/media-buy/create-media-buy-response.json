@@ -35,7 +35,7 @@
         },
         "account": {
           "$ref": "/schemas/core/account.json",
-          "description": "Account billed for this media buy. Includes advertiser, billing proxy (if any), and rate card applied."
+          "description": "Account billed for this media buy. Includes advertiser, billing proxy (if any), and rate card applied. When the request used implicit resolution (brand + operator), this confirms the account the seller resolved."
         },
         "invoice_recipient": {
           "$ref": "/schemas/core/business-entity.json",
@@ -43,14 +43,14 @@
         },
         "media_buy_status": {
           "$ref": "/schemas/enums/media-buy-status.json",
-          "description": "Initial media buy status. Either 'pending_creatives' (buyer must supply creative coverage or correct a blocking rejection), 'pending_start' (waiting for the flight date, seller creative review, or seller confirmation with confirmed_at null), 'active' (immediate activation), or 'paused' (created with delivery held after all activation prerequisites are satisfied). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
+          "description": "Initial media buy status; never a terminal status. This field carries the media buy lifecycle state, a buyer-actionable readiness axis independent of seller commitment (see confirmed_at); top-level `status` is reserved for the protocol-envelope TaskStatus (`completed` on synchronous success)."
         },
         "confirmed_at": {
           "anyOf": [
             { "$ref": "/schemas/core/timestamp.json" },
             { "type": "null" }
           ],
-          "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs."
+          "description": "ISO 8601 timestamp when this media buy was committed by the seller. Stable after it is set; do not update on later pause/resume/status/reporting transitions. May be null in deferred or manual-approval flows until seller commitment occurs. Commitment is keyed off this field, never off media_buy_status."
         },
         "creative_deadline": {
           "$ref": "/schemas/core/timestamp.json",
@@ -112,7 +112,7 @@
         },
         "packages": {
           "type": "array",
-          "description": "Array of created packages with complete state information",
+          "description": "Array of created packages with complete state information. Packages MAY include a per-package creative_deadline and SHOULD echo canonical selectors supplied on create so read surfaces are lossless. When additional creative coverage is required, each package carries formats_to_provide[]. A package whose selected option has tracker_execution_contract MUST carry it even when coverage is already complete. Entries are immutable PackageFormatSnapshot values that bind the effective Product declaration, product_id, stable option identity, applicable placements, exact VAST/DAAST execution version, and RFC 8785 digests. When the request included audience-evidence pins or requirements, each package MUST return matching audience_evidence_selections with decision_use: \"package_construction\". Each package MAY report delivery_type (added in 4.0), the guarantee the seller booked, which can differ from the product's declaration; see get_media_buys.",
           "items": {
             "$ref": "/schemas/core/package.json"
           }
@@ -281,5 +281,52 @@
       "additionalProperties": true
     }
   ],
-  "properties": {}
+  "properties": {},
+  "examples": [
+    {
+      "status": "completed",
+      "media_buy_id": "mb_12345",
+      "account": {
+        "account_id": "acc_acme_direct",
+        "name": "Acme",
+        "status": "active",
+        "brand": {
+          "domain": "acmecorp.com"
+        },
+        "operator": "acmecorp.com"
+      },
+      "media_buy_status": "active",
+      "confirmed_at": "2025-06-01T10:00:00Z",
+      "creative_deadline": "2025-06-15T23:59:59Z",
+      "revision": 1,
+      "packages": [
+        {
+          "package_id": "pkg_001",
+          "product_id": "prod_ctv_sports"
+        }
+      ]
+    },
+    {
+      "status": "submitted",
+      "task_id": "task_abc123",
+      "message": "Budget exceeds auto-approval limit. Sales review required (2-4 hours)."
+    },
+    {
+      "status": "submitted",
+      "task_id": "task_abc124",
+      "message": "Pinnacle Media confirms orders for the November airing month on 20 October.",
+      "expected_confirmation_at": "2026-10-20T12:00:00Z"
+    },
+    {
+      "status": "failed",
+      "errors": [
+        {
+          "code": "INSUFFICIENT_INVENTORY",
+          "message": "Requested targeting yields no available impressions",
+          "field": "packages[0].targeting",
+          "suggestion": "Expand geographic targeting or increase CPM bid"
+        }
+      ]
+    }
+  ]
 }

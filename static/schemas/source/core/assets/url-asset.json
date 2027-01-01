@@ -17,7 +17,7 @@
     },
     "url_type": {
       "$ref": "/schemas/enums/url-asset-type.json",
-      "description": "Mechanism a receiver uses to invoke this URL: `clickthrough` for a user destination, `ad_request` for a third-party display creative request, `tracker_pixel` for an event HTTP request, `tracker_script` for a script include, or `file` for a file the receiver downloads, such as captions."
+      "description": "Mechanism a receiver uses to invoke this URL."
     },
     "macro_declarations": {
       "type": "array",

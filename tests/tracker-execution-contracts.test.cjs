@@ -226,11 +226,14 @@ test('pixel selector rejects invalid method, custom shape, actor, and path', () 
   assert.match(customSemantics, /complete:true/,
     'complete contracts must override the legacy unknown-custom no-op behavior');
   assert.match(customSemantics, /tracker_contract_mismatch/);
-  const eventSemantics = pixelAsset.properties.event.description;
-  assert.match(eventSemantics, /audible_video_complete` \(AdCP-defined\)/);
-  assert.match(eventSemantics, /reserves event types 500\+ for exchange-specific use/);
-  assert.match(eventSemantics, /type 4 does not require audio/);
-  assert.doesNotMatch(eventSemantics, /audible_video_complete` \(IAB type 500\)/);
+  const eventSemantics = JSON.parse(fs.readFileSync(
+    path.join(SCHEMAS, 'enums/pixel-tracking-event.json'),
+    'utf8'
+  )).enumDescriptions;
+  assert.match(eventSemantics.audible_video_complete, /^AdCP-defined:/);
+  assert.match(eventSemantics.audible_video_complete, /Native reserves 500\+ for exchange-specific use/);
+  assert.match(eventSemantics.viewable_video_50, /audio not required \(IAB Native event type 4\)/);
+  assert.doesNotMatch(eventSemantics.audible_video_complete, /IAB (Native event )?type 500/);
 });
 
 test('pixel tracking event enum carries the 3.3 playback events after audible_video_complete', () => {
@@ -286,8 +289,12 @@ test('v2 to v1 pixel_tracker downgrade drops playback events and never emits the
   assert.match(customRow, /dropped/);
   assert.doesNotMatch(customRow, /asset_id: impression_tracker/);
   assert.match(rules, /`event: custom` with `custom_event_name` equal to one of those five names/);
-  assert.match(pixelAsset.properties.event.description, /`first_quartile` \(AdCP-defined, added in 3\.3\.0\)/);
-  assert.match(pixelAsset.properties.event.description, /ignored/);
+  const firstQuartile = JSON.parse(fs.readFileSync(
+    path.join(SCHEMAS, 'enums/pixel-tracking-event.json'),
+    'utf8'
+  )).enumDescriptions.first_quartile;
+  assert.match(firstQuartile, /Added in 3\.3\.0\. An AdCP-defined playback event\./);
+  assert.match(firstQuartile, /ignored on formats without one/);
   assert.ok(pixelAsset.examples.some(example => example.event === 'first_quartile'),
     'pixel-tracker-asset needs a quartile example');
 });
@@ -624,6 +631,8 @@ test('package snapshot digests bind the contract, product, format, placement, an
 // The guide's "Snapshot digest preimage" section is normative. This test builds the
 // preimage from the documented steps and checks it against both the guide's worked
 // example and the published vector, so the docs, vector, and schema cannot drift.
+// The digest algorithm names its six package-level members explicitly; the test
+// below checks that the snapshot schema declares exactly these six itself.
 const SNAPSHOT_PACKAGE_LEVEL_MEMBERS = [
   'product_id',
   'placement_refs',
@@ -667,10 +676,17 @@ test('guide defines the product_snapshot_digest preimage that reproduces the vec
     'snapshot, preimage, canonical JSON, and digest blocks appear in that order');
 
   const documentedMembers = section
-    .match(/The six package-level members are ([^.]+)\./)[1]
+    .match(/The six package-level members are ([^;.]+)[;.]/)[1]
     .match(/`[a-z_]+`/g)
     .map(name => name.slice(1, -1));
   assert.deepEqual(documentedMembers, SNAPSHOT_PACKAGE_LEVEL_MEMBERS);
+  const ownMembers = Object.keys(
+    JSON.parse(fs.readFileSync(path.join(SCHEMAS, 'core/package-format-snapshot.json'), 'utf8')).properties
+  );
+  assert.deepEqual([...ownMembers].sort(), [...SNAPSHOT_PACKAGE_LEVEL_MEMBERS].sort(),
+    'the snapshot schema declares exactly the six package-level members itself');
+  assert.match(section, /\{\/\* schema-fields: core\/package-format-snapshot\.json# scope=own \*\/\}/,
+    'the package-level member table renders from the snapshot schema');
 
   assert.deepEqual(JSON.parse(snapshotBlock.body), snapshot, 'worked example is the vector snapshot');
   const preimage = snapshotDigestPreimage(snapshot);
@@ -793,5 +809,5 @@ test('package task references retain contract snapshots after creative coverage'
     assert.match(docs, /formats_pending/);
   }
   assert.match(createDocs, /remains present after upload or assignment/);
-  assert.match(readDocs, /remains present after creative coverage is complete/);
+  assert.match(readDocs, /remains? present after creative coverage is complete/);
 });

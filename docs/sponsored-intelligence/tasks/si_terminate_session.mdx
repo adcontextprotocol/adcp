@@ -12,59 +12,72 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 ## Request
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `session_id` | string | Yes | Session ID to terminate |
-| `reason` | string | Yes | Why the session is ending |
-| `termination_context` | object | No | Additional context for the termination |
+| `session_id` | string; at most 255 characters | Yes | Session identifier to terminate |
+| `reason` | `handoff_transaction` \| `handoff_complete` \| `user_exit` \| `session_timeout` \| `host_terminated` | Yes | Reason for termination |
+| `termination_context` | object | No | Context for the termination |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Termination Reasons
 
+{/* schema-values: sponsored-intelligence/si-terminate-session-request.json#/properties/reason/enum */}
 | Reason | Meaning | Typical Initiator |
 |--------|---------|-------------------|
-| `handoff_transaction` | User wants to complete a purchase | Brand agent (via pending_handoff) |
-| `handoff_complete` | Conversation naturally concluded | Brand agent |
-| `user_exit` | User explicitly ended the conversation | Host |
-| `session_timeout` | Inactivity timeout reached | Host |
-| `host_terminated` | Host ended for policy/error reasons | Host |
+| `handoff_transaction` | The user wants to complete a purchase and is proceeding to it. The brand agent SHOULD return `acp_handoff` data. | Brand agent (via pending_handoff) |
+| `handoff_complete` | The conversation concluded naturally and successfully. | Brand agent |
+| `user_exit` | The user explicitly ended the session. | Host |
+| `session_timeout` | The session timed out after a period of inactivity. | Host |
+| `host_terminated` | The host ended the session for policy or error reasons. | Host |
 
 ### Termination Context Object
 
+Fields depend on the reason:
+
+{/* schema-fields: sponsored-intelligence/si-terminate-session-request.json#/properties/termination_context */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `summary` | string | Summary of the conversation (max 2,000 characters) |
-| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
-| `cause` | string | For `host_terminated`: why the host ended the session (max 500 characters) |
+| `summary` | string; at most 2000 characters | Summary of the conversation |
+| `transaction_intent` | object | For handoff_transaction - what user wants to buy |
+| `cause` | string; at most 500 characters | For host_terminated - why host ended session |
 
 ## Response
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_id` | string | Confirms which session was terminated |
-| `terminated` | boolean | Always `true` on success |
-| `session_status` | string | Resulting session state: `complete` for `handoff_transaction` and `handoff_complete`, `terminated` for `user_exit`, `session_timeout` and `host_terminated` |
-| `acp_handoff` | object | Present for transaction handoffs |
-| `follow_up` | object | Optional actions for future engagement |
+| `session_id` | string; at most 255 characters | Terminated session identifier |
+| `terminated` | boolean | Whether session was successfully terminated |
+| `session_status` | SI Session Status | Resulting session state. 'complete' for handoff_transaction/handoff_complete, 'terminated' for user_exit/session_timeout/host_terminated. |
+| `acp_handoff` | object | ACP checkout handoff data. Present when reason is handoff_transaction. |
+| `follow_up` | object | Suggested follow-up actions |
+| `errors` | Error[]; at most 100 items | Errors during session termination |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### ACP Handoff Object
 
 For transaction terminations, includes data needed for ACP checkout:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/acp_handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `checkout_url` | uri | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS. |
-| `checkout_token` | string | Opaque token to pass to the checkout endpoint |
-| `payload` | object | Rich checkout context (product details, applied offers, pricing). Alternative to `checkout_token` for structured data. |
-| `expires_at` | datetime | When this handoff data expires |
+| `checkout_url` | string (uri) | Brand's ACP checkout endpoint. Hosts MUST validate this is HTTPS before opening. |
+| `checkout_token` | string; at most 4096 characters | Opaque token for the checkout flow. The host passes this to the checkout endpoint to correlate the SI session with the transaction. |
+| `payload` | object | Rich checkout context to pass to the ACP endpoint (product details, applied offers, pricing). Alternative to checkout_token for integrations that need structured data. |
+| `expires_at` | Timestamp | When this handoff data expires. Hosts SHOULD initiate checkout before this time. |
 
 ### Follow-Up Object
 
 Suggestions for future engagement:
 
+{/* schema-fields: sponsored-intelligence/si-terminate-session-response.json#/properties/follow_up */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `action` | string | What the host might do next: `save_for_later`, `set_reminder`, `subscribe_updates` or `none` |
-| `data` | object | Relevant data for the action |
+| `action` | `save_for_later` \| `set_reminder` \| `subscribe_updates` \| `none` | What the host might do next |
+| `data` | object | Data for follow-up action |
 
 ## Examples
 
@@ -74,9 +87,10 @@ After receiving `pending_handoff` with `type: "transaction"`:
 
 **Request:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "handoff_transaction",
   "termination_context": {
@@ -93,9 +107,10 @@ After receiving `pending_handoff` with `type: "transaction"`:
 
 **Response:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
@@ -126,9 +141,10 @@ When the conversation naturally ends without a transaction:
 
 **Request:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "handoff_complete"
 }
@@ -136,9 +152,10 @@ When the conversation naturally ends without a transaction:
 
 **Response:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
@@ -160,22 +177,24 @@ When the user changes topic or explicitly leaves:
 
 **Request:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "user_exit",
   "termination_context": {
-    "summary": "User viewed flight DL628, reached seat selection, then changed topic."
+    "summary": "The user viewed flight DL628, reached seat selection, and changed the topic."
   }
 }
 ```
 
 **Response:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
@@ -198,22 +217,24 @@ When the session times out due to inactivity:
 
 **Request:**
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "session_timeout",
   "termination_context": {
-    "summary": "No user activity for 5 minutes after the brand agent's last reply."
+    "summary": "No user activity for 300 seconds after 2026-01-18T10:25:00Z."
   }
 }
 ```
 
 **Response:**
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,
@@ -227,9 +248,10 @@ When the host ends the session for policy or error reasons:
 
 **Request:**
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
   "reason": "host_terminated",
   "termination_context": {
@@ -240,9 +262,10 @@ When the host ends the session for policy or error reasons:
 
 **Response:**
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-terminate-session-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-terminate-session-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "terminated": true,

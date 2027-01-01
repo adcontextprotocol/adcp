@@ -149,12 +149,13 @@ The registry is a shared resource consumed by all governance domains:
 
 Each policy declares which governance sub-domains it applies to via `governance_domains`. This determines which types of governance agents can evaluate and declare the policy as a feature.
 
+{/* schema-values: enums/governance-domain.json */}
 | Domain | Description |
 |--------|-------------|
-| `campaign` | Campaign governance agents evaluate this policy during `check_governance` |
-| `property` | Property governance agents can declare this policy as a property feature |
-| `creative` | Creative governance agents can evaluate creatives against this policy |
-| `content_standards` | Content standards agents can create standards from this policy |
+| `campaign` | Campaign governance agents evaluate this policy during check_governance. |
+| `property` | Property governance agents can declare this policy as a property feature. |
+| `creative` | Creative governance agents can evaluate creatives against this policy. |
+| `content_standards` | Content standards agents can create standards from this policy. |
 
 For example, `eu_ai_act_article_50` has `governance_domains: ["creative", "content_standards"]` because it's about AI-generated content disclosure -- relevant to creative evaluation and content standards, but not to property or campaign-level governance.
 
@@ -299,15 +300,19 @@ The registry defines policy categories — regulatory regime groupings that dete
 
 Each category definition includes:
 
+{/* schema-fields: governance/policy-category-definition.json# */}
 | Field | Description |
 |-------|-------------|
-| `category_id` | Unique identifier (e.g., `children_directed`, `fair_housing`) |
-| `name` | Human-readable name |
-| `description` | What regulatory regime this category represents |
-| `regulatory_frameworks` | Specific laws and regulations grouped under this category |
-| `restricted_attributes` | Personal data categories that must not be used for targeting when this category applies |
-| `industries` | Industries where this category commonly applies |
-| `guidance` | Implementation guidance for governance agents |
+| `category_id` | Unique identifier for this category. Used in plan.policy_categories, signal-definition.policy_categories, and policy-entry.policy_categories. |
+| `name` | Human-readable name (e.g., 'Children-Directed Content'). |
+| `description` | What this category covers. Defines the boundary — what campaigns or data fall under this category. |
+| `facets` | Registry-defined distinctions within the category that materially affect policy applicability or seller acceptance. Facets refine a category without creating a new top-level policy category. |
+| `regulatory_frameworks` | Key regulations and standards grouped under this category. Governance agents use this to resolve specific policies from the registry. |
+| `restricted_attributes` | Restricted attribute categories that regulations in this category prohibit for targeting. Governance agents enforce these when the category is active on a plan — if a plan declares policy_categories: ['fair_housing'], the governance agent restricts targeting on these attributes. |
+| `requires_human_review` | When true, the governance agent MUST set plan.human_review_required = true on any plan declaring this category. Use for regulatory regimes that mandate human oversight under GDPR Art 22 or EU AI Act Annex III — fair_housing, fair_lending, fair_employment, pharmaceutical_advertising, and similar high-risk categories. Category-level setting applies to all policies and plans referencing it. A policy's own `requires_human_review: true` adds the requirement to plans that resolve that policy; no policy removes a category's requirement. Effective immediately regardless of individual policy `effective_date` fields. |
+| `industries` | Industries where this category commonly applies (e.g., 'pharmaceutical' for age_restricted). Governance agents MAY suggest relevant categories when a plan's brand industry matches but no policy_categories are declared. |
+| `guidance` | Implementation notes for governance agents. Edge cases, disambiguation, and common pitfalls. |
+| `related_categories` | Categories that frequently co-occur (e.g., 'children_directed' often appears with 'age_restricted'). |
 
 ### Seeded categories
 
@@ -332,30 +337,34 @@ The registry defines restricted attribute categories used across plans, signal d
 
 Each attribute definition includes:
 
+{/* schema-fields: governance/attribute-definition.json# */}
 | Field | Description |
 |-------|-------------|
-| `attribute_id` | Unique identifier (e.g., `health_data`, `racial_ethnic_origin`) |
-| `name` | Human-readable name |
-| `description` | What personal data this category covers |
-| `regulatory_basis` | Legal basis for restriction (e.g., "GDPR Article 9(1)") |
-| `includes` | Examples of data that falls within this category |
-| `excludes` | Common data that might seem related but is explicitly outside this category |
-| `signal_patterns` | Naming patterns governance agents can use to detect undeclared signals that likely touch this data |
-| `guidance` | Implementation guidance |
+| `attribute_id` | Unique identifier for this attribute (e.g., health_data, racial_ethnic_origin). Used in plan.restricted_attributes, signal-definition.restricted_attributes, and data marketplace catalog entries. |
+| `name` | Human-readable name (e.g., 'Health Data'). |
+| `description` | What this attribute category covers. Defines the boundary — what is and is not included. |
+| `regulatory_basis` | Regulations that define or restrict this attribute category (e.g., GDPR Article 9(1)). |
+| `includes` | Specific data types that fall within this category (e.g., for health_data: 'medical conditions', 'disability status', 'prescription history', 'inferred health from behavioral signals'). |
+| `excludes` | Data types that might seem related but are explicitly outside this category. Helps with boundary cases. |
+| `signal_patterns` | Common signal naming or tagging patterns that indicate this attribute (e.g., 'health:', 'condition_', 'diagnosis_'). Data providers and governance agents use these as hints when signals lack explicit restricted_attributes declarations. |
+| `guidance` | Implementation notes. Covers edge cases, inferred vs. declared data, and common pitfalls. |
 
 ### Seeded attributes
 
-| Attribute | Regulatory Basis | Includes |
-|-----------|-----------------|----------|
-| `racial_ethnic_origin` | GDPR Article 9(1) | Race, ethnicity, national origin, tribal affiliation |
-| `political_opinions` | GDPR Article 9(1) | Party affiliation, voting patterns, political donations |
-| `religious_beliefs` | GDPR Article 9(1) | Religion, denomination, religious practice indicators |
-| `trade_union_membership` | GDPR Article 9(1) | Union membership, collective bargaining participation |
-| `health_data` | GDPR Article 9(1) | Medical conditions, prescriptions, health behaviors, disability |
-| `sex_life_sexual_orientation` | GDPR Article 9(1) | Sexual orientation, gender identity, relationship status indicators |
-| `genetic_data` | GDPR Article 9(1) | DNA profiles, genetic test results, hereditary conditions |
-| `biometric_data` | GDPR Article 9(1) | Fingerprints, facial geometry, voice prints, gait analysis |
-| `sex_gender` | Applicable campaign or seller policy | Sex- or gender-based audience classifications, including core `female`, `male`, and `non_binary` gender predicates; available in AdCP 3.3 |
+{/* schema-values: enums/restricted-attribute.json */}
+| Attribute | Description |
+|-----------|-------------|
+| `racial_ethnic_origin` | Race or ethnic origin. GDPR Article 9(1), US FHA/ECOA/EEOC protected class. Includes race, ethnicity, national origin, and tribal affiliation. |
+| `political_opinions` | Political opinions or affiliations. GDPR Article 9(1). EU DSA Article 26 prohibits targeting on this category. Includes party affiliation, voting patterns, and political donations. |
+| `religious_beliefs` | Religious or philosophical beliefs. GDPR Article 9(1), US FHA/EEOC protected class. Includes religion, denomination, and religious practice indicators. |
+| `trade_union_membership` | Trade union membership. GDPR Article 9(1). Includes union membership and collective bargaining participation. |
+| `health_data` | Health status, medical conditions, disability. GDPR Article 9(1), US ADA protected class. Includes inferred health data from behavioral signals. Also covers prescriptions and health behaviors. |
+| `sex_life_sexual_orientation` | Sex life or sexual orientation. GDPR Article 9(1). The registry definition includes sexual orientation, gender identity, and relationship status indicators. |
+| `genetic_data` | Genetic data. GDPR Article 9(1), US GINA. Includes DNA profiles, genetic test results, and hereditary conditions. |
+| `biometric_data` | Biometric data used for identification. GDPR Article 9(1). Includes fingerprints, facial geometry, voice prints, and gait analysis. |
+| `age` | A person's age or age range. US ADEA (40+) for employment, US FHA for housing, EU AVMSD for content-directed targeting. Restricted for regulated verticals. Direct demographic age predicates map to this category. |
+| `familial_status` | Whether a household includes children under 18, a pregnant person, or a person seeking custody of a minor. US FHA protected class. |
+| `sex_gender` | Sex- or gender-based audience classifications. Core demographic gender targeting, including female, male, and non_binary, maps to this category. Distinct from sex life or sexual orientation; the applicable campaign or seller policy determines restrictions. Experimental in AdCP 3.3 as part of media_buy.gender_targeting; the 3.2 enum is unchanged. |
 
 The new core `demographics.gender` predicate maps to `sex_gender` for structural matching, independently of whether execution uses native seller controls or signals. A signal carrying `demographic_predicate.gender` MUST declare `sex_gender` in `restricted_attributes`; a signal with both age and gender predicates MUST declare both corresponding attributes. The core predicate alone does not imply sex life or sexual orientation.
 

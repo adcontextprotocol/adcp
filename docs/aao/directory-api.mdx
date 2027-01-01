@@ -46,6 +46,7 @@ is what the public agent page does.
 
 ### Query parameters
 
+{/* schema-none: registry API query parameters; source: static/openapi/registry.yaml */}
 | Parameter | Type | Default | Semantics |
 |---|---|---|---|
 | `since` | ISO 8601 | unset | Return only publishers whose `last_verified_at` ≥ `since`. Enables incremental sync. |
@@ -167,44 +168,48 @@ With `?include=properties`, each `PublisherEntry` additionally carries `property
 
 ### Envelope
 
+{/* schema-fields: aao/agent-publishers.json# */}
 | Field | Required | Notes |
 |---|---|---|
-| `agent_url` | yes | Canonicalized echo of the lookup key. |
-| `directory_indexed_at` | yes | Most recent per-publisher refresh in the result set. Provenance for the consumer's own cache. **NULL on empty pages** — there's no anchor to report; consumers SHOULD NOT advance cache freshness from a null value. |
-| `publishers` | yes | Array. Empty array is a valid response — the directory has indexed this agent but no current authorizations resolve. |
-| `next_cursor` | optional | Opaque pagination cursor; absent or null on the terminal page. |
+| `agent_url` | Yes | Canonicalized echo of the agent_url that was looked up, per AdCP URL canonicalization: scheme and host lowercased, a trailing root-label dot and a default port dropped, dot segments resolved, percent-encoded unreserved characters decoded, and an empty path written as `/`. Path case and a non-root trailing slash are preserved, because they are significant: `https://a.example/mcp` and `https://a.example/mcp/` are different agents and can return different publisher sets. Matches the agent URL rule the SDK applies in `verify_agent_authorization`. See docs/reference/url-canonicalization and docs/aao/directory-api. |
+| `directory_indexed_at` | Yes | When the directory last completed a refresh of any publisher in this result. Provenance anchor for the consumer's own cache. NULL on empty pages — there's no per-publisher anchor to report; consumers SHOULD treat a null value as 'no freshness assertion for this response' and not advance their own cache freshness. |
+| `publishers` | Yes | Publishers whose adagents.json authorizes this agent. Empty array is a valid response (the directory has indexed this agent but no current authorizations resolve). |
+| `next_cursor` | No | Opaque pagination cursor. Absent or null on the terminal page. Stable across the directory's refresh cycle for the lifetime of the cursor. |
 
 ### `PublisherEntry`
 
+{/* schema-fields: aao/agent-publishers.json#/definitions/PublisherEntry */}
 | Field | Required | Notes |
 |---|---|---|
-| `publisher_domain` | yes | Publisher whose `adagents.json` authorizes the agent. |
-| `discovery_method` | yes | `direct`, `authoritative_location`, `adagents_authoritative`, or `ads_txt_managerdomain`. See below. |
-| `manager_domain` | conditional | Required when `discovery_method` ≠ `direct`. Null otherwise. |
-| `properties_authorized` | yes | Count of properties under **this publisher_domain only** that the agent's selectors resolve to. Never a network-wide count. |
-| `properties_total` | yes | Count of properties under **this publisher_domain only** in the publisher's file (or parent file's inline subset for that domain). Never a network-wide count. |
-| `property_ids` | conditional | Present iff request included `?include=properties`. Canonical list of `property_id`s under this publisher that the agent's selectors resolve to — the same population `properties_authorized` counts, surfaced as IDs so consumers can run full set-diff (not just count comparison) against a federated fetch. Per-publisher scope; never network-wide. Treat as a set; order is unspecified. |
-| `signing_keys_pinned` | optional | Whether the publisher pins `signing_keys[]` on this agent: `true` only when every in-window `authorized_agents[]` entry in the publisher's file that matches the agent carries `signing_keys`. One matching entry without them, such as an unpinned origin-only entry next to a pinned full-URL entry, leaves the agent unpinned ([Agent URL matching](/docs/governance/property/adagents#agent-url-matching)). Entries outside their `effective_from` / `effective_until` window are ignored. This is a scope-agnostic summary: a verifier computes the pin per message from the entries that authorize that message's scope, so a pin can apply where this reads `false`. When `true`, the agent's sell-side signatures about that publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. |
-| `status` | yes | `authorized` or `revoked`. See below. |
-| `last_verified_at` | yes | When the directory last fetched and validated this publisher's `adagents.json`. |
+| `publisher_domain` | Yes | Publisher whose adagents.json authorizes the agent. |
+| `discovery_method` | Yes | How the directory discovered this authorization. The last three paths converge on the same manager file but have different trust profiles. |
+| `manager_domain` | No | Domain of the manager file that authorizes this publisher → agent edge. Required when `discovery_method` is `authoritative_location`, `adagents_authoritative`, or `ads_txt_managerdomain`. Null or absent when `discovery_method` is `direct`. |
+| `properties_authorized` | Yes | Count of properties under THIS `publisher_domain` only that the agent's selectors resolve to. Never a network-wide count. The directory computes this by applying the publisher's `adagents.json` selector predicates against the publisher's own properties (federated) OR against the parent file's inline properties carrying matching `publisher_domain` (inline, per adcp#4825 resolution rule). |
+| `properties_total` | Yes | Count of properties under THIS `publisher_domain` only — total inventory the publisher's file declares. Never a network-wide count. On managed-network-shape parent files (per adcp#4825 inline resolution), this is the count of inline `properties[]` entries whose `publisher_domain` field matches this row's domain. |
+| `property_ids` | No | Canonical list of `property_id`s under THIS `publisher_domain` that the agent's selectors resolve to. Present iff the request included `?include=properties`; absent otherwise. The set is the same population `properties_authorized` counts, surfaced as IDs so consumers can run full set-diff against a federated fetch (count-equality is not set-equality — a publisher rotating N properties leaves the count unchanged but the set entirely different). Per-publisher scope; never network-wide. Order is unspecified; consumers should treat as a set. |
+| `signing_keys_pinned` | No | Whether the publisher's adagents.json pins `signing_keys[]` for this agent: true only when every in-window `authorized_agents[]` entry that matches the agent carries `signing_keys`. One matching entry without them, such as an unpinned origin-only entry next to a pinned full-URL entry, leaves the agent unpinned. Entries outside their effective_from / effective_until window are ignored. This is a scope-agnostic summary: verifiers compute the pin per message from the entries that match the agent and authorize the message's scope, so a pin can apply where this reads false (docs/governance/property/adagents.mdx#agent-url-matching). When true, the agent's sell-side signatures about this publisher's inventory (such as webhooks) are accepted only with a key that is in both the pin and the agent's own JWKS. Operators should treat true as a signal that their published JWKS and the publisher's pin must stay in step. |
+| `status` | Yes | Lifecycle state for this publisher → agent edge. Future states (`unbound`, `pending`) are deferred: the directory does not have the crawler state to emit them honestly. |
+| `last_verified_at` | Yes | When the directory last fetched and validated this publisher's adagents.json. Distinct from the envelope's `directory_indexed_at` — `last_verified_at` is per-publisher freshness, the envelope value is the most recent refresh in the result set. |
 
 ### `discovery_method` values
 
-| Value | Meaning | Trust profile |
-|---|---|---|
-| `direct` | Agent listed in the publisher's own `/.well-known/adagents.json`. | Strongest — no delegation hops. |
-| `authoritative_location` | Publisher's `/.well-known/adagents.json` declared `authoritative_location` pointing to a manager file that lists the agent. | Strong — publisher actively delegated. |
-| `adagents_authoritative` | Discovered via the manager file's own `properties[]` carrying the publisher's domain (per [adcp#4825 inline resolution rule](https://github.com/adcontextprotocol/adcp/issues/4825)). | Medium — publisher named in manager file but didn't host the delegation themselves. |
-| `ads_txt_managerdomain` | Discovered via the publisher's `ads.txt` `MANAGERDOMAIN=` directive pointing to the manager file. | Weakest — the [`managerdomain` fallback safety rule](/docs/governance/property/adagents#safety-rules-for-this-fallback) is the only positive cross-check. |
+{/* schema-values: aao/agent-publishers.json#/definitions/PublisherEntry/properties/discovery_method/enum */}
+| Value | Meaning |
+|---|---|
+| `direct` | The agent is listed in the publisher's own `/.well-known/adagents.json`. Strongest trust profile: no delegation hops. |
+| `authoritative_location` | The publisher's `/.well-known/adagents.json` declares `authoritative_location` pointing to a manager file that lists the agent. Strong trust profile: the publisher actively delegated. |
+| `adagents_authoritative` | Discovered through the manager file's own `properties[]` carrying the publisher's domain, per the inline resolution rule (adcp#4825). Medium trust profile: the manager file names the publisher, but the publisher did not host the delegation itself. |
+| `ads_txt_managerdomain` | Discovered through the publisher's `ads.txt` `MANAGERDOMAIN=` directive pointing to the manager file. Weakest trust profile: the manager file's `publisher_domain` anchor (the `managerdomain` fallback safety rule) is the only positive cross-check. |
 
-The directory verifies the `managerdomain` safety rule before returning a row with `discovery_method: ads_txt_managerdomain` — this is the directory's main value-add over a per-operator `ads.txt` crawl.
+The directory verifies the [`managerdomain` fallback safety rule](/docs/governance/property/adagents#safety-rules-for-this-fallback) before returning a row with `discovery_method: ads_txt_managerdomain` — this is the directory's main value-add over a per-operator `ads.txt` crawl.
 
 ### `status` values
 
+{/* schema-values: aao/agent-publishers.json#/definitions/PublisherEntry/properties/status/enum */}
 | Value | Meaning |
 |---|---|
-| `authorized` | Selector resolves to ≥ 1 property under this publisher_domain. The normal case. |
-| `revoked` | Publisher previously authorized the agent and now lists this `publisher_domain` in `revoked_publisher_domains[]` of an authoritative file. Emitted as a tombstone on the first sync after revocation lands, then dropped. Lets operators propagate revocations without polling each publisher's cache TTL. |
+| `authorized` | Selector resolves to at least one property under this publisher_domain. The normal case. |
+| `revoked` | Publisher previously authorized the agent and now lists this publisher_domain in `revoked_publisher_domains[]` of an authoritative file. Emitted as a tombstone on the first sync after revocation lands, then dropped. Lets operators propagate revocations without polling each publisher's cache TTL. |
 
 `unbound`, `pending`, `unreachable`, and `no_properties` are **intentionally not part of v1**. The directory only indexes publishers whose `adagents.json` was successfully fetched and references the agent. If a publisher disappears, the directory drops it from results rather than returning a tombstone (consumers track membership via set-diff against prior pages).
 

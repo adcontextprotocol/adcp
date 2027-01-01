@@ -46,7 +46,15 @@
             "standalone",
             "unverifiable"
           ],
-          "description": "Trust verdict for the brand-to-house relationship, computed from the mutual-assertion model. inline = brand defined inside the house's own document; mutual = both sides publish the relationship (trust-extending); leaf_only = brand claims house but house has not reciprocated or declaration is expired; house_only = house claims brand, brand has not reciprocated; standalone = brand claims no house; unverifiable = claimed house could not be checked. When absent, trust has not yet been computed — absent MUST NOT be interpreted as standalone. Use get_brand_identity or verify_brand_claim for authoritative trust resolution."
+          "enumDescriptions": {
+            "inline": "The house's own document defines the brand.",
+            "mutual": "Both sides publish the relationship. The trust-extending edge.",
+            "leaf_only": "The brand claims a house whose reciprocal declaration is missing, not yet active, or older than the resolver's trust ceiling (expired). See claimed_house_domain.",
+            "house_only": "A house claims the brand, which has not claimed the house.",
+            "standalone": "The brand claims no house.",
+            "unverifiable": "A claimed house exists but could not be checked."
+          },
+          "description": "Trust verdict for the brand-to-house relationship, computed from the mutual-assertion model. When absent, trust has not yet been computed — absent MUST NOT be interpreted as standalone. Use get_brand_identity or verify_brand_claim for authoritative trust resolution."
         },
         "relationship_verified_at": {
           "$ref": "/schemas/core/timestamp.json",
@@ -92,7 +100,13 @@
             "endorsed",
             "independent"
           ],
-          "description": "Brand architecture type: master (primary brand of house), sub_brand (carries parent name), endorsed (independent identity backed by parent), independent (operates separately)"
+          "enumDescriptions": {
+            "master": "Primary brand of house.",
+            "sub_brand": "Carries parent name.",
+            "endorsed": "Independent identity backed by parent.",
+            "independent": "Operates separately."
+          },
+          "description": "Brand architecture type."
         },
         "logos": {
           "type": "array",
@@ -249,6 +263,43 @@
   "allOf": [
     {
       "$ref": "/schemas/core/protocol-envelope.json"
+    }
+  ],
+  "examples": [
+    {
+      "status": "completed",
+      "brands": [
+        {
+          "brand_id": "nova_motors",
+          "house": {
+            "domain": "novamotors.example",
+            "name": "Nova Motors"
+          },
+          "relationship_trust": "mutual",
+          "relationship_verified_at": "2026-08-15T12:00:00Z",
+          "names": [
+            {
+              "en-US": "Nova Motors"
+            }
+          ],
+          "description": "Electric mobility and vehicle technology",
+          "industries": [
+            "automotive"
+          ],
+          "keller_type": "master",
+          "rights": {
+            "available_uses": [
+              "commercial"
+            ],
+            "countries": [
+              "US"
+            ]
+          }
+        }
+      ],
+      "context": {
+        "correlation_id": "brand-search-001"
+      }
     }
   ]
 }

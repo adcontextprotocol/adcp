@@ -76,7 +76,18 @@
         "properties": {
           "type": {
             "type": "string",
-            "description": "Identifier type. 'url' for web pages, 'url_hash' for URL-addressable content the publisher prefers not to share directly (buyer matches against pre-crawled index), 'eidr' for film/TV (EIDR DOI), 'gracenote' for music/TV (Gracenote TMS ID), 'isrc' for music recordings (International Standard Recording Code), 'gtin' for products (Global Trade Item Number — UPC, EAN, ISBN-13), 'rss_guid' for podcast episodes (RSS GUID), 'isbn' for books, 'custom' for publisher-defined identifiers.",
+            "description": "Identifier type.",
+            "enumDescriptions": {
+              "url": "For web pages.",
+              "url_hash": "For URL-addressable content the publisher prefers not to share directly (buyer matches against pre-crawled index).",
+              "eidr": "For film/TV (EIDR DOI).",
+              "gracenote": "For music/TV (Gracenote TMS ID).",
+              "isrc": "For music recordings (International Standard Recording Code).",
+              "gtin": "For products (Global Trade Item Number — UPC, EAN, ISBN-13).",
+              "rss_guid": "For podcast episodes (RSS GUID).",
+              "isbn": "For books.",
+              "custom": "For publisher-defined identifiers."
+            },
             "enum": [
               "url",
               "url_hash",
@@ -191,7 +202,7 @@
         },
         "content_policies": {
           "type": "array",
-          "description": "Policy IDs from the AdCP policy registry that this content satisfies (e.g., 'csbs' for Common Sense Brand Standards). Buyers filter on policies they require. An empty array means no policies have been evaluated.",
+          "description": "Policy IDs from the AdCP policy registry that this content satisfies (e.g., 'csbs' for Common Sense Brand Standards). Routers populate this from the publisher's property governance configuration or content metadata. Buyers filter on policies they require. This is a pre-filtering optimization: contexts missing required policies are excluded before reaching downstream governance, and definitive enforcement happens at the governance layer through check_governance. An empty array means no policies have been evaluated.",
           "items": {
             "type": "string",
             "maxLength": 2000
@@ -206,7 +217,7 @@
         "embedding": {
           "type": "string",
           "maxLength": 65536,
-          "description": "Content embedding as base64-encoded int8 vector. Captures semantic content beyond what topics and keywords express. MUST NOT be computed directly or indirectly from non-public content authored by or attributable to a single user or session, including conversation turns, prompts, and individual search queries. MAY represent public content or a shared content environment that is not attributable to one user's activity. Publishers declare the model used. For standardized matching, use the protocol-recommended model (nomic-embed-text-v1.5, 256 dims, int8 quantized = 256 bytes)."
+          "description": "Content embedding as base64-encoded int8 vector. Captures semantic content beyond what topics and keywords express. MUST NOT be computed directly or indirectly from non-public content authored by or attributable to a single user or session, including conversation turns, prompts, and individual search queries. MAY represent public content or a shared content environment that is not attributable to one user's activity. For individual contexts, use bounded topics, sentiment, and language plus policy-filtered keywords or summary. Publishers declare the model used. For standardized matching, use the protocol-recommended model (nomic-embed-text-v1.5, 256 dims, int8 quantized = 256 bytes)."
         },
         "embedding_model": {
           "type": "string",

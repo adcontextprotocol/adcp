@@ -22,5 +22,10 @@
     "video_brief",
     "catalog",
     "published_post"
-  ]
+  ],
+  "enumDescriptions": {
+    "html": "For third-party tags, filter list_creative_formats asset_types on 'html' or 'javascript'.",
+    "javascript": "For third-party tags, filter list_creative_formats asset_types on 'html' or 'javascript'; ['javascript'] returns formats accepting JavaScript tags.",
+    "published_post": "For published-post reference formats, filter list_creative_formats asset_types on 'published_post'."
+  }
 }

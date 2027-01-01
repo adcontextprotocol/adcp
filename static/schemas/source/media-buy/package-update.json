@@ -79,7 +79,7 @@
     },
     "optimization_goals": {
       "type": "array",
-      "description": "Replace all optimization goals for this package. Uses replacement semantics — omit to leave goals unchanged.",
+      "description": "Replace all optimization goals for this package. Uses replacement semantics — omit to leave goals unchanged. Currency-bearing policy belongs in bidding; legacy monetary targets cannot be combined with canonical bidding.",
       "items": {
         "$ref": "/schemas/core/optimization-goal.json"
       },
@@ -87,7 +87,7 @@
     },
     "targeting_overlay": {
       "$ref": "/schemas/core/targeting-input.json",
-      "description": "Per-dimension targeting patch for this package. Omit targeting_overlay, or omit an individual dimension inside it, to leave the corresponding effective targeting unchanged. A non-null dimension replaces its current value; null clears it, including a value inherited from configured-product selection or a product default. Every resulting effective overlay must remain executable by the product. Sellers reject unsupported or partially applicable changes and use REQUOTE_REQUIRED when a change, including a broader inventory set, falls outside the priced envelope. placement_selection is purchased-inventory targeting; mode default restores the product default, null clears the dimension when the product permits it, and successful readback echoes the committed selected set when enumerable. If a patch removes a placement referenced by an existing creative assignment, the seller MUST reject the update unless the same atomic package mutation supplies a compatible complete creative_assignments replacement. Sellers MUST NOT silently delete assignments or retain orphan placement refs."
+      "description": "Per-dimension targeting patch for this package. Omit targeting_overlay, or omit an individual dimension inside it, to leave the corresponding effective targeting unchanged. A non-null dimension replaces its current value; null clears it, including a value inherited from configured-product selection or a product default. Every resulting effective overlay must remain executable by the product. Sellers reject unsupported or partially applicable changes and use REQUOTE_REQUIRED when a change, including a broader inventory set, falls outside the priced envelope. placement_selection is purchased-inventory targeting; mode default restores the product default, null clears the dimension when the product permits it, and successful readback echoes the committed selected set when enumerable. If a patch removes a placement referenced by an existing creative assignment, the seller MUST reject the update unless the same atomic package mutation supplies a compatible complete creative_assignments replacement. Sellers MUST NOT silently delete assignments or retain orphan placement refs. A demographic change is compiled against the product's current demographic_targeting declaration and refreshes targeting_resolution.demographics atomically; unsupported or inexact changes are rejected rather than broadened. Readback contains only the resulting non-null effective targeting."
     },
     "keyword_targets_add": {
       "type": "array",
@@ -176,7 +176,7 @@
     },
     "creative_assignments": {
       "type": "array",
-      "description": "Replace creative assignments for this package with optional rotation, grouping, weights, and placement routing. Uses replacement semantics - omit to leave assignments unchanged. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before mutation. When the same mutation narrows or clears targeting_overlay.placement_selection, this complete replacement MUST remove or reroute every assignment reference that would otherwise be orphaned; the seller validates both changes atomically. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review.",
+      "description": "Replace creative assignments for this package with optional rotation, grouping, weights, and placement routing. Uses replacement semantics - omit to leave assignments unchanged. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before mutation. When the same mutation narrows or clears targeting_overlay.placement_selection, this complete replacement MUST remove or reroute every assignment reference that would otherwise be orphaned; the seller validates both changes atomically. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review. A replacement row carries no assignment-scoped landing_page_url or trackers, so replacing assignments here clears any set through sync_creatives assign; change assignments on such a package with sync_creatives assignment_operations instead.",
       "x-adcp-validation": {
         "verifier_constraints": {
           "package_rotation_policy": {
@@ -196,7 +196,7 @@
     },
     "creatives": {
       "type": "array",
-      "description": "Replace this package's inline creative assets. Native localization is not accepted on this path; use sync_creatives before assigning the library creative. When the seller also advertises creative.has_creative_library: true, new inline creatives enter the seller's creative library and can be reused by creative_id while retained; inline-only sellers may store them as package-scoped assets. Use creative_assignments instead for existing library creatives.",
+      "description": "Replace this package's inline creative assets. Requires media_buy.features.inline_creative_management: true. Native localization is not accepted on this path; use sync_creatives before assigning the library creative. When the seller also advertises creative.has_creative_library: true, new creative_id values must not already exist in the library, and new inline creatives enter the seller's creative library and can be reused by creative_id while retained; inline-only sellers may store them as package-scoped assets. Use creative_assignments instead for existing library creatives.",
       "items": {
         "allOf": [
           { "$ref": "/schemas/core/creative-asset.json" },

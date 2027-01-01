@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/restricted-attribute.json",
   "title": "Restricted Attribute",
-  "description": "Personal data categories that may be restricted from use in audience targeting. Includes GDPR Article 9 special categories and other policy-sensitive attributes such as age, familial_status, and sex_gender. The enum does not itself prohibit an attribute or establish its legal classification. Campaign plans declare prohibited categories through restricted_attributes; signals declare categories they touch. Direct demographic age and gender predicates map to age and sex_gender, respectively. Governance agents match effective targeting against applicable plan and policy restrictions.",
+  "description": "Personal data categories that may be restricted from use in audience targeting. Includes GDPR Article 9 special categories and other policy-sensitive attributes. The enum does not itself prohibit an attribute or establish its legal classification. Campaign plans declare prohibited categories through restricted_attributes; signals declare categories they touch. Governance agents match effective targeting against applicable plan and policy restrictions.",
   "type": "string",
   "enum": [
     "racial_ethnic_origin",
@@ -18,15 +18,15 @@
     "sex_gender"
   ],
   "enumDescriptions": {
-    "racial_ethnic_origin": "Race or ethnic origin. GDPR Article 9(1), US FHA/ECOA/EEOC protected class.",
-    "political_opinions": "Political opinions or affiliations. GDPR Article 9(1). EU DSA Article 26 prohibits targeting on this category.",
-    "religious_beliefs": "Religious or philosophical beliefs. GDPR Article 9(1), US FHA/EEOC protected class.",
-    "trade_union_membership": "Trade union membership. GDPR Article 9(1).",
-    "health_data": "Health status, medical conditions, disability. GDPR Article 9(1), US ADA protected class. Includes inferred health data from behavioral signals.",
-    "sex_life_sexual_orientation": "Sex life or sexual orientation. GDPR Article 9(1).",
-    "genetic_data": "Genetic data. GDPR Article 9(1), US GINA.",
-    "biometric_data": "Biometric data used for identification. GDPR Article 9(1).",
-    "age": "A person's age or age range. US ADEA (40+) for employment, US FHA for housing, EU AVMSD for content-directed targeting. Restricted for regulated verticals.",
+    "racial_ethnic_origin": "Race or ethnic origin. GDPR Article 9(1), US FHA/ECOA/EEOC protected class. Includes race, ethnicity, national origin, and tribal affiliation.",
+    "political_opinions": "Political opinions or affiliations. GDPR Article 9(1). EU DSA Article 26 prohibits targeting on this category. Includes party affiliation, voting patterns, and political donations.",
+    "religious_beliefs": "Religious or philosophical beliefs. GDPR Article 9(1), US FHA/EEOC protected class. Includes religion, denomination, and religious practice indicators.",
+    "trade_union_membership": "Trade union membership. GDPR Article 9(1). Includes union membership and collective bargaining participation.",
+    "health_data": "Health status, medical conditions, disability. GDPR Article 9(1), US ADA protected class. Includes inferred health data from behavioral signals. Also covers prescriptions and health behaviors.",
+    "sex_life_sexual_orientation": "Sex life or sexual orientation. GDPR Article 9(1). The registry definition includes sexual orientation, gender identity, and relationship status indicators.",
+    "genetic_data": "Genetic data. GDPR Article 9(1), US GINA. Includes DNA profiles, genetic test results, and hereditary conditions.",
+    "biometric_data": "Biometric data used for identification. GDPR Article 9(1). Includes fingerprints, facial geometry, voice prints, and gait analysis.",
+    "age": "A person's age or age range. US ADEA (40+) for employment, US FHA for housing, EU AVMSD for content-directed targeting. Restricted for regulated verticals. Direct demographic age predicates map to this category.",
     "familial_status": "Whether a household includes children under 18, a pregnant person, or a person seeking custody of a minor. US FHA protected class.",
     "sex_gender": "Sex- or gender-based audience classifications. Core demographic gender targeting, including female, male, and non_binary, maps to this category. Distinct from sex life or sexual orientation; the applicable campaign or seller policy determines restrictions. Experimental in AdCP 3.3 as part of media_buy.gender_targeting; the 3.2 enum is unchanged."
   }

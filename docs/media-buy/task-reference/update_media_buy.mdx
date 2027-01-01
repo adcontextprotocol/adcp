@@ -62,30 +62,36 @@ Buyers express intent through actions; the seller declares the actions available
 
 The mapping is normative — sellers and SDKs MUST use this table to translate between request fields and action identifiers so the surface is consistent across implementations. Machine-readable bindings live in `media-buy-valid-action.json#/enumMetadata` for legacy values and `core/media-buy-available-action-id.json#/enumMetadata` for structured-only actions such as `update_media_buy_frequency_cap`.
 
+{/* schema-keys: core/media-buy-available-action-id.json#/anyOf metadata=update_fields */}
 | Action | update_media_buy fields | Notes |
 |--------|-------------------------|-------|
-| `pause` | `paused: true` |  |
-| `resume` | `paused: false` |  |
-| `cancel` | `canceled: true`, `cancellation_reason` | Irreversible |
+| `update_creative_start_policy` | `packages[].start_requires_all_creatives_approved` | AdCP 3.3 structured-only operational control before package enablement. Routed to [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy); `update_media_buy` does not carry this field. Separate from creative assignment mutation. |
+| `report_media_buy_issue` | — | No `update_media_buy` field: routed to the [`report_media_buy_issue`](/docs/media-buy/task-reference/report_media_buy_issue) task. Advertised in `available_actions[]` with `task: "report_media_buy_issue"` and `mode: "seller_managed"`. |
+| `pause` | `paused` | Sends `paused: true`. |
+| `resume` | `paused` | Sends `paused: false`. |
+| `cancel` | `canceled`, `cancellation_reason` | Sends `canceled: true` and `cancellation_reason`. Irreversible |
 | `update_name` | `name` | Display metadata only; does not amend accepted commercial terms |
-| `extend_flight` | `end_time`, `packages[].end_time` (later than current) | End-time push only |
-| `shorten_flight` | `end_time`, `packages[].end_time` (earlier than current) | End-time pull only |
-| `update_flight_dates` | `start_time`, `end_time`, `packages[].start_time`, `packages[].end_time` (shift) | Start-shift distinct from extend/shorten; covers both buy-level and package-level dates |
-| `increase_budget` | `total_budget`, `packages[].budget`, `daily_budget_cap`, `packages[].daily_budget_cap` (raise or `null`) | A `null` cap removes a ceiling and therefore relaxes, rather than lowers, the budget constraint. |
-| `decrease_budget` | `total_budget`, `packages[].budget`, `daily_budget_cap`, `packages[].daily_budget_cap` (set or lower) | Daily-cap reductions apply immediately but cannot reverse spend already incurred in the current cap day. |
-| `reallocate_budget` | `packages[].budget` (redistribute, aggregate unchanged) |  |
+| `extend_flight` | `end_time`, `packages[].end_time` | End-time push only: the new end time is later than the current one. |
+| `shorten_flight` | `end_time`, `packages[].end_time` | End-time pull only: the new end time is earlier than the current one. |
+| `update_flight_dates` | `start_time`, `end_time`, `packages[].start_time`, `packages[].end_time` | Shifts the dates. Start-shift distinct from extend/shorten; covers both buy-level and package-level dates |
+| `increase_budget` | `total_budget`, `packages[].budget`, `daily_budget_cap`, `packages[].daily_budget_cap` | Raises a budget or cap, or sets a cap to `null`. A `null` cap removes a ceiling and therefore relaxes, rather than lowers, the budget constraint. |
+| `decrease_budget` | `total_budget`, `packages[].budget`, `daily_budget_cap`, `packages[].daily_budget_cap` | Sets or lowers a budget or cap. Daily-cap reductions apply immediately but cannot reverse spend already incurred in the current cap day. |
+| `reallocate_budget` | `packages[].budget` | Redistributes package budgets; the aggregate is unchanged. |
 | `update_budget_allocation` | `budget_allocation`, `packages[].min_spend_target` | Changes fixed/shared mode, cross-package goals, or soft minimum targets, including `null` to clear a target. Automatic allocation inside an accepted seller-optimized buy is not an update action. |
 | `update_targeting` | `packages[].targeting_overlay`, `packages[].keyword_targets_add`, `packages[].keyword_targets_remove`, `packages[].negative_keywords_add`, `packages[].negative_keywords_remove` | Includes audience, geography, property, collection, and `placement_selection` changes. |
 | `update_pacing` | `pacing`, `packages[].pacing`, `budget_cap_timezone` | Media-buy pacing controls aggregate spend; package pacing is subordinate. A cap-timezone change begins at the next existing day boundary. |
 | `update_bidding` | `bidding`, `packages[].bidding` | Replaces or clears complete authored bidding blocks. The seller validates every resulting effective package policy before mutation. |
 | `update_frequency_caps` | `packages[].targeting_overlay.frequency_cap` | Update independent package counters. |
-| `update_media_buy_frequency_cap` | `frequency_cap` | Replace or clear the shared root cap. Changes do not reset its counter. |
-| `replace_creative` | `packages[].creatives[]` swap (assignments unchanged) | Distinct AM workflow from changing assignment set |
+| `replace_creative` | `packages[].creatives` | Swaps a creative; assignments are unchanged. Distinct AM workflow from changing assignment set |
 | `update_creative_assignments` | `packages[].creative_assignments` | Which creatives go where |
-| `update_creative_start_policy` | `packages[].start_requires_all_creatives_approved` | AdCP 3.3 structured-only operational control before package enablement. Routed to [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy); `update_media_buy` does not carry this field. Separate from creative assignment mutation. |
-| `remove_creative` | Creative omitted from `packages[].creatives[]` and/or `packages[].creative_assignments` on a replacement payload | Both arrays use replacement semantics, so removal is expressed by sending the desired post-state with the creative absent (no explicit delete primitive in 3.x). Time-sensitive; sellers SHOULD support self_serve removal even when add/swap require approval |
-| `add_packages` | `new_packages[]` |  |
-| `remove_packages` | `packages[].canceled: true` |  |
+| `remove_creative` | `packages[].creatives`, `packages[].creative_assignments` | The creative is omitted from `packages[].creatives[]` and/or `packages[].creative_assignments` on a replacement payload. Both arrays use replacement semantics, so removal is expressed by sending the desired post-state with the creative absent (no explicit delete primitive in 3.x). Time-sensitive; sellers SHOULD support self_serve removal even when add/swap require approval |
+| `add_packages` | `new_packages` |  |
+| `remove_packages` | `packages[].canceled` | Sends `packages[].canceled: true`. |
+| `update_budget` | `total_budget`, `budget_allocation`, `packages[].budget`, `packages[].min_spend_target`, `daily_budget_cap`, `packages[].daily_budget_cap` | Coarse legacy action, removed in 4.0. Rolls up `increase_budget`, `decrease_budget`, `reallocate_budget`, and `update_budget_allocation`. |
+| `update_dates` | `start_time`, `end_time`, `packages[].start_time`, `packages[].end_time` | Coarse legacy action, removed in 4.0. Rolls up `extend_flight`, `shorten_flight`, and `update_flight_dates`. |
+| `update_packages` | `packages[]` | Coarse legacy action, removed in 4.0. Rolls up `update_targeting`, `update_pacing`, `update_bidding`, `update_frequency_caps`, `reallocate_budget`, and `remove_packages`. |
+| `sync_creatives` | `packages[].creatives`, `packages[].creative_assignments` | Coarse legacy action, removed in 4.0. Rolls up `replace_creative`, `update_creative_assignments`, and `remove_creative`. |
+| `update_media_buy_frequency_cap` | `frequency_cap` | Replace or clear the shared root cap. Changes do not reset its counter. |
 
 The direction-of-change actions (`extend_flight` / `shorten_flight`, `increase_budget` / `decrease_budget` / `reallocate_budget`) share their `update_fields` paths; the action is determined by comparing the requested value against the buy's current state, not by which field is set. Server-side dispatch enforcement MUST diff request-vs-current to pick the right action and reject with `ACTION_NOT_ALLOWED` if the resolved action is not in the buy's `available_actions[]`.
 
@@ -97,12 +103,13 @@ The coarse legacy actions (`update_budget`, `update_dates`, `update_packages`, [
 
 Each entry in `available_actions[]` carries a singular `mode` (resolved against the buy's current state). Package-scoped entries such as `update_frequency_caps` may carry `applicable_package_ids`; omission means every relevant package. On the product-level `allowed_actions[]` template the field is `modes[]` (plural) because a product can offer multiple conditional modes (e.g. `self_serve` within tolerances, escalating to `requires_approval` outside).
 
+{/* schema-values: enums/canonical-media-buy-action-mode.json */}
 | Mode | Meaning |
 |------|---------|
-| `self_serve` | Seller honors the request synchronously |
-| `conditional_self_serve` | Auto-approves within tolerances, escalates outside them (programmatic guaranteed pattern) |
-| `seller_managed` | Seller-controlled asynchronous handling. The buyer sees the declared SLA and completion result, not the seller's internal automation or review process. |
-| `requires_approval` | Legacy 3.x spelling for an asynchronous seller decision. New proposal terms use `seller_managed`. |
+| `self_serve` | The declared task completes synchronously without approval. |
+| `conditional_self_serve` | The declared task completes synchronously inside seller tolerances and may become asynchronous outside them. Auto-approves within tolerances and escalates outside them, the programmatic guaranteed pattern. |
+| `seller_managed` | The seller processes the action through the standard async lifecycle. The internal use of people, models, queues, or other controls is intentionally opaque. The buyer sees the declared SLA and the completion result. |
+| `requires_approval` | Legacy 3.x mode indicating an approval-dependent async path. New proposal-bound terms SHOULD use seller_managed so they do not expose an internal implementation. |
 
 Buyer SDKs MUST branch on `mode` to decide whether to expect a synchronous response, conditional handling, or an asynchronous approval callback. Requotes are not modeled as an action mode in 3.1; sellers return [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required) when a requested update exceeds the current quoted envelope.
 
@@ -227,30 +234,34 @@ asyncio.run(create_and_pause_campaign())
 
 ## Request Parameters
 
+{/* schema-fields: media-buy/update-media-buy-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | Yes | Account that owns this media buy. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }`. Required for governance checks and account resolution. |
-| `media_buy_id` | string | Yes | Seller's media buy identifier to update |
-| `name` | string | No | Replacement human-readable label for trafficking UI display and buyer-seller communication (maximum 255 characters). A seller that cannot update it mid-flight SHOULD return the prior unchanged value rather than silently dropping the field. |
-| `revision` | integer | No | Expected current revision for optimistic concurrency. Seller rejects with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) on mismatch. Obtain from [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) or the most recent response. |
-| `start_time` | string | No | Updated campaign start time |
-| `end_time` | string | No | Updated campaign end time |
-| `paused` | boolean | No | Pause/resume entire media buy (`true` = paused, `false` = active) |
-| `canceled` | boolean | No | Cancel the entire media buy (irreversible). Must be `true` when present. Seller may reject with [`NOT_CANCELLABLE`](/docs/building/verification/compliance-catalog#error-code-not-cancellable). |
-| `cancellation_reason` | string | No | Reason for cancellation |
-| `packages` | PackageUpdate[] | No | Package-level updates (see below) |
-| `reporting_webhook` | object | No | Update reporting webhook configuration (see below) |
-| `idempotency_key` | string | Yes | Unique key for safe retries. If an update with the same key has already been processed, the seller returns the original response. MUST be unique per (seller, request) pair. Min 16 chars. |
-| `invoice_recipient` | [BusinessEntity](/docs/building/by-layer/L2/accounts-and-agents#billing-entity-and-invoice-recipient) | No | Override who receives the invoice for this buy. The seller MUST validate authorization and include in [`check_governance`](/docs/governance/campaign/tasks/check_governance) when governance agents are configured. |
-| `new_packages` | PackageRequest[] | No | New packages to add to this media buy. Same shape as [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) packages. When `budget_allocation` is omitted or fixed, each new package requires `budget` and cannot use `min_spend_target`. To add an uncapped package to an existing seller-optimized buy, include the resulting seller-optimized `budget_allocation` block so the allocation context is explicit. Only supported by sellers that advertise `add_packages` in `available_actions`. If the buy has a root `frequency_cap`, every added product must support that exact aggregate cap or the whole update is rejected with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature), preserving counter history. |
-| `total_budget` | TotalBudget | No | Updated hard aggregate lifetime budget. When supplied alone, in fixed mode the seller atomically scales active package budgets proportionally; when supplied with `packages` or `new_packages`, `total_budget.amount` must equal the resulting package sum (assertion path). In seller-optimized mode, updates the shared pool without treating package caps as allocations. Already-spent amounts continue to count against the new total. `currency` must equal the existing media-buy currency. |
-| `daily_budget_cap` | number \| null | No | Replace the hard aggregate daily cap; `null` removes it. Numeric changes apply immediately with spend already incurred in the current cap day counted against the new value. Package caps are not redistributed. |
-| `frequency_cap` | MediaBuyFrequencyCap \| null | No | Replace the shared MediaBuy-level frequency cap; `null` removes it. Changes apply immediately without resetting the shared counter, so prior qualifying exposures in the resulting window still count. Every active package must support the resulting cap or the request is rejected atomically. Requires `update_media_buy_frequency_cap`. |
-| `budget_cap_timezone` | string \| null | No | Replace the shared IANA cap-day timezone override; `null` restores the default selected by `budget_capping.timezone_basis` (`Account.timezone` or `fixed_timezone`). The new timezone begins at the next boundary under the previously effective timezone. |
-| `budget_allocation` | BudgetAllocation | No | Updated fixed or seller-optimized allocation configuration. Mode changes require `update_budget_allocation` in `available_actions`. A resulting seller-optimized buy requires `seller_optimized_budget`, and any package caps, minimum-spend targets, or package pacing it retains require their own sub-capability (see [capability layering](/docs/media-buy/task-reference/create_media_buy#seller-optimized-allocation)). On a seller without `seller_optimized_package_budgets`, a switch from fixed mode must clear every package `budget` with `null` in the same atomic update, which also requires `increase_budget`. On a seller without `seller_optimized_package_pacing`, it must align any differing package `pacing` with the media-buy pacing. |
-| `pacing` | string | No | Updated aggregate media-buy pacing strategy. When the resulting buy is seller-optimized, a seller advertising only the core `seller_optimized_budget` contract must accept `even` and may reject `asap` or `front_loaded` with `UNSUPPORTED_FEATURE` (never coercing them to `even`). |
-| `bidding` | BiddingPolicy \| null | No | Replace the complete media-buy bidding default, use `{automatic: true}` for an explicit automatic policy, or clear it with `null`. Goal binding follows the resulting allocation mode; monetary amounts remain in the media-buy currency. Package-authored overrides remain explicit. |
-| `push_notification_config` | object | No | Webhook for async operation notifications |
+| `governance_context` | string; 1–4096 characters; pattern `^[\x20-\x7E]+$` | No | Opaque intent authorization for a commitment-increasing media-buy update. |
+| `account` | Account Reference | Yes | Account that owns this media buy. Pass the seller-assigned account_id from sync_accounts or list_accounts. During 3.x, a natural key (brand, operator, optional sandbox) that matches exactly one account also resolves. Required for governance checks and account resolution. |
+| `media_buy_id` | string | Yes | Seller's ID of the media buy to update |
+| `name` | string; 1–255 characters; pattern `\S` | No | Replacement human-readable name for this media buy, used for trafficking UI display and operational communication. Sellers that cannot update name mid-flight SHOULD echo the prior unchanged value in the success response rather than silently dropping the field. This display label is not an identifier or financial reference. |
+| `revision` | integer; at least 1 | No | Expected current revision for optimistic concurrency. Optional for backward compatibility. When provided, sellers MUST reject the update with CONFLICT if the media buy's current revision does not match, and MUST enforce that comparison atomically with the write. Obtain from get_media_buys or the most recent create/update response. |
+| `paused` | boolean | No | Pause/resume the entire media buy (true = paused, false = active) |
+| `canceled` | `true` | No | Cancel the entire media buy. Cancellation is irreversible — canceled media buys cannot be reactivated. Sellers MAY reject with NOT_CANCELLABLE if the media buy cannot be canceled in its current state. |
+| `cancellation_reason` | string; at most 500 characters | No | Reason for cancellation. Sellers SHOULD store this and return it in subsequent get_media_buys responses. |
+| `start_time` | Start Timing | No | Campaign start timing: 'asap' or a UTC timestamp |
+| `end_time` | Timestamp | No | New end date/time in ISO 8601 format |
+| `total_budget` | object | No | Updated hard aggregate lifetime budget. currency MUST equal the existing media-buy currency; an update does not redenominate a buy. When supplied alone (without packages or new_packages), in fixed mode the seller MUST atomically scale every active package budget in proportion to its current committed budget, rejecting the entire request if any derived budget cannot be accepted. When supplied with packages or new_packages, the amount MUST equal the resulting fixed-mode package sum; the seller applies the explicit package mutations and rejects with VALIDATION_ERROR if the total is inconsistent. In seller-optimized mode this changes the shared pool without converting package caps into allocations. Already-spent amounts still count against the new total. |
+| `daily_budget_cap` | number \| null; at least 0 | No | Replace the hard aggregate daily cap; null removes it. Numeric changes apply immediately with current-day spend counted. A cap below that spend pauses delivery for the day. Package caps are unchanged. Requires advertised media_buy scope; otherwise rejected with UNSUPPORTED_FEATURE. |
+| `frequency_cap` | Media Buy Frequency Cap \| null | No | Replace the hard MediaBuy-level frequency cap; null removes it. Changes apply immediately without resetting the shared counter, so prior qualifying exposures in the resulting window continue to count. Every active package must support the resulting cap or the request is rejected atomically with UNSUPPORTED_FEATURE before any change; sellers MUST NOT clamp it. The check applies to the state the request would produce, so null combined with new_packages adds those packages uncapped. Requires update_media_buy_frequency_cap in available_actions. |
+| `budget_cap_timezone` | string \| null; at least 1 character | No | Replace the shared IANA cap-day timezone; null restores the default selected by budget_capping.timezone_basis (Account.timezone or fixed_timezone). Requires buyer_timezone_override. Changes start at the next boundary in the previously effective timezone; numeric cap changes remain immediate. |
+| `budget_allocation` | Budget Allocation | No | Updated allocation configuration. Switching between fixed and seller-optimized modes is allowed only when update_budget_allocation is advertised in available_actions and the resulting package constraints are valid. A resulting seller_optimized allocation requires advertised media_buy.features.seller_optimized_budget, and any package budget caps, min_spend_target values, or package pacing it retains require their own advertised sub-capability; otherwise the update is rejected with UNSUPPORTED_FEATURE before any over-subscription validation. On a seller without seller_optimized_package_budgets, a switch from fixed mode must clear every package budget with null in the same atomic update, which also requires increase_budget. On a seller without seller_optimized_package_pacing, it must align any differing package pacing with the media-buy pacing. |
+| `pacing` | Pacing | No | Updated aggregate media-buy pacing. Package pacing remains subordinate to this aggregate strategy. When the resulting buy is seller-optimized, a seller declaring media_buy.features.seller_optimized_budget MUST accept `even`; it MAY reject a pacing value whose description in enums/pacing.json says so with UNSUPPORTED_FEATURE (error.field `pacing`) before any provider mutation, including a switch to seller-optimized allocation that would retain such pacing, and MUST NOT silently coerce it to `even`. Fixed-allocation semantics are unchanged. |
+| `bidding` | Bidding Policy \| null | No | Replace the complete media-buy-authored bidding default. An object replaces the prior block; `{automatic:true}` records an explicit automatic policy. null clears it; packages with explicit package.bidding remain explicit, while packages without overrides fall back to provider automatic delivery. Goal binding follows the resulting budget allocation: seller-optimized outcome controls bind to allocation goals, while fixed inherited cost_per requires compatible package result units. Monetary fields use the media-buy currency and all affected pricing options MUST match it. The seller MUST validate all resulting policies atomically before mutation. |
+| `packages` | Package Update[]; at least 1 item | No | Package-specific updates for existing packages |
+| `invoice_recipient` | Business Entity | No | Update who receives the invoice for this buy. When provided, the seller invoices this entity instead of the account's default billing_entity. The seller MUST validate the invoice recipient is authorized for this account. When governance_agents are configured, the seller MUST include invoice_recipient in the check_governance request. |
+| `new_packages` | Package Request[]; at least 1 item | No | New packages to add to this media buy. Uses the same schema as create_media_buy packages. When budget_allocation is omitted or fixed, every new package MUST carry budget and MUST NOT carry min_spend_target. To add a package without a hard cap to an existing seller-optimized buy, include its resulting seller_optimized budget_allocation block in the update so the allocation context is schema-visible. Repeating an unchanged allocation block does not itself switch modes. Sellers that support mid-flight package additions advertise `add_packages` in both `valid_actions[]` (deprecated) and as an entry in `available_actions[]` (authoritative). Sellers that do not support this MUST reject with ACTION_NOT_ALLOWED (preferred) or UNSUPPORTED_FEATURE (legacy). If the buy has a root frequency_cap, every added product must support that exact aggregate cap; otherwise the seller rejects atomically with UNSUPPORTED_FEATURE, leaving the whole update unapplied and preserving the buy and its counter history. |
+| `reporting_webhook` | Reporting Webhook | No | Optional webhook configuration for automated reporting delivery. Updates the reporting configuration for this media buy. |
+| `push_notification_config` | Push Notification Config | No | Optional webhook configuration for async update notifications. Publisher will send webhook when update completes if operation takes longer than immediate response time. This is separate from reporting_webhook which configures ongoing campaign reporting. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated idempotency key for safe retries. If an update fails without a response, resending with the same idempotency_key guarantees the update is applied at most once; if an update with the same key was already processed, the seller returns the original response. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 `account` and `media_buy_id` are always required.
 
@@ -270,9 +281,9 @@ On fixed-mode success, `affected_packages` MUST contain the full post-update sta
 
 ### Optimistic concurrency
 
-`revision` is the expected current media-buy revision. Some implementations call this value `expected_revision` internally; on the AdCP wire the field is `revision`. The field is optional for backward compatibility. When it is present, sellers MUST check it atomically with the write that applies a mutating update; reading the current value in application code, comparing it, then writing later can race another writer and lose an update. If the stored revision differs from the request's `revision`, the seller rejects with `CONFLICT` and applies no changes.
+`revision` is the expected current media-buy revision. Some implementations call this value `expected_revision` internally; on the AdCP wire the field is `revision`. The field is optional for backward compatibility. When it is present, sellers MUST check it atomically with the write that applies a mutating update; reading the current value in application code, comparing it, then writing later can race another writer and lose an update. If the stored revision differs from the request's `revision`, the seller rejects with [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) and applies no changes.
 
-Every mutating update increments `revision` and returns the new value in the success response. So does every other committed change to state `get_media_buys` reports, whatever its origin: a seller operator, seller automation, another authorized principal, or a connected platform (see [Revision and confirmation semantics](/docs/media-buy/specification#revision-and-confirmation-semantics)). A buyer that sends a stale `revision` after such a change receives `CONFLICT`. Validation-only requests, reads, and exact idempotency replays do not increment it; exact replays return the prior revision. Clients SHOULD pass the latest observed revision on every update intended to change state, then reload with `get_media_buys` and retry with a fresh `idempotency_key` when they receive `CONFLICT`.
+Every mutating update increments `revision` and returns the new value in the success response. So does every other committed change to state [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) reports, whatever its origin: a seller operator, seller automation, another authorized principal, or a connected platform (see [Revision and confirmation semantics](/docs/media-buy/specification#revision-and-confirmation-semantics)). A buyer that sends a stale `revision` after such a change receives `CONFLICT`. Validation-only requests, reads, and exact idempotency replays do not increment it; exact replays return the prior revision. Clients SHOULD pass the latest observed revision on every update intended to change state, then reload with `get_media_buys` and retry with a fresh `idempotency_key` when they receive `CONFLICT`.
 
 Creative and assignment mutations made through this facade are part of the
 MediaBuy transaction and increment `revision`. So do assignment changes made
@@ -318,44 +329,49 @@ is present.
 
 Configure automated delivery reporting for this media buy:
 
+{/* schema-fields: core/reporting-webhook.json# */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `url` | string | Yes | Webhook endpoint URL |
-| `operation_id` | string | No | Buyer-supplied correlation ID for the reporting stream (1–255 chars, `[A-Za-z0-9_.:-]`). Sellers echo it verbatim as `operation_id` on every `media_buy_delivery` webhook and MUST NOT send reports to a registration that omits it. See [Reporting webhooks](/docs/building/by-layer/L3/webhooks#reporting-webhooks). |
-| `reporting_frequency` | string | Yes | `hourly`, `daily`, `weekly`, `monthly`, `quarterly`, or `post_campaign` |
-| `requested_metrics` | string[] | No | Specific metrics to include (defaults to all) |
-| `token` | string | No | Client token the seller echoes in every delivery, for correlation (min 16 chars) |
+| `url` | string (uri) | Yes | Webhook endpoint URL for reporting notifications |
+| `operation_id` | string; 1–255 characters; pattern `^[A-Za-z0-9_.:-]{1,255}$` | No | Buyer-supplied correlation identifier for the reporting registration. The seller MUST echo this value verbatim into every webhook payload's `operation_id` field on each `media_buy_delivery` report sent to this registration (see `mcp-webhook-payload.json`). Sellers MUST NOT derive `operation_id` by parsing the reporting webhook URL — the URL is opaque to the seller. This is the canonical registration channel for `operation_id` on reporting deliveries; buyers MAY additionally embed routing values in the URL path or query as an aid for their own HTTP server, but the wire-level source of truth is this field. Buyers SHOULD generate a unique value per reporting registration (UUID recommended); it is independent of any `push_notification_config.operation_id` on the same request. The member is optional in 3.x for schema compatibility, but a seller MUST NOT emit `media_buy_delivery` webhooks to a registration that omits it (fail closed) — otherwise the required webhook envelope cannot be populated. The field is expected to become required in 4.0. Added in 3.3. |
+| `token` | string; at least 16 characters | No | Optional client-provided token. The seller echoes it verbatim in every delivery. A receiver MUST NOT treat a valid token echo as a substitute for verifying the delivery's signature. |
+| `signing_profile` | Webhook Signing Profile | No | Webhook-signing profile the seller uses for every delivery to this `url`. When it is omitted, the seller signs with `adcp/webhook-signing/v1`. A seller whose `webhook_signing.profiles` does not list it rejects the registration with `INVALID_REQUEST`. Experimental. Added in 3.3. |
+| `reporting_frequency` | `hourly` \| `daily` \| `monthly` | Yes | Frequency for automated reporting delivery. Must be supported by all products in the media buy. |
+| `requested_metrics` | Available Metric[] | No | Optional list of metrics to include in webhook notifications. If omitted, all available metrics are included; an empty array has the same meaning as omission (it does not narrow to impressions and spend only). impressions and spend are always included regardless of this list (impressions only on rows where the seller measured it). Must be a subset of the product's available_metrics. Subset evaluation and leaf resolution follow `enums/available-metric.json`: a numeric leaf may be covered by its container, while each structured distribution must be explicitly available. Requesting any nested identity selects its canonical carrier inside the payload's nested object. Same narrowing semantics as get_media_buy_delivery's requested_metrics (which additionally requires at least one entry when present). |
 
 **Note**: `reporting_webhook` configures ongoing campaign reporting. `push_notification_config` is for async operation notifications (e.g., "notify me when this update completes").
 
 ### Package Update Object
 
+{/* schema-fields: media-buy/package-update.json# */}
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `package_id` | string | Seller's package identifier to update |
-| `paused` | boolean | Pause/resume specific package (`true` = paused, `false` = active) |
-| `canceled` | boolean | Cancel this package (irreversible). Must be `true` when present. Seller may reject with `NOT_CANCELLABLE`. |
-| `cancellation_reason` | string | Reason for canceling this package |
-| `budget` | number \| null | Updated hard package spend cap in the media-buy currency. In seller-optimized mode this is not a current allocation; a number requires `media_buy.features.seller_optimized_package_budgets` and `null` removes the cap. A resulting fixed allocation still requires a budget on every package. |
-| `min_spend_target` | number \| null | Updated soft package minimum-spend target in the media-buy currency for seller-optimized allocation; a number requires `media_buy.features.seller_optimized_min_spend_targets` and `null` removes the target. |
-| `impressions` | number | Updated impression goal for this package |
-| `start_time` | string | Updated flight start date/time in ISO 8601 format. Must fall within the media buy's date range. |
-| `end_time` | string | Updated flight end date/time in ISO 8601 format. Must fall within the media buy's date range. |
-| `pacing` | string | Updated pacing strategy. In a seller-optimized buy, package pacing that differs from the media-buy pacing requires `media_buy.features.seller_optimized_package_pacing`. |
-| `daily_budget_cap` | number \| null | Replace the hard package-level daily spend ceiling; `null` removes it. The change applies immediately to the current cap day and counts spend already incurred that day. Package caps remain subordinate to the aggregate media-buy cap. |
-| `bidding` | BiddingPolicy \| null | Replace the complete package-authored override, use `{automatic: true}` to explicitly disable inherited buyer controls, or clear it with `null` so the package inherits media-buy bidding. During legacy migration, `null` may accompany `bid_price` or a monetary optimization-goal target; only a non-null canonical block conflicts with those representations. |
-| `bid_price` | number | **Deprecated in 3.2.** Legacy package bid representation; cannot be combined with a non-null `bidding` object. |
-| `optimization_goals` | OptimizationGoal[] | Replace objective functions for this package. Currency-bearing policy belongs in `bidding`; legacy monetary targets cannot be combined with canonical bidding. |
-| `targeting_overlay` | TargetingInput | Per-dimension patch for the package's effective targeting, including values originally accepted through configured-product selection. Omit the overlay or a dimension inside it to leave that dimension unchanged; provide a non-null value to replace it; provide `null` to clear it. Placement, property, and collection selection use the same three-state contract as audience and geography. Readback contains only the resulting strict, non-null effective targeting. Changing priced signal selection or broader targeting may require [`REQUOTE_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-requote-required). A demographic change is compiled against the product's current `demographic_targeting` declaration and refreshes `targeting_resolution.demographics` atomically; unsupported or inexact changes are rejected rather than broadened. If placement selection is narrowed or cleared while an assignment uses it, the same atomic update must provide a compatible complete `creative_assignments` replacement or the seller rejects it. |
-| `catalogs` | Catalog[] | Replace the catalogs this package promotes. Uses replacement semantics — omit to leave unchanged. |
-| `keyword_targets_add` | KeywordTarget[] | Keyword targets to add or upsert by (keyword, match_type) identity. On create, these are set as `keyword_targets` inside `targeting_overlay`. |
-| `keyword_targets_remove` | KeywordTarget[] | Keyword targets to remove by (keyword, match_type) identity. |
-| `negative_keywords_add` | NegativeKeyword[] | Negative keywords to append to this package. On create, these are set as `negative_keywords` inside `targeting_overlay`. |
-| `negative_keywords_remove` | NegativeKeyword[] | Negative keywords to remove from this package. |
-| `creative_assignments` | CreativeAssignment[] | Replace assigned library creatives, including `pending_review` or `rejected` creatives, with optional weights and placement routing. When placement selection narrows in the same update, remove or reroute every reference that would be orphaned. A replacement row carries no assignment-scoped [`landing_page_url`](/docs/creative/task-reference/sync_creatives#assignment-landing-pages) or [`trackers`](/docs/creative/task-reference/sync_creatives#assignment-trackers), so replacing assignments here clears any set through `sync_creatives` `assign`; change assignments on such a package with `sync_creatives` `assignment_operations` instead. The package's [creative start policy](/docs/media-buy/specification#starting-with-assigned-creatives-under-review) is set through [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy). |
-| `creatives` | CreativeAsset[] | Replace assigned inline creative bodies for this package. Requires `media_buy.features.inline_creative_management: true`; when the seller also advertises `creative.has_creative_library: true`, new `creative_id` values must not already exist in the library. |
+| `package_id` | string | Seller's ID of package to update |
+| `budget` | number \| null; at least 0 | Updated hard spend cap for this package in the media-buy currency. Every selected pricing option in an AdCP-authored media buy MUST declare that same currency. In seller-optimized mode a number changes the package ceiling and null removes it so only the shared total and other constraints bound the package. null is invalid when the resulting allocation mode is fixed. A number in a resulting seller-optimized buy requires advertised media_buy.features.seller_optimized_package_budgets; otherwise rejected with UNSUPPORTED_FEATURE before any over-subscription validation. |
+| `min_spend_target` | number \| null; at least 0 | Updated soft lifetime spend target for this package. A number is valid only for seller-optimized allocation, requires advertised media_buy.features.seller_optimized_min_spend_targets (otherwise UNSUPPORTED_FEATURE, before any over-subscription validation), and must not exceed the resulting package budget when one exists. null removes the target. Sellers MUST validate the complete post-update state atomically. |
+| `pacing` | Pacing | Updated package pacing, subordinate to media-buy pacing. In a resulting seller-optimized buy, pacing that differs from the media-buy pacing requires advertised media_buy.features.seller_optimized_package_pacing; otherwise rejected with UNSUPPORTED_FEATURE. |
+| `bid_price` | number; at least 0 | DEPRECATED in 3.2 and removed in the next major. Use bidding. A package update MUST NOT supply both a non-null bidding object and bid_price. During migration, bidding:null MAY accompany bid_price to clear the canonical block and set the legacy representation atomically. |
+| `bidding` | Bidding Policy \| null | Replace the complete package-authored bidding policy. An object replaces any prior package block and remains a complete override of the media-buy default. `{automatic:true}` explicitly selects provider automatic bidding at package scope. null clears the package-authored block so the package inherits media-buy bidding; if the media-buy block is also absent, provider automatic delivery applies. Monetary fields use the media-buy currency and require the package pricing option to declare that currency. During legacy migration, null MAY accompany bid_price or monetary optimization-goal targets; only a non-null canonical bidding object conflicts with those representations. |
+| `impressions` | number; at least 0 | Updated impression goal for this package |
+| `daily_budget_cap` | number \| null; at least 0 | Replace this package's hard daily cap; null removes it. Numeric changes apply immediately with current-day package spend counted. A cap below that spend pauses the package for the day; the aggregate cap remains independently binding. |
+| `start_time` | Timestamp | Updated flight start date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field. |
+| `end_time` | Timestamp | Updated flight end date/time for this package in ISO 8601 format. Must fall within the media buy's date range. A seller that declares `media_buy.execution.package_flight_dates: false` does not accept this field. |
+| `paused` | boolean | Pause/resume specific package (true = paused, false = active) |
+| `canceled` | `true` | Cancel this specific package. Cancellation is irreversible — canceled packages stop delivery and cannot be reactivated. When true, package cancellation takes precedence over sibling fields on this package: the seller applies only canceled and cancellation_reason for this package and SHOULD return a structured warning naming ignored sibling fields. Root fields and other package updates still participate in the same atomic update when root canceled is absent. Sellers MAY reject with NOT_CANCELLABLE. |
+| `cancellation_reason` | string; at most 500 characters | Reason for canceling this package. |
+| `catalogs` | Catalog[]; at least 1 item | Replace the catalogs this package promotes. Uses replacement semantics — the provided array replaces the current list. Omit to leave catalogs unchanged. |
+| `optimization_goals` | Optimization Goal[]; at least 1 item | Replace all optimization goals for this package. Uses replacement semantics — omit to leave goals unchanged. Currency-bearing policy belongs in bidding; legacy monetary targets cannot be combined with canonical bidding. |
+| `targeting_overlay` | Targeting Overlay Input | Per-dimension targeting patch for this package. Omit targeting_overlay, or omit an individual dimension inside it, to leave the corresponding effective targeting unchanged. A non-null dimension replaces its current value; null clears it, including a value inherited from configured-product selection or a product default. Every resulting effective overlay must remain executable by the product. Sellers reject unsupported or partially applicable changes and use REQUOTE_REQUIRED when a change, including a broader inventory set, falls outside the priced envelope. placement_selection is purchased-inventory targeting; mode default restores the product default, null clears the dimension when the product permits it, and successful readback echoes the committed selected set when enumerable. If a patch removes a placement referenced by an existing creative assignment, the seller MUST reject the update unless the same atomic package mutation supplies a compatible complete creative_assignments replacement. Sellers MUST NOT silently delete assignments or retain orphan placement refs. A demographic change is compiled against the product's current demographic_targeting declaration and refreshes targeting_resolution.demographics atomically; unsupported or inexact changes are rejected rather than broadened. Readback contains only the resulting non-null effective targeting. |
+| `keyword_targets_add` | object[]; at least 1 item | Keyword targets to add or update on this package. Upserts by (keyword, match_type) identity: if the pair already exists, its bid_price is updated; if not, a new keyword target is added. Use targeting_overlay.keyword_targets in create_media_buy to set the initial list. |
+| `keyword_targets_remove` | object[]; at least 1 item | Keyword targets to remove from this package. Removes matching (keyword, match_type) pairs. If a specified pair is not present, sellers SHOULD treat it as a no-op for that entry. |
+| `negative_keywords_add` | object[]; at least 1 item | Negative keywords to add to this package. Appends to the existing negative keyword list — does not replace it. If a keyword+match_type pair already exists, sellers SHOULD treat it as a no-op for that entry. Use targeting_overlay.negative_keywords in create_media_buy to set the initial list. |
+| `negative_keywords_remove` | object[]; at least 1 item | Negative keywords to remove from this package. Removes matching keyword+match_type pairs from the existing list. If a specified pair is not present, sellers SHOULD treat it as a no-op for that entry. |
+| `creative_assignments` | Creative Assignment[] | Replace creative assignments for this package with optional rotation, grouping, weights, and placement routing. Uses replacement semantics - omit to leave assignments unchanged. rotation_mode is package-scoped: omission resolves to weighted, and every assignment MUST resolve to the same effective mode. In sequential mode, sequence_position MUST be unique within each package-local group. Sellers reject conflicts with VALIDATION_ERROR before mutation. When the same mutation narrows or clears targeting_overlay.placement_selection, this complete replacement MUST remove or reroute every assignment reference that would otherwise be orphaned; the seller validates both changes atomically. A pending_review or rejected library creative MAY be assigned if the reference and other assignment constraints are valid; sellers MUST NOT reject or remove an assignment solely for its review status. Only package-approved eligible creatives may serve. A package's start_requires_all_creatives_approved policy is set through control_media_buy; see docs/media-buy/specification.mdx#starting-with-assigned-creatives-under-review. A replacement row carries no assignment-scoped landing_page_url or trackers, so replacing assignments here clears any set through sync_creatives assign; change assignments on such a package with sync_creatives assignment_operations instead. |
+| `creatives` | Creative Asset[]; 1–100 items | Replace this package's inline creative assets. Requires media_buy.features.inline_creative_management: true. Native localization is not accepted on this path; use sync_creatives before assigning the library creative. When the seller also advertises creative.has_creative_library: true, new creative_id values must not already exist in the library, and new inline creatives enter the seller's creative library and can be reused by creative_id while retained; inline-only sellers may store them as package-scoped assets. Use creative_assignments instead for existing library creatives. |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
-A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses package `start_time` and `end_time`, in `packages` and `new_packages`, with `UNSUPPORTED_FEATURE`.
+A seller that declares [`media_buy.execution.package_flight_dates: false`](/docs/protocol/get_adcp_capabilities#package_flight_dates) refuses package `start_time` and `end_time`, in `packages` and `new_packages`, with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature).
 
 `package_id` is required to identify the package to update.
 
@@ -369,17 +385,29 @@ For budget/pacing interaction and bidding inheritance, see [Budget & Pacing Cont
 
 ### Success Response
 
+{/* schema-fields: media-buy/update-media-buy-response.json#/oneOf/0 */}
 | Field | Description |
 |-------|-------------|
-| `media_buy_id` | Media buy identifier |
-| `name` | Persisted human-readable label after the update. When the request supplied `name`, the seller MUST return the stored value (updated or prior unchanged value). |
-| `media_buy_status` | Media buy lifecycle status after the update (present when status changes, e.g., cancellation). See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status). |
-| `revision` | Revision number after this update. Use in subsequent requests intended to change state for optimistic concurrency. Exact idempotency replays return the prior revision. |
+| `media_buy_id` | Seller's identifier for the media buy |
+| `name` | Persisted human-readable name after the update. When update_media_buy supplied name, the seller MUST return the stored value here; a seller that could not apply the replacement SHOULD return the prior unchanged value rather than silently dropping the field. This display label is not an identifier or financial reference. |
+| `media_buy_status` | Media buy status after the update. Present when the update changes the media buy's status (e.g., cancellation transitions to 'canceled', pause transitions to 'paused'). This field carries the media buy lifecycle state; top-level `status` is reserved for the protocol-envelope TaskStatus. |
+| `revision` | Revision number after this update. Use this value in subsequent update_media_buy requests intended to change state for optimistic concurrency. Exact idempotency replays return the prior revision and do not increment revision. |
+| `currency` | ISO 4217 currency code for monetary values at this media buy level. Echoed when the update affects budget or currency. Matches the currency field in subsequent get_media_buys responses. |
+| `total_budget` | Updated hard aggregate lifetime budget, denominated in currency. Echoed when the update affects the shared total or package budgets so buyers can verify the new aggregate without a round-trip to get_media_buys. |
+| `daily_budget_cap` | Post-update hard aggregate daily spend ceiling. Echoed when the update sets or changes the aggregate daily cap; omitted after the cap is removed. |
+| `frequency_cap` | Post-update shared MediaBuy frequency cap. Echoed when the update sets or changes it; omitted after removal. |
+| `budget_cap_timezone` | Post-update IANA timezone shared by every aggregate and package daily cap. Echoed whenever the update affects daily caps or their timezone. |
+| `budget_allocation` | Post-update cross-package allocation configuration when affected by the update. |
+| `pacing` | Post-update aggregate pacing when affected by the update. |
+| `bidding` | Post-update media-buy-authored bidding policy when affected by the update, preserving explicit automatic mode, scope-specific goal binding, and media-buy-currency denomination. Omitted when the authored media-buy block was cleared. |
 | `effective_at` | ISO 8601 timestamp when changes take effect (null if pending approval) |
-| `invoice_recipient` | Updated invoice recipient, echoed from request when provided. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
-| `available_actions` | Structured per-buy resolution of actions available after this update, each entry with action, resolved `mode`, optional `sla`, and 3.2 `change_term_id`. Authoritative. 4.0 removes the flat `valid_actions` array that 3.x returned beside it ([#8378](https://github.com/adcontextprotocol/adcp/issues/8378)). 4.0 also removes the deprecated `terms_ref`, which a 3.x peer may still return as an opaque pointer. |
-| `affected_packages` | Full Package objects for every modified package, including every active package rescaled by a fixed-mode `total_budget` update. This is a state snapshot, not a sparse delta: sellers MUST NOT return `{ package_id }`-only stubs. Campaign-level updates that do not modify packages may return an empty array. |
-| `warnings` | Structured non-blocking observations. The update was still applied. Continuing conditions appear on the next [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) snapshot. |
+| `invoice_recipient` | Updated invoice recipient, echoed from the request when provided. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
+| `affected_packages` | Array of full Package objects showing complete post-update state for each modified package. This includes every active package whose budget was proportionally changed by a fixed-mode total_budget update. This is a state snapshot, not a sparse delta: sellers MUST NOT return package_id-only stubs. Campaign-level updates that do not modify packages may return an empty array. |
+| `available_actions` | Structured per-buy resolution of actions available after this update. Authoritative — see `get-media-buys-response.json` for full semantics. 4.0 removes the flat valid_actions array that 3.x returned beside it (#8378) and the deprecated terms_ref, which a 3.x peer may still return as an opaque pointer. |
+| `warnings` | Optional non-blocking observations accompanying this successful update. The requested update was still applied. Continuing conditions also appear on get_media_buys as current resource state. |
+| `sandbox` | When true, this response contains simulated data from sandbox mode. |
+| `context` | Opaque operation-level correlation data echoed unchanged from the update_media_buy request. Sellers MUST echo this object verbatim when the originating request carried context, including synchronous success, error, submitted, and webhook task-status payloads. Sellers MUST NOT parse this object for business logic. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Error Response
 
@@ -726,9 +754,14 @@ asyncio.run(update_multiple_packages())
 
 Cancel an entire media buy:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "account": { "account_id": "acc_acme_001" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-request.json",
+  "idempotency_key": "3e66e49f-7e8a-47c5-978a-cfe20fe0f00b",
+  "account": {
+    "account_id": "acc_acme_001"
+  },
   "media_buy_id": "mb_12345",
   "canceled": true,
   "cancellation_reason": "Campaign strategy changed"
@@ -736,8 +769,10 @@ Cancel an entire media buy:
 ```
 
 **Success response:**
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-response.json",
   "status": "completed",
   "media_buy_id": "mb_12345",
   "media_buy_status": "canceled",
@@ -795,9 +830,14 @@ The body-level `media_buy_status` is the canonical field for the buy's lifecycle
 
 Cancel a single package while the media buy remains active:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "account": { "account_id": "acc_acme_001" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-request.json",
+  "idempotency_key": "87b872e1-fdbf-4b78-9d2a-fb0c15229e58",
+  "account": {
+    "account_id": "acc_acme_001"
+  },
   "media_buy_id": "mb_12345",
   "packages": [
     {
@@ -916,30 +956,49 @@ When approval is needed, `effective_at` will be `null` and `affected_packages` c
 
 Only specified fields are updated - omitted fields remain unchanged:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "account": { "account_id": "acc_acme_001" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-request.json",
+  "idempotency_key": "fdc41275-0f84-45ed-ae79-197abb77af0c",
+  "account": {
+    "account_id": "acc_acme_001"
+  },
   "media_buy_id": "mb_12345",
-  "packages": [{
-    "package_id": "pkg_001",
-    "budget": 50000
-  }]
+  "packages": [
+    {
+      "package_id": "pkg_001",
+      "budget": 50000
+    }
+  ]
 }
 ```
 
 **Array replacement**: When updating arrays (like `creative_assignments`), provide the complete new array:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
-  "account": { "account_id": "acc_acme_001" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/update-media-buy-request.json",
+  "idempotency_key": "08b1a997-2eb2-4f78-b195-840270eb75e6",
+  "account": {
+    "account_id": "acc_acme_001"
+  },
   "media_buy_id": "mb_12345",
-  "packages": [{
-    "package_id": "pkg_001",
-    "creative_assignments": [
-      { "creative_id": "creative_video_v2" },
-      { "creative_id": "creative_display_v2", "weight": 60 }
-    ]
-  }]
+  "packages": [
+    {
+      "package_id": "pkg_001",
+      "creative_assignments": [
+        {
+          "creative_id": "creative_video_v2"
+        },
+        {
+          "creative_id": "creative_display_v2",
+          "weight": 60
+        }
+      ]
+    }
+  ]
 }
 ```
 

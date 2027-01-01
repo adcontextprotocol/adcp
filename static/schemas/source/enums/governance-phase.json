@@ -4,5 +4,10 @@
   "title": "Governance Phase",
   "description": "The phase of the governed action's lifecycle that triggered the governance check.",
   "type": "string",
-  "enum": ["purchase", "modification", "delivery"]
+  "enum": ["purchase", "modification", "delivery"],
+  "enumDescriptions": {
+    "purchase": "Initial commitment, checked before the seller confirms it. Validates budget, geo, channels, flight dates, and policies. In check_governance, planned_delivery.media_buy_id is optional for this phase.",
+    "modification": "Update to an existing commitment, checked before the seller confirms it. Validates change magnitude, reallocation, and new parameters. In check_governance, planned_delivery.media_buy_id is required for this phase.",
+    "delivery": "Periodic delivery reporting, initiated by the seller during delivery. Validates pacing, spend rate, geo drift, and channel distribution. In check_governance, planned_delivery.media_buy_id is required for this phase."
+  }
 }

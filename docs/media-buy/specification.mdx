@@ -41,13 +41,17 @@ Sales agents SHOULD support MCP as the preferred transport.
 
 Sales agents MUST declare Media Buy Protocol support via `get_adcp_capabilities`:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json",
   "status": "completed",
   "adcp": {
     "supported_versions": ["3.3"],
-    "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
+    "idempotency": {
+      "supported": true,
+      "replay_ttl_seconds": 86400
+    }
   },
   "supported_protocols": ["media_buy"],
   "account": {
@@ -286,11 +290,12 @@ in `experimental_features` on `get_adcp_capabilities`.
 
 Each entry's `kind` determines where the resource is bound:
 
-| `kind` | Satisfied by | Established through |
+{/* schema-values: core/product-execution-requirement.json#/oneOf */}
+| `kind` | Requirement | Established through |
 |---|---|---|
-| `event_source` | A purchase or package `optimization_goals[]` entry (`purchases[].optimization_goals[]` on `buy_products`; `packages[].optimization_goals[]` on the legacy `create_media_buy`) of `kind: "event"` that the seller will use (within `max_optimization_goals`, by priority) with a used `event_sources[]` entry (only the first one when the seller does not support `multi_source_event_dedup`) whose `event_source_id` names an event source available to the account and whose `event_type` is in `event_types` when that list is present | [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). When `conversion_tracking.platform_managed` is `true`, the seller-managed source's ID is the `sync_event_sources` response entry with `managed_by: "seller"` |
-| `catalog` | On `buy_products`, a `purchases[].catalog_ids[]` entry naming a synced catalog whose `type` is in `catalog_types`. On the legacy `create_media_buy`, a `packages[].catalogs[]` entry whose `type` is in `catalog_types` | [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs). The legacy package form also accepts an inline catalog or a selector (`ids`, `gtins`) over the seller's own catalog |
-| `downstream_connection` | A completed seller-side connection or grant of the declared `connection.connection_type` — not a request field | The seller's connection flow, as described for `AUTHORIZATION_REQUIRED` |
+| `event_source` | Each package needs event optimization fed by a conversion event source; declare it only when the product requires event optimization. Satisfied when an `optimization_goals[]` entry (`purchases[]` on `buy_products`, `packages[]` on the legacy `create_media_buy`) of `kind: "event"` that the seller will use (within `max_optimization_goals`, by priority) has a used `event_sources[]` entry (only the first when the seller does not support `multi_source_event_dedup`) referencing an event source available to the account (registered via `sync_event_sources`, or the seller-managed source it returns under `conversion_tracking.platform_managed: true`) whose `event_type` is in `event_types` when that list is present. | [`sync_event_sources`](/docs/media-buy/task-reference/sync_event_sources). When `conversion_tracking.platform_managed` is `true`, the seller-managed source's ID is the `sync_event_sources` response entry with `managed_by: "seller"` |
+| `catalog` | Each purchase or package needs a catalog. Satisfied on `buy_products` by a `purchases[].catalog_ids[]` entry naming a synced catalog whose `type` is in `catalog_types`, and on the legacy `create_media_buy` by a `packages[].catalogs[]` entry of such a type. App promotion uses `["app"]`; app items carry `app_id`, `bundle_id`, `apple_id`, and `store_url`. Every listed type MUST also appear in the product's `catalog_types`. | [`sync_catalogs`](/docs/media-buy/task-reference/sync_catalogs). The legacy package form also accepts an inline catalog or a selector (`ids`, `gtins`) over the seller's own catalog |
+| `downstream_connection` | The product needs a seller-side platform connection or grant, such as the advertiser account or the advertiser identity the ads run as. Satisfied by a completed connection or grant of the declared `connection.connection_type`, not by a request field; a missing, pending, expired, or revoked connection fails with `AUTHORIZATION_REQUIRED` per `error-details/authorization-required.json`. A connection needed by every package MUST be declared here; one needed only by some formats stays in that format declaration's `required_connections`. With several eligible connected identities, the seller applies its documented default. | The seller's connection flow, as described for `AUTHORIZATION_REQUIRED` |
 
 ```json
 {
@@ -447,13 +452,14 @@ The excerpt shows only the fields relevant here.
 
 Statuses, per requirement and rolled up per product:
 
-| Status | Meaning | Buyer action |
-|---|---|---|
-| `ready` | The account has exactly one suitable resource (for a connection, the one the seller would use is connected) | None beyond binding (below) |
-| `setup_required` | The account has none, or the connection is `missing`, `pending`, `expired`, or `revoked` | Create or restore it, for example with `sync_event_sources`, `sync_catalogs`, or `connection_state.authorization_url` |
-| `selection_required` | The account has several suitable resources | Choose one from `candidates[]` and bind it |
-| `input-required` | The seller cannot discover a suitable resource from the account | Supply one on the request, such as an inline catalog |
-| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `permission_denied` needs a human to fix the seller's grant on the account, `platform_unavailable` is worth retrying, `not_evaluated` means refetch fewer products. Meanwhile the purchase task decides |
+{/* schema-values: enums/execution-readiness-status.json */}
+| Status | Meaning |
+|---|---|
+| `ready` | Exactly one suitable resource (for a connection, the one the seller would use is connected). Does not waive binding: for `event_source` and `catalog` the buyer still binds `resolved.resource_id`. For `downstream_connection`, derived from `connection_state.status` `connected` or `not_required`. Product rollup rank 5: the rollup when no requirement reports a lower-ranked status. |
+| `setup_required` | No suitable resource, or the connection is `missing`, `pending`, `expired`, or `revoked`. The buyer can fix it (`sync_event_sources`, `sync_catalogs`, `authorization_url`). Product rollup rank 1 (most blocking). |
+| `selection_required` | Several suitable resources; the buyer chooses one from `candidates[]` and binds it. Applies only to `event_source` and `catalog`. Product rollup rank 3. |
+| `input-required` | The seller cannot discover a suitable resource; the buyer supplies one on the request, such as an inline catalog. Applies only to `event_source` and `catalog`. Product rollup rank 2. |
+| `unknown` | The seller could not read the account's resources. Distinct from `setup_required`; the product may be runnable. `unknown_reason` says what to do. For `downstream_connection`, derived from `connection_state.status` `unknown`. Product rollup rank 4. |
 
 Rules:
 
@@ -472,7 +478,10 @@ Rules:
   resources. A seller MUST NOT report `setup_required` for a resource it could
   not read, and a buyer MUST NOT filter out or treat as not runnable a product
   that is `unknown`. A seller MAY report products beyond its evaluation budget
-  as `unknown` with `not_evaluated`.
+  as `unknown` with `not_evaluated`. For `unknown`, `permission_denied` needs a human to fix
+  the seller's grant on the account, `platform_unavailable` is worth retrying,
+  and `not_evaluated` means refetch fewer products; meanwhile the purchase task
+  decides.
 - **`ready` does not waive binding.** For `event_source` and `catalog`, the
   buyer still passes `resolved.resource_id` in `binding_field`; on the legacy
   `create_media_buy`, an unbound requirement is `not_bound` per
@@ -573,13 +582,15 @@ seller can apply their suppression, retargeting, attribution, and frequency
 caps on a given product. Sellers using match keys list `media_buy.match_keys`
 in `experimental_features`.
 
-| Field | Meaning |
-|---|---|
-| `uid_type` | Identifier type from `enums/uid-type.json`. Match keys draw from this enum only. `supported_identifier_types` (`hashed_email`, `hashed_phone`) remains the list of PII-derived identifiers that `sync_audiences` accepts, and is not a source of match keys. |
-| `vendor` | BrandRef domain of the graph or resolution vendor that produces the key at the declared scopes. Required when `uid_type` is `other`, when `scopes` include `households`, and when a `maid` or `publisher_first_party` key lists `individuals`. Those scopes always come from a graph, so the graph is named. |
-| `scopes` | One or more values from `enums/reach-unit.json`, excluding `custom`. A key that resolves at more than one scope lists each. |
-| `uses` | `audience_include`, `audience_exclude`, `frequency_cap`, `identity_match`, `conversion_attribution`. Retargeting is `audience_include` with a `crm` audience. |
-| `property_types` | Seller-wide entries only. The property types (`website`, `mobile_app`, `ctv_app`, …) on which the key resolves. Omitted means every property type the seller sells. |
+{/* schema-fields: core/match-key.json# */}
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `uid_type` | UID Type | Yes | Identifier type. Match keys draw from uid-type only; supported_identifier_types, the PII-derived identifiers that sync_audiences accepts, is not a match-key source. |
+| `vendor` | Brand Reference | When `uid_type` is `other` | Graph or resolution vendor that produces this key at the declared scopes. Required when uid_type is other, when scopes include households, and when a maid or publisher_first_party key lists individuals: those scopes always come from a graph, so the graph is named. |
+| `scopes` | Reach Unit[]; 1–5 items | Yes | Entity granularities (reach-unit values) this key resolves at; list each when there are several. custom is not comparable across parties and is excluded. |
+| `uses` | Match Key Use[]; at least 1 item | Yes | Purposes this key supports at the declared scopes. |
+| `property_types` | Property Type[]; at least 1 item | No | Seller-wide declarations only: property types on which this key resolves. Omit to mean every property type the seller sells. Product-level keys inherit the product's property types. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Match keys appear in three places:
 
@@ -1002,11 +1013,13 @@ assignment releases the gate automatically.
 
 Each package tracks per-creative approval status separately from the creative's library-level status. A creative may be `approved` in the library but `rejected` on a specific package (e.g., wrong format for the placement).
 
+{/* schema-values: enums/creative-approval-status.json */}
 | Status | Description |
 |--------|-------------|
-| `pending_review` | Creative submitted and awaiting platform review |
-| `approved` | Creative approved for delivery on this package |
-| `rejected` | Creative rejected for this package; see `rejection_reason` |
+| `pending_review` | Creative has been submitted and is awaiting platform review |
+| `approved` | Creative has been approved and is eligible for delivery across the whole package–creative assignment. |
+| `partially_approved` | A multi-publisher or multi-placement assignment is eligible in at least one scope but not uniformly eligible across all scopes. Inspect approval_scopes for the complete per-scope outcomes. |
+| `rejected` | Creative was rejected by the platform, including change requests; see rejection_reason for required fixes and re-upload via sync_creatives |
 
 Rejection is not terminal — the buyer fixes the creative and resubmits through the seller's advertised creative path, which resets the approval to `pending_review`. The resubmission path:
 
@@ -1187,13 +1200,16 @@ Retrieve operational media buy state, including package status, creative approva
 - Sales agents SHOULD include `status_as_of` when the returned media-buy-level `status` is served from a cache or computed as a rolled-up status from upstream legs. For rolled-up statuses, `status_as_of` MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit it or return `null` to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. Buyers use `status_as_of` to interpret list-status freshness; `updated_at` remains the media buy's last modification time.
 - Sales agents SHOULD include `available_actions` for each media buy, listing the actions the buyer can perform in the current state. This eliminates the need for agents to internalize the state machine. Expected `available_actions[].action` values:
 
+{/* schema-keys: enums/media-buy-status.json */}
 | Status | Expected `available_actions[].action` values |
 |--------|------------------------|
 | `pending_creatives` | `pause`, `cancel`, `sync_creatives` |
 | `pending_start` | `pause`, `cancel`, `sync_creatives` |
 | `active` | `pause`, `cancel`, `update_budget`, `update_dates`, `update_packages`, `add_packages`, `sync_creatives` |
 | `paused` | `resume`, `cancel`, `update_budget`, `update_dates`, `update_packages`, `add_packages`, `sync_creatives` |
-| `completed` / `rejected` / `canceled` | *(empty array)* |
+| `completed` | *(empty array)* |
+| `rejected` | *(empty array)* |
+| `canceled` | *(empty array)* |
 
 Sellers MAY omit actions based on business rules (e.g., omit `cancel` when contractual obligations prevent it, omit `add_packages` when the platform does not support mid-flight additions).
 

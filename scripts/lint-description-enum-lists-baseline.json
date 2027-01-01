@@ -1,0 +1,4 @@
+{
+  "$comment": "Descriptions that restate an enum's values. Shrink-only: fix the description, never add an entry.",
+  "entries": []
+}

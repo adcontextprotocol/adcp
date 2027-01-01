@@ -992,11 +992,11 @@ test("browser-family inclusion and exclusion are typed and independently discove
     )
   );
   assert.deepEqual(browserEnum.enum, canonicalFamilies);
-  assert.match(browserEnum.description, /other means a seller-recognized/i);
-  assert.match(browserEnum.description, /unknown means the seller cannot classify/i);
+  assert.match(browserEnum.enumDescriptions.other, /^A seller-recognized browser family/);
+  assert.match(browserEnum.enumDescriptions.unknown, /^The seller cannot classify/);
   assert.match(browserEnum.description, /impression delivery and rendering environment/i);
   assert.match(browserEnum.description, /MUST NOT be inferred solely/i);
-  assert.match(browserEnum.description, /android_webview means an impression reliably classified/i);
+  assert.match(browserEnum.enumDescriptions.android_webview, /^An impression reliably classified/);
 
   const targeting = JSON.parse(
     fs.readFileSync(path.join(SCHEMA_ROOT, "core", "targeting.json"), "utf8")

@@ -133,15 +133,16 @@ describes.
 
 ### Media buy states
 
-| State | Meaning | Terminal? |
-|-------|---------|-----------|
-| `pending_creatives` | Buyer action required: missing creative coverage or a blocking rejection needs correction or replacement. Independent of seller commitment (`confirmed_at`) | No |
-| `pending_start` | Waiting for the flight date, seller confirmation, or seller review of already assigned creatives. Inspect package `creative_approvals` for review state | No |
-| `active` | Delivering impressions | No |
-| `paused` | Temporarily halted | No |
-| `completed` | Flight ended, goal met, or budget exhausted | Yes |
-| `rejected` | Seller declined the buy | Yes |
-| `canceled` | Buyer or seller terminated before completion | Yes |
+{/* schema-values: enums/media-buy-status.json */}
+| State | Meaning |
+|-------|---------|
+| `pending_creatives` | **Buyer-side action required.** No package can begin delivery because required creative coverage is missing or a blocking rejection requires correction or replacement. A rejected assignment does not block an otherwise eligible approved subset when start_requires_all_creatives_approved is false. Seller review of already assigned creatives alone is pending_start, not pending_creatives. Seller commitment is the independent confirmed_at axis; neither pending status means the seller has accepted the buy. Not terminal. |
+| `pending_start` | The buy has not started and is waiting for its flight date, seller confirmation (confirmed_at: null), or seller review of already assigned creatives needed for delivery. This includes the initial package gate start_requires_all_creatives_approved: true while all required assignments await approval. Review completion may allow automatic start only when commitment, flight, pause, and creative-readiness conditions permit it; rejection may instead require buyer correction and pending_creatives. Inspect package creative_approvals and, for library sellers, list_creatives for review state. A provisional buy never becomes active until the seller commits. Not terminal. |
+| `active` | Media buy is currently running and eligible to deliver. Reported only for a committed buy: a buy whose `confirmed_at` is null MUST NOT be `active`. Not terminal. As the initial status in a create_media_buy response, it means immediate activation. |
+| `paused` | Media buy is temporarily paused: delivery is intentionally held. Not terminal. As the initial status in a create_media_buy response, it means the buy was created with delivery held after all activation prerequisites are satisfied. |
+| `completed` | Media buy has finished running: the flight ended, the goal was met, or the budget was exhausted. Terminal. |
+| `rejected` | Media buy was declined by the seller after creation, before activation. Terminal. |
+| `canceled` | Media buy was terminated before natural completion. Check cancellation.canceled_by to determine whether the buyer or seller initiated. Terminal. |
 
 <Note>
 **Status and commitment are separate axes.** `status` tells the buyer what is
@@ -353,10 +354,11 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 
 `status` describes operational state — is the buy serving, paused, or terminal? **`health`** is a separate orthogonal field describing whether upstream dependencies are intact:
 
-| Field | Tracks | Values |
-|-------|--------|--------|
-| `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
-| `health` | Dependency state | `ok`, `impaired` |
+{/* schema-fields: core/media-buy.json# fields=status,health */}
+| Field | Tracks | Description |
+|-------|--------|-------------|
+| `status` | Operational state | Status of a media buy. Status is the buyer-actionable readiness axis; seller commitment is the independent `confirmed_at` field. A buy with `confirmed_at: null` is never `active`. |
+| `health` | Dependency state | Aggregate health based on open impairments[]. Orthogonal to status — a paused, pending, or active buy can each be impaired. Defaults to 'ok' when impairments[] is empty. |
 
 The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
 
@@ -415,18 +417,19 @@ The MUST-strength materiality rule applies to resource types where the resource 
 
 Each `reason_code` has a typical buyer remediation path. Sellers don't fill this in per-impairment — buyer agents key remediation off `reason_code` directly. The table below is the protocol-level guidance; the per-impairment free-text `remediation` field carries seller-specific context that doesn't fit the typical path (e.g., "we restored this audience yesterday; sync now to pick up the refresh").
 
+{/* schema-keys: enums/impairment-reason-code.json */}
 | `reason_code` | Typical buyer remediation |
 |---|---|
+| `policy_violation` | Seller-side enforcement; buyer-side resubmit unlikely to clear. Await resolution or escalate per the seller's standard contact path. |
 | `consent_expired` | Refresh upstream consent (e.g., hashed-id consent renewal on a clean-room flow), then re-sync the audience via `sync_audiences`. |
 | `ttl_expired` | Re-sync the audience via `sync_audiences` to renew. |
 | `pii_audit_failed` | Address audit findings upstream (hashing, identifier hygiene). Re-sync only **after** the seller signals the audit is cleared — a buyer agent that loops `sync_audiences` against an uncleared audit will not converge. |
+| `seller_removed` | No buyer-side resubmit path. Find a replacement through `list_products` or `request_proposals`, inspect canonical product format options, or contact the seller for restoration ETA. |
 | `content_rejected` | Fix or replace the asset through `sync_creatives`, then use an explicit assignment operation. Campaign-level replace-versus-wait policy stays with the buyer. |
 | `identity_authorization_revoked` | Restore the downstream identity/post authorization through the seller's connection flow, or replace the affected `published_post` creative if authorization cannot be restored. |
 | `identity_authorization_expired` | Renew the downstream identity/post authorization through the seller's connection flow, then let the seller re-check or re-review the creative. |
 | `source_private` | Restore source post visibility or replace the affected `published_post` reference. |
 | `source_offline` | Verify the tag is firing on the buyer's properties (this is often a buyer/publisher integration issue, not a seller-side outage), then re-sync via `sync_event_sources`. |
-| `seller_removed` | No buyer-side resubmit path. Find a replacement through `list_products` or `request_proposals`, inspect canonical product format options, or contact the seller for restoration ETA. |
-| `policy_violation` | Seller-side enforcement; buyer-side resubmit unlikely to clear. Await resolution or escalate per the seller's standard contact path. |
 | `property_depublished` | No buyer-side fix — property publication is controlled by the publisher's `brand.json` / `adagents.json`. Find a replacement through product listing or proposal planning, or remove it from targeting. |
 
 ### Triage ordering

@@ -12,13 +12,16 @@ Send a message within an active SI session. The host invokes this task to relay 
 
 ## Request
 
+{/* schema-fields: sponsored-intelligence/si-send-message-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this turn (16-255 characters). A retry after a timeout reuses it, so the brand agent does not record a duplicate turn. Use a fresh UUID v4 for each user turn. |
-| `session_id` | string | Yes | Session ID from [`si_initiate_session`](/docs/sponsored-intelligence/tasks/si_initiate_session) |
-| `message` | string | No | User's text message |
-| `action_response` | object | No | Response to a UI action (button click, form submit) |
-| `sponsored_context_receipt` | object | No | Host receipt for sponsored context accepted or explicitly rejected from a prior SI response |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. Each conversational turn is a distinct mutation of session transcript — without this key, a timeout-and-retry produces a duplicate turn and a duplicate model response. MUST be unique per (seller, request) pair. Use a fresh UUID v4 for each user turn. |
+| `session_id` | string; at most 255 characters | Yes | Active session identifier |
+| `message` | string; at most 2000 characters | No | User's message to the brand agent |
+| `action_response` | object | No | Response to a previous action_button (e.g., user clicked checkout) |
+| `sponsored_context_receipt` | SI Sponsored Context Receipt | No | Host receipt for sponsored context accepted or explicitly rejected from a prior SI response in this session. This gives the brand/seller an audit-visible record of the host's accepted use mode and disclosure commitment for that context. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 At least one of `message` or `action_response` must be provided.
 
@@ -26,20 +29,26 @@ At least one of `message` or `action_response` must be provided.
 
 When the user interacts with a UI element:
 
+{/* schema-fields: sponsored-intelligence/si-send-message-request.json#/properties/action_response */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `action` | string | Yes | The action identifier from the UI element |
-| `payload` | object | No | Additional data from the interaction |
+| `action` | string; at most 255 characters | No | The action that was triggered: the action identifier from the UI element Required whenever action_response is sent. |
+| `payload` | object | No | Action-specific response data |
 
 ## Response
 
+{/* schema-fields: sponsored-intelligence/si-send-message-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_id` | string | Confirms the active session |
+| `session_id` | string; at most 255 characters | Session identifier |
 | `response` | object | Brand agent's response |
-| `session_status` | string | Current session state |
-| `sponsored_context` | object | Sponsored-context declaration for sponsored context in this response |
-| `handoff` | object | Present when session_status is "pending_handoff" |
+| `mcp_resource_uri` | string; at most 2048 characters | MCP resource URI for hosts with MCP Apps support (e.g., ui://si/session-abc123) |
+| `sponsored_context` | SI Sponsored Context | Declaration for sponsored context carried by this brand-agent response. Hosts MUST either honor the declared context_use and disclosure_obligation or reject the context before presenting, comparing, or otherwise using it. |
+| `session_status` | SI Session Status | Current session status. A successful response never carries terminated: terminated sessions return error codes (SESSION_NOT_FOUND or SESSION_TERMINATED) instead of a success response. |
+| `handoff` | object | Handoff request when session_status is pending_handoff |
+| `errors` | Error[]; at most 100 items | Errors during message handling |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Sponsored Context Receipts
 
@@ -61,11 +70,12 @@ When a `si_send_message` response includes new `sponsored_context`, the same acc
 
 When `session_status` is `pending_handoff`:
 
+{/* schema-fields: sponsored-intelligence/si-send-message-response.json#/properties/handoff */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `type` | string | "transaction" or "complete" |
-| `intent` | object | For transactions: what the user wants to buy |
-| `context_for_checkout` | object | Summary for ACP handoff |
+| `type` | `transaction` \| `complete` | Type of handoff: transaction (ready for ACP checkout) or complete (conversation done) |
+| `intent` | object | For transaction handoffs: what the user wants to purchase |
+| `context_for_checkout` | object | Context to pass to ACP for seamless checkout |
 
 ## Examples
 
@@ -73,10 +83,11 @@ When `session_status` is `pending_handoff`:
 
 **Request:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "3d9f2a7c-5e1b-4c8a-b6d0-9f4e2a1c7b35",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "eb81b10c-9cec-4b9a-a7bd-4d199ce28a9b",
   "session_id": "sess_abc123",
   "message": "Do you have any earlier flights?"
 }
@@ -84,9 +95,10 @@ When `session_status` is `pending_handoff`:
 
 **Response:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -121,10 +133,11 @@ When `session_status` is `pending_handoff`:
 
 **Request:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "7a1e4c9b-2d6f-4e3a-8c5b-1f0d7e9a4c62",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "6c6e031a-65b0-4528-94a8-6d1188b852f0",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "select_flight",
@@ -138,9 +151,10 @@ When `session_status` is `pending_handoff`:
 
 **Response:**
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {
@@ -153,7 +167,10 @@ When `session_status` is `pending_handoff`:
           "subtitle": "Tue Jan 27, 5:30 AM → 8:57 AM",
           "price": "$199",
           "badge": "Premium Economy",
-          "cta": { "label": "Book Now", "action": "checkout" }
+          "cta": {
+            "label": "Book Now",
+            "action": "checkout"
+          }
         }
       }
     ]
@@ -168,10 +185,11 @@ When the user is ready to purchase:
 
 **Request:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-request.json",
-  "idempotency_key": "c4b8e2f1-9a3d-4f7c-a1e6-5d2b8c0f3a97",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-request.json",
+  "idempotency_key": "76eed0d6-1fb3-44e1-b5a1-46e75dab1f7c",
   "session_id": "sess_abc123",
   "action_response": {
     "action": "checkout"
@@ -181,9 +199,10 @@ When the user is ready to purchase:
 
 **Response:**
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
-  "$schema": "/schemas/sponsored-intelligence/si-send-message-response.json",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/sponsored-intelligence/si-send-message-response.json",
   "status": "completed",
   "session_id": "sess_abc123",
   "response": {

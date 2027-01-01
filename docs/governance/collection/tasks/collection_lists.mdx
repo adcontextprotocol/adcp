@@ -83,16 +83,17 @@ When `base_collections` is omitted, the list applies filters against the governa
 
 Filters narrow the resolved list after base collection selection:
 
+{/* schema-fields: collection/collection-list-filters.json# */}
 | Filter | Type | Logic | Description |
 |--------|------|-------|-------------|
-| `content_ratings_exclude` | ContentRating[] | OR | Exclude collections with any of these ratings |
-| `content_ratings_include` | ContentRating[] | OR | Include only collections with these ratings |
-| `genres_exclude` | string[] | OR | Exclude collections tagged with any genre |
-| `genres_include` | string[] | OR | Include only collections with any genre |
-| `genre_taxonomy` | string | — | Taxonomy for genre filter values |
-| `kinds` | string[] | OR | Filter to collection kinds (series, publication, event_series, rotation, channel) |
-| `exclude_distribution_ids` | DistributionId[] | OR | Always exclude these specific collections |
-| `production_quality` | string[] | OR | Filter by production quality tier |
+| `content_ratings_exclude` | Content Rating[]; at least 1 item | OR | Exclude collections with any of these content ratings (OR logic). This is a metadata filter on the collection's declared content_rating field — it does not evaluate episode content. |
+| `content_ratings_include` | Content Rating[]; at least 1 item | OR | Include only collections with any of these content ratings (OR logic). Collections without a declared content_rating are excluded. |
+| `genres_exclude` | string[]; at least 1 item | OR | Exclude collections tagged with any of these genres (OR logic). Values are interpreted against genre_taxonomy when present. |
+| `genres_include` | string[]; at least 1 item | OR | Include only collections with any of these genres (OR logic). Collections without genre metadata are excluded. Values are interpreted against genre_taxonomy when present. |
+| `genre_taxonomy` | Genre Taxonomy | — | Taxonomy for genre filter values. When present, genres_include and genres_exclude values are interpreted as taxonomy IDs. |
+| `kinds` | Collection Kind[]; at least 1 item | OR | Filter to these collection kinds |
+| `exclude_distribution_ids` | object[]; at least 1 item | OR | Always exclude collections with these distribution identifiers |
+| `production_quality` | Production Quality[]; at least 1 item | OR | Filter by production quality tier |
 
 **Include vs. exclude**: include filters are allowlists, exclude filters are blocklists. When both are present for the same dimension, include is applied first, then exclude narrows further.
 
@@ -108,6 +109,7 @@ Create a new collection list on a governance agent.
 
 **Request:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/create-collection-list-request.json",
@@ -118,8 +120,14 @@ Create a new collection list on a governance agent.
     {
       "selection_type": "distribution_ids",
       "identifiers": [
-        { "type": "imdb_id", "value": "tt9999901" },
-        { "type": "imdb_id", "value": "tt9999902" }
+        {
+          "type": "imdb_id",
+          "value": "tt9999901"
+        },
+        {
+          "type": "imdb_id",
+          "value": "tt9999902"
+        }
       ]
     },
     {
@@ -131,19 +139,28 @@ Create a new collection list on a governance agent.
   ],
   "filters": {
     "content_ratings_exclude": [
-      { "system": "tv_parental", "rating": "TV-MA" },
-      { "system": "bbfc", "rating": "18" }
+      {
+        "system": "tv_parental",
+        "rating": "TV-MA"
+      },
+      {
+        "system": "bbfc",
+        "rating": "18"
+      }
     ],
     "genres_exclude": ["news"],
     "genre_taxonomy": "iab_content_3.0",
     "kinds": ["series"]
   },
-  "brand": { "domain": "novamotors.com" }
+  "brand": {
+    "domain": "novamotors.com"
+  }
 }
 ```
 
 **Response:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/create-collection-list-response.json",
@@ -173,6 +190,7 @@ host identifier is a `platform_channel_id`.
 
 **Request:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/get-collection-list-request.json",
@@ -186,6 +204,7 @@ host identifier is a `platform_channel_id`.
 
 **Response:**
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/get-collection-list-response.json",
@@ -202,20 +221,31 @@ host identifier is a `platform_channel_id`.
       "collection_id": "danger_zone",
       "name": "Danger Zone",
       "distribution_ids": [
-        { "type": "imdb_id", "value": "tt9999901" }
+        {
+          "type": "imdb_id",
+          "value": "tt9999901"
+        }
       ],
-      "content_rating": { "system": "tv_parental", "rating": "TV-MA" },
+      "content_rating": {
+        "system": "tv_parental",
+        "rating": "TV-MA"
+      },
       "genre": ["comedy", "animation"],
       "genre_taxonomy": "iab_content_3.0",
       "kind": "series"
     }
   ],
-  "pagination": { "has_more": false },
+  "pagination": {
+    "has_more": false
+  },
   "resolved_at": "2026-04-07T14:00:00Z",
   "cache_valid_until": "2026-04-14T14:00:00Z",
   "coverage_gaps": {
     "genre": [
-      { "type": "imdb_id", "value": "tt9999905" }
+      {
+        "type": "imdb_id",
+        "value": "tt9999905"
+      }
     ]
   }
 }
@@ -229,6 +259,7 @@ host identifier is a `platform_channel_id`.
 
 Modify an existing collection list. `base_collections` and `filters` are complete replacements, not patches.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/update-collection-list-request.json",
@@ -238,15 +269,27 @@ Modify an existing collection list. `base_collections` and `filters` are complet
     {
       "selection_type": "distribution_ids",
       "identifiers": [
-        { "type": "imdb_id", "value": "tt9999901" },
-        { "type": "imdb_id", "value": "tt9999902" },
-        { "type": "imdb_id", "value": "tt9999903" }
+        {
+          "type": "imdb_id",
+          "value": "tt9999901"
+        },
+        {
+          "type": "imdb_id",
+          "value": "tt9999902"
+        },
+        {
+          "type": "imdb_id",
+          "value": "tt9999903"
+        }
       ]
     }
   ],
   "filters": {
     "content_ratings_exclude": [
-      { "system": "tv_parental", "rating": "TV-MA" }
+      {
+        "system": "tv_parental",
+        "rating": "TV-MA"
+      }
     ]
   },
   "webhook_url": "https://governance.pinnacleagency.com/webhooks/collection-lists"
@@ -257,11 +300,19 @@ Modify an existing collection list. `base_collections` and `filters` are complet
 
 List collection lists for an account. Returns metadata only, not resolved collections.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/list-collection-lists-request.json",
-  "account": { "brand": { "domain": "novamotors.com" }, "operator": "pinnacleagency.com" },
-  "pagination": { "max_results": 50 }
+  "account": {
+    "brand": {
+      "domain": "novamotors.com"
+    },
+    "operator": "pinnacleagency.com"
+  },
+  "pagination": {
+    "max_results": 50
+  }
 }
 ```
 
@@ -269,6 +320,7 @@ List collection lists for an account. Returns metadata only, not resolved collec
 
 Remove a collection list. Sellers with cached copies will stop receiving webhook updates.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/delete-collection-list-request.json",
@@ -304,6 +356,7 @@ Webhooks contain a summary only — recipients must call [`get_collection_list`]
 
 Live sports is one of the largest CTV brand safety concerns. Collection lists handle it through the `event_series` kind:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/collection/create-collection-list-request.json",
@@ -313,8 +366,14 @@ Live sports is one of the largest CTV brand safety concerns. Collection lists ha
     {
       "selection_type": "distribution_ids",
       "identifiers": [
-        { "type": "gracenote_id", "value": "SP000001" },
-        { "type": "gracenote_id", "value": "SP000002" }
+        {
+          "type": "gracenote_id",
+          "value": "SP000001"
+        },
+        {
+          "type": "gracenote_id",
+          "value": "SP000002"
+        }
       ]
     }
   ],
@@ -323,7 +382,9 @@ Live sports is one of the largest CTV brand safety concerns. Collection lists ha
     "genres_exclude": ["combat_sports"],
     "genre_taxonomy": "gracenote"
   },
-  "brand": { "domain": "acmeoutdoor.com" }
+  "brand": {
+    "domain": "acmeoutdoor.com"
+  }
 }
 ```
 

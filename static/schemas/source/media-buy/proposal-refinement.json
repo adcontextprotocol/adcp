@@ -13,7 +13,12 @@
     "action": {
       "type": "string",
       "enum": ["revise", "finalize", "extend_hold"],
-      "description": "revise creates a new draft snapshot with changed commercial terms. finalize MUST target a draft; it creates a new committed snapshot without changing terms and reserves inventory until its expires_at. extend_hold (experimental, media_buy.hold_extension) MUST target a committed, unexpired proposal that holds inventory (one with no hold fails with INVALID_STATE); it creates a new committed successor with the same commercial_terms and terms_digest and a later expires_at, and the hold transfers to it with the source's hold_policy and hold_placed_at carried forward unchanged. Buyers MUST NOT send extend_hold unless the seller declares media_buy.proposal_refinement.hold_extension."
+      "enumDescriptions": {
+        "revise": "Creates a new draft snapshot with changed commercial terms.",
+        "finalize": "MUST target a draft; it creates a new committed snapshot without changing terms and reserves inventory until its expires_at.",
+        "extend_hold": "Experimental (media_buy.hold_extension). MUST target a committed, unexpired proposal that holds inventory (one with no hold fails with INVALID_STATE); it creates a new committed successor with the same commercial_terms and terms_digest and a later expires_at, and the hold transfers to it with the source's hold_policy and hold_placed_at carried forward unchanged. Buyers MUST NOT send extend_hold unless the seller declares media_buy.proposal_refinement.hold_extension."
+      },
+      "description": "The refinement to apply to the proposal."
     },
     "change_kind": {
       "type": "string",
@@ -23,11 +28,11 @@
     },
     "constraints": {
       "type": "object",
-      "description": "Hard requirements for every revised proposal. Keys are echoed in unsatisfied_constraints on partial or unable results. A draft that fails any present constraint MUST NOT be returned as revised: the result is partial or unable with reason_code constraint_unsatisfiable — which takes precedence over every other reason code — and the failing keys in unsatisfied_constraints.",
+      "description": "Hard requirements for every revised proposal. Each key is its own stable constraint identifier. Keys are echoed in unsatisfied_constraints on partial or unable results. A draft that fails any present constraint MUST NOT be returned as revised: the result is partial or unable with reason_code constraint_unsatisfiable — which takes precedence over every other reason code — and the failing keys in unsatisfied_constraints.",
       "properties": {
         "total_budget": {
           "$ref": "/schemas/media-buy/proposal-budget-constraint.json",
-          "description": "Inclusive bounds checked against commercial_terms.total_budget. Satisfied only when commercial_terms.total_budget is present, its currency matches, and its amount falls within every supplied bound."
+          "description": "Inclusive bounds checked against commercial_terms.total_budget. Satisfied only when commercial_terms.total_budget is present, its currency matches, and its amount falls within every supplied bound. min must not exceed max."
         },
         "cpm": {
           "type": "object",
@@ -67,13 +72,13 @@
     },
     "product_changes": {
       "$ref": "/schemas/core/product-change-map.json",
-      "description": "Product IDs mapped to membership actions checked against commercial_terms.purchases. include requires presence; omit requires absence. The verbs match legacy get_products refinement."
+      "description": "Product IDs mapped to membership actions checked against commercial_terms.purchases. include requires presence; omit requires absence. The verbs match legacy get_products refinement. Keying by product ID makes contradictory actions unrepresentable."
     },
     "installment_changes": {
       "$ref": "/schemas/core/installment-change-set.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
-      "description": "Experimental (media_buy.installment_refinement). Asks for specific installments of a product. Send it only to a seller that lists media_buy.installment_refinement in experimental_features and installment_changes in media_buy.proposal_refinement.supported_dimensions. A satisfying draft purchases, for each named product, one product whose installments equal the selected set; a different set is a different product_id, so the seller may offer a product derived for the selection in its place. The seller MUST NOT change the installments of a product it has offered. Before finalizing, the buyer compares each selected set with the returned product's installments and rejects a mismatch. An entry MUST NOT name a product that product_changes omits in the same request (INVALID_REQUEST); a product_changes include of a named product is satisfied by the purchase that answers its selection. Nothing in commercial_terms changes: terms_digest binds the purchased product_id as it always has."
+      "description": "Experimental (media_buy.installment_refinement). Asks for specific installments of a product, with entries unique by (product_id, installment_ref). Send it only to a seller that lists media_buy.installment_refinement in experimental_features and installment_changes in media_buy.proposal_refinement.supported_dimensions. A satisfying draft purchases, for each named product, one product whose installments equal the selected set; a different set is a different product_id, so the seller may offer a product derived for the selection in its place. The seller MUST NOT change the installments of a product it has offered. Before finalizing, the buyer compares each selected set with the returned product's installments and rejects a mismatch. An entry MUST NOT name a product that product_changes omits in the same request (INVALID_REQUEST); a product_changes include of a named product is satisfied by the purchase that answers its selection. Nothing in commercial_terms changes: terms_digest binds the purchased product_id as it always has."
     },
     "alternatives": {
       "type": "object",
@@ -101,7 +106,7 @@
     "remove_media_buy_frequency_cap": {
       "type": "boolean",
       "const": true,
-      "description": "Request a revised draft whose commercial terms omit the existing MediaBuy frequency cap. Omission inherits it. To replace it, provide criteria.media_buy_frequency_cap instead."
+      "description": "Request a revised draft whose commercial terms omit the existing MediaBuy frequency cap. Omission inherits it. To replace it, provide criteria.media_buy_frequency_cap instead; the two are mutually exclusive."
     }
   },
   "required": ["proposal_id"],

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/ctv-ad-experience.json",
   "title": "CTV Ad Experience",
-  "description": "IAB Tech Lab CTV Ad Portfolio experience for a format option. `menu` covers smart-TV home/menu surfaces (tiles and headline banners, OpenRTB Native plcmttype 1/3); `pause`, `screensaver`, `overlay`, `squeezeback`, and `in_scene` are the on-glass experiences the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9). One format option declares at most one experience; sellers offering several publish sibling format options. Each canonical format permits only the experiences in its documented matrix — pairings outside the matrix fail validation. Linear CTV video is ordinary video_vast/video_hosted and declares no experience.",
+  "description": "IAB Tech Lab CTV Ad Portfolio experience for a format option. Each value's description gives the OpenRTB signal the portfolio uses for it. One format option declares at most one experience; sellers offering several publish sibling format options. Each canonical format permits only the experiences in its documented matrix — pairings outside the matrix fail validation. Linear CTV video is ordinary video_vast/video_hosted and declares no experience.",
   "$comment": "Vocabulary and names follow the IAB CTV Ad Format Guidelines v2.0 and the final Signaling Implementation Guidelines. The IAB signaling table (Menu -> Native, others -> NonLinear VAST) is an OpenRTB bridge mapping documented in docs/creative/ctv-experiences.mdx; AdCP creative supply follows the per-canonical experience matrix, which also admits the asset-bundle and image contracts CTV sellers ingest in practice.",
   "type": "string",
   "enum": [
@@ -12,5 +12,13 @@
     "overlay",
     "squeezeback",
     "in_scene"
-  ]
+  ],
+  "enumDescriptions": {
+    "menu": "Smart-TV home and menu surfaces: hero tiles and headline banners on the platform's launch screen. OpenRTB Native plcmttype 1/3.",
+    "pause": "Full-screen unit shown when the viewer pauses content. An on-glass experience the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9). On video_vast it has no duration floor and ends on viewer or device action.",
+    "screensaver": "Ambient looping unit shown when the player is idle. An on-glass experience the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9).",
+    "overlay": "Semi-transparent unit layered over playing content. An on-glass experience the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9).",
+    "squeezeback": "The content is visually shrunk and repositioned to share the frame with an ad. An on-glass experience the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9).",
+    "in_scene": "Brand integration composited into the content itself (virtual product placement). An on-glass experience the portfolio signals via OpenRTB Video with VAST NonLinearAds (AdCOM plcmt 5-9)."
+  }
 }

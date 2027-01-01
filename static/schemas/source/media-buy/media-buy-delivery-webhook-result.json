@@ -22,7 +22,14 @@
         "adjusted",
         "window_update"
       ],
-      "description": "Type of delivery-report notification: scheduled = regular periodic update, final = campaign completed, delayed = data not yet available, adjusted = corrected data for the same window, window_update = a wider measurement window supersedes a prior window."
+      "enumDescriptions": {
+        "scheduled": "Regular periodic update.",
+        "final": "Campaign completed.",
+        "delayed": "Data not yet available.",
+        "adjusted": "Corrected data for the same window.",
+        "window_update": "A wider measurement window supersedes a prior window."
+      },
+      "description": "Type of delivery-report notification."
     },
     "partial_data": {
       "type": "boolean",

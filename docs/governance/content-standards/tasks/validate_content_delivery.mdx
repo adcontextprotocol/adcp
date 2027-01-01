@@ -39,12 +39,15 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
 
 **Schema**: [validate-content-delivery-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/validate-content-delivery-request.json)
 
+{/* schema-fields: content-standards/validate-content-delivery-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `standards_id` | string | Yes | Standards configuration to validate against |
-| `records` | array | Yes | Delivery records to validate (max 10,000) |
-| `feature_ids` | array | No | Specific features to evaluate (defaults to all) |
-| `include_passed` | boolean | No | Include passed records in results (default: true) |
+| `records` | object[]; 1–10000 items | Yes | Delivery records to validate (max 10,000) |
+| `feature_ids` | string[]; at least 1 item | No | Specific features to evaluate (defaults to all) |
+| `include_passed` | boolean; default `true` | No | Include passed records in results |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Delivery Record
 
@@ -69,15 +72,16 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
 }
 ```
 
+{/* schema-fields: content-standards/validate-content-delivery-request.json#/properties/records/items */}
 | Field | Required | Description |
 |-------|----------|-------------|
 | `record_id` | Yes | Unique identifier for this delivery record |
-| `artifact` | Yes | Content artifact where ad was delivered |
-| `media_buy_id` | No | Media buy this record belongs to (for multi-buy batches) |
+| `media_buy_id` | No | Media buy this record belongs to (when batching across multiple buys) |
 | `timestamp` | No | When the delivery occurred |
-| `country` | No | ISO 3166-1 alpha-2 country code for targeting context |
-| `channel` | No | Channel type (display, video, audio, social) |
-| `brand_context` | No | Brand/SKU information for policy evaluation (schema TBD) |
+| `artifact` | Yes | Artifact where ad was delivered |
+| `country` | No | ISO 3166-1 alpha-2 country code where delivery occurred |
+| `channel` | No | Channel type (e.g., display, video, audio, social) |
+| `brand_context` | No | Brand information for policy evaluation. Schema TBD - placeholder for brand identifiers. |
 
 ## Response
 
@@ -85,6 +89,7 @@ This keeps responsibilities clear: sellers provide content samples via `get_medi
 
 ### Success Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/content-standards/validate-content-delivery-response.json",

@@ -125,7 +125,12 @@
     "state": {
       "type": "string",
       "enum": ["active", "inactive", "action_required"],
-      "description": "active: accepted and resolving per account. inactive: the caller set active false. action_required: the subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason reporting_subscription_changed."
+      "enumDescriptions": {
+        "active": "Accepted and resolving per account.",
+        "inactive": "The caller set active false.",
+        "action_required": "The subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason reporting_subscription_changed."
+      },
+      "description": "Subscription-level state."
     },
     "accepted_at": {
       "$ref": "/schemas/core/timestamp.json",

@@ -30,8 +30,13 @@
         "application_status": {
           "type": "string",
           "enum": ["accepted", "applied", "not_applied"],
+          "enumDescriptions": {
+            "accepted": "Stored and eligible for evaluation. This is not a claim that an optimizer used it, and optimizer use is not guaranteed.",
+            "applied": "Incorporated into the seller's optimization inputs. It does not guarantee a delivery change.",
+            "not_applied": "Evaluated but not incorporated; status_reason explains why."
+          },
           "x-status": "experimental",
-          "description": "Optimizer disposition at response time, distinct from the protocol envelope's task status. accepted means stored and eligible for evaluation, not that optimizer use is guaranteed. applied means incorporated into the seller's optimization inputs. not_applied means evaluated but not incorporated. Sellers declaring reports_application_status MUST return this field."
+          "description": "Optimizer disposition at response time, distinct from the protocol envelope's task status. Sellers declaring reports_application_status MUST return this field."
         },
         "status_reason": {
           "type": "string",
@@ -127,5 +132,15 @@
       }
     }
   ],
-  "properties": {}
+  "properties": {},
+  "examples": [
+    {
+      "status": "completed",
+      "success": true,
+      "feedback_id": "fb_01J5Y5KQ2T8B2M8P0A4E6R3C9D",
+      "application_status": "applied",
+      "received_at": "2026-08-04T12:00:02Z",
+      "applied_at": "2026-08-04T12:00:02Z"
+    }
+  ]
 }

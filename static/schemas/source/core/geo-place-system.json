@@ -6,7 +6,12 @@
   "anyOf": [
     {
       "type": "string",
-      "enum": ["geonames", "google_ads", "microsoft_ads"]
+      "enum": ["geonames", "google_ads", "microsoft_ads"],
+      "enumDescriptions": {
+        "geonames": "Values are GeoNames geonameId integers encoded as strings; MaxMind geoname_id uses the same namespace. The resolver maps GeoNames feature class and code to the registered AdCP type: populated-place targets such as PPL, PPLA, PPLC, and PPLG map to city, and administrative features map by their official country-specific meaning.",
+        "google_ads": "Values are Google Ads geo target Criterion IDs encoded as strings. Google target types map to the registered AdCP type in lowercase snake case when one exists, and otherwise to an owner-controlled HTTPS type URI.",
+        "microsoft_ads": "Values are Microsoft Advertising Location IDs encoded as strings. Microsoft location types map to the registered AdCP type in lowercase snake case when one exists, and otherwise to an owner-controlled HTTPS type URI."
+      }
     },
     {
       "type": "string",

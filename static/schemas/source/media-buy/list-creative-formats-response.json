@@ -27,7 +27,12 @@
         "aao_mirror",
         "agent_derived"
       ],
-      "description": "Deprecated compatibility provenance. `publisher` means publisher-origin catalog; `aao_mirror` means community catalog; `agent_derived` is retained only to parse historical 3.x responses and MUST NOT be produced by a new 3.2 implementation because seller products are not publisher authority."
+      "enumDescriptions": {
+        "publisher": "Publisher-origin catalog.",
+        "aao_mirror": "Community catalog.",
+        "agent_derived": "Retained only to parse historical 3.x responses and MUST NOT be produced by a new 3.2 implementation because seller products are not publisher authority."
+      },
+      "description": "Deprecated compatibility provenance."
     },
     "creative_agents": {
       "type": "array",

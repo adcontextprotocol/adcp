@@ -20,7 +20,7 @@
         },
         "system": {
           "$ref": "/schemas/enums/postal-system.json",
-          "description": "Country-local postal code system (e.g., 'zip', 'outward', 'plz', 'postal_code')."
+          "description": "Country-local postal code system."
         },
         "values": {
           "type": "array",

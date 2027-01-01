@@ -686,6 +686,7 @@ This profile applies to `governance_context` (#2306) and to any future AdCP arti
 
 **Claims**
 
+{/* schema-none: governance JWS claims; source: RFC 7515 and RFC 7519, as profiled on this page */}
 | Claim | Required | Description |
 |-------|----------|-------------|
 | `iss` | Yes | Governance agent identifier. MUST be an HTTPS URL that matches the `url` of exactly one governance-typed entry in the buyer's brand.json under the shared [URL canonicalization](/docs/reference/url-canonicalization) rules, per [Agent resolution](#agent-resolution). The path is significant, so multi-tenant SaaS governance agents (e.g., `https://gov.vendor.com/tenant/acme`) cannot be spoofed by sibling tenants sharing the same origin. |
@@ -836,6 +837,7 @@ A revoked key is rejected whatever its detail. As in X.509, an entry is never wi
 
 Sellers and client libraries SHOULD surface verification failures with these codes so that retry vs reject semantics are consistent across the ecosystem. AdCP client libraries (`@adcp/sdk` and equivalents) SHOULD expose typed errors that map to this taxonomy.
 
+{/* schema-none: verification error codes by failure condition; source: this page's verification procedure */}
 | Failure | Retry? | Code | Notes |
 |---|---|---|---|
 | JWKS fetch timeout or 5xx | Yes, with backoff | `governance_jwks_unavailable` | Transient. Retry with exponential backoff; abort after N attempts. |
@@ -1300,6 +1302,7 @@ Request-signing keys live at the signing agent's own `jwks_uri` in its operator'
 
 Each request-signing JWK entry MUST declare:
 
+{/* schema-none: required JWK member values; source: RFC 7517 */}
 | Member | Value | Notes |
 |---|---|---|
 | `use` | `"sig"` | Standard JWK signing use. |
@@ -1808,6 +1811,7 @@ Deliveries to a webhook registration, and similar asynchronous seller-initiated 
 
 **Key publication.** Signing keys are published by the seller in its **own brand.json** `agents[]` entry at the signing agent's operator domain, at the `jwks_uri` member of that entry — the same publication pattern as any other AdCP agent key. Webhooks are signed with the agent's **`adcp_use: "request-signing"`** key; there is no separate webhook key purpose. Domain separation between requests and webhooks is carried by the signature `tag` (`adcp/request-signing/v1` vs `adcp/webhook-signing/v1`), not by the key purpose. Each signing JWK MUST declare:
 
+{/* schema-none: required JWK member values; source: RFC 7517 */}
 | Member | Value |
 |---|---|
 | `use` | `"sig"` |

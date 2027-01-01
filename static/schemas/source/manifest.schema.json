@@ -32,7 +32,7 @@
         "properties": {
           "protocol": {
             "type": "string",
-            "description": "The protocol surface this tool belongs to. Derived from the source directory: media-buy, signals, governance, account, creative, brand, content-standards, property, collection, sponsored-intelligence, protocol, compliance, trusted-match.",
+            "description": "The protocol surface this tool belongs to. Derived from the source directory.",
             "enum": [
               "media-buy",
               "signals",
@@ -92,7 +92,12 @@
               "mode": {
                 "type": "string",
                 "enum": ["direct", "orchestrated", "none"],
-                "description": "direct: one lossless translated call; orchestrated: the SDK must sequence legacy calls and preserve the current tool's semantics; none: no faithful legacy fallback exists."
+                "description": "How the SDK satisfies this tool against a legacy peer.",
+                "enumDescriptions": {
+                  "direct": "One lossless translated call.",
+                  "orchestrated": "The SDK must sequence legacy calls and preserve the current tool's semantics.",
+                  "none": "No faithful legacy fallback exists."
+                }
               }
             },
             "required": ["mode"],
@@ -187,7 +192,12 @@
           "recovery": {
             "type": "string",
             "enum": ["correctable", "transient", "terminal"],
-            "description": "How the caller should respond. correctable: fix the request and retry. transient: retry with backoff. terminal: no autonomous recovery — operator intervention required."
+            "description": "How the caller should respond.",
+            "enumDescriptions": {
+              "correctable": "Fix the request and retry.",
+              "transient": "Retry with backoff.",
+              "terminal": "No autonomous recovery — operator intervention required."
+            }
           },
           "description": {
             "type": "string",

@@ -44,6 +44,7 @@ Publishers authorize sales agents by hosting an `adagents.json` file at `/.well-
 
 ### Example adagents.json
 
+{/* schema-example: #/examples/16 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
@@ -58,14 +59,17 @@ Publishers authorize sales agents by hosting an `adagents.json` file at `/.well-
       "property_type": "website",
       "name": "Sports Network",
       "identifiers": [
-        {"type": "domain", "value": "sportsnetwork.com"}
+        {
+          "type": "domain",
+          "value": "sportsnetwork.com"
+        }
       ],
       "tags": ["premium", "sports"]
     }
   ],
   "authorized_agents": [
     {
-      "url": "https://sales.sportsnetwork.com",
+      "url": "https://sports-media-sales.com",
       "authorized_for": "All Sports Network properties",
       "authorization_type": "property_tags",
       "property_tags": ["sports"],

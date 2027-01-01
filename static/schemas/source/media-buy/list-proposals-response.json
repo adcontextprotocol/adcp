@@ -29,7 +29,13 @@
           "origin": {
             "type": "string",
             "enum": ["request", "refinement", "later", "seller_offer"],
-            "description": "How the snapshot was created: in a request_proposals response, by refine_proposals, by the seller after the creating task completed under later_proposals consent, or by the seller as an offer against an accepted media buy (media_buy.seller_offers, distinct from later proposals). Always seller_offer for a snapshot with proposal_initiator seller."
+            "enumDescriptions": {
+              "request": "Returned in a request_proposals response.",
+              "refinement": "Created by refine_proposals.",
+              "later": "Created by the seller after the creating task completed, under later_proposals consent. Always a draft new_media_buy with opportunity_id and expires_at, and carries later_reason.",
+              "seller_offer": "A seller offer against an accepted media buy, defined under media_buy.seller_offers and distinct from later proposals. Requires proposal_initiator seller on the snapshot and an offer_reason on the row, a media_buy_update or media_buy_cancellation kind, and proposal_status committed (accepted once the buyer accepts it). Never carries later_reason."
+            },
+            "description": "How the snapshot was created. Always seller_offer for a snapshot with proposal_initiator seller."
           },
           "later_reason": { "$ref": "/schemas/enums/later-proposal-reason.json" },
           "offer_reason": {

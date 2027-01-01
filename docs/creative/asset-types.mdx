@@ -14,30 +14,32 @@ Standardizing asset types ensures consistency across formats and makes requireme
 
 The full set of asset types valid in a v2 format `slots` declaration's `asset_type` field:
 
+{/* schema-values: formats/canonical/_base.json#/properties/slots/items/properties/asset_type/enum */}
 | asset_type | What it carries | Where defined |
 |---|---|---|
-| `image` | Image file (jpg/png/gif/webp/svg) | `/schemas/core/assets/image-asset.json` |
-| `video` | Video file (mp4/webm/mov) | `/schemas/core/assets/video-asset.json` |
-| `audio` | Audio file (mp3/aac/wav) | `/schemas/core/assets/audio-asset.json` |
-| `text` | Plain text (headline, body, script) | `/schemas/core/assets/text-asset.json` |
-| `markdown` | Markdown text | `/schemas/core/assets/markdown-asset.json` |
-| `url` | URL with `url_type` discriminator (clickthrough, tracker_pixel, third-party tag) | `/schemas/core/assets/url-asset.json` |
-| `html` | Inline HTML | `/schemas/core/assets/html-asset.json` |
-| `display_tag` | Atomic third-party URL, inline markup, or paired redirect | `/schemas/core/assets/display-tag-asset.json` |
-| `css` | CSS rules | `/schemas/core/assets/css-asset.json` |
-| `javascript` | JavaScript | `/schemas/core/assets/javascript-asset.json` |
-| `vast` | VAST tag (URL or inline XML), VAST 2.x-4.x | `/schemas/core/assets/vast-asset.json` |
-| `daast` | DAAST tag (URL or inline XML), 1.0-1.1 | `/schemas/core/assets/daast-asset.json` |
-| `webhook` | Webhook URL for async creative production | `/schemas/core/assets/webhook-asset.json` |
-| `brief` | Free-text creative brief (input to generative production) | `/schemas/core/assets/brief-asset.json` |
-| `catalog` | Reference to a synced catalog (sponsored_placement) | `/schemas/core/assets/catalog-asset.json` |
-| `published_post` | Reference to an already-published post that the seller resolves after authorization/review | `/schemas/core/assets/published-post-asset.json` |
-| `zip` | Zip archive (HTML5 banner bundle) | `/schemas/core/assets/zip-asset.json` |
-| `vast_tracker` | Single VAST `Tracking` event URL (decomposed) | `/schemas/core/assets/vast-tracker-asset.json` |
-| `daast_tracker` | Single DAAST `Tracking` event URL (decomposed) | `/schemas/core/assets/daast-tracker-asset.json` |
-| `pixel_tracker` | Renderer-fired HTTP tracker (image pixel or JS include) for any web-rendered canonical. `event` (impression / viewable_mrc_* / viewable_video_50 / audible_video_complete / start / first_quartile / midpoint / third_quartile / complete / click / custom) × `method` (img / js). Maps to IAB OpenRTB Native 1.2 `imptrackers[]` / `jstracker` / `eventtrackers[]` / `link.clicktrackers[]`; standardized event types 1-4 are reused, while audible completion and the playback events (`start`, quartiles, `complete`) are AdCP-defined and `custom` can carry exchange/vendor extensions | `/schemas/core/assets/pixel-tracker-asset.json` |
-| `card` | Typed carousel card containing image or video media | `/schemas/core/assets/card-asset.json` |
-| `video_brief` | Structured timed generation prompts | `/schemas/core/assets/video-brief-asset.json` |
+| `image` | Image file (jpg/png/gif/webp/svg). | `/schemas/core/assets/image-asset.json` |
+| `video` | Video file (mp4/webm/mov). | `/schemas/core/assets/video-asset.json` |
+| `audio` | Audio file (mp3/aac/wav). | `/schemas/core/assets/audio-asset.json` |
+| `text` | Plain text (headline, body, script). | `/schemas/core/assets/text-asset.json` |
+| `markdown` | Markdown text. | `/schemas/core/assets/markdown-asset.json` |
+| `url` | URL with `url_type` discriminator (clickthrough, tracker_pixel, third-party tag). | `/schemas/core/assets/url-asset.json` |
+| `html` | Inline HTML. | `/schemas/core/assets/html-asset.json` |
+| `css` | CSS rules. | `/schemas/core/assets/css-asset.json` |
+| `javascript` | JavaScript. | `/schemas/core/assets/javascript-asset.json` |
+| `vast` | VAST tag (URL or inline XML), VAST 2.x-4.x. | `/schemas/core/assets/vast-asset.json` |
+| `daast` | DAAST tag (URL or inline XML), 1.0-1.1. | `/schemas/core/assets/daast-asset.json` |
+| `display_tag` | Atomic third-party URL, inline markup, or paired redirect. | `/schemas/core/assets/display-tag-asset.json` |
+| `webhook` | Webhook URL for async creative production. | `/schemas/core/assets/webhook-asset.json` |
+| `brief` | Free-text creative brief (input to generative production). | `/schemas/core/assets/brief-asset.json` |
+| `video_brief` | Structured timed generation prompts. | `/schemas/core/assets/video-brief-asset.json` |
+| `catalog` | Reference to a synced catalog (sponsored_placement). | `/schemas/core/assets/catalog-asset.json` |
+| `published_post` | Reference to an already-published post that the seller resolves after authorization/review. | `/schemas/core/assets/published-post-asset.json` |
+| `zip` | Zip archive (HTML5 banner bundle). | `/schemas/core/assets/zip-asset.json` |
+| `card` | Typed carousel card containing image or video media. | `/schemas/core/assets/card-asset.json` |
+| `object` | Legacy declaration placeholder and last-resort fallback. Not a manifest payload type, and no asset schema defines it: every value in an asset map must validate as a supported typed asset. Use `card` for carousel elements and `video_brief` for timed video-generation briefs. | None: not a manifest payload type |
+| `pixel_tracker` | Renderer-fired HTTP tracker (image pixel or JS include) for any web-rendered canonical. `event` (impression / viewable_mrc_* / viewable_video_50 / audible_video_complete / start / first_quartile / midpoint / third_quartile / complete / click / custom) × `method` (img / js). Maps to IAB OpenRTB Native 1.2 `imptrackers[]` / `jstracker` / `eventtrackers[]` / `link.clicktrackers[]`; standardized event types 1-4 are reused, while audible completion and the playback events (`start`, quartiles, `complete`) are AdCP-defined and `custom` can carry exchange/vendor extensions. | `/schemas/core/assets/pixel-tracker-asset.json` |
+| `vast_tracker` | Single VAST `Tracking` event URL (decomposed). Renderer-fired tracker primitive. | `/schemas/core/assets/vast-tracker-asset.json` |
+| `daast_tracker` | Single DAAST `Tracking` event URL (decomposed). Renderer-fired tracker primitive. | `/schemas/core/assets/daast-tracker-asset.json` |
 
 In a v2 manifest's `assets` map, the **slot key** is the canonical's `asset_group_id` (e.g., `image_main`, `video_main`, `script`, `cards`, `landing_page_url`) and the **value** carries the matching asset payload with its `asset_type` discriminator. The format declaration's `slots[].asset_type` tells the validator which payload schema applies.
 
@@ -48,12 +50,17 @@ Published-post references use the same rule: a product that accepts existing pos
 Starting in AdCP 3.3, the `video_brief` asset carries the existing structured VideoBrief inside a manifest. A product declares a slot with `asset_type: "video_brief"`; each supplied brief has ordered `segments` with a duration and generation prompt. The segment durations must satisfy the selected product's duration contract. The generated output is a separate `video` asset.
 
 {/* Using latest because the typed video-brief asset is not yet released. */}
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/assets/video-brief-asset.json",
   "asset_type": "video_brief",
   "segments": [
-    { "order": 1, "duration_ms": 15000, "prompt": "An Acme hiking boot on a forest trail." }
+    {
+      "order": 1,
+      "duration_ms": 15000,
+      "prompt": "An Acme hiking boot on a forest trail."
+    }
   ]
 }
 ```
@@ -193,13 +200,14 @@ A slot can be `click_tracker` (purpose) and accept a `tracker_pixel` (mechanism)
 
 `url_type` is required on every URL asset. This holds even where the slot already fixes the mechanism, such as `state_click_urls` (always `clickthrough`), a `display_tag` `tag_url` (always `ad_request`) or `subtitle_file` (always `file`). The valid values are:
 
+{/* schema-values: enums/url-asset-type.json */}
 | Value | Mechanism |
 |---|---|
-| `clickthrough` | User-click destination (landing page or ad-tech redirector) |
-| `ad_request` | Invokes a third-party display creative endpoint at impression time |
-| `tracker_pixel` | Fires HTTP GET, expects 1×1 pixel or 204 response (impression / event / 3P trackers) |
-| `tracker_script` | Loads as a `<script>` tag — measurement SDKs (OMID verification, native event trackers using `method: 2`) |
-| `file` | Downloads a file to use with the creative, such as WebVTT or SRT captions. Added in 4.0 |
+| `clickthrough` | User-click destination: a landing page or an ad-tech redirector. |
+| `ad_request` | Invokes a third-party display creative endpoint at impression time. Not a tracker or a click destination. |
+| `tracker_pixel` | Fires an HTTP GET and expects a 1×1 pixel or a 204 response: impression, event, and third-party trackers. |
+| `tracker_script` | Loads as a `<script>` tag: measurement SDKs, such as OMID verification and native event trackers using `method: 2`. |
+| `file` | A file the receiver downloads and uses with the creative, such as a WebVTT or SRT captions file; the receiver never opens it as a destination, fires it as a tracker, or loads it as a script. Added in 4.0. |
 
 ```json
 {
@@ -485,8 +493,10 @@ Audio-side analogue of `vast_tracker`: a single URL bound to a DAAST `TrackingEv
 Renderer-fired HTTP tracker — image pixel or JavaScript include — bound to a measurement event. Applies to any **web-rendered** canonical format (image, html5, image_carousel, responsive_creative, sponsored_placement, native_*, plus non-VAST/DAAST events on video_hosted / audio_hosted). Format-specific tracker primitives (`vast_tracker`, `daast_tracker`) remain the right shape for VAST/DAAST event semantics; `display_tag` is opaque (third-party served).
 
 **Example:**
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/assets/pixel-tracker-asset.json",
   "asset_type": "pixel_tracker",
   "event": "impression",
   "method": "img",
@@ -503,8 +513,10 @@ Renderer-fired HTTP tracker — image pixel or JavaScript include — bound to a
 
 **Hosted video and audio playback trackers (3.3).** A buyer attaches quartile trackers to a hosted file with one `pixel_tracker` per event:
 
+{/* schema-example: #/examples/5 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/assets/pixel-tracker-asset.json",
   "asset_type": "pixel_tracker",
   "event": "first_quartile",
   "method": "img",

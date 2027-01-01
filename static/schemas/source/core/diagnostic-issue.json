@@ -8,7 +8,12 @@
     "severity": {
       "type": "string",
       "enum": ["error", "warning", "info"],
-      "description": "'error': blocks optimization until resolved. 'warning': optimization works but effectiveness is reduced. 'info': suggestion for improvement."
+      "enumDescriptions": {
+        "error": "Blocks optimization until resolved.",
+        "warning": "Optimization works but effectiveness is reduced.",
+        "info": "Suggestion for improvement."
+      },
+      "description": "How much this issue affects optimization."
     },
     "message": {
       "type": "string",

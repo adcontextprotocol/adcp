@@ -132,30 +132,31 @@ For audio inventory, execution and distribution details that sit below channel a
 
 ### Channel Enum
 
-The following 20 channels MUST be supported. Implementations MAY extend with additional channels using the `ext` field.
+The following channels MUST be supported. Implementations MAY extend with additional channels using the `ext` field.
 
+{/* schema-values: enums/channels.json */}
 | Channel | Description |
 |---------|-------------|
-| `display` | Digital display advertising (banners, native, rich media) |
-| `olv` | Online video outside CTV (pre-roll, outstream, in-app video) |
-| `social` | Social media platforms |
-| `search` | Search engine advertising |
+| `display` | Digital display advertising (banners, native, rich media) across web and app |
+| `olv` | Online video advertising outside CTV (pre-roll, outstream, in-app video) |
+| `social` | Social media platforms (Facebook, Instagram, TikTok, LinkedIn, etc.) |
+| `search` | Search engine advertising and search networks |
 | `ctv` | Connected TV and streaming on television screens |
 | `linear_tv` | Traditional broadcast and cable television |
 | `radio` | Traditional AM/FM radio broadcast |
-| `streaming_audio` | Digital audio streaming services |
-| `podcast` | Podcast advertising |
-| `dooh` | Digital out-of-home buying context, including venue-operated screens and audio players |
-| `ooh` | Classic out-of-home (billboards, transit) |
-| `print` | Newspapers, magazines, print publications |
+| `streaming_audio` | Digital audio streaming services (Spotify, Pandora, etc.) |
+| `podcast` | Podcast advertising (host-read or dynamically inserted) |
+| `dooh` | Digital out-of-home buying context, including inventory on venue-operated screens and audio players |
+| `ooh` | Classic out-of-home (physical billboards, transit, etc.) |
+| `print` | Newspapers, magazines, and other print publications |
 | `cinema` | Movie theater advertising |
-| `email` | Email advertising and newsletters |
-| `gaming` | In-game advertising |
-| `retail_media` | Retail media networks and commerce marketplaces |
-| `influencer` | Creator and influencer partnerships |
-| `affiliate` | Affiliate networks and performance-based partnerships |
-| `product_placement` | Product placement and branded content |
-| `sponsored_intelligence` | Sponsored Intelligence — AI assistants, AI search, and generative AI platforms |
+| `email` | Email advertising and sponsored newsletter content |
+| `gaming` | In-game advertising across platforms (intrinsic in-game, rewarded video, playable ads) |
+| `retail_media` | Retail media networks and commerce marketplaces (Amazon, Walmart, Instacart) |
+| `influencer` | Creator and influencer marketing partnerships |
+| `affiliate` | Affiliate networks, comparison sites, and performance-based partnerships |
+| `product_placement` | Product placement, branded content, and sponsorship integrations |
+| `sponsored_intelligence` | Sponsored Intelligence — advertising within AI assistants, AI search, and generative AI experiences via the reversed data flow |
 
 ### Channel Definitions
 
@@ -523,18 +524,19 @@ Property types describe addressable inventory surfaces with verifiable ownership
 
 ### Property Type Enum
 
+{/* schema-values: enums/property-type.json */}
 | Property Type | Description | Example Channels |
 |---------------|-------------|------------------|
-| `website` | Web properties accessible via browser | `display`, `olv` |
-| `mobile_app` | Native mobile applications | `display`, `olv`, `social`, `gaming` |
-| `ctv_app` | Connected TV applications | `ctv` |
-| `desktop_app` | Desktop applications (Electron, native) | `streaming_audio`, `gaming` |
-| `dooh` | Venue-operated digital endpoint networks | `dooh`, `streaming_audio`, `retail_media` |
-| `podcast` | Podcast feeds and episodes | `podcast` |
-| `radio` | Radio station properties | `radio` |
-| `linear_tv` | Linear television stations and networks | `linear_tv` |
-| `streaming_audio` | Digital audio streaming properties | `streaming_audio` |
-| `ai_assistant` | AI-powered conversational interfaces | `sponsored_intelligence` |
+| `website` | Web properties accessible via browser, identified by domain | `display`, `olv` |
+| `mobile_app` | Native mobile applications, identified by app store IDs or bundle identifiers | `display`, `olv`, `social`, `gaming` |
+| `ctv_app` | Connected TV applications, identified by platform-specific store IDs | `ctv` |
+| `desktop_app` | Desktop applications (Electron, native, Chromium wrappers), identified by application bundle IDs | `streaming_audio`, `gaming` |
+| `dooh` | Venue-operated digital endpoint networks, including screens and audio players, identified by network/venue IDs | `dooh`, `streaming_audio`, `retail_media` |
+| `podcast` | Podcast feeds and episodes, identified by RSS feed URLs or podcast IDs | `podcast` |
+| `radio` | Radio station properties, identified by station ID or facility ID | `radio` |
+| `linear_tv` | Linear television stations and networks, identified by station ID or facility ID | `linear_tv` |
+| `streaming_audio` | Digital audio streaming properties, identified by platform-specific IDs | `streaming_audio` |
+| `ai_assistant` | AI-powered conversational interfaces including chatbots, AI assistants, and conversational AI platforms, identified by platform-specific IDs | `sponsored_intelligence` |
 
 ### Channels Without Property Types
 

@@ -96,7 +96,12 @@
     "grant_status": {
       "type": "string",
       "enum": ["active", "paused", "revoked"],
-      "description": "Authoritative lifecycle state bound into the grant digest and credential status evidence. Only active can evaluate to verified. paused and revoked credentials are ineligible for serving; resumption issues a fresh active credential and reference."
+      "enumDescriptions": {
+        "active": "The only state that can evaluate to verified.",
+        "paused": "Ineligible for serving; resumption issues a fresh active credential and reference.",
+        "revoked": "Ineligible for serving."
+      },
+      "description": "Authoritative lifecycle state bound into the grant digest and credential status evidence."
     },
     "restrictions": {
       "type": "array",

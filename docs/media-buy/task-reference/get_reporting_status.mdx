@@ -41,18 +41,23 @@ fields. Do not infer a later tier's additions from an earlier baseline.
 
 Every request explicitly selects one response shape:
 
+{/* schema-values: media-buy/get-reporting-status-request.json#/definitions/ReportingStatusView/enum */}
 | View | Use |
 | --- | --- |
-| `summary` | Answer “where is my reporting?” for an account, media-buy, and time scope. |
-| `periods` | Enumerate a flat cursor-paginated ledger of obligations, retained revisions, post-official adjustments, consumer status statements, materialization attempts, and receipts. Use `changes_after` for incremental repair. |
-| `revision` | Resolve one exact `reporting_revision_id` and a cursor-paginated page of its adjustments, consumer status statements naming that revision, materializations, and receipts. |
+| `summary` | Answers where reporting stands for an account, media-buy, and time scope. |
+| `periods` | A flat cursor-paginated ledger of obligations, retained revisions, post-official adjustments, consumer status statements, materialization attempts, and receipts. Use changes_after for incremental repair. |
+| `revision` | Resolves one exact reporting_revision_id and a cursor-paginated page of its adjustments, the consumer status statements naming that revision, materializations, and receipts. |
 
 SDKs may default a convenience `status()` call to `summary`; the wire request remains
 explicit so adding a filter never silently changes the response type.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
-  "account": { "account_id": "acc_123" },
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-reporting-status-request.json",
+  "account": {
+    "account_id": "acc_123"
+  },
   "view": "summary",
   "delivery_config_ids": ["analytics-daily"],
   "feed_purposes": ["analytics"],
@@ -63,8 +68,10 @@ explicit so adding a filter never silently changes the response type.
 }
 ```
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/media-buy/get-reporting-status-response.json",
   "status": "completed",
   "view": "summary",
   "ledger_snapshot_id": "ledger_20260828_001",
@@ -148,12 +155,13 @@ control total. Omitted not-owed arrays count as empty.
 Compute `coverage.status` over the remaining (owed) buys and packages only.
 A covered item is a fully or partially covered buy or a covered package.
 
+{/* schema-values: core/reporting-coverage.json#/properties/status/enum */}
 | Status | Condition |
 | --- | --- |
-| `full` | Every owed buy is fully covered and every owed package is covered. This includes empty scopes and periods with nothing owed. |
-| `partial` | Some coverage exists but the full condition fails. A single partially covered buy suffices. |
-| `unknown` | Nothing is covered and at least one owed item has unknown support. |
+| `full` | Every owed buy is fully covered and every owed package is covered. This includes an empty scope and a period with nothing owed. Not-owed IDs are ignored for status. |
+| `partial` | Some coverage exists but the full condition fails. One covered package, fully covered buy, or partially covered buy suffices. |
 | `none` | At least one item is owed and every owed item is unsupported. |
+| `unknown` | Nothing is covered and at least one owed item has unknown support. |
 
 For example, if one buy ended yesterday and the other is unsupported,
 the status is `none`. If the second buy’s support is unknown, it is `unknown`.
@@ -163,13 +171,14 @@ seller policy. The content digests do not cover that classification.
 
 ## Health semantics
 
+{/* schema-values: enums/reporting-health.json */}
 | Health | Meaning |
 | --- | --- |
-| `healthy` | Due obligations in this active scope are current and automatic delivery is working. |
-| `waiting` | No obligation in this active scope is due yet. |
-| `delayed` | At least one obligation is late but still inside automatic recovery, or — caller-scoped only — a buyer's `received` status was made stale by a seller restatement and is still inside its re-read grace window. In the second case nothing is actually late; read `issues[].code` before charting this as seller lateness. |
-| `action_required` | An SLA or retry boundary was crossed, a Reconciled Billing receipt is missing/rejected, **or** the authenticated buyer reports that seller-healthy reporting is omitted, missing, unreadable, or contradictory; `issues[]` supplies the human action. |
-| `complete` | This scope is closed, fully covered by retained ledger history, and every obligation over its configured covered denominator has the required finality and an authoritative readable revision — for Core (API-delivered) obligations that means published and retained per `status_retention_days`; managed-delivery obligations additionally require a verified readable materialization. Obligations configured for consumer reconciliation also have an accepted receipt for the current revision. This delivery state does not replace the separate `coverage.status` claim. |
+| `healthy` | Due obligations in the queried active scope are current and automated delivery is working. In aggregate precedence it ranks below action_required and delayed. |
+| `waiting` | No obligation in the queried active scope is due yet. |
+| `delayed` | At least one obligation is late but remains within the seller's declared automated recovery path, or — for a caller-scoped Reliable Reporting view only — an authenticated consumer's received status was made stale by a seller restatement and is still inside its bounded re-read grace window. In the second case nothing is late; treat the two causes separately when building a seller-lateness SLA view, and read issues[].code to tell them apart. In aggregate precedence it ranks below action_required and above healthy. |
+| `action_required` | A delivery, SLA, retry, or immediate readable-evidence receipt-reconciliation boundary was crossed and at least one structured human action is supplied. It also applies when a Reconciled Billing receipt is missing or rejected, or when the authenticated buyer reports that seller-healthy reporting is omitted, missing, unreadable, or contradictory. issues[] supplies the human action, and a human on the issue's named responsible_party must act. In aggregate precedence it ranks above delayed and healthy. It also applies immediately when a readable consumer-receipt revision or adjustment lacks an accepted current receipt; Reliable Reporting defines no separate receipt SLA. |
+| `complete` | The queried scope is closed, retained coverage is complete, and every obligation over its configured covered denominator has its configured required finality plus an authoritative readable revision. For a Core (API-delivered) obligation, that revision is published and retained per status_retention_days; a managed-delivery obligation also requires a verified readable materialization. Obligations configured for consumer reconciliation also have an accepted receipt for the current revision. This delivery state does not replace the separate coverage.status claim. |
 
 Aggregate precedence is `action_required` before `delayed` before `healthy`.
 `waiting` applies only when nothing is due. `complete` requires
@@ -509,8 +518,10 @@ affected obligations.
 
 Example ledger event for a single matching feed:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/reporting-ledger-changed-webhook.json",
   "idempotency_key": "whk_20260828_revision_0001",
   "notification_id": "ledger_rrv_20260827_b",
   "notification_type": "reporting.ledger_changed",
@@ -708,11 +719,12 @@ Callers pinned below 3.3 validate `contract_version` against `1.0` and `1.1`
 only, so a seller MUST serve them offerings whose definitions are `1.0` or `1.1`;
 a `1.2` offering serves 3.3 callers only.
 
+{/* schema-values: core/reporting-report-definition.json#/properties/contract_version/enum */}
 | `contract_version` | Adds |
 |---|---|
-| `1.0` | The preceding experimental managed-reporting contract. |
-| `1.1` | Immutable official closes: `restatement_policy.official_correction_mode` is `adjustments_only`. |
-| `1.2` (3.3) | Every `1.1` rule, plus a `package_id` dimension on media-buy definitions, and code-valued geography dimensions. |
+| `1.0` | The preceding experimental managed-reporting contract, kept for compatibility. Remains accepted unchanged. |
+| `1.1` | Immutable official closes with adjustments_only correction semantics for Reliable Reporting 1.0: restatement_policy.official_correction_mode is adjustments_only. Remains accepted unchanged. |
+| `1.2` | Added in 3.3. Every 1.1 rule, plus a required package_id dimension on media-buy definitions (definitions whose dimensions include media_buy_id) and code-valued geography dimensions. Callers pinned below 3.3 do not accept it, so a 1.2 definition serves 3.3 callers only. |
 
 At `1.2`, a definition whose rows are scoped to a media buy MUST name that
 dimension `media_buy_id`, not a seller-native name, and a definition whose
@@ -734,6 +746,7 @@ At `1.2`, a definition that breaks rows down by geography names each geography
 dimension with its standard name, `country`, `region`, `metro` or `postal_area`,
 and fills it with codes, never display names:
 
+{/* schema-keys: enums/geo-level.json */}
 | Dimension | Each row carries |
 |---|---|
 | `country` | An ISO 3166-1 alpha-2 code, such as `DE`. |
@@ -1180,13 +1193,14 @@ keeps the buy covered from then on, and not for earlier periods. Adding and remo
 packages therefore compose: a package counts from its `added_at` until an entry naming
 it takes it out.
 
+{/* schema-values: core/reporting-subscription-coverage.json#/definitions/ReportingSubscriptionExclusionReason/enum */}
 | `reason` | Removes periods because |
 |---|---|
-| `offering_unsupported` | No offering matching the selector is available on this account's products, or this buy's. |
-| `capacity` | The seller refused for a limit such as `subscriptions.max_accounts`. |
-| `overridden` | The principal's own more specific registration takes this account and feed purpose; `overridden_by` names that `delivery_config_id` or `subscription_id`, never another principal's. At buy level with `package_ids`, another of its pacing or analytics subscriptions with a lower `subscription_id` resolved the same offering for those packages. |
-| `excluded_by_buyer` | The buyer took the account out in place, through `exclude_account_ids` or by removing it from `account_ids`, or the account joined `account_ids` after `accepted_at`. |
-| `action_required` | The seller serves the account only after `pending_action` completes. |
+| `offering_unsupported` | No offering matching the selector is available on this account's or buy's products. |
+| `capacity` | The seller refused for a seller limit such as subscriptions.max_accounts. |
+| `overridden` | The caller's own sync_accounts delivery config, or its own account_ids subscription replacing an all-accounts one, takes this account and feed_purpose; overridden_by names that delivery_config_id or subscription_id, never another principal's. Or, at buy level with package_ids, another of its pacing or analytics subscriptions with a lower subscription_id resolved the same offering for those packages. |
+| `excluded_by_buyer` | The buyer took the account out in place, by listing it in exclude_account_ids or removing it from account_ids, or the account joined account_ids after the version's accepted_at (reporting-subscription.json membership). |
+| `action_required` | The seller serves the account only after pending_action completes. Account-level only. |
 
 `status` summarizes what is in effect now. It is `action_required` (with
 `pending_action`) when an open account-level `action_required` entry exists, `excluded`

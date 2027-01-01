@@ -11,7 +11,7 @@
   ],
   "enumDescriptions": {
     "fixed": "Seller-declared monetary unit price through fixed_price",
-    "auction": "Buyer bid against optional floor_price and price_guidance",
-    "contingent": "Price calculated from a measured business outcome after delivery"
+    "auction": "Buyer bid against optional floor_price and price_guidance. The price is established through bid_price.",
+    "contingent": "Price calculated from a measured business outcome after delivery. Currently revenue_share."
   }
 }

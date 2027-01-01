@@ -21,11 +21,14 @@ Unlike high-volume runtime evaluation, calibration is a **dialogue-based process
 
 **Schema**: [calibrate-content-request.json](https://adcontextprotocol.org/schemas/v3/content-standards/calibrate-content-request.json)
 
+{/* schema-fields: content-standards/calibrate-content-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
 | `standards_id` | string | Yes | Standards configuration to calibrate against |
-| `artifact` | artifact | Yes | Artifact to evaluate |
+| `artifact` | Artifact | Yes | Artifact to evaluate |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for at-most-once execution. If a request with the same key has already been processed, the server returns the original response without re-processing. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Artifact
 
@@ -33,16 +36,36 @@ Unlike high-volume runtime evaluation, calibration is a **dialogue-based process
 
 An artifact represents content context where ad placements occur - identified by `property_rid` + `artifact_id` and represented as a collection of assets:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/content-standards/artifact.json",
   "property_rid": "01916f3a-a1d3-7000-8000-000000000040",
   "artifact_id": "r_fitness_abc123",
   "assets": [
-    {"type": "text", "role": "title", "content": "Best protein sources for muscle building", "language": "en"},
-    {"type": "text", "role": "paragraph", "content": "Looking for recommendations on high-quality protein sources for recovery", "language": "en"},
-    {"type": "text", "role": "paragraph", "content": "I've been lifting for 6 months and want to optimize my diet.", "language": "en"},
-    {"type": "image", "url": "https://cdn.reddit.com/fitness-image.jpg", "alt_text": "Person lifting weights"}
+    {
+      "type": "text",
+      "role": "title",
+      "content": "Best protein sources for muscle building",
+      "language": "en"
+    },
+    {
+      "type": "text",
+      "role": "paragraph",
+      "content": "Looking for recommendations on high-quality protein sources for recovery",
+      "language": "en"
+    },
+    {
+      "type": "text",
+      "role": "paragraph",
+      "content": "I've been lifting for 6 months and want to optimize my diet.",
+      "language": "en"
+    },
+    {
+      "type": "image",
+      "url": "https://cdn.reddit.com/fitness-image.jpg",
+      "alt_text": "Person lifting weights"
+    }
   ]
 }
 ```
@@ -53,6 +76,7 @@ An artifact represents content context where ad placements occur - identified by
 
 ### Passing Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/content-standards/calibrate-content-response.json",
@@ -76,6 +100,7 @@ An artifact represents content context where ad placements occur - identified by
 
 ### Failing Response with Detailed Explanation
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/content-standards/calibrate-content-response.json",
@@ -99,12 +124,15 @@ An artifact represents content context where ad placements occur - identified by
 
 ### Response Fields
 
+{/* schema-fields: content-standards/calibrate-content-response.json#/oneOf/0 */}
 | Field | Required | Description |
 |-------|----------|-------------|
-| `verdict` | Yes | Overall `passed` or `fail` decision. 4.0 removes `pass`, the 3.x spelling of `passed` ([#8791](https://github.com/adcontextprotocol/adcp/issues/8791)). |
+| `verdict` | Yes | Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns with more states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791). |
+| `confidence` | No | Model confidence in the verdict (0-1) |
 | `explanation` | No | Detailed natural language explanation of the decision |
-| `features` | No | Per-feature breakdown with explanations |
-| `confidence` | No | Model confidence in the verdict (0-1), when available |
+| `features` | No | Per-feature breakdown with explanations. Mirrors validate_content_delivery feature shape so calibration loops can correlate against production verdicts by policy_id. |
+| `context` | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ## Dialogue Flow
 

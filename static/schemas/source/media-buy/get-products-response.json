@@ -161,7 +161,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -192,7 +197,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -224,7 +234,12 @@
                   "partial",
                   "unable"
                 ],
-                "description": "'applied': the ask was fulfilled. 'partial': the ask was partially fulfilled — see notes for details. 'unable': the seller could not fulfill the ask — see notes for why."
+                "enumDescriptions": {
+                  "applied": "The ask was fulfilled.",
+                  "partial": "The ask was partially fulfilled — see notes for details.",
+                  "unable": "The seller could not fulfill the ask — see notes for why."
+                },
+                "description": "How the seller handled the ask."
               },
               "notes": {
                 "type": "string",
@@ -257,7 +272,14 @@
               "proposals",
               "wholesale_feed"
             ],
-            "description": "'products': not all inventory sources were searched. 'pricing': products returned but pricing is absent or unconfirmed. 'forecast': products returned but forecast data is absent. 'proposals': proposals were not generated or are incomplete. 'wholesale_feed': in wholesale mode, full feed enumeration could not complete in the time budget — symmetric with get_signals' 'wholesale_feed' scope so sellers have a precise way to declare wholesale-incomplete on the products surface."
+            "enumDescriptions": {
+              "products": "Not all inventory sources were searched.",
+              "pricing": "Products returned but pricing is absent or unconfirmed.",
+              "forecast": "Products returned but forecast data is absent.",
+              "proposals": "Proposals were not generated or are incomplete.",
+              "wholesale_feed": "In wholesale mode, full feed enumeration could not complete in the time budget — symmetric with get_signals' 'wholesale_feed' scope so sellers have a precise way to declare wholesale-incomplete on the products surface."
+            },
+            "description": "Which part of the response is incomplete."
           },
           "description": {
             "type": "string",
@@ -290,7 +312,12 @@
             "any",
             "approximate"
           ],
-          "description": "How `excluded_by[*].count` values are computed across multiple filters. `only`: counts products that would have been included if not for THIS filter alone (deterministic; the right value for 'which filter killed my result set' triage — recommended when feasible). `any`: counts products excluded by ANY filter (so multiple filters' counts may overlap and sum to more than `total_candidates`). `approximate`: sellers SHOULD use this when their pipeline can't cleanly attribute exclusions to a single filter. Buyers SHOULD inspect `semantics` before doing arithmetic on counts."
+          "enumDescriptions": {
+            "only": "Counts products that would have been included if not for THIS filter alone (deterministic; the right value for 'which filter killed my result set' triage — recommended when feasible).",
+            "any": "Counts products excluded by ANY filter (so multiple filters' counts may overlap and sum to more than `total_candidates`).",
+            "approximate": "Sellers SHOULD use this when their pipeline can't cleanly attribute exclusions to a single filter."
+          },
+          "description": "How `excluded_by[*].count` values are computed across multiple filters. Buyers SHOULD inspect `semantics` before doing arithmetic on counts."
         },
         "total_candidates": {
           "type": "integer",
@@ -364,7 +391,7 @@
     },
     "pagination": {
       "$ref": "/schemas/core/pagination-response.json",
-      "description": "Cursor metadata for paginated get_products responses. In brief/refine mode, continuation pages bound returned products[] for the seller's curated or refined answer; proposals may accompany a page as plan metadata but are not independently counted by this pagination envelope, and pagination does not convert the response into an exhaustive feed contract. In wholesale mode, continuation pages walk the wholesale product feed."
+      "description": "Cursor metadata for paginated get_products responses. In brief/refine mode, continuation pages bound returned products[] for the seller's curated or refined answer; proposals may accompany a page as plan metadata but are not independently counted by this pagination envelope, and pagination does not convert the response into an exhaustive feed contract; total_count, when present, counts the curated or refined product set, not the full seller catalog. In wholesale mode, continuation pages walk the wholesale product feed."
     },
     "wholesale_feed_version": {
       "type": "string",
@@ -482,5 +509,183 @@
       }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "status": "completed",
+      "cache_scope": "public",
+      "products": [
+        {
+          "product_id": "premium_millennial_mobile",
+          "name": "Premium Millennial Mobile Package",
+          "description": "Mobile display inventory reaching adults 25-40 across lifestyle and entertainment apps in the top 25 US metro areas.",
+          "publisher_properties": [
+            {
+              "publisher_domain": "pinnacle-media.example",
+              "selection_type": "by_tag",
+              "property_tags": [
+                "lifestyle",
+                "entertainment",
+                "mobile_app"
+              ]
+            }
+          ],
+          "channels": [
+            "display"
+          ],
+          "delivery_type": "guaranteed",
+          "format_options": [
+            {
+              "format_option_id": "display_300x250_image",
+              "format_kind": "image",
+              "params": {
+                "width": 300,
+                "height": 250
+              }
+            }
+          ],
+          "pricing_options": [
+            {
+              "pricing_option_id": "premium_mobile_cpm",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 8.5
+            }
+          ],
+          "forecast": {
+            "forecast_range_unit": "availability",
+            "method": "modeled",
+            "currency": "USD",
+            "reach_unit": "individuals",
+            "points": [
+              {
+                "metrics": {
+                  "audience_size": {
+                    "mid": 2500000
+                  },
+                  "impressions": {
+                    "mid": 12000000
+                  }
+                }
+              }
+            ]
+          },
+          "included_signals": [
+            {
+              "signal_ref": {
+                "scope": "product",
+                "signal_id": "lifestyle_entertainment_interest"
+              },
+              "name": "Lifestyle and entertainment interest",
+              "value_type": "binary",
+              "description": "Seller-modeled users with recent lifestyle or entertainment content engagement."
+            }
+          ],
+          "reporting_capabilities": {
+            "available_reporting_frequencies": [
+              "daily"
+            ],
+            "expected_delay_minutes": 240,
+            "timezone": "America/New_York",
+            "supports_webhooks": false,
+            "available_metrics": [
+              "impressions",
+              "clicks",
+              "spend",
+              "ctr"
+            ],
+            "date_range_support": "date_range"
+          },
+          "brief_relevance": "Matches the requested millennial audience, mobile app environment, lifestyle/entertainment context, and major US metro coverage."
+        }
+      ]
+    },
+    {
+      "status": "completed",
+      "message": "Wholesale product feed unchanged since v2026-05-18T08:00:00Z-acme-rev412.",
+      "context_id": "ctx-abc-789",
+      "unchanged": true,
+      "wholesale_feed_version": "v2026-05-18T08:00:00Z-acme-rev412",
+      "pricing_version": "v2026-05-18T08:00:00Z-acme-rev412",
+      "cache_scope": "public"
+    },
+    {
+      "status": "rejected",
+      "reason": "The requested budget is below the minimum for this inventory.",
+      "suggestions": [
+        "Increase the campaign budget.",
+        "Consider display inventory for this flight."
+      ]
+    },
+    {
+      "status": "completed",
+      "cache_scope": "public",
+      "products": [
+        {
+          "product_id": "streamhaus_sports_ctv_q2",
+          "name": "StreamHaus Sports Premium",
+          "description": "Live and on-demand sports programming on StreamHaus CTV apps.",
+          "publisher_properties": [
+            {
+              "publisher_domain": "streamhaus.tv",
+              "selection_type": "all"
+            }
+          ],
+          "channels": [
+            "ctv"
+          ],
+          "delivery_type": "guaranteed",
+          "pricing_options": [
+            {
+              "pricing_option_id": "cpm_standard",
+              "pricing_model": "cpm",
+              "currency": "USD",
+              "fixed_price": 28.5
+            }
+          ],
+          "forecast": {
+            "method": "estimate",
+            "currency": "USD",
+            "points": [
+              {
+                "metrics": {
+                  "impressions": {
+                    "low": 500000,
+                    "high": 750000
+                  }
+                }
+              }
+            ]
+          },
+          "format_options": [
+            {
+              "format_option_id": "video_16x9_30s",
+              "format_kind": "video_hosted",
+              "params": {
+                "min_width": 1920,
+                "max_width": 1920,
+                "min_height": 1080,
+                "max_height": 1080,
+                "duration_ms_exact": 30000
+              }
+            }
+          ],
+          "reporting_capabilities": {
+            "available_reporting_frequencies": [
+              "daily"
+            ],
+            "expected_delay_minutes": 240,
+            "timezone": "America/New_York",
+            "supports_webhooks": false,
+            "available_metrics": [
+              "impressions",
+              "spend",
+              "completion_rate"
+            ],
+            "date_range_support": "date_range"
+          }
+        }
+      ]
+    }
+  ]
 }

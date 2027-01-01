@@ -24,7 +24,13 @@
         "type": {
           "type": "string",
           "enum": ["percent_remaining", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "enumDescriptions": {
+            "percent_remaining": "Percentage of remaining committed spend, which is the booked budget not yet delivered.",
+            "full_commitment": "Buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full.",
+            "fixed_fee": "Flat monetary amount.",
+            "none": "No financial fee (cancellation with notice is free)."
+          },
+          "description": "Fee calculation method."
         },
         "rate": {
           "type": "number",
@@ -108,5 +114,52 @@
   },
   "required": ["notice_period", "cancellation_fee"],
   "dependencies": { "dated_shares": ["max_share"] },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "notice_period": {
+        "interval": 60,
+        "unit": "days"
+      },
+      "cancellation_fee": {
+        "type": "percent_remaining",
+        "rate": 0.5
+      },
+      "max_share": 0.3,
+      "dated_shares": [
+        {
+          "window": {
+            "start": "2027-01-01T00:00:00Z",
+            "end": "2027-03-31T23:59:59Z"
+          },
+          "amount": 800000,
+          "max_share": 0
+        },
+        {
+          "window": {
+            "start": "2027-04-01T00:00:00Z",
+            "end": "2027-06-30T23:59:59Z"
+          },
+          "amount": 900000,
+          "max_share": 0.25
+        },
+        {
+          "window": {
+            "start": "2027-07-01T00:00:00Z",
+            "end": "2027-09-30T23:59:59Z"
+          },
+          "amount": 1000000,
+          "max_share": 0.5
+        },
+        {
+          "window": {
+            "start": "2027-10-01T00:00:00Z",
+            "end": "2027-12-31T23:59:59Z"
+          },
+          "amount": 1300000,
+          "max_share": 0.5
+        }
+      ]
+    }
+  ]
 }

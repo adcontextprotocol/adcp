@@ -121,10 +121,11 @@ Collection lists are referenced in targeting overlays alongside property lists:
 }
 ```
 
-| Field | Semantics | Use case |
+{/* schema-fields: core/targeting.json# fields=collection_list,collection_list_exclude */}
+| Field | Description | Use case |
 |---|---|---|
-| `collection_list` | Inclusion — only run in these collections | "Only buy pre-roll on these three shows" |
-| `collection_list_exclude` | Exclusion — never run in these collections | Brand safety do-not-air lists |
+| `collection_list` | Reference to a collection list for including specific collections (programs, publications, channels) within this product. The package runs on the intersection of matched collections and this list. Use for inclusion-based collection targeting. Seller must declare support in get_adcp_capabilities. On an undisclosed roster (empty collections) a seller MAY accept it and runs only on the collections it matches. | "Only buy pre-roll on these three shows" |
+| `collection_list_exclude` | Reference to a collection list for excluding specific collections (programs, publications, channels) from this product. Matched collections must not carry the buyer's ads. Use for brand safety do-not-air lists. Seller must declare support in get_adcp_capabilities. On an undisclosed roster (empty collections) a seller MAY accept it and MUST then apply it against its full internal roster; a seller that cannot rejects it with UNSUPPORTED_FEATURE. | Brand safety do-not-air lists |
 
 A media buy can reference both simultaneously — "run in these approved shows, but never in these specific programs even if they appear on the approved list." The exclude list always wins on overlap.
 
@@ -143,10 +144,11 @@ Brand-wide and campaign-level lists have different owners and lifecycles, so a p
 }
 ```
 
-| Field | Combination rule |
+{/* schema-fields: core/targeting.json# fields=collection_lists,collection_lists_exclude */}
+| Field | Description |
 |---|---|
-| `collection_lists` | Intersection: the package runs only on collections matched by every list |
-| `collection_lists_exclude` | Union: the package excludes collections matched by any list |
+| `collection_lists` | Experimental. Several collection_list refs: intersection. Not with collection_list. Over max_references is rejected, never truncated. On an undisclosed roster a seller MAY accept them. Added in 3.3. |
+| `collection_lists_exclude` | Experimental. Several collection_list_exclude refs: union. Not with collection_list_exclude. Over max_references is rejected, never truncated. On an undisclosed roster the same rule as collection_list_exclude applies. Added in 3.3. |
 
 A package MUST NOT set both `collection_list` and `collection_lists`, or both `collection_list_exclude` and `collection_lists_exclude`; the singular fields are unchanged. In a request, set the old field to `null` when switching to the plural one. Exclude still wins on overlap. If a stored singular field is set, an update that sets the plural field for that direction MUST also null the singular one, otherwise the merged state is rejected with `INVALID_REQUEST` before any mutation.
 

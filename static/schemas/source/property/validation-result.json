@@ -16,7 +16,13 @@
     "status": {
       "type": "string",
       "enum": ["compliant", "non_compliant", "not_covered", "unidentified"],
-      "description": "Validation status: compliant (in list), non_compliant (not in list), not_covered (identifier recognized but no data available), unidentified (identifier type not resolvable by this governance agent)"
+      "enumDescriptions": {
+        "compliant": "The identifier is in the resolved property list.",
+        "non_compliant": "The identifier is not in the resolved property list.",
+        "not_covered": "The identifier is recognized, but the governance agent has no data for it.",
+        "unidentified": "The identifier type is not resolvable by this governance agent."
+      },
+      "description": "Validation status of the record's identifier against the resolved property list."
     },
     "impressions": {
       "type": "integer",

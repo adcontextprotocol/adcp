@@ -355,6 +355,7 @@ The same shaping pattern applies to `property` (omit `details.use_case_authoriza
 
 Mirror the public/authorized split from `get_brand_identity`. The split per claim type:
 
+{/* schema-none: page-authored partition of fields by access tier; no list source */}
 | Public | Authorized-only |
 |---|---|
 | `claim_type`, `verification_status`, `context_note` (always) | `details.first_observed_by_house_at` |

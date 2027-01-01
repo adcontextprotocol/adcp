@@ -12,17 +12,20 @@ Start a conversational session with a brand agent. The host platform invokes thi
 
 ## Request
 
+{/* schema-fields: sponsored-intelligence/si-initiate-session-request.json# scope=own */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `intent` | string | Yes | Natural language description of user intent — the conversation handoff from the host |
-| `identity` | object | Yes | User identity with consent status |
-| `media_buy_id` | string | No | AdCP media buy ID if triggered by advertising |
-| `placement` | string | No | Where the session was triggered (e.g., "chatgpt_search") |
-| `offering_id` | string | No | Brand-specific offering reference to apply |
-| `supported_capabilities` | object | No | What the host platform supports |
-| `offering_token` | string | No | Token from [`si_get_offering`](/docs/sponsored-intelligence/tasks/si_get_offering) for correlation |
-| `sponsored_context_receipt` | object | No | Host receipt for sponsored context accepted before session initiation |
-| `context` | object | No | Opaque correlation data echoed unchanged in the response (see [application context](/docs/building/by-layer/L2/context-sessions#application-context-context)) |
+| `intent` | string; at most 255 characters | Yes | Natural language description of user intent — the conversation handoff from the host describing what the user needs from the brand agent |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `identity` | SI Identity | Yes | User identity shared with brand agent (with explicit consent) |
+| `media_buy_id` | string; at most 255 characters | No | AdCP media buy ID if session was triggered by advertising |
+| `placement` | string; at most 500 characters | No | Where this session was triggered (e.g., 'chatgpt_search', 'claude_chat') |
+| `offering_id` | string; at most 255 characters | No | Brand-specific offering identifier to apply |
+| `supported_capabilities` | SI Capabilities | No | What capabilities the host supports |
+| `offering_token` | string; at most 4096 characters | No | Token from si_get_offering response for session continuity. Brand uses this to recall what products were shown to the user, enabling natural references like 'the second one' or 'that blue shoe'. |
+| `sponsored_context_receipt` | SI Sponsored Context Receipt | No | Host receipt for sponsored context accepted from a prior si_get_offering response or other pre-session context package. This records the accepted context_use, disclosure commitment, paying_principal, and host receipt for audit. |
+| `idempotency_key` | string; 16–255 characters; pattern `^[A-Za-z0-9_.:-]{16,255}$` | Yes | Client-generated unique key for this request. Prevents duplicate session creation on retries. MUST be unique per (seller, request) pair to prevent cross-seller correlation. Use a fresh UUID v4 for each request. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Offering Token
 
@@ -75,34 +78,40 @@ If the host accepted or explicitly rejected sponsored context from a pre-session
 
 The receipt records whether the host accepted or rejected the sponsored context. For accepted receipts, it records what the host committed to honor. It does not assert that AdCP can inspect hidden model reasoning.
 
+{/* schema-fields: sponsored-intelligence/si-sponsored-context-receipt.json# */}
 | Receipt field | Description |
 |---------------|-------------|
-| `sponsored_context` | Sender declaration being acknowledged: paying principal, declared use mode, and disclosure obligation |
-| `host_receipt.status` | `accepted` when the host honored the declaration; `rejected` when it did not use the context |
-| `host_receipt.accepted_context_use` | Required for accepted receipts; must match the declaration's `context_use` |
-| `host_receipt.disclosure_commitment` | Required for accepted receipts; records the host's disclosure commitment |
-| `host_receipt.rejection_reason` | Optional explanation when the host rejects the sponsored context |
+| `sponsored_context` | The sponsored-context declaration the host received and is accepting or rejecting. |
+| `host_receipt` | Receiving-surface accountability fact: the use mode the host accepted and committed to honor for this sponsored context. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
+
+The `host_receipt` object takes these fields:
+
+{/* schema-fields: sponsored-intelligence/si-sponsored-context-receipt.json#/properties/host_receipt */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `status` | Yes | Whether the host accepted the declared sponsored context for use. |
+| `accepted_context_use` | When `status` is `accepted` | Use mode the host accepted. Required when host_receipt.status is accepted, and then MUST match the declaration's context_use; a host that cannot honor the declared use mode rejects the sponsored context instead of down-scoping it. |
+| `received_at` | Yes | When the host received the sponsored context. |
+| `host_surface` | No | Host-defined surface or placement where the context was accepted, such as an assistant session, search result page, or comparison module. |
+| `disclosure_commitment` | When `status` is `accepted` | How the host committed to handle the declared disclosure obligation. Required when host_receipt.status is accepted. |
+| `rejection_reason` | No | Optional explanation when status is rejected, for example unsupported context_use or inability to satisfy the disclosure obligation. |
 
 An accepted receipt cannot down-scope the use mode or decline a required disclosure. A host that cannot honor either condition rejects the sponsored context instead. Rejected receipts must omit `accepted_context_use` and `disclosure_commitment`.
 
 ### Identity Object
 
-When `consent_granted` is `true`:
+Which fields are present depends on `consent_granted`, as each field's description says.
 
+{/* schema-fields: sponsored-intelligence/si-identity.json# */}
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
-| `consent_granted` | boolean | Yes | Must be `true` |
-| `consent_timestamp` | string | Yes | ISO 8601 timestamp of consent |
-| `consent_scope` | array | Yes | Fields the user agreed to share |
-| `privacy_policy_acknowledged` | object | No | Brand policy user accepted |
-| `user` | object | Yes | User's PII |
-
-When `consent_granted` is `false`:
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `consent_granted` | boolean | Yes | Must be `false` |
-| `anonymous_session_id` | string | Yes | Unique ID for this anonymous session |
+| `consent_granted` | boolean | Yes | Whether user consented to share identity |
+| `consent_timestamp` | Timestamp | No | When consent was granted (ISO 8601). Required when consent_granted is true. |
+| `consent_scope` | (`name` \| `email` \| `shipping_address` \| `phone` \| `locale`)[]; at most 32 items | No | Fields the user agreed to share. Required when consent_granted is true. |
+| `privacy_policy_acknowledged` | object | No | Brand privacy policy acknowledgment |
+| `user` | object | No | User data. Required when consent_granted is true; absent otherwise. |
+| `anonymous_session_id` | string; at most 255 characters | No | Session ID for anonymous users. Required when consent_granted is false. |
 
 ### Supported Capabilities Object
 
@@ -130,24 +139,32 @@ Declares what the host platform can render:
 
 ## Response
 
+{/* schema-fields: sponsored-intelligence/si-initiate-session-response.json# scope=own */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `session_id` | string | Unique identifier for this session |
+| `session_id` | string; at most 255 characters | Unique session identifier for subsequent messages |
 | `response` | object | Brand agent's initial response |
-| `negotiated_capabilities` | object | Intersection of brand and host capabilities |
-| `sponsored_context` | object | Sponsored-context declaration for sponsored context in the initial response |
+| `negotiated_capabilities` | SI Capabilities | Intersection of brand and host capabilities for this session |
+| `sponsored_context` | SI Sponsored Context | Declaration for sponsored context carried by the initial brand-agent response. Hosts MUST either honor the declared context_use and disclosure_obligation or reject the context before presenting, comparing, or otherwise using it. |
+| `session_status` | SI Session Status | Current session lifecycle state. Returned in initiation, message, and termination responses. |
+| `session_ttl_seconds` | integer; at least 1 | Session inactivity timeout in seconds. After this duration without a message, the brand agent may terminate the session. Hosts SHOULD warn users before timeout when possible. |
+| `errors` | Error[]; at most 100 items | Errors during session initiation |
+| `context` | Context Object | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Response Object
 
+{/* schema-fields: sponsored-intelligence/si-initiate-session-response.json#/properties/response */}
 | Field | Type | Description |
 |-------|------|-------------|
-| `message` | string | Text response from brand agent |
-| `ui_elements` | array | Visual components to render |
+| `message` | string; at most 2000 characters | Conversational message from brand agent |
+| `ui_elements` | SI UI Element[]; at most 100 items | Visual components to render |
 
 ## Example
 
 ### Request
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/sponsored-intelligence/si-initiate-session-request.json",
@@ -187,6 +204,7 @@ Declares what the host platform can render:
 
 ### Response
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/sponsored-intelligence/si-initiate-session-response.json",
@@ -204,7 +222,10 @@ Declares what the host platform can render:
           "price": "$199",
           "badge": "Free Premium Economy Upgrade",
           "image_url": "https://delta.com/images/premium-economy.jpg",
-          "cta": { "label": "Book with Upgrade", "action": "checkout" }
+          "cta": {
+            "label": "Book with Upgrade",
+            "action": "checkout"
+          }
         }
       }
     ]

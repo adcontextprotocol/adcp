@@ -21,7 +21,15 @@
           "kind": {
             "type": "string",
             "enum": ["pitch_deck", "media_kit", "case_study", "rate_card", "research", "other"],
-            "description": "What the document is. pitch_deck: the seller's presentation of this proposal; media_kit: the seller's general media kit or spec sheet; case_study: results from a comparable campaign; rate_card: published pricing; research: audience or market research; other: seller-defined (provide kind_label)."
+            "enumDescriptions": {
+              "pitch_deck": "The seller's presentation of this proposal.",
+              "media_kit": "The seller's general media kit or spec sheet.",
+              "case_study": "Results from a comparable campaign.",
+              "rate_card": "Published pricing.",
+              "research": "Audience or market research.",
+              "other": "Seller-defined (provide kind_label)."
+            },
+            "description": "What the document is."
           },
           "kind_label": {
             "type": "string",
@@ -81,5 +89,48 @@
       }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "examples": [
+    {
+      "hero_image": {
+        "asset_type": "image",
+        "url": "https://cdn.example.com/proposals/spring-trail/hero.jpg",
+        "width": 1600,
+        "height": 900
+      },
+      "documents": [
+        {
+          "kind": "pitch_deck",
+          "title": "Spring trail running: premium video plan",
+          "link": {
+            "asset_type": "url",
+            "url": "https://media.example.com/decks/spring-trail-2027.pdf",
+            "url_type": "clickthrough"
+          }
+        },
+        {
+          "kind": "case_study",
+          "title": "Outdoor apparel launch, spring 2026",
+          "link": {
+            "asset_type": "url",
+            "url": "https://media.example.com/case-studies/outdoor-apparel-2026",
+            "url_type": "clickthrough"
+          }
+        }
+      ],
+      "sample_creatives": [
+        {
+          "title": "Pre-roll in a trail running documentary",
+          "description": "15-second sample of the in-stream placement on product_premium_video.",
+          "asset": {
+            "asset_type": "video",
+            "url": "https://cdn.example.com/proposals/spring-trail/preroll-sample.mp4",
+            "width": 1920,
+            "height": 1080,
+            "duration_ms": 15000
+          }
+        }
+      ]
+    }
+  ]
 }

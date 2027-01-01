@@ -113,12 +113,15 @@ Unsupported sections are rejected, not ignored. `reporting_destination_offerings
 
 `configuration` contains one or more independently replaceable sections:
 
+{/* schema-values: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections/items/enum */}
 | Section | Meaning |
 |---|---|
-| `notification_configs` | Caller-scoped webhook subscribers for caller-anchored events (`capabilities.changed`, `principal.changed`) and, with [fire-time authorization scoping](#principal-level-webhooks), account-anchored events. |
+| `notification_configs` | Caller-scoped webhook subscribers for caller-anchored events (capabilities.changed, principal.changed) and, with fire-time authorization scoping, account-anchored events. |
 | `reporting_destinations` | Reusable, non-secret file, warehouse, or dataset-share destinations. |
-| `declarations` | Buyer-declared [consumption facts](#declarations) — async payload versions, verifiable signing algorithms, experimental opt-ins — with a seller-computed accepted intersection. |
-| `reporting_subscriptions` | Experimental (3.3). [Reporting feeds](#reporting-subscriptions) that cover every authorized account, or named accounts, from one registration. |
+| `declarations` | Buyer-declared consumption facts (async payload versions, verifiable signing algorithms, experimental opt-ins) with a seller-computed accepted intersection. |
+| `reporting_subscriptions` | Experimental (3.3). Reporting feeds that cover every authorized account, or named accounts, from one registration. Requires media_buy.reporting_delivery.subscriptions and the media_buy.reporting_subscriptions feature id. |
+
+See [principal-level webhooks](#principal-level-webhooks), [declarations](#declarations), and [reporting subscriptions](#reporting-subscriptions) for each section's rules.
 
 For each submitted section:
 
@@ -150,8 +153,10 @@ Caller-level and account-level subscriptions to the same event are independent: 
 
 Synchronous calls negotiate versions per request, but a webhook fired weeks after registration has no request context to negotiate against. The `declarations` section is that channel: the caller declares bounded facts about what it can consume, and the seller returns the **accepted intersection** it will honor for asynchronous interactions.
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/sync-principal-request.json",
   "idempotency_key": "8b54cf59-77f4-41ce-9f2a-6d1f0c8b1a77",
   "configuration": {
     "declarations": {
@@ -176,8 +181,10 @@ Rules:
 
 A destination is registered once on the caller's principal record and can later be referenced from several advertiser accounts for which that caller is independently authorized. In the example below, the authenticated principal might be a delegated human user in Claude or an autonomous buyer-agent workload; the request body is identical because identity never comes from the payload.
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/sync-principal-request.json",
   "idempotency_key": "528f1f06-e2a7-49b9-bd13-c953f35a1c49",
   "configuration": {
     "reporting_destinations": [
@@ -185,32 +192,32 @@ A destination is registered once on the caller's principal record and can later 
         "pattern": "file_transfer",
         "destination_id": "reporting-archive",
         "active": true,
-        "provider": { "domain": "object-store.example" },
+        "provider": {
+          "domain": "object-store.example"
+        },
         "transport": "s3",
         "location": "s3://pinnacle-reporting/adcp/",
         "accepted_formats": ["parquet"],
-        "accepted_verification_profiles": [
-          "manifest_checksums",
-          "canonical_digest"
-        ]
+        "accepted_verification_profiles": ["manifest_checksums", "canonical_digest"]
       },
       {
         "pattern": "warehouse_materialization",
         "destination_id": "analytics-warehouse",
         "active": true,
-        "provider": { "domain": "data-warehouse.example" },
+        "provider": {
+          "domain": "data-warehouse.example"
+        },
         "transport": "bigquery",
         "location": "pinnacle-analytics.adcp_reporting",
-        "accepted_verification_profiles": [
-          "native_commit",
-          "canonical_digest"
-        ]
+        "accepted_verification_profiles": ["native_commit", "canonical_digest"]
       },
       {
         "pattern": "dataset_share",
         "destination_id": "daily-share",
         "active": true,
-        "provider": { "domain": "data-platform.example" },
+        "provider": {
+          "domain": "data-platform.example"
+        },
         "transport": "delta_sharing",
         "access_mode": "open_sharing",
         "recipient": {
@@ -227,12 +234,13 @@ Each destination declares one atomic delivery pattern. Register separate destina
 
 The response returns a seller-issued `destination_ref` and one of these states:
 
+{/* schema-values: enums/reporting-destination-setup-state.json */}
 | State | Meaning |
 |---|---|
 | `validating` | Automated ownership or access validation is in progress. |
-| `ready` | The pattern-specific proof succeeded. The destination is eligible for a new authorized account/feed binding. |
-| `action_required` | A typed provider-native setup action must be completed. The `setup` object names it. |
-| `inactive` | The caller suspended the destination (`active: false`). New deliveries halt; existing caller-owned data is not deleted. |
+| `ready` | The pattern-specific proof succeeded. The destination is eligible for a new authorized account or feed binding. |
+| `action_required` | A typed provider-native setup action must be completed. The setup object names it. |
+| `inactive` | The caller suspended the destination (active false). The seller stops initiating new deliveries to every generation within its advertised suspension interval; existing caller-owned data is not deleted. |
 | `rejected` | The coordinates or requested path cannot be used. |
 
 `destination_ref` is not a bearer capability. It identifies one immutable destination generation for the same authenticated principal. Exact replays preserve the reference; changing provider, transport, normalized coordinates or recipient, accepted formats, access mode, or accepted verification profiles requires fresh proof and produces a new reference. Superseded references stay resolvable for existing account bindings and retained reporting history, and remain enumerable to their owner through `prior_destination_refs` on [`get_principal`](/docs/protocol/get_principal). Every use still checks account authorization separately, and unknown, cross-principal, and unauthorized references fail indistinguishably.
@@ -275,8 +283,10 @@ Experimental in 3.3 under `media_buy.reporting_subscriptions` ([RFC #8543](https
 
 Account-level `reporting_delivery_configs` on [`sync_accounts`](/docs/accounts/tasks/sync_accounts) report nothing for a new account until someone configures it. A reporting subscription is registered once on the principal and follows the caller's account authority, the way a caller-level webhook with `all_authorized_accounts: true` does. The seller turns each subscription into per-account obligations, and buyers read them through [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status#subscription-coverage) as before.
 
+{/* schema-example: #/examples/5 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/sync-principal-request.json",
   "idempotency_key": "0f4c1d2e-7b9a-4c3e-8f61-2d5a9b7e3c40",
   "configuration": {
     "reporting_subscriptions": [
@@ -284,7 +294,9 @@ Account-level `reporting_delivery_configs` on [`sync_accounts`](/docs/accounts/t
         "subscription_id": "analytics-daily",
         "subscription_version": 1,
         "active": true,
-        "scope": { "all_authorized_accounts": true },
+        "scope": {
+          "all_authorized_accounts": true
+        },
         "selector": {
           "feed_purpose": "analytics",
           "period_duration": "P1D",
@@ -311,16 +323,17 @@ An account is covered while the scope selects it and the principal is authorized
 
 **Selector.** Offering IDs are per seller and per product, and an all-accounts subscription can't name them for accounts that don't exist yet. The subscription selects by attributes that are stable across sellers:
 
-| Field | Meaning |
-|---|---|
-| `feed_purpose` | `pacing`, `analytics`, or `billing`. |
-| `period_duration` | ISO 8601 duration, matched exactly against the offering's `schedule.period_duration`. |
-| `required_finality` | `snapshot` or `official`, which the offering must list in `supported_finality`. |
-| `alignment` | Optional. Only offerings whose schedule uses this alignment (`utc`, `account_timezone`, `source_timezone`, `billing_cycle`) are candidates. |
-| `dimensions` | Optional breakdown in the standard vocabulary: `package`, `creative`, `country`, `region`, `metro`, `postal_area`. The vocabulary is extensible: an unknown value matches no offering. `package` is the breakdown a `contract_version` `1.2` report definition names with its `package_id` dimension ([report definition versions](/docs/media-buy/task-reference/get_reporting_status#configuration-and-capabilities)). |
-| `match` | `exact` picks the offering whose dimension set equals `dimensions`. Native dimensions that don't map to the vocabulary count as distinct, so `package × device` does not equal `package`. `finest` picks the offering with the most mapped dimensions among those that include `dimensions`. Ties under `exact` and `finest` go to the lowest `offering_id`. `all` picks every offering that includes `dimensions`, each with its own obligations. Defaults to `exact` when `dimensions` is present and `finest` when it is absent. An explicit `exact` with no `dimensions` lets every candidate qualify, and the lowest `offering_id` wins. Billing subscriptions MUST use `exact` with `dimensions`, so a billing breakdown never depends on which offerings exist. |
-| `dimension_systems` | Optional. Names the system behind a `metro` or `postal_area` breakdown: `metro` takes a metro system, such as `nielsen_dma`, and `postal_area` takes a list of `{ country, system }`, such as `{ "country": "US", "system": "zip" }`. An offering matches only when its own `dimension_systems.metro` equals the selector's, and its `dimension_systems.postal_area` includes every selector entry. A `metro` key requires `metro` in `dimensions`, and a `postal_area` key requires `postal_area`; a selector that names a system for a breakdown it doesn't request is invalid. Omit a key to accept any system. |
-| `period_timezone` | Optional IANA timezone override, only when `account_ids` names exactly one account. An `account_timezone` offering uses it in place of the account's zone. A `utc` offering matches only `UTC` or `Etc/UTC`, exactly; other names tzdata links to UTC, such as `Etc/GMT` or `Zulu`, don't match. A `source_timezone` or fixed `billing_cycle` offering matches only when its published `period_timezone` is the same zone. |
+{/* schema-fields: core/reporting-subscription.json#/properties/selector */}
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `feed_purpose` | `pacing` \| `analytics` \| `billing` | Yes | Same values as the offering feed_purpose. |
+| `period_duration` | string; at most 64 characters; pattern in the schema | Yes | ISO 8601 duration matched exactly against the offering's schedule.period_duration. |
+| `required_finality` | Reporting Finality | Yes | Finality the offering must list in its supported_finality. |
+| `alignment` | `utc` \| `account_timezone` \| `source_timezone` \| `billing_cycle` | No | Optional: only offerings whose schedule uses this alignment are candidates. Without it, the resolved offering's published alignment governs period boundaries. |
+| `dimensions` | Reporting Dimension[]; 1–16 items | No | Breakdown in the standard vocabulary, which is extensible: an unknown value matches no offering. With match exact (the default when present) the offering's dimensions must equal this set; with finest or all they must include it. Omit to match any breakdown. |
+| `match` | `exact` \| `finest` \| `all` | No | How the selector chooses offerings. Defaults to exact when dimensions is present and finest when it is absent. Matching reads each offering's standard_dimensions and unmapped_dimensions. Billing subscriptions MUST use exact with dimensions, so a billing feed's breakdown never depends on which offerings happen to exist. |
+| `dimension_systems` | Reporting Dimension Systems | No | Optional. Narrows a metro or postal_area breakdown to the systems named here: an offering matches only when its dimension_systems.metro equals this metro, and its dimension_systems.postal_area includes every entry here. A metro key requires metro in dimensions, and a postal_area key requires postal_area in dimensions. Omit a key to accept any system for that dimension. Experimental. Added in 3.3. |
+| `period_timezone` | string; 1–255 characters | No | IANA timezone override for period boundaries. Only valid when scope.account_ids names exactly one account. An account_timezone offering matches and uses this zone in place of the account's. A utc offering matches only when this is exactly UTC or Etc/UTC; other names that tzdata links to UTC, such as Etc/GMT, GMT, Etc/Universal, or Zulu, do not match. A source_timezone or fixed billing_cycle offering matches only when its published period_timezone equals this one. A billing_cycle offering whose anchor the buyer configures never matches a subscription, which has no way to supply the anchor. |
 
 Each offering publishes its breakdown in the standard vocabulary as `standard_dimensions`, and any native dimensions it can't map as `unmapped_dimensions`, so a buyer resolves `match` from the wire exactly as the seller does. Sellers advertising subscriptions MUST publish `standard_dimensions` on every offering, empty for totals-only offerings. An offering whose `standard_dimensions` include `metro` or `postal_area` MUST also publish `dimension_systems` naming the system for each, because a metro code such as `501` means nothing without one. A geography dimension's rows carry codes, never display names ([geography dimensions](/docs/media-buy/task-reference/get_reporting_status#configuration-and-capabilities)). A `billing_cycle` offering whose anchor the buyer configures never matches a subscription, because a subscription can't supply the anchor.
 

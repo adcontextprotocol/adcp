@@ -42,6 +42,7 @@ For product design and adopter communication, these capability sets are useful s
 
 These labels are non-normative adopter shorthand, not new conformance profiles. The advertised `lifecycle_tools` array remains authoritative, and buyers must inspect the individual tools rather than infer support from a label. In particular, a proposal-exploration implementation must not claim executable acceptance unless the seller also exposes the hold and acceptance path.
 
+{/* schema-keys: protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/proposal_refinement/properties/supported_dimensions/items/enum */}
 | Dimension | Request field | Mechanical promise |
 |---|---|---|
 | `total_budget` | `constraints.total_budget` | Validate a present total, matching currency, and inclusive bounds. |
@@ -49,6 +50,7 @@ These labels are non-normative adopter shorthand, not new conformance profiles. 
 | `impressions` | `constraints.impressions` | Validate that every purchase has a concrete impression volume and their sum meets the inclusive floor. |
 | `flight` | `constraints.flight` | Validate concrete timestamps against `start_no_later_than` and `end_no_earlier_than`; an `asap` start cannot satisfy a start bound. |
 | `product_changes` | `product_changes` | Validate keyed `include` and `omit` actions against returned purchases. |
+| `installment_changes` | `installment_changes` | Experimental (`media_buy.installment_refinement`). Validate that each named product's draft buys exactly the selected installments. |
 | `alternatives` | `alternatives.count` | Return distinct commercial terms up to the advertised `max_alternatives`. |
 | `criteria` | `criteria` | Parse and replace structured discovery criteria. |
 
@@ -73,6 +75,7 @@ Do not flatten task errors and negotiation outcomes into one exception type.
 
 For example, if StreamHaus explicitly omits `criteria`, the task fails before any proposal is created:
 
+{/* schema-example: #/examples/5 */}
 ```json
 {
   "$schema": "/schemas/core/protocol-envelope.json",
@@ -96,6 +99,7 @@ For example, if StreamHaus explicitly omits `criteria`, the task fails before an
 
 Sam requests a USD 50,000 ceiling, a CPM ceiling, US/Canada criteria, a product change, and three distinct alternatives. The prose asks for subjective reach optimization only:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-request.json",
@@ -105,18 +109,30 @@ Sam requests a USD 50,000 ceiling, a CPM ceiling, US/Canada criteria, a product 
       "proposal_id": "proposal_streamhaus_001",
       "action": "revise",
       "constraints": {
-        "total_budget": { "max": 50000, "currency": "USD" },
-        "cpm": { "max": 18, "currency": "USD" },
-        "flight": { "end_no_earlier_than": "2026-10-31T23:59:59Z" }
+        "total_budget": {
+          "max": 50000,
+          "currency": "USD"
+        },
+        "cpm": {
+          "max": 18,
+          "currency": "USD"
+        },
+        "flight": {
+          "end_no_earlier_than": "2026-10-31T23:59:59Z"
+        }
       },
       "product_changes": {
         "premium_video_q4": "include",
         "display_standard_q4": "omit"
       },
       "criteria": {
-        "targeting_overlay": { "geo_countries": ["US", "CA"] }
+        "targeting_overlay": {
+          "geo_countries": ["US", "CA"]
+        }
       },
-      "alternatives": { "count": 3 },
+      "alternatives": {
+        "count": 3
+      },
       "ask": "Use materially different mixes and prioritize reach."
     }
   ]
@@ -158,6 +174,7 @@ For example, the first refinement's hard budget constraint uses `/refinements/0/
 
 A fully satisfied revision returns new immutable drafts and no failure prose:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-response.json",
@@ -174,7 +191,9 @@ A fully satisfied revision returns new immutable drafts and no failure prose:
           "proposal_status": "draft",
           "name": "Acme Outdoor — premium video",
           "commercial_terms": {
-            "brand": { "domain": "acmeoutdoor.example" },
+            "brand": {
+              "domain": "acmeoutdoor.example"
+            },
             "purchases": [
               {
                 "product_id": "premium_video_q4",
@@ -191,7 +210,10 @@ A fully satisfied revision returns new immutable drafts and no failure prose:
             ],
             "start_time": "2026-10-01T00:00:00Z",
             "end_time": "2026-11-01T00:00:00Z",
-            "total_budget": { "amount": 50000, "currency": "USD" }
+            "total_budget": {
+              "amount": 50000,
+              "currency": "USD"
+            }
           },
           "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E"
         }
@@ -206,15 +228,17 @@ A fully satisfied revision returns new immutable drafts and no failure prose:
 
 Handle `outcome` before reading proposal fields:
 
+{/* schema-keys: media-buy/refine-proposals-response.json#/properties/results/items/properties/outcome/enum */}
 | Outcome | Read | Required verification |
 |---|---|---|
 | `revised` | `proposals[]` | Every requested typed constraint and product action is satisfied. The array has one item unless alternatives were requested, in which case it has the exact requested count. |
 | `partial` | `proposals[]`, `reason_code`, `unsatisfied_constraints`, `unsatisfied_product_changes` | Every returned draft satisfies every constraint and product action *not* listed as unsatisfied. |
-| `unable` | `reason_code`, machine-readable unsatisfied fields | No proposal was produced; never access `proposal` or `proposals`. |
 | `finalized` | singular `proposal` | Status is `committed`, parent is the source draft, and `expires_at` leaves enough time to accept. |
+| `unable` | `reason_code`, machine-readable unsatisfied fields | No proposal was produced; never access `proposal` or `proposals`. |
 
 A valid counteroffer with only two of the three requested alternatives is `partial`:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-response.json",
@@ -233,7 +257,9 @@ A valid counteroffer with only two of the three requested alternatives is `parti
           "proposal_status": "draft",
           "name": "Acme Outdoor — premium video",
           "commercial_terms": {
-            "brand": { "domain": "acmeoutdoor.example" },
+            "brand": {
+              "domain": "acmeoutdoor.example"
+            },
             "purchases": [
               {
                 "product_id": "premium_video_q4",
@@ -250,7 +276,10 @@ A valid counteroffer with only two of the three requested alternatives is `parti
             ],
             "start_time": "2026-10-01T00:00:00Z",
             "end_time": "2026-11-01T00:00:00Z",
-            "total_budget": { "amount": 50000, "currency": "USD" }
+            "total_budget": {
+              "amount": 50000,
+              "currency": "USD"
+            }
           },
           "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E"
         },
@@ -261,7 +290,9 @@ A valid counteroffer with only two of the three requested alternatives is `parti
           "proposal_status": "draft",
           "name": "Acme Outdoor — video and native",
           "commercial_terms": {
-            "brand": { "domain": "acmeoutdoor.example" },
+            "brand": {
+              "domain": "acmeoutdoor.example"
+            },
             "purchases": [
               {
                 "product_id": "premium_video_q4",
@@ -290,7 +321,10 @@ A valid counteroffer with only two of the three requested alternatives is `parti
             ],
             "start_time": "2026-10-01T00:00:00Z",
             "end_time": "2026-11-01T00:00:00Z",
-            "total_budget": { "amount": 50000, "currency": "USD" }
+            "total_budget": {
+              "amount": 50000,
+              "currency": "USD"
+            }
           },
           "terms_digest": "sha256:ed58dHH_xw98Gxkt8-dCQi9HZKdkIjuJ4NVLoP3txjs"
         }
@@ -303,6 +337,7 @@ A valid counteroffer with only two of the three requested alternatives is `parti
 
 An honest refusal that produces no draft uses the same response envelope but no proposal field:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-response.json",
@@ -348,6 +383,7 @@ A seller may return `status: "submitted"` with a `task_id` when a complex multi-
 
 Finalization changes no terms:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-request.json",
@@ -365,6 +401,7 @@ A finalize batch contains only finalize entries. The seller preflights every sou
 
 The successful result is singular and committed; its commercial terms and digest are unchanged:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-response.json",
@@ -381,7 +418,9 @@ The successful result is singular and committed; its commercial terms and digest
         "expires_at": "2026-09-15T10:15:00Z",
         "name": "Acme Outdoor — premium video",
         "commercial_terms": {
-          "brand": { "domain": "acmeoutdoor.example" },
+          "brand": {
+            "domain": "acmeoutdoor.example"
+          },
           "purchases": [
             {
               "product_id": "premium_video_q4",
@@ -398,7 +437,10 @@ The successful result is singular and committed; its commercial terms and digest
           ],
           "start_time": "2026-10-01T00:00:00Z",
           "end_time": "2026-11-01T00:00:00Z",
-          "total_budget": { "amount": 50000, "currency": "USD" }
+          "total_budget": {
+            "amount": 50000,
+            "currency": "USD"
+          }
         },
         "terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E"
       }
@@ -410,11 +452,14 @@ The successful result is singular and committed; its commercial terms and digest
 
 Accept the returned committed proposal and its exact digest before `expires_at`:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/media-buy/accept-proposal-request.json",
   "idempotency_key": "typed-negotiation-sam-accept-0001",
-  "account": { "account_id": "account_pinnacle_acme" },
+  "account": {
+    "account_id": "account_pinnacle_acme"
+  },
   "proposal_id": "proposal_streamhaus_committed_003",
   "proposal_terms_digest": "sha256:Fy6Bo7wUa_FmXGJssc37kGyHNjzBiBZLB9rtVNz8I-E"
 }
@@ -426,6 +471,7 @@ The seller atomically verifies the proposal ID, digest, hold expiry, authorizati
 
 Fork an accepted snapshot with `change_kind: "amendment"`:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-request.json",
@@ -443,6 +489,7 @@ Fork an accepted snapshot with `change_kind: "amendment"`:
 
 To cancel only part of a buy, use an amendment: see [Cancellation terms](#cancellation-terms). When cancelling the whole buy requires agreement, fork the accepted snapshot with `change_kind: "cancellation"`:
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "/schemas/media-buy/refine-proposals-request.json",
@@ -464,6 +511,7 @@ Both successors must be finalized and accepted. Direct [`control_media_buy`](/do
 
 From 4.0, a purchase in `commercial_terms` can carry a `cancellation_policy`. It tells the buyer, before it commits, what cancelling would cost. Three members deal with cancellation, and each answers a different question:
 
+{/* schema-none: page-authored comparison of three cancellation mechanisms; no list source */}
 | Member | Question it answers |
 |---|---|
 | `change_terms[]` with `action: "cancel"` | May the buyer cancel without a new agreement, and how early must it ask? |
@@ -478,17 +526,52 @@ A policy prices and bounds a cancellation. It doesn't grant the right to cancel.
 
 Under this policy, a $4M purchase has a firm first quarter, can lose up to a quarter of Q2 and up to half of Q3 and Q4, and can never lose more than 30% in all:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
   "$schema": "/schemas/core/cancellation-policy.json",
-  "notice_period": { "interval": 60, "unit": "days" },
-  "cancellation_fee": { "type": "percent_remaining", "rate": 0.5 },
+  "notice_period": {
+    "interval": 60,
+    "unit": "days"
+  },
+  "cancellation_fee": {
+    "type": "percent_remaining",
+    "rate": 0.5
+  },
   "max_share": 0.3,
   "dated_shares": [
-    { "window": { "start": "2027-01-01T00:00:00Z", "end": "2027-03-31T23:59:59Z" }, "amount": 800000, "max_share": 0 },
-    { "window": { "start": "2027-04-01T00:00:00Z", "end": "2027-06-30T23:59:59Z" }, "amount": 900000, "max_share": 0.25 },
-    { "window": { "start": "2027-07-01T00:00:00Z", "end": "2027-09-30T23:59:59Z" }, "amount": 1000000, "max_share": 0.5 },
-    { "window": { "start": "2027-10-01T00:00:00Z", "end": "2027-12-31T23:59:59Z" }, "amount": 1300000, "max_share": 0.5 }
+    {
+      "window": {
+        "start": "2027-01-01T00:00:00Z",
+        "end": "2027-03-31T23:59:59Z"
+      },
+      "amount": 800000,
+      "max_share": 0
+    },
+    {
+      "window": {
+        "start": "2027-04-01T00:00:00Z",
+        "end": "2027-06-30T23:59:59Z"
+      },
+      "amount": 900000,
+      "max_share": 0.25
+    },
+    {
+      "window": {
+        "start": "2027-07-01T00:00:00Z",
+        "end": "2027-09-30T23:59:59Z"
+      },
+      "amount": 1000000,
+      "max_share": 0.5
+    },
+    {
+      "window": {
+        "start": "2027-10-01T00:00:00Z",
+        "end": "2027-12-31T23:59:59Z"
+      },
+      "amount": 1300000,
+      "max_share": 0.5
+    }
   ]
 }
 ```
@@ -524,14 +607,16 @@ A signed buy changes only by agreement: a seller that wants a different outcome 
 
 An offer is a [canonical proposal](https://adcontextprotocol.org/schemas/v3/core/canonical-proposal.json) with `proposal_initiator: "seller"` (absent means `buyer`). It always carries:
 
+{/* schema-fields: core/canonical-proposal.json# fields=proposal_kind,proposal_status,parent_proposal_id,media_buy_id,base_media_buy_revision,opportunity_id,proposal_id,expires_at */}
 | Field | Value |
 |---|---|
-| `proposal_kind` | `media_buy_update` or `media_buy_cancellation` |
-| `proposal_status` | `committed` (`accepted` once accepted, so the accepted snapshot keeps its lineage) |
-| `parent_proposal_id` | The buy's current `accepted_proposal_id` |
-| `media_buy_id`, `base_media_buy_revision` | The accepted, non-terminal buy and its current `revision` |
-| `opportunity_id` | Absent |
 | `proposal_id` | Matches `^[A-Za-z0-9_.:-]{1,255}$`, because the `proposal.offered` `notification_id` equals it |
+| `proposal_kind` | `media_buy_update` or `media_buy_cancellation` |
+| `parent_proposal_id` | The buy's current `accepted_proposal_id` |
+| `media_buy_id` | The accepted, non-terminal buy |
+| `opportunity_id` | Absent |
+| `base_media_buy_revision` | The buy's current `revision` |
+| `proposal_status` | `committed` (`accepted` once accepted, so the accepted snapshot keeps its lineage) |
 | `expires_at` | The response deadline |
 
 The reason for the offer is not part of the canonical terms. It is the `offer_reason` on the [`list_proposals`](/docs/media-buy/task-reference/list_proposals) row (always present when `origin` is `seller_offer`) and on the `proposal.offered` notification: `installment_postponed`, `installment_cancelled`, `preemption`, `under_delivery`, or `seller_request`.
@@ -665,22 +750,33 @@ An opportunity can stay open after the first response, so a seller can bring the
 
 The buyer gives consent with `opportunity.later_proposals` on [`request_proposals`](/docs/media-buy/task-reference/request_proposals):
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "/schemas/media-buy/request-proposals-request.json",
   "idempotency_key": "open-opportunity-nova-za-0001",
-  "account": { "account_id": "acc_nova_za" },
-  "brand": { "domain": "novabrands.example" },
+  "account": {
+    "account_id": "acc_nova_za"
+  },
+  "brand": {
+    "domain": "novabrands.example"
+  },
   "brief": "Reach young adults in South Africa around major sporting events, online video and display.",
   "opportunity": {
     "opportunity_id": "opp_nova_za_q4",
     "intent": "live_rfp",
     "status": "open",
-    "planning_horizon": { "start": "2026-10-01", "end": "2026-12-31" },
+    "planning_horizon": {
+      "start": "2026-10-01",
+      "end": "2026-12-31"
+    },
     "later_proposals": {
       "accepted": true,
       "max_count": 5,
-      "min_interval": { "interval": 2, "unit": "days" }
+      "min_interval": {
+        "interval": 2,
+        "unit": "days"
+      }
     }
   }
 }

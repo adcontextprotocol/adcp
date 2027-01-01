@@ -25,7 +25,7 @@
         "tool": "The limit applies to the tool that was called.",
         "all": "The limit applies to all traffic the agent receives, from every caller, account and tool. Not the same as `agent` in `enums/error-scope.json`, which means the calling buyer agent."
       },
-      "description": "What the limit applies to. 4.0 removes `global`, the 3.x spelling of `all` (#8791)."
+      "description": "What the limit applies to. 4.0 removes `global`, the 3.x spelling of `all` that 3.3 deprecated (#8791): 3.x receivers accept both spellings, and a 3.2 receiver treats `all` as an unknown value."
     }
   },
   "additionalProperties": true

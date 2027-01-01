@@ -40,6 +40,7 @@ The deprecated `principal_kind` is resolved from authorization state, but the re
 
 ## Results
 
+{/* schema-values: protocol/get-principal-response.json#/properties/result/oneOf */}
 | `result.kind` | Meaning |
 |---|---|
 | `current` | The caller has standing configuration. Returns `principal_id`, the deprecated `principal_kind` (always `buyer_agent` for a bound agent), `configuration_version`, and complete credential-free configuration state. |
@@ -53,11 +54,13 @@ The response reveals only the authenticated caller's identity and state. It neve
 
 `current`, `recognized`, and `unconfigured` results MAY carry `relationship` (`core/principal-relationship.json`, experimental): the seller's commercial relationship with the caller. It is marked `x-added-in: 3.3.0`; how a seller shapes a response for an older negotiated release is in [versioning](/docs/reference/versioning#serving-an-older-pin).
 
-| Field | Meaning |
-|---|---|
-| `status` | `enums/principal-relationship-status.json`: `pending_approval` (the seller is reviewing an application or approval, as in the [account status lifecycle](/docs/accounts/overview#account-status-lifecycle)), `active`, `suspended`, or `blocked`. While `suspended` or `blocked`, calls that need the relationship fail with [`AGENT_SUSPENDED`](/docs/building/verification/compliance-catalog#error-code-agent-suspended) or [`AGENT_BLOCKED`](/docs/building/verification/compliance-catalog#error-code-agent-blocked). |
-| `expires_at` | When the relationship lapses unless renewed. Absent means no scheduled expiry. |
-| `setup` | While `pending_approval`, the caller's next step: `{ url, message, expires_at }`, the same shape as [`sync_accounts`](/docs/accounts/tasks/sync_accounts) `setup`, plus the experimental `waiting_on` (`seller` or `buyer`) and `kind` from [account requests](/docs/accounts/tasks/request_account#lifecycle). Treat `url` as untrusted: surface it, never fetch it. |
+{/* schema-fields: core/principal-relationship.json# */}
+| Field | Type | Meaning |
+|---|---|---|
+| `status` | Principal Relationship Status | Current state of the relationship. |
+| `expires_at` | Timestamp | When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant. |
+| `setup` | object | The caller's next step while status is pending_approval, in the same shape as sync_accounts setup. Specific to the authenticated caller, never seller-wide. |
+| `ext` | Extension Object | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 `relationship` is **omitted** when the seller has no relationship with the caller and no application in progress. That is the identity-established state ([Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities)). Because the field is returned only to the authenticated caller, it is not an onboarding oracle: it says nothing about any other agent.
 
@@ -65,8 +68,10 @@ The response reveals only the authenticated caller's identity and state. It neve
 
 An identity-established buyer agent whose application is under review receives:
 
+{/* schema-example: #/examples/4 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-principal-response.json",
   "status": "completed",
   "result": {
     "kind": "unconfigured",
@@ -83,8 +88,10 @@ An identity-established buyer agent whose application is under review receives:
 
 Before configuration, a registered buyer agent with a durable principal record receives:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-principal-response.json",
   "status": "completed",
   "result": {
     "kind": "recognized",
@@ -96,8 +103,10 @@ Before configuration, a registered buyer agent with a durable principal record r
 
 An authenticated caller with no durable record receives the existing result without an invented identifier or exposed party kind:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-principal-response.json",
   "status": "completed",
   "result": {
     "kind": "unconfigured"
@@ -105,8 +114,10 @@ An authenticated caller with no durable record receives the existing result with
 }
 ```
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/protocol/get-principal-response.json",
   "status": "completed",
   "result": {
     "kind": "current",
@@ -125,7 +136,9 @@ An authenticated caller with no durable record receives the existing result with
             "pattern": "warehouse_materialization",
             "destination_id": "analytics-warehouse",
             "active": true,
-            "provider": { "domain": "data-warehouse.example" },
+            "provider": {
+              "domain": "data-warehouse.example"
+            },
             "transport": "bigquery",
             "location": "pinnacle-analytics.adcp_reporting",
             "accepted_verification_profiles": ["native_commit", "canonical_digest"]

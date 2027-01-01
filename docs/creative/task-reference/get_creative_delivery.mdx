@@ -16,78 +16,104 @@ This is a Creative Protocol task. Call it on any agent that declares `"creative"
 
 At least one scoping filter (`media_buy_ids` or `creative_ids`) is required.
 
+{/* schema-fields: creative/get-creative-delivery-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Limits results to creatives within this account. |
-| `media_buy_ids` | string[] | Yes* | Filter to specific media buys by publisher ID |
-| `creative_ids` | string[] | Yes* | Filter to specific creatives by ID |
-| `start_date` | string | No | Start date for delivery period (YYYY-MM-DD, interpreted in the platform's reporting timezone) |
-| `end_date` | string | No | End date for delivery period (YYYY-MM-DD, interpreted in the platform's reporting timezone) |
-| `max_variants` | integer | No | Maximum variants to return per creative. Useful for generative creatives with large variant counts. |
-| `pagination` | object | No | Cursor-based pagination parameters (`max_results`, `cursor`) for the creatives array. When omitted, all matching creatives are returned. |
+| `account` | Account Reference | No | Account for routing and scoping. Limits results to creatives within this account. |
+| `media_buy_ids` | string[]; at least 1 item | No | Filter to specific media buys by publisher ID. If omitted, returns creative delivery across all matching media buys. |
+| `creative_ids` | string[]; at least 1 item | No | Filter to specific creatives by ID. If omitted, returns delivery for all creatives matching the other filters. |
+| `start_date` | string; pattern `^\d{4}-\d{2}-\d{2}$` | No | Start date for delivery period (YYYY-MM-DD). Interpreted in the platform's reporting timezone. |
+| `end_date` | string; pattern `^\d{4}-\d{2}-\d{2}$` | No | End date for delivery period (YYYY-MM-DD). Interpreted in the platform's reporting timezone. |
+| `max_variants` | integer; at least 1 | No | Maximum number of variants to return per creative. When omitted, the agent returns all variants. Use this to limit response size for generative creatives that may produce large numbers of variants. |
+| `pagination` | Pagination Request | No | Pagination parameters for the creatives array in the response. Uses cursor-based pagination consistent with other list operations. When omitted, all matching creatives are returned. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 \* At least one of `media_buy_ids` or `creative_ids` must be provided.
 
 ## Response
 
+{/* schema-fields: creative/get-creative-delivery-response.json# scope=own */}
 | Field | Description |
 |-------|-------------|
-| `account_id` | Account identifier (present when scoped to a specific account) |
-| `media_buy_id` | Seller's media buy identifier (present when request was scoped to a single buy) |
-| `currency` | ISO 4217 currency code for monetary values (e.g., 'USD', 'EUR') |
-| `reporting_period` | Date range with start/end timestamps and `timezone` (IANA identifier — platforms report in their native timezone) |
-| `creatives` | Array of creative delivery data with variant breakdowns |
-| `pagination` | (Optional) Pagination info with `max_results`, `cursor`, and `has_more`. Present when the request included pagination parameters. |
+| `account_id` | Account identifier. Present when the response spans or is scoped to a specific account. |
+| `media_buy_id` | Publisher's media buy identifier. Present when the request was scoped to a single media buy. |
+| `currency` | ISO 4217 currency code for monetary values in this response (e.g., 'USD', 'EUR') |
+| `reporting_period` | Date range for the report. |
+| `creatives` | Creative delivery data with variant breakdowns |
+| `pagination` | Pagination information. Present when the request included pagination parameters. **Note:** `get_creative_delivery` uses page-based pagination (`limit`/`offset`) for historical reasons, distinct from the cursor-based PaginationResponse (core/pagination-response.json) used by `list_*` tools. Field naming aligned with `PaginationResponse.total_count`. 4.0 removes the 3.x `total` alias (#8383). |
+| `errors` | Task-specific errors and warnings |
+| `context` | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 ### Creative Object
 
+{/* schema-fields: creative/get-creative-delivery-response.json#/properties/creatives/items */}
 | Field | Description |
 |-------|-------------|
 | `creative_id` | Creative identifier |
-| `media_buy_id` | Seller's media buy identifier (present when the request spanned multiple media buys) |
-| `format_kind` | Canonical format of this creative |
-| `totals` | Aggregate delivery metrics across all variants — see [Delivery metrics fields](#delivery-metrics-fields) below |
-| `variant_count` | Total number of distinct `variant_id` rows within this creative (may exceed `variants` array length when `max_variants` is used). |
-| `variants` | Array of variant-level delivery data (empty if creative has no variants yet) |
+| `media_buy_id` | Publisher's media buy identifier for this creative. Present when the request spanned multiple media buys, so the buyer can correlate each creative to its media buy. |
+| `format_id` | **DEPRECATED in 3.2.** Legacy named format of this creative. New responses use `format_kind` and optional `format_option_ref`. |
+| `format_kind` | Canonical format kind delivered for this creative. |
+| `format_option_ref` | Portable reference to the product or publisher format option used for delivery, when disambiguation is required. |
+| `totals` | Aggregate delivery metrics across all variants of this creative |
+| `variant_count` | Total number of agent-unique variant_id rows for this creative. When max_variants was specified in the request, this may exceed the number of items in the variants array. |
+| `variants` | Variant-level delivery breakdown. Each agent-unique variant_id identifies one immutable served execution and each row includes metrics from exactly one source revision and, for localized delivery, exactly one locale variant. A distinct revision, locale, or rendered manifest receives a distinct variant_id; metrics MUST NOT cross those boundaries. For fixed, single-size standard creatives, contains one row per source revision and locale represented in the reporting period; a multi-size source can produce distinct rendered-size executions within that revision and locale, with actual dimensions in each resolved manifest. For asset group optimization, one per combination, source revision, and locale. For generative creative, one per generated execution, source revision, and locale. Empty when a creative has no variants yet. |
 
 ### Delivery metrics fields
 
-Fields available on both `creative.totals` and each `variant` entry. Commonly-used subset — see the [delivery-metrics schema](https://adcontextprotocol.org/schemas/v3/core/delivery-metrics.json) for the full list including incrementality, brand lift, and broadcast metrics.
+Fields available on both `creative.totals` and each `variant` entry, from the [delivery-metrics schema](https://adcontextprotocol.org/schemas/v3/core/delivery-metrics.json).
 
+{/* schema-fields: core/delivery-metrics.json# */}
 | Field | Description |
 |-------|-------------|
-| `impressions` | Impressions delivered |
-| `spend` | Amount spent (in `currency`) |
+| `impressions` | Impressions delivered. Optional from 3.3 on delivery rows. An absent value means the seller did not measure impressions for the row; it does not mean zero. Receivers MUST NOT treat absence as zero or derive impression-denominated values for the row (cpm, ctr, completion_rate, viewable_rate and similar), and senders MUST omit impression-denominated rates on a row that omits it. Senders MUST NOT put views, plays, downloads or any other count here; use views, completed_views, plays, downloads or vendor_metric_values. When impressions is a committed metric for the package, absence is disclosed through by_package[].missing_metrics. Sellers MUST NOT omit it from daily_breakdown, by_format, by_device_type, by_device_platform, by_audience, by_demographic or the per-dimension delivery-metrics rows toward callers pinned below AdCP 3.3; a caller with no declared pin is treated as pinned below 3.3, and toward those callers a seller with no impression count omits the row. aggregated_totals still requires it. |
+| `spend` | Amount spent, in the reporting currency |
 | `clicks` | Total clicks |
 | `ctr` | Click-through rate (clicks/impressions) |
-| `cpm` | Cost per thousand impressions ((spend/impressions) × 1000) |
-| `cost_per_click` | Cost per click (spend/clicks) |
-| `views` | Billable views — threshold varies by format and pricing model |
-| `completed_views` | Video/audio completions |
-| `completion_rate` | Completion rate (completed_views/impressions); `null` when not applicable (e.g. a non-video buy) |
-| `quartile_data` | Audio/video quartile completion data — object with `q1_views`, `q2_views`, `q3_views`, `q4_views`; `null` when not applicable (e.g. a non-video buy) |
-| `reach` | Unique reach in units specified by `reach_unit`. Measurement window declared via `reach_window`; without it, do not sum across rows |
-| `reach_unit` | Unit of measurement for `reach`; required when `reach` is present |
-| `reach_window` | Window semantics for reach/frequency — object with `kind` (`cumulative` for uniques since campaign start, `period` for non-overlapping snapshot, `rolling` for trailing window) and `period` (Duration, required for `period` and `rolling`). Optional but strongly recommended whenever `reach` is present |
-| `frequency` | Average frequency per `reach_unit`, measured over `reach_window` |
+| `views` | Content engagements counted toward the billable view threshold. For video this is a platform-defined view event (e.g., 30 seconds or video midpoint); for audio/podcast it is a stream start; for other formats it follows the pricing model's view definition. When the package uses CPV pricing, spend = views × rate. |
+| `completed_views` | Video/audio completions. When the package has a completed_views optimization goal with view_duration_seconds, completions are counted at that threshold rather than 100% completion. |
+| `completion_rate` | Completion rate (completed_views/impressions). Null indicates the metric is not applicable to this package/buy (e.g. completion rate on a non-video buy). |
+| `conversions` | Total conversions attributed to this delivery. When by_event_type is present, this equals the sum of all by_event_type[].count entries. |
+| `conversion_value` | Total monetary value of attributed conversions (in the reporting currency) |
+| `commissionable_value` | Settled portion of attributed conversion value eligible for revenue-share commission, in the reporting currency. For revenue_share pricing, spend = round_currency(commissionable_value × commission_rate). This is distinct from conversion_value because taxes, shipping, discounts, returns, cancellations, or ineligible items may be excluded under the agreed commission basis. |
+| `roas` | Return on ad spend (conversion_value / spend) |
+| `cost_per_acquisition` | Cost per conversion (spend / conversions) |
+| `new_to_brand_rate` | Fraction of `conversions` (transactions) from first-time brand buyers, 0 = none, 1 = all. For retail-media unit-volume tracking of first-time buyers, see `new_to_brand_units` (count, not rate). |
+| `leads` | Leads generated (convenience alias for by_event_type where event_type='lead') |
+| `incremental_sales_lift` | Incremental sales lift attributed to the campaign — sales above the control/holdout baseline. Reported as a fraction (0.15 = 15% lift) or as an absolute value depending on seller convention. The seller's `attribution_methodology` qualifier (typically `deterministic_purchase` or `modeled`) and `attribution_window` qualifier on the matching `committed_metrics` entry disambiguate the methodology and window. |
+| `brand_lift` | Brand lift — measured change in a brand metric (awareness, consideration, favorability, purchase intent, or ad recall) attributed to the campaign. Typically panel-based or survey-based. Reported as a fraction (0.05 = 5% lift). **Multidimensional in production** — Kantar, Upwave, Cint, DV all report each dimension separately with its own sample size and confidence interval. The dimension flows through `qualifier.lift_dimension` on `committed_metrics` / `by_package[].metric_values` (`awareness` \| `consideration` \| `favorability` \| `purchase_intent` \| `ad_recall`); rows under different dimensions are different surveyed outcomes and must not be combined. Use `attribution_methodology: 'panel_based'` qualifier when the underlying methodology is a panel. |
+| `foot_traffic` | Store visits attributed to ad exposure. Count of incremental visits over baseline. Typically uses location-data panel methodology (`attribution_methodology: 'panel_based'`) or deterministic loyalty-card match (`attribution_methodology: 'deterministic_purchase'`). |
+| `conversion_lift` | Incremental conversions attributed to the campaign — conversions above the control/holdout baseline. Reported as a fraction (0.10 = 10% lift) or as an absolute count depending on seller convention. Distinct from `conversions` (raw count of attributed conversions); conversion_lift requires a control group and an incrementality methodology. |
+| `brand_search_lift` | Lift in brand search query volume attributed to the campaign — measured via search-data partnerships (Google, Microsoft) or survey methodology. Reported as a fraction (0.20 = 20% lift in branded search). |
+| `plays` | Number of times the ad creative was displayed or played on DOOH or broadcast inventory. Raw play count before any impression multiplier is applied. Mirrors `forecastable-metric.json`'s `plays` token for forecast↔delivery reconciliation. Distinct from `dooh_metrics.loop_plays` (scheduled-rotation count) and from `impressions` (multiplied audience figure). |
+| `measurement_source` | Third-party measurement provider whose data produced this row's audience numbers. Mirrors delivery-forecast.json's measurement_source so forecast and delivery reconcile on the same declaration — distinct from demographic_system, which specifies demographic notation. Makes measured-channel rows (radio, broadcast, OOH) self-describing: a reconciliation join can tie delivered numbers to the system that measured them without consulting out-of-band context. Lowercase slug format. |
+| `by_event_type` | Conversion metrics broken down by event type. Spend-derived metrics (ROAS, CPA) are only available at the package/totals level since spend cannot be attributed to individual event types. |
 | `grps` | Gross Rating Points delivered (for CPP) |
-| `conversions` | Total attributed conversions; equals the sum of `by_event_type[].count` when present |
-| `conversion_value` | Total monetary value of attributed conversions |
-| `roas` | Return on ad spend (conversion_value/spend) — see note below |
-| `cost_per_acquisition` | Cost per conversion (spend/conversions) — see note below |
-| `new_to_brand_rate` | Fraction of conversions from first-time brand buyers (0–1) |
-| `leads` | Leads generated (convenience alias for `by_event_type` where `event_type='lead'`) |
-| `by_event_type` | Conversions by event type — array of `{ event_type, count, value?, event_source_id? }` |
-| `by_action_source` | Conversions by action source (website, app, in_store) — array of `{ action_source, count, value?, event_source_id? }` |
-| `dooh_metrics` | DOOH-specific data — object with `loop_plays`, `screens_used`, `screen_time_seconds`, `sov_achieved`, `venue_breakdown` |
-| `ooh_metrics` | Classic (static) OOH data (experimental in 3.2) — object with `panels` (multi-identifier), `posting_period_start`/`posting_period_end`, `estimated_impressions`, `estimation_basis`, `postings` (posting records with photo evidence) |
-| `viewability` | Viewability data — object with `vendor`, `measurable_impressions`, `viewable_impressions`, `viewable_rate`, `viewed_seconds` (average in-view duration per measurable impression — pairs with the `viewed_seconds` optimization goal), and `standard`. `standard` SHOULD be present whenever measured viewability values are reported |
-| `engagements` | Total ad engagements beyond viewing (platform-specific) |
-| `follows` | New followers or subscriptions attributed to delivery |
-| `saves` | Saves, bookmarks, or pins attributed to delivery |
-| `profile_visits` | In-platform page visits attributed to delivery |
-| `engagement_rate` | Platform-specific engagement rate (engagements/impressions) |
-| `vendor_metric_values` | Vendor-attested metrics (viewability, attention, etc.) — one entry per vendor and metric identifier |
+| `reach` | Unique reach in the units specified by reach_unit. When reach_unit is omitted, units are unspecified — do not compare reach values across packages or media buys without a common reach_unit. The measurement window for this value is declared in `reach_window`; when `reach_window` is omitted, the window is unspecified and buyers MUST NOT sum reach across reports (the value MAY be a daily snapshot, a cumulative total, or something else). |
+| `reach_unit` | Unit of measurement for the reach field. Aligns with the reach_unit declared on optimization goals and delivery forecasts. Required when reach is present to enable cross-platform comparison. |
+| `reach_window` | Measurement window for the reported `reach` and `frequency` values in this row. Declares whether the values are a per-period snapshot, a trailing rolling window, or cumulative-to-date — without this declaration, buyers summing `reach` across rows (e.g., daily delivery reports) can silently double-count audiences. Sellers SHOULD populate this whenever `reach` is present. |
+| `frequency` | Average frequency per reach unit, measured over the window declared in `reach_window`. When `reach_unit` is 'households', this is average exposures per household; when 'accounts', per logged-in account; etc. When `reach_window` is omitted, the window is unspecified — buyers MUST NOT compare or average frequency values across rows. |
+| `quartile_data` | Audio/video quartile completion data. Null indicates the metric is not applicable to this package/buy (e.g. quartile data on a non-video buy). Individual quartiles are addressable via the leaf metric identities `quartile_25` (q1_views), `quartile_50` (q2_views), `quartile_75` (q3_views), and `quartile_100` (q4_views) for declaration, commitments, aggregates, and breakdown sorting; this object remains the canonical carrier of the values. Quartiles are player-fired events (VAST firstQuartile/midpoint/thirdQuartile/complete). `quartile_100` counts 100%-of-duration completions and is distinct from `completed_views`, which counts completions at the seller's billable view threshold (`view_duration_seconds`) when one is set. |
+| `time_based_views` | Time-threshold video view counts. Each entry reports views that met a continuous duration threshold under a stated basis, rather than a completion percentage (percentage-based completion is quartile_data). Thresholds of 2 and 6 seconds are RECOMMENDED cross-platform reporting points; any seller-defined threshold is permitted. One entry per (threshold_seconds, basis) pair per reporting period — sellers MUST de-duplicate before emission and MUST NOT emit the same pair twice; buyers MAY treat duplicate pairs as a seller-side conformance bug. Entries under different bases are different metrics and MUST NOT be summed (see view-threshold-basis). Primarily an autoplay/skippable-video metric (social, olv, in-feed video); completion metrics remain the currency for lean-back CTV/cinema inventory. Distinct from `views` (the single billable-threshold scalar) and from `viewability.viewed_seconds` (average in-view duration, not a threshold count). Array entries are not individually sortable in breakdown sort_by. Disclosure-grade surface: (threshold_seconds, basis) is not part of the committed-metric qualifier vocabulary, so a `committed_metrics` entry for `time_based_views` contracts the array's presence, not specific thresholds. |
+| `dooh_metrics` | DOOH-specific metrics (only included for DOOH campaigns) |
+| `ooh_metrics` | Classic (static) OOH metrics — printed bulletins, posters, transit, and street furniture (only included for ooh campaigns). Experimental in AdCP 3.2. Static units have no play event: the delivery number is a period-level modeled audience estimate whose methodology tier is declared in estimation_basis (provider identity rides the row-level measurement_source), and the settlement artifact is the posting record — it proves the posting period, not an airing. |
+| `print_metrics` | Print-specific metrics (only included for print campaigns). Experimental in AdCP 3.3. Report one object per installment (issue) on `by_installment` rows, which inherit this schema; the object is not meaningful at package, daily, or total grain. It describes one insertion per row and carries the proof the insertion ran and the circulation it ran against. Sellers SHOULD populate `evidence` for guaranteed print products; when a seller cannot, the gap is reported through `by_package[].missing_metrics` rather than by silently omitting the field. Nothing here is schema-required. Added in 3.3. |
+| `viewability` | Viewability metrics. Viewable rate should be calculated as viewable_impressions / measurable_impressions (not total impressions), since some environments cannot measure viewability. Includes `viewed_seconds` — average in-view duration — plus optional percentile and histogram distributions over that duration; all three use the same `measurable_impressions` population and are governed by the same viewability threshold (`standard`). Sellers SHOULD include `standard` whenever measured viewability values are reported because MRC and GroupM rows are not interchangeable. The numeric leaves are addressable via the leaf metric identities `viewable_rate`, `viewable_impressions`, `measurable_impressions`, and `viewed_seconds` for declaration, commitments, aggregates, and breakdown sorting. The structured distribution carriers require explicit `viewed_seconds_percentiles` and `viewed_seconds_histogram` identities for declaration, commitment, and selection; they are not numeric aggregate rows or sort keys. This object remains the canonical carrier of every value. When a buy reports under more than one standard, contract a specific standard via the `viewability_standard` qualifier on `committed_metrics`; when the package's `committed_metrics` carry a `viewability_standard` qualifier, sellers MUST populate `standard` on reported viewability objects so reconciliation can match the qualifier. |
+| `engagements` | Total engagements — direct interactions with the ad beyond viewing. Includes social reactions/comments/shares, story/unit opens, interactive overlay taps on CTV, companion banner interactions on audio. Platform-specific; corresponds to the 'engagements' optimization metric. Maps to DBCFM KPI_INTERACTIONS (Interaktionen) in the Reporting/Performance block. |
+| `follows` | New followers, page likes, artist/podcast/channel follows, or free channel/feed subscribes attributed to this delivery. Paid subscriptions are conversion events with `event_type: subscribe`, not `follows`. |
+| `saves` | Saves, bookmarks, playlist adds, pins attributed to this delivery. |
+| `profile_visits` | Visits to the brand's in-platform page (profile, artist page, channel, or storefront) attributed to this delivery. Does not include external website clicks. |
+| `engagement_rate` | Platform-specific engagement rate (0.0 to 1.0). Typically engagements/impressions, but definition varies by platform. |
+| `cost_per_click` | Cost per click (spend / clicks) |
+| `cost_per_completed_view` | Cost per completed view (spend / completed_views). Primary CPCV pricing scalar for video/audio inventory; the package's `pricing_model` is `cpcv` when this field is the billing basis. |
+| `cpm` | Cost per thousand impressions, computed as (spend / impressions) × 1000. Universal pricing scalar across CTV, display, mobile/web video, native, audio, and DOOH inventory; the package's `pricing_model` is `cpm` when this field is the billing basis. Field name aligns with the canonical `cpm` token in `enums/pricing-model.json` and `pricing-options/cpm-option.json` so buyers cross-walk pricing model → reported scalar without a translation table. |
+| `downloads` | Audio/podcast downloads (IAB Podcast Measurement Technical Guidelines 2.x methodology). Distinct from `views` — for podcast inventory this is the count of podcast episode downloads; for streaming audio it is the count of stream starts that meet the platform's download threshold. Prefer this over `views` for audio inventory. |
+| `units_sold` | Items sold attributed to this delivery. Retail-media scalar distinct from `conversions` — a single conversion (transaction) may carry multiple `units_sold`. Used by retail media platforms where the buyer optimizes against unit movement, not transaction count. Attribution lookback windows are platform-specific (commonly 7/14/30 days, view-through and click-through variants); sellers SHOULD declare the window via `reporting_capabilities.measurement_windows` or `measurement_terms` rather than encoding it in this scalar. |
+| `new_to_brand_units` | Units sold to first-time brand buyers (count, not rate). Retail-media scalar — the unit-volume parallel to the conversion-fraction `new_to_brand_rate`. Used by retail media platforms where new-customer acquisition unit volume is a primary KPI. Same attribution-window note as `units_sold` applies. |
+| `by_action_source` | Conversion metrics broken down by action source (website, app, in_store, etc.). Useful for omnichannel sellers where conversions occur across digital and physical channels. |
+| `vendor_metric_values` | Reported values for vendor-defined metrics that the product's `reporting_capabilities.vendor_metrics` declared. Each entry carries the vendor (BrandRef), the metric identifier within the vendor's vocabulary, the value, optional unit, and `measurable_impressions` as the coverage denominator — vendor measurement is rarely 100% of delivered impressions, since vendors only score impressions where their SDK fires or their panel matches. When a declared vendor metric is omitted from this array, buyers infer no measurement happened (no integration). One row per `(vendor.domain, vendor.brand_id, metric_id, qualifier)` per reporting period — the same vendor metric MAY appear in multiple rows only when each carries a distinct qualifier (e.g., 7-day and 30-day attribution windows); sellers MUST de-duplicate before emission and MUST NOT emit two rows with the same tuple; buyers MAY treat duplicate rows as a seller-side conformance bug. The structured `vendor_metric_values` array is the recommended path for vendor metrics; `additionalProperties: true` on this parent object is preserved so existing free-form vendor emissions remain conformant during migration. |
+| `vendor_metric_provenance` | Experimental (media_buy.measurement_provenance). Collection-mechanism provenance for rows of `vendor_metric_values` in this object, one entry per `(vendor, metric_id, qualifier)` and joined on that key. A sibling of the closed rows, not a field on them. Sellers that emit it declare `media_buy.measurement_provenance` in `experimental_features`. Omit when no row has provenance to report. Added in 3.3. |
 
 > **Spend-derived metrics.** Sellers should not populate `roas` and `cost_per_acquisition` on individual `variant` objects — spend cannot be attributed per-variant since it applies to the creative as a whole. These fields are meaningful only on `creative.totals`. `by_event_type` entries carry `count` and `value` per event type, but not spend-derived rates.
 
@@ -97,15 +123,16 @@ Fields available on both `creative.totals` and each `variant` entry. Commonly-us
 
 Each variant row represents a specific execution within one source revision: a fixed creative (Tier 1), an asset combination the platform selected (Tier 2), or a generated variant (Tier 3). For catalog-driven packages, each catalog item rendered as a distinct ad execution is a variant — the variant's manifest includes the catalog reference with the specific item rendered.
 
-| Field | Description |
-|-------|-------------|
-| `variant_id` | Agent-assigned served-execution identifier. Existing agents retain uniqueness within agent + creative. An agent advertising `creative.supports_revisions` uses an agent-unique immutable value, which is the unambiguous lookup key when it also supports variant preview. |
-| `revision_id` | Buyer-authored input revision from which this execution was derived. Historical rows may name an older revision than the creative currently returned by [`list_creatives`](/docs/creative/task-reference/list_creatives). |
-| `locale_variant_id` | Buyer-assigned localized variant that supplied the served assets. Required for delivered variants of a localized creative, including default fallback; omitted for unlocalized creatives. |
-| `manifest` | (Optional) The rendered canonical creative manifest—the actual output served, with `format_kind` and resolved assets. |
-| `generation_context` | (Optional, Tier 3) Input signals that triggered generation — e.g., page topic, conversation theme, query category. Platforms provide summarized/anonymized signals, not raw user input. When content context is managed through AdCP content standards, includes an `artifact` reference linking to the specific content artifact. Supports `ext` for vendor-specific context structures. |
-| `ext` | (Optional) Platform-specific data. Social platforms use this for engagement metrics (upvotes, comments, shares) that vary by platform. |
-| Standard metrics | All [Delivery metrics fields](#delivery-metrics-fields) — same shape as `creative.totals` |
+{/* schema-fields: core/creative-variant.json#/allOf/1 */}
+| Field | Required | Description |
+|-------|----------|-------------|
+| `variant_id` | Yes | Agent-assigned served-execution identifier. The legacy contract scopes uniqueness to the agent and creative. When the agent advertises creative.supports_revisions, the identifier is agent-unique and MUST NOT be reused for another creative, source revision, locale, or rendered manifest. A revision-capable adapter whose native platform reuses an identifier maps each distinct execution to a distinct AdCP variant_id and may retain the native identifier in ext. When that agent supports variant preview, this ID is its unambiguous lookup key. |
+| `revision_id` | No | Buyer-authored input revision from which this served execution was derived. Required when that execution derives from a revision-aware creative. Historical reporting may legitimately return an older revision after list_creatives shows a newer current revision. Delivery optimization, generation, transcoding, or representation selection does not mint a revision. |
+| `locale_variant_id` | No | Buyer-assigned locale variant that supplied the served assets. Required for every delivered variant of a localized creative, including default fallback delivery. Omitted for unlocalized creatives. |
+| `manifest` | No | The rendered creative manifest for this variant — the actual output that was served, not the input assets. In 3.2 it carries canonical `format_kind`, optional `format_option_ref`, and the resolved assets (specific headline, image, video, etc. the platform selected or generated). For Tier 2, shows which asset combination was picked. For Tier 3, contains the generated assets which may differ entirely from the input brand identity. Pass to preview_creative to re-render. |
+| `generation_context` | No | Input signals that triggered generation of this variant (Tier 3). Describes why the platform created this specific variant. Platforms should provide summarized or anonymized signals rather than raw user input. For web contexts, may include page topic or URL. For conversational contexts, an anonymized content signal. For search, query category or intent. When the content context is managed through AdCP content standards, reference the artifact directly via the artifact field. |
+
+Each variant also carries all [Delivery metrics fields](#delivery-metrics-fields), with the same shape as `creative.totals`.
 
 `creative_id`, `revision_id`, and `variant_id` are separate namespaces. The
 canonical build-to-delivery join is `build_creative.variants[].build_variant_id`
@@ -141,7 +168,7 @@ that cannot partition delivery this way cannot advertise
 
 For localized delivery, `locale_variant_id` is checked against the source
 revision's accepted localization topology, not only the current
-`list_creatives` topology.
+[`list_creatives`](/docs/creative/task-reference/list_creatives) topology.
 
 ### Localized delivery attribution
 
@@ -171,8 +198,11 @@ locale, or rendered-output boundaries contains distinct variant rows; a row's
 metrics match the creative totals only when it is the sole row in the reporting
 period.
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/get-creative-delivery-response.json",
+  "status": "completed",
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
@@ -232,8 +262,11 @@ The `ext` field is not standardized across platforms — each platform defines i
 
 Buyer provides multiple asset alternatives using a format with `selection_mode: "optimize"`. Platform tests combinations and returns the manifest for each variant showing which assets were selected.
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/get-creative-delivery-response.json",
+  "status": "completed",
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
@@ -256,16 +289,20 @@ Buyer provides multiple asset alternatives using a format with `selection_mode: 
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "headline_0_text": [{
-                "asset_type": "text",
-                "content": "Summer Sale - 50% Off"
-              }],
-              "image_0_url": [{
-                "asset_type": "image",
-                "url": "https://cdn.brand.com/beach_hero.jpg",
-                "width": 300,
-                "height": 250
-              }]
+              "headline_0_text": [
+                {
+                  "asset_type": "text",
+                  "content": "Summer Sale - 50% Off"
+                }
+              ],
+              "image_0_url": [
+                {
+                  "asset_type": "image",
+                  "url": "https://cdn.brand.com/beach_hero.jpg",
+                  "width": 300,
+                  "height": 250
+                }
+              ]
             }
           },
           "impressions": 120000,
@@ -278,16 +315,20 @@ Buyer provides multiple asset alternatives using a format with `selection_mode: 
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "headline_0_text": [{
-                "asset_type": "text",
-                "content": "Shop Summer Styles"
-              }],
-              "image_0_url": [{
-                "asset_type": "image",
-                "url": "https://cdn.brand.com/sunset_hero.jpg",
-                "width": 300,
-                "height": 250
-              }]
+              "headline_0_text": [
+                {
+                  "asset_type": "text",
+                  "content": "Shop Summer Styles"
+                }
+              ],
+              "image_0_url": [
+                {
+                  "asset_type": "image",
+                  "url": "https://cdn.brand.com/sunset_hero.jpg",
+                  "width": 300,
+                  "height": 250
+                }
+              ]
             }
           },
           "impressions": 80000,
@@ -307,8 +348,11 @@ Platform generates variants from brand manifest and input contexts. The `manifes
 
 When the publisher uses AdCP content standards, `generation_context` can include an `artifact` reference linking the variant to the specific content (article, video, etc.) that triggered generation. Platforms can also use `ext` for vendor-specific context structures.
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/get-creative-delivery-response.json",
+  "status": "completed",
   "media_buy_id": "mb_12345",
   "currency": "USD",
   "reporting_period": {
@@ -331,7 +375,10 @@ When the publisher uses AdCP content standards, `generation_context` can include
           "generation_context": {
             "context_type": "web_page",
             "artifact": {
-              "property_id": { "type": "domain", "value": "techreview.example.com" },
+              "property_id": {
+                "type": "domain",
+                "value": "techreview.example.com"
+              },
               "artifact_id": "article_semiconductor_trends_2026"
             },
             "topic": "technology, semiconductors",
@@ -340,16 +387,20 @@ When the publisher uses AdCP content standards, `generation_context` can include
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "hero_image": [{
-                "asset_type": "image",
-                "url": "https://cdn.creative.example.com/generated/mobile_morning_v1.jpg",
-                "width": 300,
-                "height": 250
-              }],
-              "headline": [{
-                "asset_type": "text",
-                "content": "Start Your Summer Right"
-              }]
+              "hero_image": [
+                {
+                  "asset_type": "image",
+                  "url": "https://cdn.creative.example.com/generated/mobile_morning_v1.jpg",
+                  "width": 300,
+                  "height": 250
+                }
+              ],
+              "headline": [
+                {
+                  "asset_type": "text",
+                  "content": "Start Your Summer Right"
+                }
+              ]
             }
           },
           "impressions": 180000,
@@ -367,16 +418,20 @@ When the publisher uses AdCP content standards, `generation_context` can include
           "manifest": {
             "format_kind": "image",
             "assets": {
-              "hero_image": [{
-                "asset_type": "image",
-                "url": "https://cdn.creative.example.com/generated/desktop_evening_v1.jpg",
-                "width": 728,
-                "height": 90
-              }],
-              "headline": [{
-                "asset_type": "text",
-                "content": "Evening Deals Await"
-              }]
+              "hero_image": [
+                {
+                  "asset_type": "image",
+                  "url": "https://cdn.creative.example.com/generated/desktop_evening_v1.jpg",
+                  "width": 728,
+                  "height": 90
+                }
+              ],
+              "headline": [
+                {
+                  "asset_type": "text",
+                  "content": "Evening Deals Await"
+                }
+              ]
             }
           },
           "impressions": 120000,
@@ -394,8 +449,10 @@ When the publisher uses AdCP content standards, `generation_context` can include
 
 Use [`preview_creative`](/docs/creative/task-reference/preview_creative) with `request_type: "variant"` to see what a specific variant looked like when served:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-request.json",
   "request_type": "variant",
   "variant_id": "gen_mobile_morning"
 }

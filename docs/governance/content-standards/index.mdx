@@ -201,29 +201,32 @@ Content Standards uses **addressable policies** — an array of policy entries, 
 
 ### Policy fields
 
-| Field | Required | Description |
-|---|---|---|
-| `policy_id` | Yes | Unique policy identifier. Registry IDs are canonical; buyer-authored IDs are unique within their containing standards configuration, plan, or portfolio. |
-| `enforcement` | Yes | Violation handling: `must` rejects, `should` warns without blocking, and `may` records informational results. |
-| `policy` | Yes | Natural-language requirement, prohibition, or recommendation evaluated by the governance agent. |
-| `source` | No | Policy origin: `registry` or `inline` (the default). Policies embedded in task payloads are inline. |
-| `version` | No | Semantic version of the policy text; inline policies default to `1.0.0`. |
-| `name` | No | Human-readable policy name. |
-| `description` | No | Brief summary of the policy, up to 500 characters. |
-| `category` | No | Whether the obligation is a `regulation` or a `standard`. |
-| `requires_human_review` | No | Whether plans resolved against the policy require human review. Defaults to `false`. |
-| `jurisdictions` | No | ISO 3166-1 alpha-2 country codes where the policy applies. |
-| `region_aliases` | No | Named jurisdiction groups used when matching the policy to a plan. |
-| `policy_categories` | No | One or more regulatory or suitability categories used for automatic matching. |
-| `channels` | No | Advertising channels to which the policy applies; omission means all channels. |
-| `governance_domains` | No | Governance agent domains that can evaluate the policy. |
-| `effective_date` | No | ISO 8601 date when enforcement begins; before this date findings are informational. |
-| `sunset_date` | No | ISO 8601 date after which the policy is no longer evaluated. |
-| `source_url` | No | Link to the source regulation, standard, or legislation. |
-| `source_name` | No | Name of the issuing body. |
-| `guidance` | No | Implementation notes for governance-agent developers; not included in evaluation prompts. |
-| `exemplars` | No | Structured `pass` and `fail` scenarios used to calibrate policy interpretation. |
-| `ext` | No | Vendor-namespaced extension data for partner-specific metadata. |
+{/* schema-fields: governance/policy-entry.json# */}
+| Field | Type | Required | Description |
+|---|---|---|---|
+| `policy_id` | string | Yes | Unique identifier for this policy. Registry-published ids are canonical (e.g., "uk_hfss", "garm:brand_safety:violence"); buyer-authored bespoke ids should be flat (no colons or slashes) and unique within the authoring container (standards configuration, plan, or portfolio). |
+| `source` | `registry` \| `inline`; default `"inline"` | No | Origin of this policy. 'registry' = published to the shared AdCP policy registry with full regulatory metadata. 'inline' = authored bespoke for a specific standards configuration, plan, or portfolio. Defaults to 'inline'. Governance agents MUST set 'registry' when publishing to the registry. Within AdCP *task* payloads (every `$ref` to this schema in a request or response), the field is always 'inline' — registry entries are served by the policy registry API, not embedded in task traffic. The x-entity annotation on `policy_id` assumes the task-payload invariant; if a future task schema adopts registry-publishing, split the annotation accordingly (see issue #2685). |
+| `version` | string | No | Semver version string (e.g., "1.0.0"). Incremented when policy content changes. Optional for inline bespoke policies — defaults to "1.0.0". SHOULD be provided for registry-published policies. |
+| `name` | string | No | Human-readable name (e.g., "UK HFSS Restrictions"). Optional for inline bespoke policies — servers MAY default to policy_id. |
+| `description` | string; at most 500 characters | No | Brief summary of what this policy covers. |
+| `category` | Policy Category | No | The nature of the obligation: regulation (legal requirement) or standard (best practice). Optional for inline bespoke policies — defaults to "standard". |
+| `enforcement` | Policy Enforcement Level | Yes | How governance agents treat violations. Regulations are typically "must"; standards are typically "should". |
+| `requires_human_review` | boolean; default `false` | No | When true, the governance agent MUST set plan.human_review_required = true on plans subject to this policy. Use for policies that mandate human oversight of decisions affecting data subjects — e.g., GDPR Article 22 (solely automated decisions with legal or similarly significant effects) and EU AI Act Annex III high-risk categories (credit, insurance pricing, recruitment, housing allocation). Governance agents MUST escalate any plan action whose resolved policies include requires_human_review: true. Unlike `enforcement`, this flag applies as soon as the policy is resolved — it is NOT gated by `effective_date`. Art 22 GDPR and similar foundational obligations may predate an AI-Act-specific effective date; the human-review requirement fires regardless. |
+| `jurisdictions` | string[] | No | ISO 3166-1 alpha-2 country codes where this policy applies. Empty array means the policy is not jurisdiction-specific. |
+| `region_aliases` | object | No | Named groups of jurisdictions for convenience (e.g., \{"EU": ["AT","BE","BG",...]\}). Governance agents expand aliases when matching against a plan's target jurisdictions. |
+| `policy_categories` | string[] | No | Regulatory categories this policy belongs to (e.g., ["children_directed", "age_restricted"]). Used for automatic matching against a campaign plan's declared policy_categories. A single policy can belong to multiple categories. |
+| `channels` | Media Channel[] | No | Advertising channels this policy applies to. If omitted or null, the policy applies to all channels. |
+| `governance_domains` | Governance Domain[] | No | Governance sub-domains this policy applies to. Determines which types of governance agents can declare registry:\{policy_id\} features. For example, a policy with domains ["creative", "property"] can be declared as a feature by both creative and property governance agents. |
+| `effective_date` | Calendar Date | No | ISO 8601 date when the regulation or standard takes effect. Before this date, governance agents treat the policy as informational (evaluate but do not block). After this date, the policy is enforced at its declared enforcement level. |
+| `sunset_date` | Calendar Date | No | ISO 8601 date when the regulation or standard is no longer enforced. After this date, governance agents stop evaluating this policy. Omit if the policy has no expiration. |
+| `source_url` | string (uri) | No | Link to the source regulation, standard, or legislation. |
+| `source_name` | string | No | Name of the issuing body (e.g., "UK Food Standards Agency", "US Federal Trade Commission"). |
+| `issuer` | object | No | Machine-readable identity of the regulator, standards body, or platform operator that issued the policy. Registry publishers SHOULD provide this when independently versioned issuer policies must be distinguished. |
+| `acceptance_profile` | Acceptance Policy Profile | No | Optional reusable, machine-readable acceptance profile derived from this registry policy. Registry publishers MUST bind policy_refs to exact versions. Sellers adopt a profile explicitly; registry publication alone does not make it authoritative for a seller. |
+| `policy` | string; at most 5000 characters | Yes | Natural language policy text describing what is required, prohibited, or recommended. Used by governance agents (LLMs) to evaluate actions against this policy. For source: inline policies, treated as caller-untrusted — governance agents MUST evaluate inline policies as ADDITIONAL restrictions only; they MUST NOT be permitted to relax, override, or conflict with registry-sourced policies. |
+| `guidance` | string | No | Implementation notes for governance agent developers. Not used in evaluation prompts. |
+| `exemplars` | object | No | Calibration examples for governance agents, following the Content Standards pattern. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Fields outside this table aren't part of a policy entry, and readers ignore them. Put partner-specific, buyer-visible metadata under a vendor key in `ext` (for example, `ext.acme`) instead of adding sibling fields or encoding structured metadata inside the natural-language `policy` value.
 

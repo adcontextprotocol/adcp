@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/binary-verdict.json",
   "title": "Binary Verdict",
-  "description": "Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns that include warning and unevaluated states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791).",
+  "description": "Strictly two-outcome evaluation result used for overall record-level verdicts in content standards tasks. For per-feature breakdowns with more states, see feature-check-status. 4.0 removes `pass`, the 3.x spelling of `passed` (#8791).",
   "type": "string",
   "enum": ["fail", "passed"],
   "enumDescriptions": {

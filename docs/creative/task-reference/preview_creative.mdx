@@ -24,8 +24,10 @@ description: "preview_creative renders an existing creative manifest into viewab
 
 Response:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-response.json",
   "status": "completed",
   "response_type": "single",
   "previews": [
@@ -39,7 +41,10 @@ Response:
           "role": "primary"
         }
       ],
-      "input": { "name": "Default", "macros": {} }
+      "input": {
+        "name": "Default",
+        "macros": {}
+      }
     }
   ],
   "expires_at": "2027-02-15T18:00:00Z"
@@ -157,8 +162,10 @@ Response contains results in order:
 
 Preview what a specific variant looked like when served. Use `variant_id` from [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery) response:
 
+{/* schema-example: #/examples/0 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-request.json",
   "request_type": "variant",
   "variant_id": "gen_mobile_morning"
 }
@@ -166,8 +173,10 @@ Preview what a specific variant looked like when served. Use `variant_id` from [
 
 Response:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-response.json",
   "status": "completed",
   "response_type": "variant",
   "variant_id": "gen_mobile_morning",
@@ -180,7 +189,10 @@ Response:
           "output_format": "url",
           "preview_url": "https://creative-agent.example.com/preview/variant/gen_mobile_morning",
           "role": "primary",
-          "dimensions": { "width": 300, "height": 250 }
+          "dimensions": {
+            "width": 300,
+            "height": 250
+          }
         }
       ]
     }
@@ -188,16 +200,20 @@ Response:
   "manifest": {
     "format_kind": "image",
     "assets": {
-      "hero_image": [{
-        "asset_type": "image",
-        "url": "https://cdn.creative.example.com/generated/mobile_morning_v1.jpg",
-        "width": 300,
-        "height": 250
-      }],
-      "headline": [{
-        "asset_type": "text",
-        "content": "Start Your Summer Right"
-      }]
+      "hero_image": [
+        {
+          "asset_type": "image",
+          "url": "https://cdn.creative.example.com/generated/mobile_morning_v1.jpg",
+          "width": 300,
+          "height": 250
+        }
+      ],
+      "headline": [
+        {
+          "asset_type": "text",
+          "content": "Start Your Summer Right"
+        }
+      ]
     }
   },
   "expires_at": "2027-02-15T18:00:00Z"
@@ -210,24 +226,25 @@ When a variant from `get_creative_delivery` includes its optional `manifest`, yo
 
 All modes use a single flat object with `request_type` as the discriminant.
 
+{/* schema-fields: creative/preview-creative-request.json# scope=own */}
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `request_type` | string | Yes | `"single"`, `"batch"`, or `"variant"` |
-| `creative_manifest` | object | Conditional | Complete creative manifest with all required assets for the format. For single requests and batch items, supply either this field or `creative_id`. |
-| `creative_manifest.format_kind` | CanonicalFormatKind | Yes for inline manifests | Portable canonical format identity. |
-| `target_capability_id` | string | No | Agent-local renderer route from `get_adcp_capabilities.creative.supported_formats[]`; the selected entry's `operations` must contain `preview`. In batch mode this is the default for items, which may override it. Omit only when exactly one advertised preview capability matches the canonical manifest; zero or multiple matches return [`FORMAT_NOT_SUPPORTED`](/docs/building/verification/compliance-catalog#error-code-format-not-supported). |
-| `inputs` | array | No | Array of input sets for multiple preview variants. Used in single mode. |
-| `quality` | string | No | `"draft"` (fast, lower-fidelity) or `"production"` (full quality). In batch mode, sets the default for all requests. |
-| `output_format` | string | No | `"url"` (default) or `"html"`. In batch mode, sets the default for all requests. |
-| `item_limit` | integer | No | Maximum catalog items to render per preview variant. Used in single mode. |
+| `request_type` | `single` \| `batch` \| `variant` | Yes | Preview mode. |
+| `creative_manifest` | Creative Manifest | No | Complete creative manifest with all required assets for the format. In single mode, provide exactly one of creative_manifest or creative_id. Also accepted per item in batch mode. An inline manifest carries its canonical format identity in format_kind. |
+| `target_capability_id` | string; pattern `^[a-zA-Z0-9_-]+$` | No | Canonical preview-operation selector. Identifies one get_adcp_capabilities creative.supported_formats[].capability_id entry whose operations contains preview. In single mode it selects the renderer for this request; in batch mode it is the default for items that omit their own target_capability_id. When omitted, the agent MAY resolve the renderer only if exactly one advertised preview capability satisfies the manifest's canonical declaration; zero matches or multiple matches MUST be rejected with FORMAT_NOT_SUPPORTED rather than choosing nondeterministically. Mutually exclusive with deprecated format_id. |
+| `format_id` | Format Reference (Structured Object) | No | **DEPRECATED in 3.2.** Legacy named-format preview route. New requests select an advertised preview renderer with target_capability_id and carry portable format identity in creative_manifest.format_kind plus optional creative_manifest.format_option_ref. |
+| `inputs` | object[]; at least 1 item | No | Array of input sets for generating multiple preview variants. Each input set defines macros and context values for one preview rendering. Used in single mode. |
 | `template_id` | string | No | Specific template ID for custom format rendering. Used in single mode. |
-| `requests` | array | Batch | Array of 1-50 preview requests. Each item supplies either a canonical `creative_manifest` or library `creative_id`, and may also carry `target_capability_id`, inputs, quality, output format, item limit, and template ID. |
-| `variant_id` | string | Variant | Agent-assigned AdCP served-execution identifier from [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery). It is agent-unique for agents advertising `creative.supports_revisions`; callers SHOULD also send `creative_id` for legacy agents whose IDs are scoped to agent + creative. |
-| `creative_id` | string | Conditional | Creative-library identifier. Use instead of `creative_manifest` to preview a stored canonical creative; in batch mode it is set per item. In variant mode it disambiguates the legacy agent + creative identifier scope. |
-| `allow_async` | boolean | No | Opt in to a `status: "submitted"` response for slow rendering. Defaults to `false`; agents MUST stay synchronous or return a terminal error when absent or false. |
-| `push_notification_config` | object | No | Optional terminal completion/failure webhook when `allow_async` is true and the agent returns `submitted`. The task remains pollable without it; this field alone never causes async execution. |
-
-**Required** column values: *Conditional* = single requests and batch items require one of `creative_manifest` or `creative_id`; *Batch* = required when `request_type` is `"batch"`; *Variant* = required when `"variant"`.
+| `quality` | Creative Quality | No | Render quality. 'draft' produces fast, lower-fidelity renderings. 'production' produces full-quality renderings. In batch mode, sets the default for all requests (individual items can override). |
+| `output_format` | Preview Output Format; default `"url"` | No | Output format. 'url' returns preview_url (iframe-embeddable URL), 'html' returns preview_html (raw HTML). In batch mode, sets the default for all requests (individual items can override). Default: 'url'. |
+| `item_limit` | integer; at least 1 | No | Maximum number of catalog items to render per preview variant. Used in single mode. Creative agents SHOULD default to a reasonable sample when omitted and the catalog is large. |
+| `requests` | object[]; 1–50 items | When `request_type` is `batch` | Array of preview requests (1-50 items). Required when request_type is 'batch'. Each item follows the single request structure. |
+| `variant_id` | string | When `request_type` is `variant` | Agent-assigned AdCP served-execution identifier from get_creative_delivery. Required when request_type is 'variant'. It is agent-unique when the source agent advertises creative.supports_revisions; for legacy agents the published scope remains agent plus creative, and callers SHOULD also send creative_id to disambiguate reused values. |
+| `creative_id` | string | No | Creative-library identifier. In single mode, previews the stored canonical creative without requiring the caller to reconstruct its manifest; provide exactly one of creative_id or creative_manifest. In batch mode, set it per item. In variant mode, it disambiguates the legacy agent plus creative identifier scope. |
+| `allow_async` | boolean; default `false` | No | Opt in to an asynchronous preview response. When true, the creative agent MAY return status 'submitted' with a task_id only when rendering has been handed to a queue or external renderer and will continue after the request connection is released. Active processing on an open connection uses working progress instead. The buyer polls get_task_status for completion. When false or absent, the agent MUST return a synchronous preview response or a terminal protocol error; it MUST NOT return the submitted shape. This field applies to preview_creative only; build_creative already defines its own async lifecycle. |
+| `push_notification_config` | Push Notification Config | No | Optional webhook configuration for terminal completion/failure notifications when allow_async is true and preview_creative returns a submitted task envelope. Submitted tasks remain pollable through get_task_status whether or not this field is present. If the agent accepts this configuration and returns submitted, it MUST deliver at least the terminal notification; if it cannot honor the webhook, it MUST return a structured error. Presence of this field alone MUST NOT cause asynchronous execution. |
+| `context` | Context Object | No | Opaque correlation data that is echoed unchanged in responses. Used for internal tracking, UI session IDs, trace IDs, and other caller-specific identifiers that don't affect protocol behavior. Context data is never parsed by AdCP agents - it's simply preserved and returned. |
+| `ext` | Extension Object | No | Extension object for optional parameters under an owner-controlled namespace (e.g., ext.gam, ext.roku). The reserved ext.adcp namespace is maintained by the AdCP Working Group and is limited to its documented bindings. Used for custom capabilities, partner-specific configuration, and features being proposed for standardization. Namespace support does not imply support for undocumented future bindings. |
 
 Discover renderers from `get_adcp_capabilities.creative.supported_formats[]` by selecting entries whose `operations` contains `preview` and whose canonical `format` satisfies the manifest. New 3.2 producers MUST list routable entries in `creative.preview.routes[]`, whose capability-ID set equals the preview-operation capability IDs. Each route declares informational `rendering_origin` as `platform_native` or `agent_approximation`. `capability_id` is an agent-local renderer route; it never belongs in the portable manifest. If multiple renderers match, the caller must select one explicitly.
 
@@ -237,8 +254,10 @@ An agent cannot grant itself authority. Even `platform_native` remains informati
 
 `preview_creative` is synchronous by default. A buyer that can poll task results MAY set `allow_async: true`. Only then may an agent hand rendering to a queue or external renderer, release the request connection, and return:
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-response.json",
   "response_type": "submitted",
   "status": "submitted",
   "task_id": "task_preview_abc123",
@@ -333,6 +352,7 @@ For generative formats — contextual display, AI-generated native, conversation
 
 Before the campaign runs, use single or batch mode to preview what the agent *could* generate given different contexts. Pass `inputs` with `context_description` to simulate serve-time conditions:
 
+{/* schema-example: #/examples/1 */}
 ```json
 {
   "$schema": "/schemas/creative/preview-creative-request.json",
@@ -341,19 +361,27 @@ Before the campaign runs, use single or batch mode to preview what the agent *co
   "creative_manifest": {
     "format_kind": "agent_placement",
     "assets": {
-      "brief": [{
-        "asset_type": "brief",
-        "name": "Sustainability story",
-        "objective": "awareness",
-        "messaging": {
-          "key_messages": ["Highlight our sustainability story. Match tone to editorial context."]
+      "brief": [
+        {
+          "asset_type": "brief",
+          "name": "Sustainability story",
+          "objective": "awareness",
+          "messaging": {
+            "key_messages": ["Highlight our sustainability story. Match tone to editorial context."]
+          }
         }
-      }]
+      ]
     }
   },
   "inputs": [
-    { "name": "Tech article", "context_description": "Article about semiconductor manufacturing" },
-    { "name": "Lifestyle blog", "context_description": "Blog post about sustainable living" }
+    {
+      "name": "Tech article",
+      "context_description": "Article about semiconductor manufacturing"
+    },
+    {
+      "name": "Lifestyle blog",
+      "context_description": "Blog post about sustainable living"
+    }
   ]
 }
 ```
@@ -364,8 +392,10 @@ These previews are *representative*, not definitive. Real serve-time output depe
 
 After the campaign runs, use variant mode to replay the retained output for a served execution. Pass a `variant_id` from [`get_creative_delivery`](/docs/creative/task-reference/get_creative_delivery):
 
+{/* schema-example: #/examples/2 */}
 ```json
 {
+  "$schema": "https://adcontextprotocol.org/schemas/v3/creative/preview-creative-request.json",
   "request_type": "variant",
   "variant_id": "gen_tech_mobile_001"
 }
@@ -439,6 +469,7 @@ Variant previews (post-flight) depend on the agent retaining variant data. Agent
 
 ### Device Variants
 
+{/* schema-example: #/examples/3 */}
 ```json
 {
   "$schema": "/schemas/creative/preview-creative-request.json",
@@ -446,13 +477,35 @@ Variant previews (post-flight) depend on the agent retaining variant data. Agent
   "creative_manifest": {
     "format_kind": "native_in_feed",
     "assets": {
-      "hero_image": [{ "asset_type": "image", "url": "https://cdn.example.com/hero.jpg", "width": 1200, "height": 627 }],
-      "headline": [{ "asset_type": "text", "content": "Veterinarian Recommended" }]
+      "hero_image": [
+        {
+          "asset_type": "image",
+          "url": "https://cdn.example.com/hero.jpg",
+          "width": 1200,
+          "height": 627
+        }
+      ],
+      "headline": [
+        {
+          "asset_type": "text",
+          "content": "Veterinarian Recommended"
+        }
+      ]
     }
   },
   "inputs": [
-    { "name": "Desktop", "macros": { "DEVICE_TYPE": "desktop" } },
-    { "name": "Mobile", "macros": { "DEVICE_TYPE": "mobile" } }
+    {
+      "name": "Desktop",
+      "macros": {
+        "DEVICE_TYPE": "desktop"
+      }
+    },
+    {
+      "name": "Mobile",
+      "macros": {
+        "DEVICE_TYPE": "mobile"
+      }
+    }
   ]
 }
 ```
