@@ -61,6 +61,8 @@ export interface StagedCreativeContent {
   assets?: CreativeState['assets'];
   componentAssets?: CreativeState['componentAssets'];
   localization?: CreativeState['localization'];
+  /** Set from 4.0, where provenance travels with the version it was uploaded with. */
+  provenance?: CreativeState['provenance'];
   manifest?: CreativeState['manifest'];
 }
 
@@ -191,6 +193,7 @@ export function promoteStagedUpdate(creative: CreativeState): void {
   delete creative.componentAssets;
   delete creative.localization;
   delete creative.manifest;
+  delete creative.provenance;
   Object.assign(creative, Object.fromEntries(Object.entries(content).filter(([, v]) => v !== undefined)));
   delete creative.stagedUpdate;
   creative.syncedAt = new Date().toISOString();

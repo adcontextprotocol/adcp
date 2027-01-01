@@ -3297,7 +3297,7 @@
         },
         "supports_provenance": {
           "type": "boolean",
-          "description": "When true, this seller supports provenance policy enforcement on sync_creatives: it publishes applicable creative_policy requirements and accepted_verifiers on products, enforces those requirements per creative, and verifies claims against its own trusted verifier allowlist when a policy calls for verification. Merely hosting a creative library or retaining provenance metadata does not imply this capability. False or absent makes provenance-enforcement conformance storyboards not applicable; it does not exempt a seller from enforcing any provenance policy it publishes.",
+          "description": "When true, this seller supports provenance policy enforcement: it publishes applicable creative_policy requirements and accepted_verifiers on products, enforces each target product's requirements per creative before assignment (on sync_creatives, create_media_buy and update_media_buy), and verifies claims against its own trusted verifier allowlist when a policy calls for verification. Merely hosting a creative library or retaining provenance metadata does not imply this capability. False or absent makes provenance-enforcement conformance storyboards not applicable; it does not exempt a seller from enforcing any provenance policy it publishes.",
           "default": false,
           "x-added-in": "3.3.0"
         },

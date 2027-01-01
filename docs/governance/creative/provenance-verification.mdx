@@ -121,11 +121,38 @@ Sellers express what they need on `creative_policy`, returned by `get_products` 
 | `provenance_requirements.{require_digital_source_type, require_synthetic_depiction, require_disclosure_metadata, require_embedded_provenance}` | Field-level requirements. Submission missing the named field is rejected with the corresponding `PROVENANCE_*_MISSING` code. Both boolean values satisfy `require_synthetic_depiction`; omission means unassessed. Field-level requirements are seller-enforced — JSON Schema validation does not check them. |
 | `accepted_verifiers[]` | Governance agents the seller will call to verify provenance claims. Buyers' `verify_agent` references MUST be a canonicalized match of one of these `agent_url` values. |
 
-Sellers that publish a requirement MUST enforce it on `sync_creatives` — that's the structural-rejection contract. The truth-of-claim contract (does the buyer's `digital_source_type` actually match the content?) lives in `get_creative_features` and surfaces as `PROVENANCE_CLAIM_CONTRADICTED`.
+Sellers that publish a requirement MUST enforce it for that product before assignment — that's the structural-rejection contract. The truth-of-claim contract (does the buyer's `digital_source_type` actually match the content?) lives in `get_creative_features` and surfaces as `PROVENANCE_CLAIM_CONTRADICTED`.
+
+## When a seller checks provenance
+
+`creative_policy` is set per product, so a seller applies it once the target product is known.
+
+**Upload with no target.** A `sync_creatives` upload that assigns the creative to nothing, of a creative that no package carries, is checked only against library-wide rules the seller has set. The seller MUST NOT refuse it because of a product's `creative_policy`, and it keeps the supplied provenance for later. AdCP has no field that publishes library-wide rules.
+
+**Target known.** The seller MUST enforce that product's requirements and verifier list before assignment:
+
+- `sync_creatives` `assignments[]` and `assignment_operations` (`assign`, `replace`, `merge`)
+- `create_media_buy` `creative_assignments` and inline `creatives`
+- `update_media_buy` `creative_assignments`, `creatives`, and `new_packages`
+- a re-upload of a creative that a package already carries
+
+Each product is decided on its own. A seller MUST NOT merge requirements or verifier lists across products, and the order of products in the catalog does not change the result.
+
+The seller MUST NOT contact a verifier the buyer names unless it is on an allowlist that applies: the target product's `accepted_verifiers`, or a library-wide list the seller has set. With no target, only a library-wide list applies.
+
+### An example
+
+Product A requires nothing. Product B has `provenance_required: true`. The buyer uploads an image with no provenance and no target, and the seller accepts it. Assigning it to A succeeds. Assigning it to B is refused with `PROVENANCE_REQUIRED`. After the buyer attaches provenance that names a verifier on B's list, B accepts it.
+
+### What a refusal changes
+
+`assignment_operations`, `create_media_buy`, and `update_media_buy` are atomic. A refused assignment applies nothing: no other assignment in the request, no inline creative, and no change to the stored creative. The error is in `errors[]`.
+
+A `sync_creatives` entry refused for the product it targets is `action: "failed"` with the error in that entry's `errors[]`. A failed re-upload leaves the stored creative and its assignments as they were. A refused `assignments[]` row is reported like any other assignment failure, under the request's `validation_mode`.
 
 ### Rejection error codes
 
-When `sync_creatives` rejects a creative for provenance reasons, the per-creative result carries a structured error with one of:
+A provenance refusal carries a structured error with one of:
 
 | Code | Meaning | `error.field` points at |
 |---|---|---|
@@ -537,7 +564,7 @@ flowchart TB
 | Preserve C2PA references | Include `c2pa.manifest_url` when content credentials exist |
 | Use transcoding-resilient declarations | When the pipeline includes intermediaries that transcode or re-encode assets, attach `embedded_provenance[]` and/or `watermarks[]` rather than relying on `c2pa.manifest_url` alone |
 | Represent the verifier from the seller's allowlist | Populate `verify_agent.agent_url` on `embedded_provenance[]` / `watermarks[]` entries with a value drawn from the product's `creative_policy.accepted_verifiers[].agent_url`. Off-list URLs are rejected without an outbound call |
-| Read seller requirements upfront | Inspect `creative_policy.provenance_required`, `creative_policy.provenance_requirements`, and `creative_policy.accepted_verifiers` from `get_products` and pre-flight your creative shape before calling `sync_creatives` |
+| Read seller requirements upfront | Inspect `creative_policy.provenance_required`, `creative_policy.provenance_requirements`, and `creative_policy.accepted_verifiers` from `get_products` and pre-flight your creative shape before assigning it |
 | Handle rejection codes | Treat `PROVENANCE_REQUIRED`, `PROVENANCE_*_MISSING`, `PROVENANCE_VERIFIER_NOT_ACCEPTED`, and `PROVENANCE_CLAIM_CONTRADICTED` as machine-readable correctable errors — auto-retry without correction will not pass |
 | Run pre-submission detection | Optionally attach `verification` results from your own detection services |
 
@@ -548,7 +575,8 @@ flowchart TB
 | Set creative policy | Add `provenance_required: true` to `creative-policy` if provenance is required |
 | Publish field-level requirements | Set `provenance_requirements.require_*` flags for fields you intend to enforce — buyers read these from `get_products` and self-correct before submission |
 | Publish accepted verifiers | Populate `creative_policy.accepted_verifiers[]` with the governance agents you operate or have allowlisted. Buyers' `verify_agent` references MUST be a canonicalized match of one of these `agent_url` values |
-| Enforce structural requirements | Reject `sync_creatives` submissions that omit any required field with the matching `PROVENANCE_*` error code (per-creative `errors[]`, `error.field` pointing at the missing path) |
+| Keep supplied provenance | Store the provenance sent with an upload, so it can be checked when the creative is assigned |
+| Enforce structural requirements | Before assigning to a product, refuse a creative that omits any field that product requires, with the matching `PROVENANCE_*` error code ([when provenance is checked](#when-a-seller-checks-provenance)). Do not refuse an upload with no target because of a product's policy |
 | Cross-check `verify_agent` before calling | Confirm the buyer's `verify_agent.agent_url` is on `accepted_verifiers` (canonicalized) before any outbound call. Off-list URLs MUST be rejected with `PROVENANCE_VERIFIER_NOT_ACCEPTED` and never called |
 | Run AI detection | Call `get_creative_features` against the on-list governance agent that matches the buyer's representation (or one you select from `accepted_verifiers` if the buyer omits `verify_agent`) |
 | Compare claims vs detection | Implement logic to compare `digital_source_type` against `ai_generated` feature results |

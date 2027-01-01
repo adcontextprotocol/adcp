@@ -43,6 +43,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`seller_held_change_terms_required_in_4_0`](#seller_held_change_terms_required_in_4_0) | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Sellers | Not observable in 3.x |
 | [`canonical_counting_mechanisms_required_in_4_0`](#canonical_counting_mechanisms_required_in_4_0) | [#6878](https://github.com/adcontextprotocol/adcp/issues/6878) | Sellers | Not observable in 3.x |
 | [`video_duration_ms_required_in_4_0`](#video_duration_ms_required_in_4_0) | [#5668](https://github.com/adcontextprotocol/adcp/issues/5668) | Sellers, buyers, creative agents | Not graded |
+| [`untargeted_upload_acceptance_required_in_4_0`](#untargeted_upload_acceptance_required_in_4_0) | [#9873](https://github.com/adcontextprotocol/adcp/issues/9873) | Sellers | `media_buy_seller/provenance_enforcement` |
 
 ## Checks
 
@@ -128,6 +129,25 @@ becomes
 **Serving 3.x and 4.0:** keep accepting a hosted video without `duration_ms` from 3.x callers, and require it from 4.0 callers. The training agent does this. A video stored from a 3.x caller still needs a duration before you return it to a 4.0 caller.
 
 The suite does not grade this check.
+
+<a id="untargeted_upload_acceptance_required_in_4_0"></a>
+### Provenance policy applies to the target product
+
+**Check id:** `untargeted_upload_acceptance_required_in_4_0` · **Change:** new requirement · **Issue:** [#9873](https://github.com/adcontextprotocol/adcp/issues/9873)
+
+**Detects:** a creative uploaded with no assignment is refused under a product's provenance policy.
+
+3.x wording said a seller enforces provenance requirements on `sync_creatives`, without saying which product's requirements apply to an upload that names none. 4.0 says: an upload with no target is checked only against library-wide rules, and each product's requirements and verifier list are enforced before the creative is assigned to that product. See [when a seller checks provenance](/docs/governance/creative/provenance-verification#when-a-seller-checks-provenance).
+
+Before: a seller with product B requiring provenance refuses an unassigned upload that has none.
+
+After: the seller accepts the upload. Assigning the creative to product A, which requires nothing, succeeds. Assigning it to B is refused with `PROVENANCE_REQUIRED` until provenance is supplied.
+
+**Who breaks:** a seller that refuses unassigned uploads because of a product's policy, that merges requirements or verifier lists across products, or that checks provenance only at upload and not at assignment. A buyer that relied on upload refusal as its only signal now also has to handle the refusal on assignment.
+
+**Fix:** store the supplied provenance with the creative. Run the product's checks on every path that places a creative on a package: `sync_creatives` `assignments[]` and `assignment_operations`, `create_media_buy`, `update_media_buy`, and a re-upload of a creative a package carries.
+
+**Serving 3.x and 4.0:** the training agent applies the new rule to 4.0 callers only. 3.x callers keep the check at upload.
 
 <a id="major_versions_removed_in_4_0"></a>
 ### Capabilities declare release-precision versions

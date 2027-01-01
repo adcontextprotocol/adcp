@@ -611,7 +611,7 @@ Sellers express provenance requirements on `creative-policy` — a field on ever
 
 `provenance_required: true` means the creative MUST carry *some* provenance object, anywhere in the inheritance chain. `provenance_requirements` refines that with field-level expectations. `accepted_verifiers[]` publishes the governance agents the seller operates or has allowlisted — the seller is the verifier-of-record, and buyers' `verify_agent` references MUST be a canonicalized match of one of these `agent_url` values. Field-level requirements are seller-enforced; JSON Schema does not validate them.
 
-Sellers that publish a requirement MUST enforce it. `sync_creatives` rejects non-compliant submissions with one of:
+Sellers that publish a requirement MUST enforce it for that product before assignment. An upload with no target is not checked against a product's policy. See [when a seller checks provenance](/docs/governance/creative/provenance-verification#when-a-seller-checks-provenance). A refusal carries one of:
 
 | Error code | Trigger |
 |---|---|
