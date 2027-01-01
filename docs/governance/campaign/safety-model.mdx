@@ -83,14 +83,14 @@ Campaign Governance separates agent autonomy into two independent dimensions. Bo
 
 | Field | Dimension | What it controls |
 |-------|-----------|------------------|
-| `budget.reallocation_threshold` | Operational | Maximum reallocation the agent can execute without escalation. `0` requires approval for every reallocation; a value at or above `budget.total` is effectively unlimited. |
+| `budget.reallocation_threshold` | Operational | Spend-approval limit: a spend commit needs human approval when the [trailing-window aggregate](/docs/governance/campaign/specification#aggregated-spend-evaluation-fragmentation-defense) of committed spend is above it. `0` requires approval for every spend commit. |
 | `plan.human_review_required` | Regulatory | Whether decisions affecting individuals require human review before execution |
 
-`reallocation_threshold` is about money movement: how much can the agent shift between sellers or channels without asking? `human_review_required` is about the nature of the decision: does the decision fall under a regime (GDPR Art 22 automated decision-making, EU AI Act Annex III use cases, fair housing/lending/employment) that legally requires a human in the loop?
+`reallocation_threshold` is about money: how much can be committed before a person approves? It does not limit how far spend moves between sellers or channels, and no field does. `human_review_required` is about the nature of the decision: does the decision fall under a regime (GDPR Art 22 automated decision-making, EU AI Act Annex III use cases, fair housing/lending/employment) that legally requires a human in the loop?
 
-The governance agent sets `human_review_required: true` automatically when resolved policies or policy_categories carry `requires_human_review: true`. Annex III use cases and Art 22-triggering verticals flip the flag regardless of how permissive `reallocation_threshold` is. A plan with unlimited reallocation can still require human review on every action if the underlying vertical demands it.
+The governance agent sets `human_review_required: true` automatically when resolved policies or policy_categories carry `requires_human_review: true`. Annex III use cases and Art 22-triggering verticals flip the flag regardless of how high `reallocation_threshold` is. A plan with `reallocation_unlimited: true` can still require human review on every action if the underlying vertical demands it.
 
-This separation means an organization can grant broad reallocation autonomy for operational efficiency while preserving non-negotiable human review on the categories of decisions where human judgment is the regulatory requirement.
+This separation means an organization can grant a high spend-approval limit for operational efficiency while preserving non-negotiable human review on the categories of decisions where human judgment is the regulatory requirement.
 
 ## Confidence and explainability
 
@@ -128,7 +128,7 @@ A brand buying direct with no agency and no policy team still gets:
 - Seller-side verification via governance checks
 - Full audit trail via `get_plan_audit_logs`
 
-Set a [`reallocation_threshold`](/docs/governance/campaign/specification#budget-reallocation) on the budget to define guardrails. The governance agent handles the rest.
+Set a [`reallocation_threshold`](/docs/governance/campaign/specification#spend-approval-limit) on the budget as the spend-approval limit. The governance agent handles the rest.
 
 ## Comparison to manual processes
 

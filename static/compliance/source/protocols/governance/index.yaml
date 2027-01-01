@@ -238,7 +238,7 @@ phases:
     title: "Register governance plan with spending limits"
     narrative: |
       The buyer registers a governance plan that defines the agent's spending authority.
-      The plan sets a per-transaction threshold below the intended media buy amount.
+      The plan sets a spend-approval limit below the intended media buy amount.
       This ensures the governance check will trigger an escalation when the buy exceeds
       the agent's authority.
 
@@ -247,8 +247,9 @@ phases:
         title: "Register a governance plan with agent-limited authority"
         narrative: |
           The buyer's governance agent registers a plan with spending authority limits.
-          The plan sets a per-transaction threshold of $20K via reallocation_threshold
-          on the budget. Any media buy above this amount requires human approval.
+          The plan sets a $20K spend-approval limit via reallocation_threshold on the
+          budget. A spend commit requires human approval when the owner's committed
+          spend over the trailing window, including that commit, is above this amount.
         task: sync_plans
         schema_ref: "governance/sync-plans-request.json"
         response_schema_ref: "governance/sync-plans-response.json"
@@ -258,7 +259,7 @@ phases:
         expected: |
           Acknowledge the governance plan:
           - plan_id: identifier for this governance plan
-          - budget.reallocation_threshold: spending limit before re-evaluation
+          - budget.reallocation_threshold: committed spend above which a spend commit needs human approval
           - human_review_required: set when the plan mandates escalation
 
         sample_request:
@@ -314,7 +315,7 @@ phases:
         title: "Send a brief"
         narrative: |
           The buyer describes what they want. Your platform returns products with
-          pricing that, when combined, will exceed the $20K per-transaction threshold
+          pricing that, when combined, will exceed the $20K spend-approval limit
           set in the governance plan.
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
@@ -378,8 +379,8 @@ phases:
     title: "Governance check — denied"
     narrative: |
       Before creating the media buy, the buyer's governance agent runs a pre-buy check.
-      The proposed buy totals $50K, which exceeds the agent's $20K per-transaction
-      authority. The governance agent denies the buy with a must-severity finding and
+      The proposed buy totals $50K, which takes committed spend above the plan's $20K
+      spend-approval limit. The governance agent denies the buy with a must-severity finding and
       returns escalation instructions for human review.
 
     steps:
@@ -680,7 +681,7 @@ phases:
           Return the complete audit trail for the governance plan:
           - plan_id: the governance plan
           - entries: ordered list of governance events, including:
-            1. Plan registered with $20K per-transaction threshold
+            1. Plan registered with a $20K spend-approval limit
             2. Governance check denied — spending authority exceeded ($50K > $20K)
             3. Human escalation initiated
             4. Human approved with conditions (weekly reporting, budget increase review)

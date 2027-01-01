@@ -58,6 +58,7 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
+import { appliesSpendApprovalRules } from './governance-aggregation.js';
 import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
 import { legacyHmacFallbackForServedRelease } from './webhook-signing-capability.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
@@ -4548,14 +4549,15 @@ async function governedCommitmentError(
  * the governance authority validate the seller's prepared delivery before the
  * media buy becomes durable. */
 async function sellerGovernanceExecutionError(
-  agent: import('./account-handlers.js').GovernanceAgentEntry,
+  /** Absent when the account registers no agent: the token is then this deployment's own. */
+  agent: import('./account-handlers.js').GovernanceAgentEntry | undefined,
   governanceContext: string,
   plannedDelivery: PlannedDelivery,
   intentClaims: Record<string, unknown>,
   buyerBrand: GovernanceBuyerBrand | undefined,
   sellerCtx: TrainingContext,
 ): Promise<TaskError | undefined> {
-  if (!agent.authentication.schemes.some(scheme => scheme.toLowerCase() === 'bearer')) {
+  if (agent && !agent.authentication.schemes.some(scheme => scheme.toLowerCase() === 'bearer')) {
     return {
       code: 'PERMISSION_DENIED',
       message: 'The registered governance agent does not provide Bearer credentials for the execution check.',
@@ -4570,9 +4572,8 @@ async function sellerGovernanceExecutionError(
       plannedDelivery,
       phase: 'purchase',
     });
-    const selfAuthority = isTrainingSelfGovernanceAuthority(agent.url);
     let response: unknown;
-    if (selfAuthority) {
+    if (!agent || isTrainingSelfGovernanceAuthority(agent.url)) {
       // The training governance service is this deployment's /governance
       // tenant. The seller consults it in process, authenticated as the
       // seller identity it names in `caller`, instead of dialing the
@@ -4620,14 +4621,15 @@ async function sellerGovernanceExecutionError(
         message: 'The governance agent approved execution without a signed purchase authorization.',
       };
     }
-    const verificationJwk = selfAuthority
-      ? getGovernanceSigningPublicJwk()
-      : await governanceVerificationJwk(agent, executionContext, buyerBrand);
+    const thirdParty = agent && !isTrainingSelfGovernanceAuthority(agent.url) ? agent : undefined;
+    const verificationJwk = thirdParty
+      ? await governanceVerificationJwk(thirdParty, executionContext, buyerBrand)
+      : getGovernanceSigningPublicJwk();
     const totalBudget = plannedDelivery.total_budget ?? 0;
     const currency = plannedDelivery.currency ?? 'USD';
     const verification = await verifyGovernedServiceAuthorization({
       token: executionContext,
-      expectedIssuer: selfAuthority ? getTrainingGovernanceIssuer() : agent.url,
+      expectedIssuer: thirdParty ? thirdParty.url : getTrainingGovernanceIssuer(),
       expectedAudience: callerUrl,
       expectedTask: 'create_media_buy',
       expectedPhase: 'purchase',
@@ -17721,7 +17723,12 @@ async function handleCreateMediaBuyUnlocked(
   createdPackages.forEach((pkg, index) => { pkg.packageId = `pkg-${firstPackageIndex + index}`; });
   const now = confirmedAt;
   const resolvedStart = buyStart === 'asap' ? now : buyStart;
-  if (govCtx && governanceAgents[0] && governanceIntentClaims) {
+  // This seller advertises online_execution_check for create_media_buy, so for
+  // a 4.x caller it commits no create that carries an intent token without an
+  // execution check, whether or not the account registers a governance agent.
+  const checksWithoutAgent = appliesSpendApprovalRules(ctx.servedAdcpVersion)
+    && (options.governance?.task ?? 'create_media_buy') === 'create_media_buy';
+  if (govCtx && governanceIntentClaims && (governanceAgents[0] || checksWithoutAgent)) {
     const countries = [...new Set(createdPackages.flatMap(pkg => {
       const value = pkg.targeting?.geo_countries;
       return Array.isArray(value) ? value.filter((country): country is string => typeof country === 'string') : [];

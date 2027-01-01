@@ -28,7 +28,14 @@ import {
   getSession,
   sessionKeyFromArgs,
   findSessionMatching,
+  evictSessionFromRequestCache,
+  flushDirtySessions,
 } from './state.js';
+import {
+  aggregatedCommittedSpend,
+  appliesSpendApprovalRules,
+  withAggregationLock,
+} from './governance-aggregation.js';
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
@@ -779,7 +786,7 @@ export const GOVERNANCE_TOOLS = [
                 properties: {
                   total: { type: 'number' },
                   currency: { type: 'string' },
-                  reallocation_threshold: { type: 'number', minimum: 0, description: 'Amount above which reallocations require human escalation. Denominated in currency.' },
+                  reallocation_threshold: { type: 'number', minimum: 0, description: 'Committed spend above which a spend commit requires human approval, compared with the trailing-window aggregate. Denominated in currency.' },
                   reallocation_unlimited: { type: 'boolean', description: 'Set to true for deliberate full-autonomy declarations. Mutually exclusive with reallocation_threshold.' },
                   accounting_mode: { type: 'string', enum: ['gross_commitment', 'verified_net_cost'], default: 'gross_commitment' },
                   per_seller_max_pct: { type: 'number' },
@@ -1441,6 +1448,26 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
 }
 
 export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
+  // Only a 4.x intent check reads the aggregate.
+  const intent = args as CheckGovernanceInput;
+  if (
+    intent.tool === undefined
+    || intent.payload === undefined
+    || !appliesSpendApprovalRules(governanceServedVersion(ctx))
+  ) return evaluateCheckGovernance(args, ctx);
+  return withAggregationLock(async () => {
+    // Read the state the previous holder of the lock wrote, and persist this
+    // check's hold before the next one reads it. Flush first so nothing this
+    // request already changed is dropped with the cached session.
+    await flushDirtySessions();
+    evictSessionFromRequestCache(sessionKeyFromArgs(intent, ctx.mode, ctx.userId, ctx.moduleId));
+    const result = await evaluateCheckGovernance(args, ctx);
+    await flushDirtySessions();
+    return result;
+  });
+}
+
+async function evaluateCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
   const req = args as CheckGovernanceInput;
   if (ctx.hostedGraderCredential) {
     // The grader runs intent checks (including an adjusted re-check with
@@ -2285,11 +2312,22 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
         }
       }
 
-      // Commitment exceeds the reallocation threshold — requires human approval.
-      if (payloadBudget > plan.budget.reallocationThreshold && !hasHumanApproval) {
+      // Spend-approval limit. 4.x compares the owner's aggregated committed
+      // spend, with this commit; 3.x compares this commit alone.
+      const aggregates = appliesSpendApprovalRules(governanceServedVersion(ctx));
+      const overLimit = aggregates
+        ? payloadBudget > 0
+          && !plan.budget.reallocationUnlimited
+          && exceedsBound(
+            aggregatedCommittedSpend(session, plan.ownerAgentUrl) + payloadBudget,
+            plan.budget.reallocationThreshold,
+          )
+        : payloadBudget > plan.budget.reallocationThreshold;
+      if (overLimit && !hasHumanApproval) {
         humanReviewRequired = true;
-        humanReviewReason =
-          `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`;
+        humanReviewReason = aggregates
+          ? `Committed spend, including this commit, exceeds reallocation_threshold of $${plan.budget.reallocationThreshold} over the trailing window.`
+          : `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`;
       }
     }
 
@@ -2743,7 +2781,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
         findings.push({
           categoryId: 'delivery_pacing',
           severity: 'warning',
-          explanation: `Channel mix concentrated: ${overweight.join(', ')}. Re-evaluate against plan reallocation threshold.`,
+          explanation: `Channel mix concentrated: ${overweight.join(', ')}. Re-evaluate against the plan's channel mix targets.`,
           confidence: 0.8,
         });
       }

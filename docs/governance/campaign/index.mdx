@@ -133,7 +133,7 @@ The webhook covers the full media buy lifecycle:
 
 The governance agent maintains all state. The seller just posts what's happening -- no chaining, no conversation history, no state to track across servers.
 
-Seller-side lifecycle checks are optional unless the task advertises `online_execution_check`; that mode makes the purchase/modification pre-commit check mandatory for the claimed task. Delivery monitoring remains separately opt-in. Sellers can otherwise start with signed-context verification and add online phases incrementally. See the [specification](/docs/governance/campaign/specification#governance-checks-and-the-governance-loop) for the full protocol.
+Seller-side lifecycle checks are optional unless the task advertises `online_execution_check`; that mode makes the purchase/modification pre-commit check mandatory for the claimed task, and the seller MUST NOT commit a request that carries an intent token without the execution token. Delivery monitoring remains separately opt-in. Sellers can otherwise start with signed-context verification and add online phases incrementally. See the [specification](/docs/governance/campaign/specification#governance-checks-and-the-governance-loop) for the full protocol.
 
 Sellers that implement governance checks gain a competitive advantage: they can prove to buyers that purchases were independently verified before execution. This reduces dispute risk, automates compliance verification, and signals trust to buyers with strict oversight requirements.
 
@@ -157,7 +157,7 @@ A brand buying direct (no agency, no policy team) still gets:
 - Seller-side verification via governance checks
 - Full audit trail via `get_plan_audit_logs`
 
-Set a `budget.reallocation_threshold` to define guardrails on how much the agent may reallocate without human approval. The governance agent handles the rest.
+Set a [`budget.reallocation_threshold`](/docs/governance/campaign/specification#spend-approval-limit) as the spend-approval limit: committed spend above it needs human approval. The governance agent handles the rest.
 
 ### For multi-agency and holding company setups
 
@@ -191,7 +191,7 @@ The labels below are common agent-internal vocabulary for governance response an
 
 | Category | What it checks |
 |----------|---------------|
-| `budget_authority` | Spend within authorized limits, per-seller concentration, reallocation magnitude |
+| `budget_authority` | Spend within authorized limits, per-seller concentration, spend-approval limit |
 | `strategic_alignment` | Channel mix, audience match, publisher quality tier, brief consistency |
 | `bias_fairness` | Protected category targeting, audience composition, disparate impact. Matches audience selectors against `restricted_attributes` defined by the plan's `policy_categories` |
 | `regulatory_compliance` | Jurisdiction-specific regulations resolved from the brand's compliance configuration and the plan's authorized countries/regions |
@@ -219,7 +219,7 @@ Finding severity levels indicate urgency:
 - **`warning`** -- Human should review. Used on `approved` responses when action is allowed but attention is needed.
 - **`critical`** -- Action is blocked. Used on `denied` responses.
 
-When the governance agent determines that human review is required (e.g., a reallocation exceeds the plan's `reallocation_threshold`, or the plan has `human_review_required: true`), the task goes async — it returns standard async task lifecycle statuses and eventually resolves to `approved` or `denied` once the human acts. This integrates with the existing AdCP async task mechanism. The caller does not need special handling beyond supporting async tasks (see [task lifecycle](/docs/building/by-layer/L3/task-lifecycle)).
+When the governance agent determines that human review is required (e.g., committed spend is above the plan's `reallocation_threshold`, or the plan has `human_review_required: true`), the task goes async — it returns standard async task lifecycle statuses and eventually resolves to `approved` or `denied` once the human acts. This integrates with the existing AdCP async task mechanism. The caller does not need special handling beyond supporting async tasks (see [task lifecycle](/docs/building/by-layer/L3/task-lifecycle)).
 
 ## Relationship to other governance domains
 

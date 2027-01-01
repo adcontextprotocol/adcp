@@ -289,7 +289,7 @@ Governance agents SHOULD return `denied` after 3 unsuccessful intent re-calls fo
 
 ### Human review
 
-When the governance agent determines that human review is required (e.g., the action exceeds the plan's `reallocation_threshold`, or the plan carries `human_review_required: true`), it handles the escalation internally. The `check_governance` task goes async — the caller receives standard async task lifecycle statuses (`submitted`, `working`) and eventually gets `approved` or `denied` once the human acts. The caller does not need special handling for this case beyond supporting async tasks (see [task lifecycle](/docs/building/by-layer/L3/task-lifecycle)).
+When the governance agent determines that human review is required (e.g., the [trailing-window aggregate](/docs/governance/campaign/specification#aggregated-spend-evaluation-fragmentation-defense) of committed spend, including this action, is above the plan's `reallocation_threshold`, or the plan carries `human_review_required: true`), it handles the escalation internally. The `check_governance` task goes async — the caller receives standard async task lifecycle statuses (`submitted`, `working`) and eventually gets `approved` or `denied` once the human acts. The caller does not need special handling for this case beyond supporting async tasks (see [task lifecycle](/docs/building/by-layer/L3/task-lifecycle)).
 
 For execution checks (seller-side), the seller sets a timeout. If the governance agent does not respond within the timeout, the seller treats it as `denied` and returns an error to the orchestrator. The orchestrator can re-initiate the media buy after the governance agent resolves.
 
@@ -490,7 +490,7 @@ On the first `check_governance` call, the governance agent extracts what it need
   "check_type": "intent",
   "verdict": "approved",
   "plan_id": "plan_q1_2026_launch",
-  "explanation": "Proposed create_media_buy is within plan parameters. Budget: $150,000 of $500,000 plan total. Geo: US (within plan). Channel: OLV (within 40-70% target range).",
+  "explanation": "Proposed create_media_buy is within plan parameters. Committed spend is above the plan's $25,000 reallocation_threshold, and a human approved it. Budget: $150,000 of $500,000 plan total. Geo: US (within plan). Channel: OLV (within 40-70% target range).",
   "categories_evaluated": ["budget_authority", "geo_compliance", "channel_compliance", "flight_compliance", "delegation_authority"],
   "policies_evaluated": ["us_coppa", "alcohol_advertising"],
   "expires_at": "2026-03-15T01:00:00Z",

@@ -254,6 +254,8 @@ If the seller rejected the request, report it so the governance agent can update
 }
 ```
 
+A buyer SHOULD also report `failed` for an approval that it decides not to use, with `classification_source: "buyer_classification"` on the error. An approved check [counts toward spend thresholds](/docs/governance/campaign/specification#approved-checks-count-until-they-settle-or-are-released) until it settles or is released, and against a seller that does not advertise `online_execution_check` only this report releases it before it leaves the window.
+
 The reporter preserves a structured seller decline on the existing `outcome: "failed"` path; there is no seller authority or new outcome state. `classification_source: "seller_response_copy"` attributes the record correctly: it is the buyer's copy of what the seller returned, not an independently authenticated seller statement. A buyer that inferred the classification uses `buyer_classification` instead. The governance agent stores the complete error on the outcome audit entry so an approved plan action that did not execute has an attributable reason.
 
 Every field in this error remains reporter-supplied evidence. Governance agents MUST NOT use it to authorize an action, debit or release budget, alter seller reputation, or establish that the seller made a statement. Unknown fields cannot create provenance or attestation semantics. Treat messages, suggestions, details, and extensions as untrusted display data: isolate them from privileged prompts, escape them in operator interfaces and exports, and enforce transport and storage size limits. A future seller-attested receipt can add stronger provenance without upgrading historical buyer copies retroactively.
