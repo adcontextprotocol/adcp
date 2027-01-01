@@ -1763,6 +1763,12 @@ Override case (generative entries, brief-driven host-reads, anything whose v1 as
 
 When a seller has both a published v1 named format AND a v2 declaration for the same underlying product/inventory, the v2 declaration carries `v1_format_ref: [{ agent_url, id }]` (always an array) linking back to one or more v1 identifiers. The v2 declaration is the source of truth for shape; the v1 format file stays a pure v1 shape — no mirrored declaration.
 
+#### Matching a `v1_format_ref` entry to a `format_ids` entry (normative)
+
+Match on every field present on either side: `agent_url` (canonicalized), `id`, and, per `format-id.json`, any of `width`, `height`, `duration_ms` carried by either entry. `format-id.json` states that adding `width`/`height`/`duration_ms` to an `id` creates a parameterized format ID distinct from the bare `id` — so a `v1_format_ref` entry omitting a dimension the matching `format_ids` entry carries does NOT match it, even where the `id` slug already encodes the size (e.g. `banner_320x50`). Sellers dual-emitting a sized or timed format MUST repeat the same `width`/`height`/`duration_ms` on the `v1_format_ref` entry rather than relying on the `id` slug alone.
+
+A `format_ids` entry left unmatched by every `v1_format_ref` entry on the product is the [`FORMAT_DECLARATION_DIVERGENT`](/docs/building/verification/compliance-catalog#error-code-format-declaration-divergent) condition — the two dual-emitted shapes disagree after projection; `error.details.divergence_reason` SHOULD name the specific field (`width`, `height`, or `duration_ms`) the entries disagree on rather than only reporting the `id` as absent.
+
 #### Multi-size fan-out (normative)
 
 A multi-size v2 declaration with `params.sizes: [{w,h}, ...]` of N entries SHOULD carry one `v1_format_ref[]` entry per size — N v1 named formats covering the N sizes. v1-only buyers then see the product on all sizes via the dual-emitted `format_ids[]`.
