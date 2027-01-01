@@ -254,7 +254,7 @@ Returns an `accounts` array with per-account results. Individual accounts may be
 | `errors` | Error[]; at least 1 item | When `action` is `failed` | Per-account errors. Required and non-empty when action is 'failed'; absent otherwise. |
 | `warnings` | string[] | No | Non-fatal warnings about this account |
 | `sandbox` | boolean | No | Whether this is a sandbox account, echoed from the request. Only present for buyer-declared accounts. |
-| `notification_configs` | Notification Config[]; at most 16 items | No | Applied notification subscribers for this account after declarative replacement and activation-proof checks. Present on `created`, `updated`, and `unchanged` results when the buyer included `notification_configs` in the request or any persisted entries exist on the account. Entries are keyed by account-scoped `subscriber_id`; re-sending an existing `subscriber_id` replaces that subscriber's config rather than creating a duplicate. Only configs that the seller has persisted are echoed. Write-only credentials are never echoed. |
+| `notification_configs` | Notification Config[]; at most 16 items | No | Applied notification subscribers for this account after declarative replacement and activation-proof checks. Present on `created`, `updated`, and `unchanged` results when the buyer included `notification_configs` in the request or any persisted entries exist on the account. Entries are keyed by account-scoped `subscriber_id`; re-sending an existing `subscriber_id` replaces that subscriber's config rather than creating a duplicate. Only configs that the seller has persisted are echoed. A seller echoes reporting_filter unchanged only when it applies that filter; absence means the buyer MUST assume the filter is not applied. Write-only credentials are never echoed. |
 | `reporting_delivery_configs` | Reporting Delivery Configuration State[]; at most 16 items | No | Resolved caller-owned durable reporting delivery configurations after declarative replacement. Each item echoes desired state and reports validation/setup state plus the seller-issued destination_ref when resolved. A setup action may direct an authenticated user to complete a provider grant or Open Sharing activation, but MUST NOT carry credentials or a bearer URL. Experimental. |
 | `authorization` | Account Authorization | No | Optional. The caller's scope grant against this account after the sync operation. Vendor agents of any type (media-buy, signals, governance, creative, brand) that support scope introspection SHOULD populate this so callers can preempt RBAC errors rather than discovering scope by trial and error. Media-buy sales agents claiming the `attestation_verifier` standard scope MUST populate it. Present on `created`, `updated`, and `unchanged` results; omitted on `failed` results (where the account did not reach a usable state). Absence means the vendor agent does not advertise introspectable scope — callers MUST NOT infer access from absence. |
 
@@ -310,7 +310,7 @@ The response result row mirrors the request's discriminator, and the two identit
 
 ## Account-level webhook subscriptions
 
-`notification_configs[]` carries account-level webhook subscribers for creative lifecycle and assignment changes, `indicators.changed`, account status, wholesale feed changes, and future account-anchored events.
+`notification_configs[]` carries account-level webhook subscribers for creative lifecycle and assignment changes, `indicators.changed`, account status, wholesale feed changes, reporting, and future account-anchored events.
 
 Indicator and assignment subscriptions are prospective: activation or reactivation does not replay conditions that were already current. After activation, buyers establish a complete baseline through [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) before relying on later invalidations: enumerate known media-buy IDs or request every media-buy status and follow pagination to exhaustion, without an indicator filter. The optional bounded [`list_creatives`](/docs/creative/task-reference/list_creatives) projection is not sufficient to prove complete state.
 
@@ -346,7 +346,7 @@ Permitted in **both** provisioning and settings-update modes. Declarative semant
 - Send `notification_configs: []` to remove every subscriber on that account.
 - Send a non-empty array to replace the account's current set with the submitted set.
 
-Within one account, `subscriber_id` is the stable logical key. Re-sending an existing `(account_id, subscriber_id)` with a different `url`, `event_types`, `authentication`, or `active` value replaces that subscriber's active config rather than creating a duplicate. The seller MUST NOT merge the submitted array with persisted state: persisted subscribers whose `subscriber_id` does not appear in the sent array are removed. Paused entries (`active: false`) are subject to the same replacement semantics; to preserve a paused subscription, re-include it with `active: false` in the sent array. Duplicate `subscriber_id` values within the same submitted array are invalid. The replacement is account-scoped; the same `subscriber_id` MAY be reused on a different account.
+Within one account, `subscriber_id` is the stable logical key. Re-sending an existing `(account_id, subscriber_id)` with a different `url`, `event_types`, `reporting_filter`, `authentication`, or `active` value replaces that subscriber's active config rather than creating a duplicate. The seller MUST NOT merge the submitted array with persisted state: persisted subscribers whose `subscriber_id` does not appear in the sent array are removed. Paused entries (`active: false`) are subject to the same replacement semantics; to preserve a paused subscription, re-include it with `active: false` in the sent array. Duplicate `subscriber_id` values within the same submitted array are invalid. The replacement is account-scoped; the same `subscriber_id` MAY be reused on a different account.
 
 If any entry in the submitted replacement set fails validation or activation proof, the seller rejects that account entry with `action: "failed"` and leaves the account's previous `notification_configs[]` set unchanged. Sellers MUST NOT partially apply a replacement set and silently drop only the failed subscriber.
 
@@ -354,9 +354,65 @@ Each entry has:
 
 - `subscriber_id` — buyer-supplied identifier, unique within the account; echoed on every fire so multi-subscriber accounts can route by endpoint
 - `url` — HTTPS endpoint URL. Sellers MUST complete an endpoint activation challenge or equivalent proof-of-control before treating a new or changed active subscriber as active.
-- `event_types[]` — types the subscriber wants. Only account-anchored types are permitted (today: `creative.status_changed`, `creative.assignment_changed`, `indicators.changed`, `creative.purged`, `account.status_changed`, `account.change_recorded`, `product.created`, `product.updated`, `product.priced`, `product.removed`, `signal.created`, `signal.updated`, `signal.priced`, `signal.removed`, `wholesale_feed.bulk_change`, the experimental `proposal.offered`, and the experimental `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change`, which a buyer registers only with a seller that lists them in `wholesale_feed_webhooks.event_types`; see [`list_collections`](/docs/media-buy/task-reference/list_collections#collection-card-webhooks)). Sellers MUST reject any media-buy-anchored type (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`) or agent-anchored type (`capabilities.changed`) as a per-account validation failure with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) or [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) in `accounts[].errors[]`, and `error.field` MUST point at the invalid `event_types` entry.
+- `event_types[]` — types the subscriber wants. Only account-anchored types are permitted (today: `creative.status_changed`, `creative.assignment_changed`, `indicators.changed`, `creative.purged`, `account.status_changed`, `account.change_recorded`, `reporting.ledger_changed`, `reporting.status_changed`, `reporting.delivery_ready`, `product.created`, `product.updated`, `product.priced`, `product.removed`, `signal.created`, `signal.updated`, `signal.priced`, `signal.removed`, `wholesale_feed.bulk_change`, the experimental `proposal.offered`, and the experimental `collection_card.updated`, `collection_card.removed` and `collection_catalog.bulk_change`, which a buyer registers only with a seller that lists them in `wholesale_feed_webhooks.event_types`; see [`list_collections`](/docs/media-buy/task-reference/list_collections#collection-card-webhooks)). Sellers MUST reject any media-buy-anchored type (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`) or agent-anchored type (`capabilities.changed`) as a per-account validation failure with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) or [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) in `accounts[].errors[]`, and `error.field` MUST point at the invalid `event_types` entry.
+- `reporting_filter` (optional) — limits [reporting notifications](#select-reporting-feeds) by delivery configuration ID, feed purpose, or period duration. Valid only when `event_types` includes at least one `reporting.*` event.
 - `product_payload_view` — `canonical` for a [`list_products`](/docs/media-buy/task-reference/list_products) mirror or `legacy` for the 3.x `get_products` shape. Omission defaults to `legacy`; valid only when a product event is selected. Sellers echoing configs MUST NOT add `product_payload_view` to a config that selects no product event.
 - `active` (default `true`) — set `false` to pause a subscriber without removing the registration. Sellers MAY skip only the outbound proof challenge while `active: false`; they MUST still enforce HTTPS parsing, hostname normalization, and reserved-range rejection on write. Paused subscribers MUST NOT receive fires until reactivated. Reactivation MUST repeat full SSRF validation with connect pinning plus proof-of-control for any tuple without current valid proof.
+
+### Select reporting feeds
+
+Omit `reporting_filter` to receive the selected reporting events for every
+feed on the account. To narrow a subscription, supply one or more selectors.
+The terms reuse the exact delivery-configuration and feed-purpose selectors
+from [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status#readiness-and-recovery)
+and the exact period-duration selector from a reporting subscription.
+
+- `delivery_config_ids` matches any listed configuration ID exactly. Use it
+  to distinguish a daily feed from a five-minute feed with the same purpose.
+- `feed_purposes` matches any listed purpose (`pacing`, `analytics`, or
+  `billing`) across configurations, regardless of cadence.
+- `period_durations` matches any listed ISO 8601 duration exactly against the
+  configuration schedule, such as `PT5M` or `P1D`.
+
+Sellers MUST NOT send a reporting event to the subscriber unless at least
+one affected feed matches every supplied selector. A match on one feed's ID
+and another feed's purpose or period duration does not qualify. Other event
+types on the same subscription are unaffected.
+
+Every selector resolves only against reporting delivery configurations owned
+by the authenticated caller that registered the notification config for this
+account. A seller MUST NOT use another caller's configuration to satisfy a
+selector. A syntactically valid unknown `delivery_config_ids` value is
+accepted and matches no feed until that caller creates the configuration, so
+the buyer may register the filter before the delivery configuration.
+
+A seller that applies `reporting_filter` MUST echo it unchanged in the applied
+`notification_configs` returned by `sync_accounts` and `list_accounts`. A
+seller that recognizes the field but cannot apply it MUST reject the account
+entry and leave the previous subscriber set unchanged. If the submitted filter
+is absent from either applied-state echo, the buyer MUST assume it is not
+applied. This filter only narrows an already-supported reporting webhook
+subscription; it does not expose, enable, or activate reporting webhooks on a
+storefront.
+
+This `notification_configs[]` entry selects ledger and health changes only
+when the affected feed is the `analytics-daily` configuration, its purpose is
+`analytics`, and its schedule uses daily periods.
+
+{/* schema-example: #/examples/0 */}
+```json
+{
+  "$schema": "https://adcontextprotocol.org/schemas/v3/core/notification-config.json",
+  "subscriber_id": "daily-analytics",
+  "url": "https://buyer.example/webhooks/reporting",
+  "event_types": ["reporting.ledger_changed", "reporting.status_changed"],
+  "reporting_filter": {
+    "delivery_config_ids": ["analytics-daily"],
+    "feed_purposes": ["analytics"],
+    "period_durations": ["P1D"]
+  }
+}
+```
 
 ### Endpoint proof of control
 
@@ -522,7 +578,7 @@ Example — register an account lifecycle subscriber:
 
 Governance agents registered via [`sync_governance`](/docs/accounts/tasks/sync_governance) are **not** implicitly subscribed to these webhooks. If your governance agent should also receive creative-lifecycle fires, register its URL as a separate `notification_configs[]` entry — explicit, auditable, with its own `event_types[]` filter.
 
-Verify applied state via [`list_accounts`](/docs/accounts/tasks/list_accounts) — the response carries the current persisted `notification_configs[]` per account with credentials redacted. `sync_accounts` also echoes the current sanitized set on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or any persisted subscribers already exist.
+Verify applied state via [`list_accounts`](/docs/accounts/tasks/list_accounts) — the response carries the current persisted `notification_configs[]` per account with credentials redacted. `sync_accounts` also echoes the current sanitized set on `created`, `updated`, and `unchanged` results when the request included `notification_configs` or any persisted subscribers already exist. For `reporting_filter`, only an unchanged echo confirms application; absence means the filter is not applied.
 
 Wholesale feed notifications are registered here, not through a separate subscription task. The webhook body is [`wholesale-feed-webhook.json`](https://adcontextprotocol.org/schemas/v3/core/wholesale-feed-webhook.json): it carries a canonical product replacement for `list_products` subscribers (or the legacy Product view for `get_products` subscribers), signal changes, or a bulk-change summary plus the post-change `wholesale_feed_version`. Sellers MUST apply the same per-subscriber authorization and scope predicate used by the corresponding wholesale read before emitting each webhook. For a detected gap, repair with the mirror's last applied version; for uncertain or bulk state, omit the conditional token and replace from `list_products` / `get_signals`. See [wholesale_feed_webhooks](/docs/protocol/get_adcp_capabilities#wholesale_feed_webhooks) for capability declaration and event semantics.
 

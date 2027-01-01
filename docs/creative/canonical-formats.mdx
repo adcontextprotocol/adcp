@@ -97,6 +97,21 @@ Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model
 | `coordinated_placements` | One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. Tracking: one coordinated-unit impression plus separately scoped component delivery; the two are not additive. AdCP 3.2 promotes the legacy `multi_placement_takeover` custom shape to this kind. |
 | `custom` | Adopter-defined shape for a creative that no canonical format covers. The declaration also carries `format_shape` and `format_schema`. |
 
+### VAST/DAAST sizes are player hints by default
+
+A VAST or DAAST tag is a manifest of renditions — the player picks a `<MediaFile>`, and the tag itself carries no width or height. A `video_vast` or `audio_vast` declaration's `min_width`, `max_width`, `min_height`, and `max_height` describe the player the seller expects to render the tag, not a property of the creative. Treating them as a hard requirement — rejecting a tag whose actual MediaFile renditions differ from the stated size — breaks a common real case: one VAST tag holding many renditions, assigned across several products that each state a different player size.
+
+`dimension_semantics` on a [format declaration](https://adcontextprotocol.org/schemas/v3/core/product-format-declaration.json) (`required` or `player_hint`) says which this is:
+
+- **`player_hint`** — the stated width/height-shaped fields describe the player only. A creative, MediaFile reference, or any purchase request (`create_media_buy`, `buy_products`) MUST NOT be rejected for differing from or omitting them. This is the **default for `video_vast` and `audio_vast`** when the field is absent, so sellers already on the 3.0/3.1 wire get correct behavior with no new field to set.
+- **`required`** — the stated fields are a hard creative requirement, same as every other dimension-bearing field on every other canonical. This is the **default for every other format_kind**, unchanged from pre-4.0 behavior.
+
+A seller whose player genuinely needs a rendition of a specific size states that on `media_file_requirements` (`min_width`/`max_width`/`min_height`/`max_height` there constrain the actual `<MediaFile>` renditions a resolved InLine creative must offer — see [`/schemas/core/vast-media-file-requirements.json`](https://adcontextprotocol.org/schemas/v3/core/vast-media-file-requirements.json)), not on the tag-level player size.
+
+`dimension_semantics` governs dimensions only. Duration is never a hint — `duration_ms_exact` versus `duration_ms_range` already says whether a product wants an exact spot length or accepts a span, and that distinction is enforced the same way regardless of `dimension_semantics`.
+
+**Legacy wire (3.0/3.1).** The shared v1 `format_id` has always allowed a `video_vast` entry with no `width`/`height` — sellers whose player accepts any rendition size should declare it that way (`{id: "video_vast", duration_ms: 30000}`, no width/height) so one creative can be shared across every product/package it's assigned to, regardless of each one's stated player size. This works today and needs no schema change; it's the 3.0/3.1-compatible expression of a `player_hint` declaration. A buyer syncing one multi-rendition VAST tag across several `video_vast` products that each declare a different player size should expect the seller to omit size from the shared `format_id` rather than pick one product's size arbitrarily.
+
 ### Premium display in 3.2
 
 Both premium-display canonicals are `experimental: true` in 3.2. They describe buyer asset contracts, not device families: mobile is a device context within display inventory, not a separate canonical.
@@ -1566,7 +1581,7 @@ Sellers and SDKs MUST normalize legacy named formats before comparing them to ca
 Two related checks use different directionality:
 
 - **Equivalence matching** answers whether two declarations identify the same underlying creative shape after normalization. `display_300x250` and `format_kind: "image"` with `width: 300` and `height: 250` are equivalent even though their wire identifiers differ.
-- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint. An under-specified request is not a wildcard for product gating.
+- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint — unless `dimension_semantics` resolves to `player_hint` (the `video_vast`/`audio_vast` default), in which case `width`/`height` are advisory only and are not enforced; `duration_ms_exact` and `duration_ms_range` are always enforced regardless of `dimension_semantics`. An under-specified request is not a wildcard for product gating.
 
 Range constraints use containment, not overlap. A range-based request satisfies a product only when every value the request permits falls within the product's accepted range; overlap alone is insufficient. An exact value, such as `duration_ms_exact`, satisfies a range when that exact value falls inside the accepted interval.
 
