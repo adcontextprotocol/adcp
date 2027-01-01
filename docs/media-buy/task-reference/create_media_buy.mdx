@@ -1409,6 +1409,13 @@ Continuous allocation decisions inside an accepted seller-optimized buy are deli
 
 The package caps total $130,000, creating room for the seller to allocate the $100,000 shared total toward the better-performing package. The first package has a soft $20,000 minimum-spend target; neither package has a reserved allocation. Because this request uses package caps, a minimum-spend target, and package pacing, the seller must advertise all three sub-capabilities. A seller that advertises only `seller_optimized_budget` accepts the same allocation with the package `budget`, `min_spend_target`, and `pacing` fields omitted.
 
+**What pacing signals measure (4.0).** Package caps are ceilings, so no [pacing signal](/docs/media-buy/media-buys/indicators#pacing-risk) measures a package against its cap. Suppose that 20 days into this buy retargeting has spent $55,000 and prospecting $9,000, and the seller expects the buy to end near $74,000 with prospecting near $14,000. A seller that emits these signals reports:
+
+- `pacing_risk` on the media buy, because it will end well below the $100,000 total;
+- `pacing_risk` on prospecting, because it will miss its $20,000 minimum-spend target;
+- `budget_constrained` on retargeting, whose $60,000 cap is about to stop it;
+- nothing measured against the $70,000 prospecting cap, and no package `pacing_risk` or `projection` on retargeting, which has no goal and no minimum.
+
 #### Daily budget cap
 
 An optional media-buy `daily_budget_cap` sets a hard ceiling on aggregate spend per calendar day without creating package allocations. Optional package `daily_budget_cap` values add subordinate per-package ceilings. In seller-optimized mode, package caps may be omitted so the seller can allocate the aggregate daily allowance dynamically; a package cap is always a ceiling, never a reservation.

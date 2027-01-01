@@ -52,7 +52,7 @@ Do not put assignment-specific fatigue or approval on the creative root. One cre
 | `creative_diversity_low` | Package | Too few meaningfully distinct eligible creatives for effective rotation, learning, reach, or fatigue resistance |
 | `audience_saturation` | Package | The reachable audience is materially saturated independent of one creative |
 | `inventory_shortfall_forecast` | Package | Current forecast is materially below the requested delivery goal |
-| `pacing_risk` | Package | Material over- or under-delivery is projected by flight end absent intervention |
+| `pacing_risk` | Media buy or package | Material over- or under-delivery is projected by flight end absent intervention. See [Pacing risk](#pacing-risk) |
 | `budget_constrained` | Media buy or package | Budget or a spend cap materially limits otherwise eligible delivery |
 | `flight_extension_opportunity` | Media buy or package | The buy or package is outperforming its objective or plan such that extending the flight would likely capture further value |
 | `scale_budget_opportunity` | Media buy or package | The buy or package is outperforming its objective or plan and additional budget would likely compound that performance |
@@ -67,9 +67,56 @@ Do not put assignment-specific fatigue or approval on the creative root. One cre
 }
 ```
 
-`pacing_risk` is the categorical forward-looking judgment on `get_media_buys`; its numeric counterpart is the optional, [experimental](/docs/reference/experimental-status) `projection` on `get_media_buy_delivery` `by_package[]` rows, and `pacing_index` is the backward-looking measure. See [Delivery projection](/docs/media-buy/task-reference/get_media_buy_delivery#delivery-projection).
+`pacing_risk` is the categorical forward-looking judgment on `get_media_buys`. At package level its numeric counterpart is the optional, [experimental](/docs/reference/experimental-status) `projection` on `get_media_buy_delivery` `by_package[]` rows, and `pacing_index` is the backward-looking measure. The media-buy indicator has no numeric counterpart yet ([#9603](https://github.com/adcontextprotocol/adcp/issues/9603)). See [Delivery projection](/docs/media-buy/task-reference/get_media_buy_delivery#delivery-projection).
 
 The negotiated AdCP release defines these broad meanings, not a universal algorithm. Provider scores, thresholds, evaluation windows, native labels, suggested actions, deep links, and upstream attribution remain in namespaced `ext`. A generic action dispatcher is intentionally absent; applying a recommendation still uses normal AdCP authorization, governance, idempotency, and readback.
+
+## Pacing risk
+
+### On the media buy
+
+Added in 4.0. Media-buy `pacing_risk` means the seller currently projects that the buy will exhaust its `total_budget` materially before the end of the flight, or end materially below it, absent intervention.
+
+- It is valid in either allocation mode, for any buy with a `total_budget`. In a seller-optimized buy it is where the judgment about the shared pool goes. In a fixed buy the package indicators keep their meaning and this one may accompany them.
+- It does not apply when `total_budget` is `0`. A zero total is nothing to measure against, so the seller leaves `pacing_risk` out of both media-buy arrays.
+- It states the projection, not the cause. The pool can be heading short because inventory is thin, because package caps bind, or because the buyer's own bid or cost control clears few auctions. A seller that knows the cause may give it in `ext`.
+
+It needs no new capability and no new webhook. `supported_indicator_types` declares the type, the media-buy `indicator_types_evaluated` says whether the seller evaluated it at that level, and `indicators.changed` covers the change. Emitting it is optional.
+
+```json
+{
+  "media_buy_id": "mb_shared_001",
+  "indicator_types_evaluated": ["pacing_risk", "budget_constrained"],
+  "indicators_as_of": "2099-08-21T12:00:00Z",
+  "indicators": [
+    { "type": "pacing_risk", "detected_at": "2099-08-19T09:00:00Z" }
+  ]
+}
+```
+
+### On a package in a seller-optimized buy
+
+In a [seller-optimized buy](/docs/media-buy/task-reference/create_media_buy#seller-optimized-allocation), package `budget` and package `daily_budget_cap` are ceilings. A package is not expected to reach them. **A seller MUST NOT report package `pacing_risk`, or any [projection](/docs/media-buy/task-reference/get_media_buy_delivery#delivery-projection) end state, measured against a package `budget` or `daily_budget_cap`.** A cap that limits delivery is `budget_constrained`.
+
+What the seller measures against follows from how the package is configured:
+
+| The package has | `pacing_risk` and the projection end state are measured against |
+|---|---|
+| Its own delivery goal (`impressions`) | That goal, judged as in a fixed buy. If a cap stops delivery before the goal is met, the goal is missed, and `budget_constrained` says why. |
+| No goal, and an accepted `min_spend_target` | The minimum-spend target. Projected to end materially below it: package `pacing_risk`, and `under_delivery` on a projection. Otherwise `on_pace`. |
+| Neither | Nothing. The seller sends no package `pacing_risk` and no package `projection`. |
+
+Three consequences follow:
+
+- **`min_spend_target` gets its first signal, and stays soft.** A projected miss is reported and creates no obligation. Against a minimum-spend target, `on_pace` means projected to meet or pass it.
+- **A package with both a goal and a minimum-spend target is judged against the goal.** A missed minimum on such a package is not separately visible.
+- **The buyer can tell which applies** from the package it configured, so no field reports it. The projection's `basis` field is something else: it names the seller's method.
+
+Package indicators in fixed-allocation buys do not change.
+
+### Buyers on an earlier release
+
+Releases before 4.0 have no media-buy placement for `pacing_risk`. To a buyer served an earlier release, a seller leaves `pacing_risk` out of the media buy's `indicators` and `indicator_types_evaluated` (and omits both arrays if nothing else was evaluated), does not name the media buy in `flight_change_creates_pacing_risk`, and keeps its earlier package behavior.
 
 ## Evaluated snapshot shape
 
@@ -181,10 +228,12 @@ Completed `buy_products` and `accept_proposal` commitments and completed `contro
 | Code | Typical durable readback |
 |---|---|
 | `inventory_shortfall_forecast` | Package indicator of the same name |
-| `flight_change_creates_pacing_risk` | Package `pacing_risk` |
+| `flight_change_creates_pacing_risk` | `pacing_risk` on the affected package or, from 4.0, the media buy |
 | `fields_ignored_due_to_precedence` | Operation-relative receipt; no continuing condition. `details` identifies ignored fields |
 
 Canonical commitments use the first two codes: direct or newly accepted purchases may report `inventory_shortfall_forecast`, and an accepted flight amendment may report `flight_change_creates_pacing_risk`. `control_media_buy` does not change flight dates and therefore only uses `inventory_shortfall_forecast` from this initial catalog. `fields_ignored_due_to_precedence` remains a compatibility-facade receipt; canonical inputs reject conflicting intent instead of silently applying legacy precedence.
+
+`flight_change_creates_pacing_risk` names the resource that carries the durable readback. It may name the media buy from 4.0, and the readback is then the media-buy `pacing_risk`. In a seller-optimized buy it names a package only when the risk is to that package's [delivery goal or minimum-spend target](#on-a-package-in-a-seller-optimized-buy), never to a cap.
 
 Every warning includes typed `affected_resource` identity so buyers can join it to durable state in multi-package and multi-creative responses. On compact commitment responses, package IDs come from `purchase_bindings[]`. Warnings never change success, never appear on terminal or submitted arms, and never grant action authority. Codes are the closed vocabulary of the negotiated AdCP release. `details` is seller-specific in 3.2; portable handling relies only on `code` and `affected_resource`. Whether `inventory_shortfall_forecast` surfaces as a warning on a completed commitment or instead blocks via `input-required` is seller discretion; a buyer unconditionally carries delivery risk on a MediaBuy committed with that warning.
 

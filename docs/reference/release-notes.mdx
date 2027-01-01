@@ -9,6 +9,14 @@ Authoritative version-by-version release record for AdCP, with cumulative change
 
 ---
 
+## Notices for AdCP 4.0
+
+### Experimental: delivery projection in seller-optimized buys
+
+**Breaking-change notice published January 2027** ([#9247](https://github.com/adcontextprotocol/adcp/issues/9247)). In AdCP 4.0 the experimental `media_buy.delivery_projection` end state for a package in a seller-optimized buy is never measured against a package `budget` or `daily_budget_cap`. It is measured against the package's delivery goal, or failing that its `min_spend_target`, and a package with neither carries no `projection`. The change takes effect no earlier than six weeks after this notice is published. See the [migration note](/docs/reference/migration/v4-compatibility#seller_optimized_pacing_basis_required_in_4_0), with before and after examples.
+
+---
+
 ## Version 3.3.0
 
 **The whole buy. Every channel. Every time.** AdCP is running real buys between real agents, and 3.3 is what those buys taught us. Most of the release is the unglamorous work of making agent-to-agent buying work every time: fixing what broke in production, removing the places where two implementations could disagree, and certifying that a buy actually works. On top of that, agents can now run a campaign end to end, from brief to proof of delivery, across TV, print, out-of-home, audio, creators, and social, not just programmatic. For what that means for brands, agencies, publishers, social and creator platforms, and builders, see [What's new in AdCP 3.3](/docs/reference/whats-new-in-3-3#what-3-3-means-for-you).
