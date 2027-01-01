@@ -20,7 +20,7 @@
         "x-entity": "governance_plan"
       },
       "minItems": 1,
-      "description": "Plan IDs to retrieve. For a single plan, pass a one-element array. Plans uniquely scope account and operator; do not include a separate `account` field — the governance agent resolves account from each plan."
+      "description": "Plan IDs to retrieve. For a single plan, pass a one-element array. A plan is owned by the authenticated buyer principal that synchronized it, and the governance agent scopes `plan_id` per owner principal. The request carries no `account` field."
     },
     "portfolio_plan_ids": {
       "type": "array",
