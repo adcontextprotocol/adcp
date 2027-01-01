@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { GenerateContentResponse } from '@google/genai';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelProvider, ModelProviderCapabilities, ModelProviderId, ModelRequest, ModelRespondOptions, ModelResponse, NormalizedModelEvent, PreparedModelInvocation } from '../../../src/addie/model-providers/model-provider.js';
 import { UnexpectedModelIdentityError, createModelProviderAdapterError } from '../../../src/addie/model-providers/model-provider.js';
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
@@ -57,6 +57,12 @@ const APPROVED_ENV: Readonly<Record<string, string>> = Object.freeze({
 });
 const HASH = createHash('sha256').update('hydrogen-ab-test').digest('hex');
 const CAPABILITIES: ModelProviderCapabilities = { streaming: false, structuredOutput: true, reasoning: true, reasoningEfforts: ['provider_default', 'low', 'medium', 'high'], customTools: true, providerWebSearch: false, imageInput: false, documentInput: false };
+
+// The one-time Google exception these cases admit expires on 1 February 2027,
+// so run them at a date inside its window.
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2027-01-15T12:00:00.000Z'), toFake: ['Date'] });
+});
 
 afterEach(() => {
   vi.useRealTimers();

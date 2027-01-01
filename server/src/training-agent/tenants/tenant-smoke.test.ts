@@ -3,7 +3,7 @@
  * exposes the tenant key.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
@@ -22,7 +22,7 @@ import {
   sessionKeyFromArgs,
   stopSessionCleanup,
 } from '../state.js';
-import { handleControlMediaBuy } from '../task-handlers.js';
+import { handleControlMediaBuy, invalidateCache } from '../task-handlers.js';
 import { clearSiSessions } from '../si-handlers.js';
 import { CATALOG_EVENT_TOOLS } from '../catalog-event-handlers.js';
 import { AUDIENCE_TOOLS } from '../audience-handlers.js';
@@ -636,6 +636,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('delegates a governed media-buy commitment to the registered governance agent', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     const stub = new GovernanceAgentStub();
     try {
@@ -1657,6 +1661,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('binds governed native 3.2 purchases, proposal acceptance, and positive controls to their advertised tasks', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     try {
       const salesUrl = `${baseUrl}/sales/profiles/constrained-seller/mcp`;
@@ -1904,6 +1912,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('buys seeded offers and accepts repeated approval-required amendments', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     try {
       const url = `${baseUrl}/sales/profiles/constrained-seller/mcp`;
@@ -3621,6 +3633,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('round-trips legacy-only package selectors through the native sales facade', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer({ storyboardCompat: { version: '3.0' } });
     try {
       const url = `${baseUrl}/sales/mcp`;

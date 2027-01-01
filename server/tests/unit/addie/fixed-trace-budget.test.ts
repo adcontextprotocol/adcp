@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BudgetedFixedTraceProvider,
   FixedTraceBudget,
@@ -22,6 +22,7 @@ import type {
   NormalizedModelEvent,
   PreparedModelInvocation,
 } from '../../../src/addie/model-providers/model-provider.js';
+import { EVAL_PRICING_TEST_NOW } from '../../helpers/fixed-clock.js';
 
 const CAPABILITIES: ModelProviderCapabilities = {
   streaming: false,
@@ -97,6 +98,13 @@ class BudgetScriptedProvider implements ModelProvider {
 }
 
 describe('fixed trace provider budget', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('projects an ordinary provider as an empty stage-local settlement interval', () => {
     const provider = new BudgetScriptedProvider([]);
 
