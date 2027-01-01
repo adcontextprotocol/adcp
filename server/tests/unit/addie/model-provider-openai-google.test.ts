@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import type { Response } from 'openai/resources/responses/responses';
 import type { GenerateContentResponse } from '@google/genai';
 import { collectModelResponse } from '../../../src/addie/model-providers/events.js';
@@ -35,6 +35,7 @@ import { executeFixedTraceToolLoop } from '../../../src/addie/eval/fixed-trace-t
 import { FIXED_TRACE_SUITE } from '../../../src/addie/eval/fixed-trace-suite.js';
 import { BudgetedFixedTraceProvider, FixedTraceBudget, fixedTraceResponsePricingPolicy } from '../../../src/addie/eval/fixed-trace-budget.js';
 import { datedPricingProfilesForFixedTrace } from '../../../src/addie/eval/dated-pricing-cohort.js';
+import { EVAL_PRICING_TEST_NOW } from '../../helpers/fixed-clock.js';
 
 const { googleGenAIConstructor } = vi.hoisted(() => ({
   googleGenAIConstructor: vi.fn(function FakeGoogleGenAI() {
@@ -908,6 +909,8 @@ describe('GoogleGenerateContentProvider', () => {
   });
 
   it('completes a provider-neutral read-only tool loop with exact Gemini continuation state', async () => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const generateContent = vi.fn()
       .mockResolvedValueOnce(googleResponse({
         responseId: 'google_tool_1',
