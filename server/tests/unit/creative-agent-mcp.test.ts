@@ -130,6 +130,7 @@ const SUCCESS_CASES: Case[] = [
           video_main: {
             asset_type: 'video',
             url: 'https://cdn.example/v.mp4',
+            duration_ms: 15000,
             container_format: 'mp4',
             file_size_bytes: 5_000_000,
           },
