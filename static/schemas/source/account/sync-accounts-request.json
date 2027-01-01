@@ -177,6 +177,16 @@
       },
       "maxItems": 1000
     },
+    "reporting_subscriptions": {
+      "type": "array",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "Complete desired set of all-accounts reporting subscriptions for the authenticated caller (experimental, media_buy.reporting_subscriptions), in the same core/reporting-subscription.json shape sync_principal's reporting_subscriptions uses: a destination plus optional per-account overrides. Every entry's scope MUST be { \"all_authorized_accounts\": true }; account_ids-scoped subscriptions are not accepted here and belong on the per-account accounts[].reporting_delivery_configs instead. Covers every account the caller is authorised on at this seller at the time each fires, including accounts authorised later, narrowed by operator_domains or exclude_account_ids as for any all_authorized_accounts subscription; reporting starts from the subscription's accepted time. Omitting a subscription deactivates it; [] deactivates every subscription of this caller. subscription_id values MUST be unique and share a namespace with this caller's sync_principal subscription_id and per-account delivery_config_id values: a reused identifier from either surface MUST be rejected. Lets a seller offer an \"all my accounts\" reporting subscription without implementing the broader sync_principal/get_principal capability. Sellers accepting this field MUST advertise media_buy.reporting_delivery.subscriptions and media_buy.reporting_subscriptions in experimental_features.",
+      "items": {
+        "$ref": "/schemas/core/reporting-subscription.json"
+      },
+      "maxItems": 32
+    },
     "delete_missing": {
       "type": "boolean",
       "default": false,

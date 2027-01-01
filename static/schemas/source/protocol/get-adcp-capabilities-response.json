@@ -244,7 +244,7 @@
       }
     },
     {
-      "description": "Advertising reporting subscriptions (media_buy.reporting_delivery.subscriptions) requires the media_buy.reporting_subscriptions feature id and the sync_principal reporting_subscriptions section.",
+      "description": "Advertising reporting subscriptions (media_buy.reporting_delivery.subscriptions) requires the media_buy.reporting_subscriptions feature id and at least one registration path: the sync_principal reporting_subscriptions section, account.all_accounts_reporting_subscriptions, or both.",
       "if": {
         "properties": {
           "media_buy": {
@@ -260,22 +260,40 @@
         "properties": {
           "experimental_features": {
             "contains": { "const": "media_buy.reporting_subscriptions" }
-          },
-          "adcp": {
-            "properties": {
-              "principal": {
-                "properties": {
-                  "supported_sections": {
-                    "contains": { "const": "reporting_subscriptions" }
-                  }
-                },
-                "required": ["supported_sections"]
-              }
-            },
-            "required": ["principal"]
           }
         },
-        "required": ["experimental_features", "adcp"]
+        "required": ["experimental_features"],
+        "anyOf": [
+          {
+            "properties": {
+              "adcp": {
+                "properties": {
+                  "principal": {
+                    "properties": {
+                      "supported_sections": {
+                        "contains": { "const": "reporting_subscriptions" }
+                      }
+                    },
+                    "required": ["supported_sections"]
+                  }
+                },
+                "required": ["principal"]
+              }
+            },
+            "required": ["adcp"]
+          },
+          {
+            "properties": {
+              "account": {
+                "properties": {
+                  "all_accounts_reporting_subscriptions": { "const": true }
+                },
+                "required": ["all_accounts_reporting_subscriptions"]
+              }
+            },
+            "required": ["account"]
+          }
+        ]
       }
     },
     {
@@ -297,6 +315,31 @@
           }
         },
         "required": ["adcp"]
+      },
+      "then": {
+        "properties": {
+          "media_buy": {
+            "properties": {
+              "reporting_delivery": { "required": ["subscriptions"] }
+            },
+            "required": ["reporting_delivery"]
+          }
+        },
+        "required": ["media_buy"]
+      }
+    },
+    {
+      "description": "account.all_accounts_reporting_subscriptions requires media_buy.reporting_delivery.subscriptions.",
+      "if": {
+        "properties": {
+          "account": {
+            "properties": {
+              "all_accounts_reporting_subscriptions": { "const": true }
+            },
+            "required": ["all_accounts_reporting_subscriptions"]
+          }
+        },
+        "required": ["account"]
       },
       "then": {
         "properties": {
@@ -1732,6 +1775,13 @@
         "sandbox": {
           "type": "boolean",
           "description": "Whether this seller supports sandbox accounts for testing. Buyer-declared accounts use sandbox: true in sync_accounts or, for an unambiguous lazy-provisioning seller, in the natural-key account reference. Sellers with account_id namespaces expose sandbox accounts as pre-existing test accounts through list_accounts or supply them out-of-band. Requests using a sandbox account perform no real platform calls or spend.",
+          "default": false
+        },
+        "all_accounts_reporting_subscriptions": {
+          "type": "boolean",
+          "x-status": "experimental",
+          "x-added-in": "3.3.0",
+          "description": "Whether this seller accepts sync_accounts.reporting_subscriptions: an all_authorized_accounts-scoped reporting subscription registered directly on sync_accounts, without implementing the broader adcp.principal (sync_principal/get_principal) capability. Requires media_buy.reporting_delivery.subscriptions and the media_buy.reporting_subscriptions feature id, same as the sync_principal path. A seller MAY support this, adcp.principal.supported_sections' reporting_subscriptions, both, or neither. Sellers that declare it MUST list account.all_accounts_reporting_subscriptions in experimental_features.",
           "default": false
         },
         "agent_onboarding": {
