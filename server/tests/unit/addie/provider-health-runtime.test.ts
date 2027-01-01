@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type {
   ModelProvider,
   ModelProviderCapabilities,
@@ -32,6 +32,7 @@ vi.mock('@anthropic-ai/sdk', () => {
 import { AddieClaudeClient, type StreamEvent } from '../../../src/addie/claude-client.js';
 import { ProviderHealthController } from '../../../src/addie/model-providers/provider-health.js';
 import { AddieRouter } from '../../../src/addie/router.js';
+import { EVAL_PRICING_TEST_NOW } from '../../helpers/fixed-clock.js';
 
 const capabilities: ModelProviderCapabilities = {
   streaming: false,
@@ -75,6 +76,8 @@ describe('shared Addie provider circuit', () => {
   });
 
   it('returns recoverable Google billing responses and blocks subsequent streaming dispatch', async () => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const health = new ProviderHealthController();
     let calls = 0;
     const provider: ModelProvider = {

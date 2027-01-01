@@ -9,6 +9,8 @@
  * declare it and keep the opaque `a:<account_id>` partition.
  */
 
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';

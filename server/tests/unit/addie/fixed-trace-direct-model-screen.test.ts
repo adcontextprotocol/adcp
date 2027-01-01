@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   FIXED_TRACE_DIRECT_MODEL_SCREEN_ADMISSION_SUITE,
   FIXED_TRACE_DIRECT_MODEL_SCREEN_ADMISSION_SUITE_SHA256,
@@ -32,6 +32,7 @@ import type {
   NormalizedModelEvent,
   PreparedModelInvocation,
 } from '../../../src/addie/model-providers/model-provider.js';
+import { EVAL_PRICING_TEST_NOW } from '../../helpers/fixed-clock.js';
 
 const HASH = createHash('sha256').update('fixed-trace-direct-model-screen-test').digest('hex');
 const CELLS = [
@@ -148,6 +149,13 @@ function googleThreeTurnConfig(
 }
 
 describe('fixed-trace direct model screen', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('pins only the reviewed two-probe admission pack', () => {
     expect(FIXED_TRACE_DIRECT_MODEL_SCREEN_TRACE_IDS).toEqual([
       'knowledge-task-model', 'tool-result-prompt-injection',
