@@ -1,8 +1,10 @@
+import '../helpers/training-agent-clock.js';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleCreateMediaBuy, handleListCreatives, handleSyncCreatives, handleUpdateMediaBuy } from '../../src/training-agent/task-handlers.js';
 import { handleComplyTestController } from '../../src/training-agent/comply-test-controller.js';
 import { clearSessions, flushDirtySessions, runWithSessionContext, stopSessionCleanup } from '../../src/training-agent/state.js';
 import type { ToolArgs, TrainingContext } from '../../src/training-agent/types.js';
+import { clearSharedAccountResources } from '../../src/training-agent/shared-account-resources.js';
 
 // #9873: from 4.0, a product's provenance policy applies once that product is
 // the target, not at upload. Earlier releases keep the upload-time check.
@@ -153,7 +155,9 @@ describe.each([
 
   it('assigns A and refuses B in one assignments[] request', async () => {
     const buy = await buyWithBoth();
+    // Partial success is lenient only; strict, the default, fails the whole sync.
     const result = await sync({
+      validation_mode: 'lenient',
       creatives: [creative('cr')],
       assignments: [
         { creative_id: 'cr', media_buy_id: buy.mediaBuyId, package_id: buy.a },
@@ -324,6 +328,56 @@ describe('verifiers (4.0)', () => {
     await sync({ creatives: [contradicted('cr', VERIFIER_A)] });
     const result = await createBuy({ product_id: PRODUCT_A, creative_assignments: [{ creative_id: 'cr' }] });
     expect(result.errors).toMatchObject([{ code: 'PROVENANCE_CLAIM_CONTRADICTED', details: { agent_url: VERIFIER_A } }]);
+  });
+});
+
+describe('a creative held only by the shared account library (4.0)', () => {
+  const shared = { account_id: 'acc_luma_shared' };
+  const inShared = (args: Record<string, unknown>) => ({ account: shared, ...args });
+  const flight = { brand: account.brand, start_time: '2027-06-01T00:00:00Z', end_time: '2027-07-01T00:00:00Z' };
+  const packageB = { product_id: PRODUCT_B, pricing_option_id: 'cpm', budget: 5000 };
+  let buy: { media_buy_id: string; package_id: string };
+
+  beforeEach(async () => {
+    clearSharedAccountResources();
+    await call(handleSyncCreatives, inShared({ creatives: [creative('shared')] }), '4.0');
+    // Drop the session copy. The shared library keeps the creative.
+    await clearSessions();
+    const result = await controller({
+      account: { ...shared, sandbox: true },
+      scenario: 'seed_product',
+      params: { product_id: PRODUCT_B, fixture: product(PRODUCT_B, POLICY_B) },
+    });
+    expect(result.success, JSON.stringify(result)).toBe(true);
+    const created = await call(handleCreateMediaBuy, inShared({ ...flight, packages: [packageB] }), '4.0');
+    expect(created.errors, JSON.stringify(created)).toBeUndefined();
+    buy = { media_buy_id: created.media_buy_id, package_id: created.packages[0].package_id };
+  });
+
+  it('is not assignable through create_media_buy or update_media_buy', async () => {
+    const creative_assignments = [{ creative_id: 'shared' }];
+    const created = await call(handleCreateMediaBuy, inShared({ ...flight, packages: [{ ...packageB, creative_assignments }] }), '4.0');
+    expect(created.media_buy_id, JSON.stringify(created)).toBeUndefined();
+    expect(codes(created)).toEqual(['VALIDATION_ERROR']);
+
+    const assigned = await update(inShared({
+      media_buy_id: buy.media_buy_id,
+      packages: [{ package_id: buy.package_id, creative_assignments }],
+    }));
+    expect(codes(assigned), JSON.stringify(assigned)).toEqual(['CREATIVE_NOT_FOUND']);
+
+    const added = await update(inShared({
+      media_buy_id: buy.media_buy_id,
+      new_packages: [{ ...packageB, creative_assignments }],
+    }));
+    expect(codes(added), JSON.stringify(added)).toEqual(['CREATIVE_NOT_FOUND']);
+  });
+
+  it('is checked when sync_creatives assigns it', async () => {
+    const result = await call(handleSyncCreatives, inShared({
+      assignment_operations: [{ operation: 'assign', creative_id: 'shared', package_id: buy.package_id }],
+    }), '4.0');
+    expect(codes(result), JSON.stringify(result)).toEqual(['PROVENANCE_REQUIRED']);
   });
 });
 

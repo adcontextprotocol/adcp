@@ -148,7 +148,12 @@ Product A requires nothing. Product B has `provenance_required: true`. The buyer
 
 `assignment_operations`, `create_media_buy`, and `update_media_buy` are atomic. A refused assignment applies nothing: no other assignment in the request, no inline creative, and no change to the stored creative. The error is in `errors[]`.
 
-A `sync_creatives` entry refused for the product it targets is `action: "failed"` with the error in that entry's `errors[]`. A failed re-upload leaves the stored creative and its assignments as they were. A refused `assignments[]` row is reported like any other assignment failure, under the request's `validation_mode`.
+For `sync_creatives` uploads and `assignments[]`, the request's [`validation_mode`](/docs/creative/task-reference/sync_creatives#request-parameters) decides what a refusal changes:
+
+- Under `strict`, the default, the whole sync fails. Nothing is stored or assigned.
+- Under `lenient`, the accepted assignments stand and each refused `assignments[]` row is reported. The creative is stored unless every target named for it in the request refuses it. Its entry is `action: "failed"`, with the error in that entry's `errors[]`, when every such target refuses it or when a package that already carries it refuses the re-upload.
+
+A failed re-upload leaves the stored creative and its assignments as they were.
 
 ### Rejection error codes
 
