@@ -15,6 +15,14 @@ export interface AssignmentOperationError {
   message: string;
   field: string;
   recovery: 'correctable';
+  details?: Record<string, unknown>;
+}
+
+/** Why a creative may not be newly placed on a package. */
+export interface PlacementProblem {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
 }
 
 /**
@@ -37,8 +45,8 @@ export interface AssignmentOperationOptions {
   /** Creative IDs accepted earlier in the same request. */
   requestCreativeIds: ReadonlySet<string>;
   creativeStatus: (creativeId: string) => string | undefined;
-  /** Product-format check for a creative newly placed on a package. */
-  validateForPackage: (creativeId: string, pkg: PackageState) => Promise<string | undefined>;
+  /** Product checks (format, provenance) for a creative newly placed on a package. */
+  validateForPackage: (creativeId: string, pkg: PackageState) => Promise<PlacementProblem | undefined>;
   /** Tracker-slot allocation for the trackers an assignment would carry. */
   validateTrackers?: (creativeId: string, pkg: PackageState, trackers: ReadonlyArray<Record<string, unknown>>) => string | undefined;
 }
@@ -140,8 +148,12 @@ export async function planAssignmentOperations(
     // Review status alone never blocks an assignment: a pending_review or
     // rejected creative may be assigned, and only package-approved ones serve.
     const placeable = async (): Promise<AssignmentOperationError | undefined> => {
-      const violation = await options.validateForPackage(creativeId, pkg);
-      return violation ? error('VALIDATION_ERROR', violation, `${at}.creative_id`) : undefined;
+      const problem = await options.validateForPackage(creativeId, pkg);
+      if (!problem) return undefined;
+      return {
+        ...error(problem.code, problem.message, `${at}.creative_id`),
+        ...(problem.details && { details: problem.details }),
+      };
     };
 
     if (kind === 'assign') {

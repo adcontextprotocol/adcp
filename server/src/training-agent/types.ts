@@ -1279,6 +1279,10 @@ export interface CreativeState {
   assets?: Record<string, ManifestAsset | ManifestAsset[]>;
   componentAssets?: Record<string, Record<string, ManifestAsset | ManifestAsset[]>>;
   localization?: Record<string, unknown>;
+  /** Provenance as last uploaded, kept for the check made once a target is
+   * known. null when the upload carried none; undefined on records that never
+   * went through an upload, where manifest.provenance applies. */
+  provenance?: Record<string, unknown> | null;
   name?: string;
   status: string;
   syncedAt: string;

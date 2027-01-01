@@ -738,6 +738,7 @@ function persistInlineCreatives(
       status: existing?.status ?? 'approved',
       syncedAt,
       manifest,
+      provenance: resolveManifestProvenance(creative as unknown as CreativeForEnforcement) ?? null,
       pricingOptionId: existing?.pricingOptionId,
       purge: existing?.purge,
       webhookActivity: existing?.webhookActivity,
@@ -6625,6 +6626,138 @@ function backfillTrainingProductDefaults(product: Product, ownAgentUrl: string):
   p.reporting_capabilities = rc;
 }
 
+// ── Which product's policy applies (AdCP 4.0, adcp#9873) ──────────
+
+/**
+ * From 4.0, product provenance policy applies to a named target, before
+ * assignment. Earlier releases keep the session-wide check at upload
+ * (aggregateCreativePolicy).
+ */
+function enforcesProvenanceByTarget(ctx: TrainingContext): boolean {
+  return !servesReleaseBefore(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0);
+}
+
+function productProvenancePolicy(product: Product | undefined): CreativePolicyView | null {
+  return (product as { creative_policy?: CreativePolicyView } | undefined)?.creative_policy ?? null;
+}
+
+type ProvenanceCheck = Awaited<ReturnType<typeof enforceProvenancePolicy>>;
+
+/**
+ * Check one creative against each target product on its own. Requirements
+ * and verifier lists are never merged across products.
+ */
+async function checkTargetProducts(
+  creative: CreativeForEnforcement,
+  products: Iterable<Product>,
+): Promise<ProvenanceCheck[]> {
+  const checks: ProvenanceCheck[] = [];
+  for (const product of products) {
+    checks.push(await enforceProvenancePolicy(creative, productProvenancePolicy(product)));
+  }
+  return checks;
+}
+
+function storedProvenanceSubject(creativeId: string, creative: CreativeState): CreativeForEnforcement {
+  const provenance = creative.provenance === undefined
+    ? (creative.manifest as CreativeManifestView | undefined)?.provenance
+    : creative.provenance ?? undefined;
+  return {
+    creative_id: creativeId,
+    ...(provenance && { provenance }),
+    assets: (creative.assets ?? creative.manifest?.assets) as CreativeForEnforcement['assets'],
+  };
+}
+
+/**
+ * Provenance check for placing a stored creative on a package of `product`.
+ * A staged live update would reach the new package once approved, so its
+ * content is checked as well as the serving version.
+ */
+async function assignmentProvenanceCheck(
+  creativeId: string,
+  creative: CreativeState,
+  product: Product,
+): Promise<ProvenanceCheck> {
+  const policy = productProvenancePolicy(product);
+  const serving = await enforceProvenancePolicy(storedProvenanceSubject(creativeId, creative), policy);
+  const staged = creative.stagedUpdate;
+  if (serving.error || staged?.status !== 'pending_review') return serving;
+  const next = await enforceProvenancePolicy(
+    storedProvenanceSubject(creativeId, { ...creative, ...staged.content }),
+    policy,
+  );
+  return {
+    error: next.error,
+    auditObservations: [...serving.auditObservations, ...next.auditObservations],
+  };
+}
+
+/**
+ * The same check during sync_creatives, where the content may have arrived in
+ * this request. A staged update is left to the stored record, which carries
+ * both the serving and the waiting version.
+ */
+async function requestProvenanceCheck(
+  creativeId: string,
+  uploaded: CreativeForEnforcement | undefined,
+  stored: CreativeState | undefined,
+  product: Product,
+): Promise<ProvenanceCheck | undefined> {
+  if (uploaded && !stored?.stagedUpdate) return (await checkTargetProducts(uploaded, [product]))[0];
+  return stored && assignmentProvenanceCheck(creativeId, stored, product);
+}
+
+/** The error a refused assignment reports, pointing at the assignment. */
+function atAssignment(error: TaskError, product: Product, field: string): TaskError {
+  return { ...error, message: `Product ${product.product_id} refuses this assignment. ${error.message}`, field };
+}
+
+function recordProvenanceObservations(
+  session: SessionState,
+  observations: ReadonlyMap<string, CreativeAuditObservation[]>,
+): void {
+  for (const [creativeId, found] of observations) {
+    session.complyExtensions.provenanceAuditObservations.set(creativeId, found);
+  }
+}
+
+/**
+ * Check the assignments a create or update places on one package: library
+ * creatives as stored, inline creatives as sent.
+ */
+async function packageProvenanceErrors(options: {
+  product: Product;
+  libraryIds: ReadonlyArray<string>;
+  libraryField: (index: number) => string;
+  inline: ReadonlyArray<ValidatedInlineCreative>;
+  inlineField: (index: number) => string;
+  library: ReadonlyMap<string, CreativeState>;
+  observations: Map<string, CreativeAuditObservation[]>;
+}): Promise<TaskError[]> {
+  const errors: TaskError[] = [];
+  const record = (creativeId: string, check: ProvenanceCheck, field: string) => {
+    if (check.error) errors.push(atAssignment(check.error, options.product, field));
+    if (check.auditObservations.length) options.observations.set(creativeId, check.auditObservations);
+  };
+  for (const [index, creativeId] of options.libraryIds.entries()) {
+    const stored = options.library.get(creativeId);
+    if (!stored || options.inline.some(entry => entry.creativeId === creativeId)) continue;
+    record(creativeId, await assignmentProvenanceCheck(creativeId, stored, options.product), options.libraryField(index));
+  }
+  for (const [index, { creative, creativeId }] of options.inline.entries()) {
+    const [check] = await checkTargetProducts(creative as unknown as CreativeForEnforcement, [options.product]);
+    // The request carries this creative's body, so point at the property inside it.
+    const inlineField = options.inlineField(index);
+    record(
+      creativeId,
+      check,
+      check.error?.field?.replace(/^creatives\[.*\]\.creative_manifest/, () => inlineField) ?? inlineField,
+    );
+  }
+  return errors;
+}
+
 // ── Provenance enforcement (creative_policy) ──────────────────────
 
 interface AcceptedVerifierEntry {
@@ -6646,6 +6779,8 @@ interface CreativePolicyView {
 }
 
 /**
+ * Releases before 4.0 only; 4.0 checks each target product on its own.
+ *
  * Aggregate `creative_policy` across the session's seeded products. The
  * training agent applies the most-restrictive aggregation: if any product
  * in the session demands a field, every `sync_creatives` submission is
@@ -17224,6 +17359,8 @@ async function handleCreateMediaBuyUnlocked(
   const productFormatOptionIndexes: ProductFormatOptionIndexCache = new WeakMap();
   const requestInlineCreativeIds = new Set<string>();
   const enforceLifecycleSplit = supportsLifecycleSplitCompatibility(lifecycleSplitVersionForContext(ctx));
+  const byTarget = enforcesProvenanceByTarget(ctx);
+  const provenanceObservations = new Map<string, CreativeAuditObservation[]>();
   for (let i = 0; i < req.packages.length; i++) {
     const pkg = req.packages[i] as unknown as PackageInput;
     const inline = collectInlineCreativeIds(pkg.creatives, `packages[${i}].creatives`);
@@ -17617,6 +17754,17 @@ async function handleCreateMediaBuyUnlocked(
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creatives[${creativeIndex}]`));
       }
     }
+    if (byTarget) {
+      errors.push(...await packageProvenanceErrors({
+        product,
+        libraryIds: rawCreativeAssignments.map(assignment => assignment?.creative_id ?? ''),
+        libraryField: j => `packages[${i}].creative_assignments[${j}]`,
+        inline: inlineCreatives.validatedCreatives,
+        inlineField: j => `packages[${i}].creatives[${j}]`,
+        library: creativeValidationSession.creatives,
+        observations: provenanceObservations,
+      }));
+    }
     creativeAssignments.push(...inlineCreatives.creativeIds);
     if (errors.length > 0) continue;
     const formatSelector = packageFormatSelectorForState(
@@ -17773,6 +17921,7 @@ async function handleCreateMediaBuyUnlocked(
     ctx.principal,
     req.account,
   );
+  recordProvenanceObservations(session, provenanceObservations);
   const inlineCreativeMutations = persistInlineCreatives(
     session,
     inlineCreativesToPersist,
@@ -19202,10 +19351,12 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
   // Build a set of valid format IDs for validation
   const validFormatIds = new Set(getFormats().map(f => f.format_id.id));
   const ownAgentUrlCanonical = canonicalizeAgentUrl(getAgentUrl());
-  // Compute the session's effective creative_policy from seeded products.
-  // Returns null when no fixture seeds policy fields — pre-existing
-  // storyboards that don't exercise provenance enforcement keep working.
-  const effectivePolicy = aggregateCreativePolicy(session);
+  // Before 4.0: one effective creative_policy from seeded products, checked at
+  // upload (null when no fixture seeds policy fields). From 4.0: each target
+  // product's own policy, and an upload with no target is checked against
+  // none of them.
+  const byTarget = enforcesProvenanceByTarget(ctx);
+  const effectivePolicy = byTarget ? null : aggregateCreativePolicy(session);
   const productValidationMap = new Map(getCatalog().map(cp => [cp.product.product_id, cp.product]));
   overlaySeededProducts(session, productValidationMap);
   overlayConfiguredProducts(session, productValidationMap);
@@ -19213,6 +19364,28 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
 
   const results: SyncCreativeResult[] = [];
   const stagedCreativeManifests = new Map<string, CreativeManifest>();
+  const uploadedSubjects = new Map<string, CreativeForEnforcement>();
+  const provenanceRefusals = new Map<string, TaskError>();
+  // The buy an assignments[] row points at. The published row carries only
+  // package_id; from 4.0 the package is found among the open buys, so that a
+  // row without media_buy_id names a target.
+  const rowMediaBuy = (row: CreativeAssignmentInput) => {
+    if (row.media_buy_id || !byTarget) return session.mediaBuys.get(row.media_buy_id);
+    const open = [...session.mediaBuys.values()].filter(mb => isOpenMediaBuy(mb)
+      && mb.packages.some(p => p.packageId === row.package_id && !p.canceled));
+    return open.length === 1 ? open[0] : undefined;
+  };
+  // The products of the packages an assignments[] row names, or that already
+  // carry the creative. Used from 4.0 only.
+  const rowProduct = (row: CreativeAssignmentInput): Product | undefined => {
+    const pkg = rowMediaBuy(row)?.packages.find(p => p.packageId === row.package_id);
+    return pkg && productValidationMap.get(pkg.productId);
+  };
+  const assignedProducts = (creativeId: string): Product[] => [...session.mediaBuys.values()]
+    .filter(mb => isOpenMediaBuy(mb))
+    .flatMap(mb => mb.packages)
+    .filter(pkg => !pkg.canceled && pkg.creativeAssignments.includes(creativeId))
+    .flatMap(pkg => productValidationMap.get(pkg.productId) ?? []);
   for (const [creativeIndex, creative] of (req.creatives ?? []).entries()) {
     if (!creative.creative_id) {
       return {
@@ -19256,7 +19429,26 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
     // accepted_verifiers BEFORE persisting the creative. Per-creative failure
     // is surfaced as action: 'failed' + errors[]; the surrounding session and
     // any other creatives in the batch are unaffected (best-effort processing).
-    const policyResult = await enforceProvenancePolicy(creative as unknown as CreativeForEnforcement, effectivePolicy);
+    const subject = creative as unknown as CreativeForEnforcement;
+    const policyResult = await enforceProvenancePolicy(subject, effectivePolicy);
+    if (byTarget) {
+      // A package that already carries the creative must still be satisfied.
+      // Of the packages this request newly names, each refusal is reported on
+      // its own assignment; the upload itself fails only if all refuse.
+      const assigned = assignedProducts(creativeId);
+      const requested = ((req.assignments ?? []) as unknown as CreativeAssignmentInput[])
+        .filter(row => row.creative_id === creativeId)
+        .flatMap(row => rowProduct(row) ?? []);
+      const assignedChecks = await checkTargetProducts(subject, assigned);
+      const requestedChecks = await checkTargetProducts(subject, requested);
+      policyResult.auditObservations = [...assignedChecks, ...requestedChecks]
+        .flatMap(check => check.auditObservations);
+      policyResult.error = assignedChecks.find(check => check.error)?.error
+        ?? (requestedChecks.length > 0 && requestedChecks.every(check => check.error)
+          ? requestedChecks[0].error
+          : null);
+      if (policyResult.error) provenanceRefusals.set(creativeId, policyResult.error);
+    }
     if (policyResult.error) {
       results.push({
         creative_id: creativeId,
@@ -19434,6 +19626,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       ...(candidateManifest?.component_assets && { componentAssets: candidateManifest.component_assets }),
       ...(localization && { localization }),
       ...(candidateManifest && { manifest: candidateManifest }),
+      ...(byTarget && { provenance: resolveManifestProvenance(subject) ?? null }),
     };
     let liveUpdateMode: LiveUpdateServingMode | null = null;
     let liveChangeKinds: CreativeChangeKind[] = [];
@@ -19536,6 +19729,8 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       ? 'approved'
       : existingCreative?.status ?? 'approved';
 
+    uploadedSubjects.set(creativeId, subject);
+
     if (!isDryRun) {
       const manifest = candidateManifest;
       const storedCreative: CreativeState = stagedUpdate && existingCreative ? {
@@ -19568,6 +19763,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
         // Normalize its identity from the validated top-level union so a
         // canonical update cannot retain a nested legacy format_id.
         manifest,
+        provenance: resolveManifestProvenance(subject) ?? null,
         pricingOptionId: existingCreative?.pricingOptionId,
         purge: existingCreative?.purge,
         webhookActivity: existingCreative?.webhookActivity,
@@ -19633,9 +19829,14 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       const packageId = assignment.package_id;
       const creativeId = assignment.creative_id;
 
-      const mb = session.mediaBuys.get(mediaBuyId);
+      const mb = rowMediaBuy(assignment as unknown as CreativeAssignmentInput);
       if (!mb) {
-        assignmentResults.push({ creative_id: creativeId, package_id: packageId, status: 'error', message: `Media buy not found: ${mediaBuyId}` });
+        assignmentResults.push({
+          creative_id: creativeId,
+          package_id: packageId,
+          status: 'error',
+          message: mediaBuyId || !byTarget ? `Media buy not found: ${mediaBuyId}` : `Package not found: ${packageId}`,
+        });
         continue;
       }
       const pkg = mb.packages.find(p => p.packageId === packageId);
@@ -19644,7 +19845,13 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
         continue;
       }
       if (!availableCreativeIds.has(creativeId)) {
-        assignmentResults.push({ creative_id: creativeId, package_id: packageId, status: 'error', message: `Creative not found: ${creativeId}` });
+        const refusal = provenanceRefusals.get(creativeId);
+        assignmentResults.push({
+          creative_id: creativeId,
+          package_id: packageId,
+          status: 'error',
+          message: refusal ? `${refusal.code}: ${refusal.message}` : `Creative not found: ${creativeId}`,
+        });
         continue;
       }
       const product = assignmentProducts.get(pkg.productId);
@@ -19662,6 +19869,23 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
           continue;
         }
       }
+      if (byTarget && product) {
+        const check = await requestProvenanceCheck(
+          creativeId, uploadedSubjects.get(creativeId), session.creatives.get(creativeId), product,
+        );
+        if (check?.error) {
+          assignmentResults.push({
+            creative_id: creativeId,
+            package_id: packageId,
+            status: 'error',
+            message: `${check.error.code}: Product ${product.product_id} refuses this assignment. ${check.error.message}`,
+          });
+          continue;
+        }
+        if (!isDryRun && check?.auditObservations.length) {
+          session.complyExtensions.provenanceAuditObservations.set(creativeId, check.auditObservations);
+        }
+      }
       if (!isDryRun && !pkg.creativeAssignments.includes(creativeId)) {
         pkg.creativeAssignmentDetails ??= pkg.creativeAssignments.map(existingId => ({ creative_id: existingId }));
         pkg.creativeAssignments.push(creativeId);
@@ -19675,6 +19899,7 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
     const accepted = new Set(results.filter(result => result.action !== 'failed').map(result => result.creative_id));
     const statusById = new Map(results.filter(result => result.status).map(result => [result.creative_id, result.status as string]));
     const settings = declaresAssignmentSettings(ctx);
+    const observations = new Map<string, CreativeAuditObservation[]>();
     const plan = await planAssignmentOperations(session, assignmentOperations, {
       acceptedOperations: acceptedAssignmentOperations(ctx),
       supportsTrackers: settings,
@@ -19684,13 +19909,26 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
         ?? (session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId))?.status,
       validateForPackage: async (creativeId, pkg) => {
         const product = productValidationMap.get(pkg.productId);
-        const manifest = stagedCreativeManifests.get(creativeId)
-          ?? (session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId))?.manifest;
-        if (!product || !manifest) return undefined;
-        const violations = await validateAssignedCreative(product, manifest);
-        return violations.length > 0
-          ? `Creative ${creativeId} does not satisfy product ${product.product_id}: ${violations.map(v => v.rule).join(', ')}`
-          : undefined;
+        const stored = session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId);
+        const manifest = stagedCreativeManifests.get(creativeId) ?? stored?.manifest;
+        if (!product) return undefined;
+        const violations = manifest ? await validateAssignedCreative(product, manifest) : [];
+        if (violations.length > 0) {
+          return {
+            code: 'VALIDATION_ERROR',
+            message: `Creative ${creativeId} does not satisfy product ${product.product_id}: ${violations.map(v => v.rule).join(', ')}`,
+          };
+        }
+        if (!byTarget) return undefined;
+        const check = await requestProvenanceCheck(creativeId, uploadedSubjects.get(creativeId), stored, product);
+        if (check?.auditObservations.length) observations.set(creativeId, check.auditObservations);
+        if (!check?.error) return undefined;
+        const { code, message, details } = check.error as TaskError & { details?: Record<string, unknown> };
+        return {
+          code,
+          message: `Product ${product.product_id} refuses this assignment. ${message}`,
+          ...(details && { details }),
+        };
       },
       validateTrackers: (creativeId, pkg, trackers) => {
         const stored = session.creatives.get(creativeId) ?? getSharedAccountCreative(accountId, creativeId);
@@ -19699,7 +19937,10 @@ async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       },
     });
     if ('errors' in plan) return { errors: plan.errors as TaskError[] };
-    if (!isDryRun) commitAssignmentPlan(session, plan, new Date().toISOString());
+    if (!isDryRun) {
+      commitAssignmentPlan(session, plan, new Date().toISOString());
+      recordProvenanceObservations(session, observations);
+    }
   }
 
   return {
@@ -20796,6 +21037,8 @@ async function handleUpdateMediaBuyUnlocked(
   }
 
   // Update packages
+  const byTarget = enforcesProvenanceByTarget(ctx);
+  const provenanceObservations = new Map<string, CreativeAuditObservation[]>();
   const propertyListApplications = new Map<string, PackageState['propertyListApplication']>();
   if (req.packages?.length) {
     const knownPkgIds = new Set(mb.packages.map(p => p.packageId));
@@ -20915,6 +21158,20 @@ async function handleUpdateMediaBuyUnlocked(
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creative_assignments`) };
           }
         }
+      }
+      // A targeting-only update places nothing new on the package.
+      const target = byTarget && !storedRows ? productMap.get(pkg.productId) : undefined;
+      if (target) {
+        const provenanceErrors = await packageProvenanceErrors({
+          product: target,
+          libraryIds: update.creatives === undefined ? (assignments ?? []).map(row => row.creative_id as string) : [],
+          libraryField: () => `packages[${pkgId}].creative_assignments`,
+          inline: inlineCreatives.validatedCreatives,
+          inlineField: j => `packages[${pkgId}].creatives[${j}]`,
+          library: creativeValidationSession.creatives,
+          observations: provenanceObservations,
+        });
+        if (provenanceErrors.length) return { errors: provenanceErrors };
       }
       const rawIncomingTargeting = (update as PackageUpdateExt).targeting_overlay
         ?? (update as PackageUpdateExt).targeting
@@ -21366,6 +21623,18 @@ async function handleUpdateMediaBuyUnlocked(
         );
         if (assignmentErrors.length) return { errors: assignmentErrors };
       }
+      if (byTarget) {
+        const provenanceErrors = await packageProvenanceErrors({
+          product,
+          libraryIds: libraryRows.map(row => row.creative_id as string),
+          libraryField: j => `new_packages[${i}].creative_assignments[${j}]`,
+          inline: inlineCreatives.validatedCreatives,
+          inlineField: j => `new_packages[${i}].creatives[${j}]`,
+          library: creativeValidationSession.creatives,
+          observations: provenanceObservations,
+        });
+        if (provenanceErrors.length) return { errors: provenanceErrors };
+      }
       const newPkg: PackageState = {
         packageId: pkgId,
         productId,
@@ -21607,6 +21876,31 @@ async function handleUpdateMediaBuyUnlocked(
       },
     });
   }
+
+  // The same replacement reaches every other package that carries the creative,
+  // in this buy or another open one.
+  if (byTarget && stagedInlineCreatives.length > 0) {
+    const otherPackages = [...session.mediaBuys.values()]
+      .filter(other => other.mediaBuyId !== mb.mediaBuyId && isOpenMediaBuy(other))
+      .flatMap(other => other.packages);
+    for (const pkg of [...mb.packages, ...otherPackages]) {
+      const product = productMap.get(pkg.productId);
+      if (pkg.canceled || !product) continue;
+      const replaced = stagedInlineCreatives.filter(entry => pkg.creativeAssignments.includes(entry.creativeId));
+      const provenanceErrors = await packageProvenanceErrors({
+        product,
+        libraryIds: [],
+        libraryField: () => '',
+        inline: replaced,
+        inlineField: () => `packages[${pkg.packageId}].creatives`,
+        library: creativeValidationSession.creatives,
+        observations: provenanceObservations,
+      });
+      if (provenanceErrors.length) return { errors: provenanceErrors };
+    }
+  }
+
+  recordProvenanceObservations(session, provenanceObservations);
 
   // Inline creative bodies share the legacy update transaction. Persist them
   // only after every package/new-package check has succeeded.

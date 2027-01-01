@@ -1,5 +1,5 @@
 id: media_buy_seller/provenance_audit_observation
-version: "1.1.0"
+version: "1.2.0"
 title: "Seller accepts a provenance carve-out claim surfaced as an audit observation"
 category: media_buy_seller
 summary: "Buyer submits AI-assisted creatives with human_oversight directed/edited and disclosure.required false. Seller invokes an on-list verifier, records OVERSIGHT_DISCLOSURE_CARVEOUT_CLAIMED audit observations, and accepts the creatives rather than treating the observations as rejections."
@@ -37,6 +37,11 @@ narrative: |
   The audit queries read state that sync_creatives creates, so they declare
   sync_creatives. A seller without sync_creatives skips the sync and both
   queries, and its verifier discovery is still graded.
+
+  A product's creative_policy applies once that product is the target. The
+  scenario therefore seeds a package of the product and every submission assigns
+  the creative to it. A seller serving an earlier release, which checks product
+  policy at upload, reports the same per-creative result.
 
 agent:
   interaction_model: stateful_push
@@ -120,6 +125,24 @@ fixtures:
           pricing_model: "cpm"
           floor_price: 5.00
           currency: "USD"
+  media_buys:
+    - media_buy_id: "provenance_audit_buy"
+      account:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        operator_unit:
+          id: "compliance-media_buy_seller_provenance_audit_ob-d4a38e65"
+        sandbox: true
+      status: "active"
+      currency: "USD"
+      start_time: "2026-01-01T00:00:00Z"
+      end_time: "2099-12-31T00:00:00Z"
+      packages:
+        - package_id: "provenance_audit_package"
+          product_id: "test-product-provenance-audit-observation"
+          pricing_option_id: "test-pricing-cpm"
+          budget: 1000
 
 phases:
   - id: discover_verifier
@@ -268,6 +291,11 @@ phases:
                     verify_agent:
                       agent_url: "https://test-agent.adcontextprotocol.org/governance/creative-features/mcp"
                       feature_id: "ai_generated"
+          assignments:
+            - creative_id: "acme_provenance_audit_directed_001"
+              package_id: "provenance_audit_package"
+            - creative_id: "acme_provenance_audit_edited_001"
+              package_id: "provenance_audit_package"
           idempotency_key: "$generate:uuid_v4#provenance_audit_observation_accept_carveout_sync"
           context:
             correlation_id: "provenance_audit_observation--accept_carveout"

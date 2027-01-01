@@ -44,6 +44,6 @@ test('provenance scenarios gate every optional-tool step by the tool it depends 
     }
   }
 
-  assert.equal(creativeSteps, 8);
+  assert.equal(creativeSteps, 9);
   assert.equal(controllerSteps, 2);
 });
