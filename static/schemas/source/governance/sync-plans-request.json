@@ -30,7 +30,7 @@
           "plan_id": {
             "type": "string",
             "maxLength": 255,
-            "description": "Identifier for this plan, unique per owner principal. Two principals may use the same `plan_id`; neither can read, change or detect the other's plan.",
+            "description": "Identifier for this plan. Buyers MUST use a globally unique ID, such as a UUID. The governance agent scopes it per owner principal, so if two principals use the same `plan_id` anyway, neither can read, change or detect the other's plan.",
             "x-entity": "governance_plan"
           },
           "brand": {

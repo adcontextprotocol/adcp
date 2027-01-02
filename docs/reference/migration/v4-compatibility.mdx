@@ -39,6 +39,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`legacy_hmac_fallback_removed_in_4_0`](#legacy_hmac_fallback_removed_in_4_0) | [#4205](https://github.com/adcontextprotocol/adcp/issues/4205) | All agents | `capability_discovery` |
 | [`schema_bounds_required_in_4_0`](#schema_bounds_required_in_4_0) | [#8512](https://github.com/adcontextprotocol/adcp/issues/8512) | All agents | Not observable in 3.x |
 | [`capabilities_structural_bounds_required_in_4_0`](#capabilities_structural_bounds_required_in_4_0) | [#8198](https://github.com/adcontextprotocol/adcp/issues/8198) | All agents | Not observable |
+| [`globally_unique_plan_ids_required_in_4_0`](#globally_unique_plan_ids_required_in_4_0) | [#9077](https://github.com/adcontextprotocol/adcp/issues/9077) | Buyers | Not observable |
 | [`purchase_target_audiences_required_in_4_0`](#purchase_target_audiences_required_in_4_0) | [#8125](https://github.com/adcontextprotocol/adcp/issues/8125) | Sellers | Not observable in 3.x |
 | [`seller_held_change_terms_required_in_4_0`](#seller_held_change_terms_required_in_4_0) | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Sellers | Not observable in 3.x |
 | [`human_review_downgrade_override_required_in_4_0`](#human_review_downgrade_override_required_in_4_0) | [#9068](https://github.com/adcontextprotocol/adcp/issues/9068) | Governance agents, buyers | Not observable in 3.x |
@@ -252,6 +253,19 @@ From 3.3 every array, string, and keyed map in the capabilities response has a l
 No storyboard step inspects every annotated field, so the suite reports this check as not observable.
 
 **4.0 follow-up:** the structural bounds are the protocol's limit on the capabilities document. `MAX_CAPABILITIES_BYTES` (64 KiB) stays only as a receiver backstop against runaway or hostile documents, and 4.0 does not lean on it. With the current bounds, the largest schema-valid document is 87 MiB. The way to lower that ceiling is to tighten the nested object lists that multiply it before the annotations become keywords: the brand reference (`brand_kit_override`, `provenance`), the creative format declaration (`macro_resolution_capabilities`), the attestation issuer entry, the audience activation method, and the geographic place system.
+
+<a id="globally_unique_plan_ids_required_in_4_0"></a>
+### Plan IDs are globally unique
+
+**Check id:** `globally_unique_plan_ids_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a buyer syncs a governance plan whose `plan_id` another principal's plan already uses.
+
+A governance agent scopes `plan_id` per owner principal, so two principals that choose the same ID each get their own plan. A delegate that can access both then can't name either one on `check_governance`, which returns `VALIDATION_ERROR`. 3.x asks buyers to avoid this with a SHOULD; 4.0 makes it a MUST. The per-owner scoping and the `VALIDATION_ERROR` rule stay for an ID that is reused anyway.
+
+**Fix:** give every plan a globally unique `plan_id`, such as a UUID. See [`sync_plans`](/docs/governance/campaign/tasks/sync_plans#how-it-works).
+
+The buyer chooses the ID, and a governance agent never reveals another principal's plan, so the suite reports this check as not observable.
 
 ## Planned for 4.0: withdrawn from 3.3
 
