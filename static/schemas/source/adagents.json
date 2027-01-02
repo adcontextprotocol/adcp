@@ -503,6 +503,7 @@
               },
               {
                 "type": "object",
+                "title": "Publisher Properties Authorization",
                 "properties": {
                   "authorization_type": {
                     "type": "string",
@@ -727,7 +728,7 @@
         {
           "$comment": "A file MUST carry either sales authorization or catalog content. `authorized_agents` MAY be empty ([]) for a catalog-only community mirror that publishes formats/properties/placements/collections/signals (see catalog_etag, formats, superseded_by); a file with neither sales authorization nor non-empty catalog content is rejected. Each arm asserts non-emptiness directly so the guard does not depend on the per-field minItems of the catalog arrays.",
           "anyOf": [
-            { "properties": { "authorized_agents": { "minItems": 1 } } },
+            { "title": "Non-Empty Authorized Agents Guard", "properties": { "authorized_agents": { "minItems": 1 } } },
             { "properties": { "formats": { "minItems": 1 } }, "required": ["formats"] },
             { "properties": { "properties": { "minItems": 1 } }, "required": ["properties"] },
             { "properties": { "placements": { "minItems": 1 } }, "required": ["placements"] },

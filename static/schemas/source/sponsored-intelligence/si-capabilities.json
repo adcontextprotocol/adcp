@@ -86,6 +86,7 @@
     },
     "components": {
       "type": "object",
+      "title": "Sponsored Intelligence Visual Components",
       "description": "Visual components supported",
       "properties": {
         "standard": {

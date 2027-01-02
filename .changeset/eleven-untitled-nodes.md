@@ -1,0 +1,5 @@
+---
+"adcontextprotocol": patch
+---
+
+Title eleven nodes across the bundle whose key-derived identifier already names a different subject elsewhere (#9948): `a2ui/user-action.json#/properties/action`, `adagents.json`'s authorized-agents non-emptiness guard and its `publisher_properties` authorization branch, `media-buy/media-buy-delivery-webhook-result.json#/properties/media_buy_deliveries/items/properties/by_package/items`, `sponsored-intelligence/si-capabilities.json#/properties/components`, `protocol/get-adcp-capabilities-response.json#/properties/creative` and `#/properties/identity`, `media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items`, `brand.json#/definitions/logo`, `core/reporting-delivery-offering.json#/properties/method`, and `media-buy/decline-proposals-response.json#/anyOf/0`. Each title is taken from the node's own description or its enclosing array's description. `title` is an annotation: nothing any of the eleven documents accepts changes.

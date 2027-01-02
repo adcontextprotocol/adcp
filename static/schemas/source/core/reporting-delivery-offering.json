@@ -87,6 +87,7 @@
     "reconciliation_mode": { "$ref": "/schemas/core/reporting-reconciliation-mode.json", "description": "Receipt contract included in this atomic offering. Billing offerings MUST require consumer_receipt." },
     "method": {
       "type": "object",
+      "title": "Reporting Delivery Method",
       "description": "Managed delivery method for this offering. Omit for a Core (API-delivered) offering: rows flow through existing get_media_buy_delivery and reporting_webhook transports and no destination is involved. Present only when the seller advertises managed_delivery.",
       "properties": {
         "pattern": { "$ref": "#/definitions/ReportingDeliveryPattern" },

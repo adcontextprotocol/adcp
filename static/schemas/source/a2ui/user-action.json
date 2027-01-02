@@ -15,6 +15,7 @@
     },
     "action": {
       "type": "object",
+      "title": "Triggered User Action",
       "description": "The action that was triggered",
       "properties": {
         "name": {
