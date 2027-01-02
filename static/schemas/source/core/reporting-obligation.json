@@ -7,42 +7,29 @@
   "type": "object",
   "properties": {
     "reporting_obligation_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+      "$ref": "/schemas/core/reporting-obligation-id.json",
       "x-entity": "reporting_obligation"
     },
     "delivery_config_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 64,
-      "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
-      "x-entity": "reporting_delivery_config"
+      "$ref": "/schemas/core/reporting-delivery-config-id.json"
     },
     "delivery_config_version": {
       "type": "integer",
       "minimum": 1
     },
     "report_definition_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
+      "$ref": "/schemas/core/report-definition-id.json",
       "x-entity": "reporting_definition"
     },
     "offering_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128,
-      "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
-      "x-entity": "reporting_offering",
+      "$ref": "/schemas/core/reporting-delivery-offering-id.json",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Offering this obligation was resolved to. Present on obligations derived from a reporting subscription (media_buy.reporting_subscriptions), where the seller resolves the selector per account and buy; a resolution change is a cutover, so no period is owed under two offerings. Authoritative for this obligation's timing: its schedule alignment, anchor, and delivery_sla, and so expected_at. Buyers compute which periods are owed themselves but read timing from here."
     },
     "feed_purpose": {
-      "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose"
+      "$ref": "/schemas/enums/reporting-feed-purpose.json",
+      "description": "Operational use of an independently scheduled and reconciled feed. pacing is the fast snapshot path; billing requires official revisions and consumer reconciliation. Event-level exposure is intentionally deferred until a privacy and authorization contract exists."
     },
     "stub": {
       "type": "boolean",
@@ -52,66 +39,38 @@
       "description": "Present, and true, only on a billing stub: the stretch [E, first incoming boundary after E) that a cutover hands to a billing feed whose schedule has no boundary at E (reporting-subscription.json cutover), on a billing reporting subscription or an account-level billing configuration (reporting-delivery-config.json billing_continuity). Its period starts off the schedule's grid and is shorter than one schedule period. It is otherwise an ordinary obligation: expected_at is period.end plus schedule.delivery_sla, and revisions, receipts, and consumer status key on its exact period. Absent on every other obligation."
     },
     "reporting_profile": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 128
+      "$ref": "/schemas/core/reporting-profile-id.json"
     },
     "account_id": {
-      "type": "string",
-      "maxLength": 255,
-      "minLength": 1,
-      "x-entity": "account"
+      "$ref": "/schemas/core/account-id.json"
     },
     "media_buy_ids": {
       "type": "array",
       "maxItems": 1000,
       "items": {
-        "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId"
+        "$ref": "/schemas/core/reporting-media-buy-id.json"
       },
       "uniqueItems": true,
       "description": "Frozen period buy denominator, including zero-row buys and buys outside their flight. Revisions classify the latter not owed without waiving other constituents or changing obligation identity. Empty means no buys; omission never means all, empty, or unknown."
     },
     "scope_resolved_at": {
-      "$ref": "/schemas/core/timestamp.json",
-      "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation."
+      "description": "Instant at which the configured scope was resolved and frozen for this obligation. For all_media_buys, include every caller-authorized account media buy whose effective flight overlaps the half-open period and was known by this cutoff. Later-created or backdated buys do not rewrite this obligation.",
+      "$ref": "/schemas/core/timestamp.json"
     },
     "coverage": {
       "$ref": "/schemas/core/reporting-coverage.json",
       "description": "Frozen period coverage of the selected offering. Later not-owed revision evidence leaves the obligation denominator and coverage unchanged. Delivery health uses the covered denominator."
     },
     "period": {
-      "type": "object",
-      "properties": {
-        "start": {
-          "$ref": "/schemas/core/timestamp.json"
-        },
-        "end": {
-          "$ref": "/schemas/core/timestamp.json"
-        },
-        "source_timezone": {
-          "type": "string",
-          "maxLength": 64,
-          "minLength": 1
-        }
-      },
-      "required": [
-        "start",
-        "end",
-        "source_timezone"
-      ],
-      "additionalProperties": true
+      "$ref": "/schemas/core/reporting-period.json"
     },
-    "expected_at": {
-      "$ref": "/schemas/core/timestamp.json"
-    },
+    "expected_at": {"$ref": "/schemas/core/timestamp.json"},
     "schedule": {
       "$ref": "/schemas/core/reporting-schedule.json",
       "description": "Resolved immutable schedule generation that created this obligation."
     },
     "destination_ref": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
+      "$ref": "/schemas/core/reporting-destination-ref.json",
       "x-entity": "reporting_destination",
       "description": "Immutable caller-owned destination generation selected by this account-authorized obligation. The account/configuration join—not possession of this reusable reference—authorizes disclosure. Present when and only when the obligation’s configuration selects a managed-delivery offering; Core (API-delivered) obligations omit every destination and materialization field."
     },
@@ -155,11 +114,7 @@
       "description": "Complete number of immutable authenticated consumer status statements associated with this obligation in the ledger snapshot, whether originally joined by reporting_obligation_id or by the exact configuration-generation, report-definition, and period key before the obligation existed. Core status-sync history is counted independently from Reconciled Billing receipts."
     },
     "current_consumer_status_id": {
-      "type": "string",
-      "minLength": 16,
-      "maxLength": 255,
-      "pattern": "^[A-Za-z0-9_.:-]{16,255}$",
-      "x-entity": "reporting_consumer_status",
+      "$ref": "/schemas/core/reporting-consumer-status-id.json",
       "description": "Current unsuperseded consumer status statement associated with this obligation by seller ID or its exact logical period key. Omitted when consumer_status_count is zero."
     },
     "adjustment_count": {
@@ -198,8 +153,8 @@
       }
     },
     "resource_retained_until": {
-      "$ref": "/schemas/core/timestamp.json",
-      "description": "Minimum time through which at least one verified materialization for a completed obligation remains readable. Managed-delivery only; Core revisions are retained per status_retention_days and readable through the existing API transports."
+      "description": "Minimum time through which at least one verified materialization for a completed obligation remains readable. Managed-delivery only; Core revisions are retained per status_retention_days and readable through the existing API transports.",
+      "$ref": "/schemas/core/timestamp.json"
     }
   },
   "required": [

@@ -93,6 +93,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { normalizeSchemaPath: sharedNormalizeSchemaPath } = require('./schema-convention-lint.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_SOURCE_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
@@ -319,33 +320,18 @@ function readGitFiles(repoRoot, ref, prefix) {
   return files;
 }
 
-const ADCP_HOSTS = new Set(['adcontextprotocol.org', 'www.adcontextprotocol.org']);
-const VERSION_SEGMENT = /^\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//;
 const RELEASE_SEGMENT = /\/schemas\/(?:latest|v?\d+(?:\.\d+)*(?:-[\w.]+)?)\//g;
 
 /**
- * Maps a `$id` or the file part of a `$ref` to a tree-relative path. Returns
- * null for locations outside the AdCP schema tree.
+ * Maps a `$id` or the file part of a `$ref` to a tree-relative path with
+ * schema-convention-lint.cjs's normalizer, which every schema lint shares; a
+ * release segment is dropped, since released trees pin their own refs. An
+ * empty file part names the current document. Returns null for locations
+ * outside the AdCP schema tree.
  */
 function normalizeSchemaPath(value, fromKey = null) {
   if (!value) return fromKey;
-  let normalized = value;
-  if (/^[a-z][a-z0-9+.-]*:/i.test(normalized)) {
-    let parsed;
-    try {
-      parsed = new URL(normalized);
-    } catch {
-      return null;
-    }
-    if (!/^https?:$/.test(parsed.protocol) || !ADCP_HOSTS.has(parsed.hostname)) return null;
-    normalized = parsed.pathname;
-  }
-  if (normalized.startsWith('/')) {
-    if (!normalized.startsWith('/schemas/')) return null;
-    return normalized.replace(VERSION_SEGMENT, '/schemas/').replace(/^\/schemas\//, '');
-  }
-  const dir = fromKey ? path.posix.dirname(fromKey) : '.';
-  return path.posix.normalize(path.posix.join(dir, normalized));
+  return sharedNormalizeSchemaPath(value, fromKey);
 }
 
 // Parsed schemas by their text without release segments. Released trees
@@ -954,38 +940,88 @@ function readCorrections(value, candidateVersion) {
 
 /**
  * Each correction in effect must be applied in the candidate tree: a
- * corrected bound has its value there (through a `$ref` if the location
- * refers to a shared definition), and a required name is in the composed
- * required set there.
+ * corrected bound has its value there, and a required name is in the
+ * composed required set there, both through a `$ref` if the location refers
+ * to a shared definition. A bound may also come from a definition that the
+ * shared definition composes, such as core/task-message.json composing
+ * core/agent-text.json. A location is the path the comparison reports, so it
+ * passes through any `$ref` on the way, and through the `allOf` of a document
+ * that only composes a shared definition: a site that now references a shared
+ * definition keeps the location of the copy it replaced.
  */
 function checkCorrectionsApplied({ bounds = new Map(), required = new Map() }, candTree) {
   const errors = [];
   const nodeAt = (location) => {
     const [key, pointer] = location.split('#');
     const document = candTree.documents.get(key);
-    return document ? readPointer(document.schema, pointer) : undefined;
+    if (!document) return undefined;
+    if (!pointer) return document.schema;
+    if (!pointer.startsWith('/')) return undefined;
+    let current = document.schema;
+    let docKey = key;
+    for (const raw of pointer.slice(1).split('/')) {
+      const segment = decodeURIComponent(raw).replace(/~1/g, '/').replace(/~0/g, '~');
+      if (isObject(current) && typeof current.$ref === 'string' && !(segment in current)) {
+        const resolved = resolveNode(current, docKey, candTree);
+        if (!resolved) return undefined;
+        current = resolved.node;
+        docKey = resolved.docKey;
+      }
+      if (isObject(current) && !(segment in current) && Array.isArray(current.allOf)) {
+        // A document that only composes a shared definition: follow the member that has the segment.
+        const member = current.allOf
+          .map((entry) => resolveNode(entry, docKey, candTree))
+          .find((resolved) => resolved && isObject(resolved.node) && segment in resolved.node);
+        if (member) {
+          current = member.node;
+          docKey = member.docKey;
+        }
+      }
+      if (current === null || typeof current !== 'object' || !(segment in current)) return undefined;
+      current = current[segment];
+    }
+    return current;
+  };
+  // A bound a site states itself, or that the definition it refers to or composes states.
+  const boundThrough = (node, docKey, keyword, seen = new Set()) => {
+    if (!isObject(node) || seen.has(node)) return undefined;
+    seen.add(node);
+    if (keyword in node) return node[keyword];
+    const targets = [];
+    if (typeof node.$ref === 'string') targets.push(node);
+    if (Array.isArray(node.allOf)) targets.push(...node.allOf);
+    for (const target of targets) {
+      const resolved = typeof target.$ref === 'string' ? resolveNode(target, docKey, candTree) : { node: target, docKey };
+      const value = resolved ? boundThrough(resolved.node, resolved.docKey, keyword, seen) : undefined;
+      if (value !== undefined) return value;
+    }
+    return undefined;
   };
   for (const [location, expected] of bounds) {
-    let node = nodeAt(location);
-    if (isObject(node) && typeof node.$ref === 'string') {
-      const resolved = resolveNode(node, location.split('#')[0], candTree);
-      node = resolved ? resolved.node : undefined;
-    }
-    if (!isObject(node)) {
-      errors.push(`correction ${location} does not exist in ${candTree.label}`);
-      continue;
-    }
-    for (const [keyword, value] of expected) {
-      if (node[keyword] !== value) errors.push(`correction ${location} does not carry ${keyword}: ${value} in ${candTree.label}`);
-    }
-  }
-  for (const [location, names] of required) {
     const node = nodeAt(location);
     if (!isObject(node)) {
       errors.push(`correction ${location} does not exist in ${candTree.label}`);
       continue;
     }
-    const composed = declaredNames(node, location.split('#')[0], candTree, 'required');
+    for (const [keyword, value] of expected) {
+      if (boundThrough(node, location.split('#')[0], keyword) !== value) {
+        errors.push(`correction ${location} does not carry ${keyword}: ${value} in ${candTree.label}`);
+      }
+    }
+  }
+  for (const [location, names] of required) {
+    let node = nodeAt(location);
+    let docKey = location.split('#')[0];
+    if (isObject(node) && typeof node.$ref === 'string') {
+      const resolved = resolveNode(node, docKey, candTree);
+      node = resolved ? resolved.node : undefined;
+      docKey = resolved ? resolved.docKey : docKey;
+    }
+    if (!isObject(node)) {
+      errors.push(`correction ${location} does not exist in ${candTree.label}`);
+      continue;
+    }
+    const composed = declaredNames(node, docKey, candTree, 'required');
     for (const name of names) {
       if (!composed.has(name)) errors.push(`correction ${location} does not require ${name} in ${candTree.label}`);
     }

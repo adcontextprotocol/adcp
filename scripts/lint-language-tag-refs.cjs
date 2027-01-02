@@ -18,6 +18,10 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const {
+  normalizeSchemaPath,
+  resolveRef: sharedResolveRef,
+} = require('./schema-convention-lint.cjs');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_SCHEMAS_DIR = path.join(REPO_ROOT, 'static', 'schemas', 'source');
@@ -75,29 +79,6 @@ function walkJsonFiles(directory) {
   return files.sort();
 }
 
-function normalizeSchemaPath(value) {
-  let normalized = value;
-  if (/^https?:\/\//.test(normalized)) {
-    let parsed;
-    try {
-      parsed = new URL(normalized);
-    } catch {
-      return null;
-    }
-    if (
-      parsed.origin !== 'https://adcontextprotocol.org' ||
-      parsed.username ||
-      parsed.password ||
-      parsed.search
-    ) return null;
-    normalized = parsed.pathname;
-  }
-  if (/^\/schemas\/v[^/]+\//.test(normalized)) return null;
-  normalized = normalized.replace(/^\/schemas\/latest\//, '/schemas/');
-  normalized = normalized.replace(/^\/schemas\//, '');
-  return normalized.replace(/^\.\//, '');
-}
-
 function resolveJsonPointer(root, fragment) {
   if (!fragment || fragment === '#') return root;
   if (!fragment.startsWith('#/')) return null;
@@ -142,33 +123,20 @@ function loadSchemaRegistry(schemasDir = DEFAULT_SCHEMAS_DIR) {
   return { schemasDir, documents, byKey, parseErrors };
 }
 
+/**
+ * Resolves a `$ref` with schema-convention-lint.cjs's resolveRef, the one
+ * resolver every schema lint shares, against this registry's documents. A ref
+ * pinned to a release is not the current canonical primitive, so it counts as
+ * unresolved here.
+ */
 function resolveRef(ref, fromDocument, registry) {
-  if (typeof ref !== 'string') return null;
-  const hashIndex = ref.indexOf('#');
-  const base = hashIndex === -1 ? ref : ref.slice(0, hashIndex);
-  const fragment = hashIndex === -1 ? '' : ref.slice(hashIndex);
-  let document = fromDocument;
-
-  if (base) {
-    let key;
-    if (base.startsWith('.') && fromDocument) {
-      key = toPosix(path.normalize(path.join(path.dirname(fromDocument.relativePath), base)));
-    } else {
-      key = normalizeSchemaPath(base);
-    }
-    if (!key) return null;
-    document = registry.byKey.get(normalizeSchemaPath(key));
-  }
-  if (!document) return null;
-  const node = resolveJsonPointer(document.schema, fragment);
-  if (node === null || node === undefined) return null;
+  const resolved = sharedResolveRef(ref, fromDocument, { byPath: registry.byKey });
+  if (!resolved || resolved.release !== null || resolved.node === null) return null;
   return {
-    document,
-    node,
-    fragment,
+    ...resolved,
     isLocaleTag:
-      document.relativePath === LOCALE_TAG_RELATIVE_PATH &&
-      (!fragment || fragment === '#'),
+      resolved.document.relativePath === LOCALE_TAG_RELATIVE_PATH &&
+      (!resolved.fragment || resolved.fragment === '#'),
   };
 }
 

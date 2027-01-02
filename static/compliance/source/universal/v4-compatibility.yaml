@@ -561,7 +561,7 @@ schema_removals_not_checked:
       to every request, and the request schemas that redeclare it are closed
       (#9463).
     sites:
-      - "core/version-envelope.json#/properties/adcp_major_version"
+      - "core/version-envelope-adcp-major-version.json#"
       - "trusted-match/context-match-request.json#/properties/adcp_major_version"
       - "trusted-match/identity-match-request.json#/properties/adcp_major_version"
     removed_sites:
@@ -662,6 +662,14 @@ schema_removals_not_checked:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/background/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/text/oneOf/0"
 
+  - change: "Single-value brand_kit_override colors, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Buyer-sent. Sellers keep accepting both forms through 3.x, and a seller
+      run cannot observe which one a buyer sends.
+    sites:
+      - "core/color-value.json#/oneOf/0"
+
   - change: "Single-value envelope_field on REQUOTE_REQUIRED, where a one-item array says the same"
     issue: 8477
     reason: >-
@@ -734,3 +742,15 @@ schema_removals_not_checked:
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
     removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"
+
+  - change: "The success flag where the envelope status reports the outcome"
+    issue: 8969
+    reason: >-
+      update_content_standards and provide_performance_feedback repeat the
+      outcome that the envelope status carries. Senders keep sending success
+      through 3.x because 3.x receivers may read it, so a 3.x run cannot grade
+      its use.
+    sites:
+      - "content-standards/update-content-standards-response.json#/oneOf/0/properties/success"
+      - "content-standards/update-content-standards-response.json#/oneOf/1/properties/success"
+      - "media-buy/provide-performance-feedback-response.json#/oneOf/0/properties/success"
