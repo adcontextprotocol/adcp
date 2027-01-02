@@ -209,6 +209,11 @@
       "description": "Create the media buy in a paused delivery state. When true, and the buy would otherwise be active because creatives are assigned and the flight has started, the seller returns media_buy_status 'paused'. Setup blockers still take precedence: a buy with no creatives remains 'pending_creatives', and a future-dated buy remains 'pending_start' until its flight can start. Defaults to false.",
       "default": false
     },
+    "test": {
+      "type": "boolean",
+      "description": "Marks the buy as a test order for a seller that has no sandbox account to run one against instead. A seller receiving `test: true` MUST NOT bill it or count it toward any invoice or spend commitment; MAY deliver it (the point of an end-to-end certification or integration check), and MAY limit that delivery, for example to a short window or a capped volume; MAY reject it with UNSUPPORTED_FEATURE if it cannot take an order it will not bill; and SHOULD treat it as a sandbox buy wherever it supports sandbox accounts. `opportunity.intent: \"test\"` is a different axis — how seriously to plan the buy, not how it is billed — and does not imply this flag. Defaults to false; the flag carries onto the resulting MediaBuy and does not change after create.",
+      "default": false
+    },
     "push_notification_config": {
       "$ref": "/schemas/core/push-notification-config.json",
       "description": "Optional webhook configuration for async task status notifications. Publisher will send webhooks when status changes (working, input-required, completed, failed, canceled). Buyers SHOULD supply `push_notification_config.operation_id` as the canonical correlation value; publishers echo that field back verbatim in webhook payloads and MUST NOT parse the URL to derive it."

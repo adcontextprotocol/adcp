@@ -33,6 +33,11 @@
       "$ref": "/schemas/core/account.json",
       "description": "Account billed for this media buy"
     },
+    "test": {
+      "type": "boolean",
+      "description": "Carried over from create_media_buy's test flag (see that task). True means the seller MUST NOT bill this buy or count it toward any invoice or spend commitment, whatever it delivers. Defaults to false; this flag does not change after create. Distinct from opportunity.intent: \"test\", which is about planning seriousness, not billing.",
+      "default": false
+    },
     "status": {
       "$ref": "/schemas/enums/media-buy-status.json"
     },
