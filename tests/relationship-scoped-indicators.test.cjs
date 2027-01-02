@@ -843,6 +843,71 @@ describe('relationship-scoped indicators', () => {
     assert.equal(validateGetMediaBuys(payload), false);
   });
 
+  const pacingBuy = (overrides, packages = []) => ({
+    status: 'completed',
+    media_buys: [{
+      media_buy_id: 'mb_1',
+      status: 'active',
+      currency: 'USD',
+      total_budget: 100000,
+      confirmed_at: '2026-08-01T00:00:00Z',
+      revision: 1,
+      indicator_types_evaluated: ['pacing_risk'],
+      indicators_as_of: '2026-08-21T12:00:00Z',
+      indicators: [{ type: 'pacing_risk' }],
+      packages,
+      ...overrides
+    }],
+    pagination: { has_more: false }
+  });
+
+  it('accepts pacing_risk on the media buy, alone or beside a package one', () => {
+    assertValid(validateGetMediaBuys, pacingBuy({}));
+    assertValid(validateGetMediaBuys, pacingBuy(
+      {
+        indicator_types_evaluated: ['pacing_risk', 'budget_constrained'],
+        budget_allocation: {
+          mode: 'seller_optimized',
+          optimization_goals: [{
+            kind: 'event',
+            event_sources: [{ event_source_id: 'checkout_events', event_type: 'purchase' }]
+          }]
+        }
+      },
+      [{
+        package_id: 'pkg_prospecting',
+        indicator_types_evaluated: ['pacing_risk'],
+        indicators_as_of: '2026-08-21T12:00:00Z',
+        indicators: [{ type: 'pacing_risk' }]
+      }]
+    ));
+  });
+
+  it('requires media-buy pacing_risk to be named in indicator_types_evaluated', () => {
+    assert.equal(validateGetMediaBuys(pacingBuy({
+      indicator_types_evaluated: ['budget_constrained']
+    })), false);
+  });
+
+  it('lets only the flight-change warning name the media buy', () => {
+    const update = (code, affected_resource) => ({
+      status: 'completed',
+      media_buy_id: 'mb_1',
+      revision: 2,
+      warnings: [{ code, message: 'The flight change creates under-delivery risk.', affected_resource }]
+    });
+    const buy = { resource_type: 'media_buy', media_buy_id: 'mb_1' };
+    assertValid(validateUpdateResponse, update('flight_change_creates_pacing_risk', buy));
+    assert.equal(validateUpdateResponse(update('inventory_shortfall_forecast', buy)), false);
+    assert.equal(validateUpdateResponse(update('flight_change_creates_pacing_risk', {
+      resource_type: 'creative',
+      creative_id: 'cr_1'
+    })), false);
+    assert.equal(validateUpdateResponse(update('flight_change_creates_pacing_risk', {
+      resource_type: 'media_buy'
+    })), false);
+  });
+
   it('returns structured warnings only on completed media-buy success arms and aligned submitted arms', () => {
     const warning = {
       code: 'inventory_shortfall_forecast',
