@@ -152,7 +152,7 @@ only `coverage_cursor`. The seller reauthorizes every call. Wrong types or illeg
 field combinations fail request validation; a well-typed handle that is unknown,
 undecodable, foreign, mismatched, revoked, expired, or unavailable returns the
 same nondisclosing `lookup_unavailable` / `NOT_FOUND` shape. Coverage handles do
-not use the account-change-feed `CURSOR_EXPIRED` error.
+not use the account-change-feed [`CURSOR_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-cursor-expired) error.
 
 ```json
 {

@@ -44,7 +44,7 @@ repeats `account_id`, which MUST equal the revision account, and carries
 `ledger_snapshot_id`, `ledger_as_of`, the normalized revision `selection`, resolved
 configuration generations, and `coverage_walk_expires_at`. Those latter transport
 fields are not part of immutable revision metadata or either revision digest. Read
-the exact coverage through `get_reporting_status` view `coverage`; its coverage
+the exact coverage through [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) view `coverage`; its coverage
 cursor is independent of this response's reporting-row cursor.
 When `account` is omitted, the seller searches all accounts accessible to the
 authenticated caller. Unknown and unauthorized revision/account combinations, and
