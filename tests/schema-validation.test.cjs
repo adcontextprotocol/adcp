@@ -483,6 +483,42 @@ async function runTests() {
     return true;
   });
 
+  await test('canonical-projection-slot-override.json restricts max_chars/recommended_chars to text-shaped asset types', async () => {
+    const testAjv = new Ajv({
+      allErrors: true,
+      verbose: true,
+      strict: false,
+      discriminator: true,
+      loadSchema: loadExternalSchema
+    });
+    addFormats(testAjv);
+
+    const validate = await testAjv.compileAsync(
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'core/canonical-projection-slot-override.json'))
+    );
+
+    const imageOverride = {
+      asset_group_id: 'image_main',
+      asset_type: 'image',
+      recommended_chars: 40
+    };
+    if (validate(imageOverride)) {
+      return 'accepted recommended_chars on an image-typed override, but the projected slot rejects it';
+    }
+
+    const textOverride = {
+      asset_group_id: 'primary_text',
+      asset_type: 'text',
+      recommended_chars: 40
+    };
+    if (!validate(textOverride)) {
+      const errors = validate.errors.map(error => `${error.instancePath} ${error.message}`).join('; ');
+      return `rejected recommended_chars on a text-typed override: ${errors}`;
+    }
+
+    return true;
+  });
+
   // Test 4B: Validate brand.json verifier ambiguity invariant
   await test('brand.json duplicate agent urls are verifier-ambiguous', () => {
     const manifest = {
