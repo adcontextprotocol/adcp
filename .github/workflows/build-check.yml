@@ -32,12 +32,14 @@ jobs:
           PUPPETEER_SKIP_DOWNLOAD: 'true'
 
       - name: Check immutable release artifacts
+        env:
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            BASE_REF="origin/${{ github.base_ref }}"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            BASE_REF="origin/${GITHUB_BASE_REF}"
           else
-            BASE_REF="${{ github.event.before }}"
+            BASE_REF="${PUSH_BEFORE}"
             if [ -z "${BASE_REF}" ] || [ "${BASE_REF}" = "0000000000000000000000000000000000000000" ]; then
               BASE_REF="HEAD^"
             fi

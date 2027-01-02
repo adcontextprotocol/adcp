@@ -494,16 +494,16 @@ test('reviewed supersession marker executes its dependency and cannot bypass a s
   assert.equal(f.calls(), '');
 });
 
-test('maintained 3.0 preserves Node22 and original action pins without adding CDN authority', () => {
+test('maintained 3.0 preserves Node22 and pinned actions without adding CDN authority', () => {
   assert.equal(step('Setup Node.js').with['node-version'], '22');
-  assert.equal(step('Checkout Repo').uses, 'actions/checkout@v6');
-  assert.equal(step('Mint AAO Release Bot installation token').uses, 'actions/create-github-app-token@v3');
+  assert.equal(step('Checkout Repo').uses, 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803');
+  assert.equal(step('Mint AAO Release Bot installation token').uses, 'actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e');
   assert.equal(release.env.TESTED_SHA, '${{ github.sha }}');
   assert.equal(release.env.RELEASE_SHA, '${{ github.sha }}');
   assert.equal(release.env.PUBLICATION_BRANCH, '${{ github.ref_name }}');
   assert.equal(release.concurrency, '${{ github.workflow }}-${{ github.ref }}');
   const generation = step('Create Release Pull Request');
-  assert.equal(generation.uses, 'changesets/action@v1');
+  assert.equal(generation.uses, 'changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d');
   assert.equal(generation.with.publish, undefined);
   assert.equal(generation.with.createGithubReleases, false);
   assert.ok(steps.indexOf(step('Require current branch before Changesets generation')) < steps.indexOf(generation));
