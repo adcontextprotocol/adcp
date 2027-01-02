@@ -723,13 +723,13 @@ Reads or moves the caller's one sandbox clock, the same clock `reporting_subscri
 `params.operation` takes one of:
 
 - `get`: returns `simulated.simulated_now` without moving the clock.
-- `start`, with `to` (RFC 3339): pins an unused sandbox at any instant, past or future.
-- `advance_time`, with exactly one of `to` (RFC 3339) or `by` (ISO 8601 duration in weeks, days, hours, minutes or seconds): moves the clock forward.
+- `start`, with `to` ([UTC timestamp](/docs/building/by-layer/L1/security#timestamp-format), trailing `Z`, no numeric offset): pins an unused sandbox at any instant, past or future.
+- `advance_time`, with exactly one of `to` ([UTC timestamp](/docs/building/by-layer/L1/security#timestamp-format)) or `by` (ISO 8601 duration in weeks, days, hours, minutes or seconds): moves the clock forward.
 
 The clock only moves forward: a target at or before the current instant, or `start` on a sandbox already in use, fails with [`INVALID_TRANSITION`](/docs/building/by-layer/L3/comply-test-controller#error-codes). `reset_state` unpins the clock.
 
 ```json
-{ "scenario": "sandbox_clock", "params": { "operation": "advance_time", "by": "P30D" } }
+{ "scenario": "sandbox_clock", "params": { "operation": "advance_time", "by": "P30D" }, "account": { "sandbox": true } }
 ```
 
 ### `force_create_media_buy_arm`
