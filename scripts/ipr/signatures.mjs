@@ -3,6 +3,9 @@ import path from 'node:path';
 
 export const SIGN_PHRASE = 'I have read the IPR Policy';
 export const SIGNATURES_PATH = 'signatures/ipr-signatures.json';
+// The ledger lives on its own branch of adcontextprotocol/adcp. The branch holds
+// data only; the code that reads and writes it comes from main.
+export const LEDGER_BRANCH = 'ipr-ledger';
 
 // Unicode NFKC normalizes compatibility forms (e.g. decomposed accents, full-width
 // ASCII) so a paste that looks right visually isn't silently rejected. We do not

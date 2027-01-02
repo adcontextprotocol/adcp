@@ -11,7 +11,7 @@ import {
   handlePullRequestTarget,
   recordSignatureWithRetry,
 } from '../scripts/ipr/check-and-record.mjs';
-import { SIGNATURES_PATH, parseSignatures, writeSignatures } from '../scripts/ipr/signatures.mjs';
+import { LEDGER_BRANCH, SIGNATURES_PATH, parseSignatures, writeSignatures } from '../scripts/ipr/signatures.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const eventRepo = { owner: 'adcontextprotocol', repo: 'adcp' };
@@ -76,7 +76,7 @@ describe('handlePullRequestTarget (check-only path)', () => {
     expect(ledger.record).not.toHaveBeenCalled();
   });
 
-  it('re-reads origin/main after posting pending and flips to success when a signature landed meanwhile', async () => {
+  it('re-reads the ledger after posting pending and flips to success when a signature landed meanwhile', async () => {
     const gh = fakeGitHub();
     const ledger = fakeLedger({ checkout: emptyLedger, latest: signedLedger });
     await handlePullRequestTarget(gh, prEvent, eventRepo, ledger);
@@ -189,7 +189,8 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
   const seedSignature = { name: 'seed', id: 1, created_at: '2026-01-01T00:00:00Z', method: 'pr_comment' };
 
   // A bare "origin" seeded with one signature, plus two shallow clones taken at
-  // the same commit, the way two workflow runs check out main.
+  // the same commit, the way two workflow runs check out the ledger branch. `main`
+  // has a separate history and its own copy of the file, as in adcp.
   function setupRemote() {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ipr-ledger-'));
     tmpRoots.push(root);
@@ -202,14 +203,17 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
     g(seed, 'add', '.');
     g(seed, 'commit', '-q', '-m', 'seed ledger');
     g(seed, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-    g(root, 'clone', '-q', '--depth=1', remote, 'run-a');
-    g(root, 'clone', '-q', '--depth=1', remote, 'run-b');
+    g(seed, 'checkout', '-q', '--orphan', LEDGER_BRANCH);
+    g(seed, 'commit', '-q', '-m', 'start ledger branch');
+    g(seed, 'push', '-q', 'origin', `HEAD:refs/heads/${LEDGER_BRANCH}`);
+    g(root, 'clone', '-q', '--depth=1', '-b', LEDGER_BRANCH, remote, 'run-a');
+    g(root, 'clone', '-q', '--depth=1', '-b', LEDGER_BRANCH, remote, 'run-b');
     return {
       root,
       runA: path.join(root, 'run-a'),
       runB: path.join(root, 'run-b'),
-      remoteLedger: () => parseSignatures(g(path.join(root, 'origin.git'), 'show', `main:${SIGNATURES_PATH}`)),
-      remoteHead: () => g(path.join(root, 'origin.git'), 'rev-parse', 'main').trim(),
+      remoteLedger: () => parseSignatures(g(path.join(root, 'origin.git'), 'show', `${LEDGER_BRANCH}:${SIGNATURES_PATH}`)),
+      remoteHead: (branch = LEDGER_BRANCH) => g(path.join(root, 'origin.git'), 'rev-parse', branch).trim(),
     };
   }
 
@@ -253,7 +257,7 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
     expect(ids.sort((a, b) => a - b)).toEqual([1, 101, 202]);
     // The ledger stays in writeSignatures' format (sorted, 2-space, newline).
     const onDisk = fs.readFileSync(path.join(env.runA, SIGNATURES_PATH), 'utf8');
-    expect(g(path.join(env.root, 'origin.git'), 'show', `main:${SIGNATURES_PATH}`)).toBe(onDisk);
+    expect(g(path.join(env.root, 'origin.git'), 'show', `${LEDGER_BRANCH}:${SIGNATURES_PATH}`)).toBe(onDisk);
     expect(gh.statuses).toEqual([{ sha: 'head-1', state: 'success', context: 'IPR Policy / Signature' }]);
   });
 
@@ -284,6 +288,30 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
     ]);
   });
 
+  it('leaves main alone', async () => {
+    const env = setupRemote();
+    const before = env.remoteHead('main');
+    const run = createGitLedger(env.runA, { assertRemote: false, retry: noWait });
+    await expect(run.record(otherRepoEntry(202, 'signer'), 'record')).resolves.toEqual({ recorded: true });
+    expect(env.remoteHead('main')).toBe(before);
+    expect(env.remoteLedger().signedContributors.map((c) => c.id)).toEqual([1, 202]);
+  });
+
+  // A run that started before the ledger moved can hand the script a checkout
+  // of main. Its first push is rejected (unrelated histories), and the retry
+  // lands the signature on the ledger branch.
+  it('still records on the ledger branch when the checkout is on main', async () => {
+    const env = setupRemote();
+    const before = env.remoteHead('main');
+    g(env.root, 'clone', '-q', '--depth=1', '-b', 'main', pathToFileURL(path.join(env.root, 'origin.git')).href, 'run-main');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const run = createGitLedger(path.join(env.root, 'run-main'), { assertRemote: false, retry: noWait });
+    await expect(run.record(otherRepoEntry(202, 'signer'), 'record')).resolves.toEqual({ recorded: true });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(env.remoteHead('main')).toBe(before);
+    expect(env.remoteLedger().signedContributors.map((c) => c.id)).toEqual([1, 202]);
+  });
+
   it('returns already-recorded from the retry loop without committing', async () => {
     let ledger = { signedContributors: [seedSignature] };
     const ops = {
@@ -294,7 +322,7 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
       write: vi.fn(),
       commit: vi.fn(() => true),
       push: vi.fn(() => {
-        throw new Error('! [rejected] HEAD -> main (fetch first)');
+        throw new Error('! [rejected] HEAD -> ipr-ledger (fetch first)');
       }),
     };
     const result = await recordSignatureWithRetry(ops, { ...otherRepoEntry(101, 'contributor') }, 'm', noWait);
@@ -311,7 +339,7 @@ describe('recording a signature when another repo pushed first', { timeout: 30_0
       write: vi.fn(),
       commit: vi.fn(() => true),
       push: vi.fn(() => {
-        throw new Error('! [rejected] HEAD -> main (fetch first)');
+        throw new Error('! [rejected] HEAD -> ipr-ledger (fetch first)');
       }),
     };
     const sleep = vi.fn(async () => {});
@@ -362,6 +390,7 @@ describe.each([
   ['.github/workflows/ipr-check-callable.yml'],
 ])('%s concurrency shape', (rel) => {
   const wf = YAML.parse(fs.readFileSync(path.join(repoRoot, rel), 'utf8'));
+  const checkouts = (job) => job.steps.filter((s) => s.uses?.startsWith('actions/checkout@'));
 
   it('has no workflow-level concurrency group', () => {
     expect(wf.concurrency).toBeUndefined();
@@ -395,9 +424,22 @@ describe.each([
     const { check, record } = wf.jobs;
     expect(JSON.stringify(check)).not.toMatch(/IPR_APP|app-token/);
     expect(check.environment).toBeUndefined();
-    expect(check.steps.find((s) => s.uses?.startsWith('actions/checkout@')).with['persist-credentials']).toBe(false);
+    for (const s of checkouts(check)) expect(s.with['persist-credentials']).toBe(false);
     expect(record.environment).toEqual({ name: 'ipr-ledger', deployment: false });
     expect(JSON.stringify(record)).toContain('secrets.IPR_APP_PRIVATE_KEY');
+  });
+
+  it('runs code from main and keeps signatures on the ledger branch', () => {
+    for (const job of Object.values(wf.jobs)) {
+      const [code, ledger, ...rest] = checkouts(job);
+      expect(rest).toEqual([]);
+      expect(code.with.ref).toBe('main');
+      expect(code.with['persist-credentials']).toBe(false);
+      expect(ledger.with.ref).toBe(LEDGER_BRANCH);
+      expect(ledger.with.path).toBe('.ipr-ledger');
+      expect(job.steps.at(-1).env.LEDGER_DIR).toBe('${{ github.workspace }}/.ipr-ledger');
+      expect(job.steps.at(-1).run).not.toContain('.ipr-ledger');
+    }
   });
 
   it('pins every action to a commit', () => {

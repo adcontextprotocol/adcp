@@ -13,16 +13,14 @@
  *   GITHUB_EVENT_NAME    — "issue_comment" | "pull_request_target"
  *   GITHUB_EVENT_PATH    — path to the event JSON
  *   GITHUB_REPOSITORY    — "owner/repo" — the EVENT repo (where the PR lives)
- *   LEDGER_DIR           — optional path to a checked-out clone of the central
- *                          ledger repo (adcontextprotocol/adcp). When set, the
- *                          script reads/writes signatures there and commits via
- *                          git in that directory — the directory's `origin`
- *                          remote must already be authenticated for push (e.g.
- *                          via a GitHub App installation token configured by
- *                          the calling workflow's `actions/checkout` step).
- *                          Defaults to the current working directory, which is
- *                          the right behavior when the event repo IS the
- *                          ledger repo (adcp itself).
+ *   LEDGER_DIR           — path to a checkout of the `ipr-ledger` branch of
+ *                          adcontextprotocol/adcp. The script reads/writes
+ *                          signatures there and commits via git in that
+ *                          directory. To record a signature, the directory's
+ *                          `origin` remote must already be authenticated for
+ *                          push (e.g. via a GitHub App installation token
+ *                          configured by the workflow's `actions/checkout`
+ *                          step). Defaults to the current working directory.
  */
 
 import fs from 'node:fs';
@@ -31,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import { GitHubClient } from './github.mjs';
 import { isLedgerRemoteAllowed } from './ledger-remote.mjs';
 import {
+  LEDGER_BRANCH,
   SIGN_PHRASE,
   SIGNATURES_PATH,
   addSignature,
@@ -47,11 +46,9 @@ const CLAIM_COMMENT_MARKER = '<!-- ipr-check:request -->';
 const CONFIRM_COMMENT_MARKER = '<!-- ipr-check:confirmed -->';
 const WRONG_SIGNER_COMMENT_MARKER = '<!-- ipr-check:wrong-signer -->';
 
-// LEDGER_DIR is where the central ipr-signatures.json lives on disk. When the
-// workflow runs inside the event repo (e.g. adcp-client), the calling workflow
-// checks out adcontextprotocol/adcp into a sub-directory and points us at it
-// via env. When the event repo IS the ledger (adcp), it defaults to cwd and
-// no extra checkout is required.
+// LEDGER_DIR is where the central ipr-signatures.json lives on disk. Each
+// workflow checks out the ledger branch into a sub-directory, separate from the
+// code, and points us at it via env.
 const LEDGER_DIR = process.env.LEDGER_DIR || process.cwd();
 
 const BOT_LOGIN_SUFFIX = '[bot]';
@@ -195,7 +192,7 @@ export async function recordSignatureWithRetry(ops, entry, message, {
 
 // Git-backed ops for recordSignatureWithRetry. Tests set `assertRemote: false`
 // to point the ledger at a local bare repository. Production always checks.
-export function createGitLedgerOps(dir = LEDGER_DIR, { branch = 'main', assertRemote = true } = {}) {
+export function createGitLedgerOps(dir = LEDGER_DIR, { branch = LEDGER_BRANCH, assertRemote = true } = {}) {
   let identityConfigured = false;
   return {
     sync: () => {
@@ -224,12 +221,12 @@ export function createGitLedgerOps(dir = LEDGER_DIR, { branch = 'main', assertRe
   };
 }
 
-// Read the ledger at the current tip of origin/main rather than the checkout.
+// Read the ledger at the current tip of its branch rather than the checkout.
 // The check-only job (pull_request_target) does not share a concurrency group
-// with the signature-write job, so a signature can land on main after this
-// job's checkout. Returns null when the fetch fails so callers fail closed
+// with the signature-write job, so a signature can land after this job's
+// checkout. Returns null when the fetch fails so callers fail closed
 // (leave the status pending) instead of guessing.
-function readLatestSignatures(dir, branch = 'main') {
+function readLatestSignatures(dir, branch = LEDGER_BRANCH) {
   try {
     git(['fetch', '--depth=1', 'origin', branch], { cwd: dir });
     return parseSignatures(git(['show', `FETCH_HEAD:${SIGNATURES_PATH}`], { cwd: dir }));
@@ -298,7 +295,7 @@ function confirmCommentBody(login) {
   return [
     '## IPR Policy — signed',
     '',
-    `Thanks, @${login}. Your agreement to the [IPR Policy](https://github.com/adcontextprotocol/adcp/blob/main/IPR_POLICY.md) is recorded at [\`signatures/ipr-signatures.json\`](https://github.com/adcontextprotocol/adcp/blob/main/signatures/ipr-signatures.json) and applies to all AAO repositories.`,
+    `Thanks, @${login}. Your agreement to the [IPR Policy](https://github.com/adcontextprotocol/adcp/blob/main/IPR_POLICY.md) is recorded at [\`signatures/ipr-signatures.json\`](https://github.com/adcontextprotocol/adcp/blob/${LEDGER_BRANCH}/${SIGNATURES_PATH}) and applies to all AAO repositories.`,
   ].join('\n');
 }
 
@@ -375,7 +372,7 @@ export async function handleIssueComment(gh, event, eventRepo, ledger = createGi
 
   // A check job for a push that raced this signature may have read the ledger
   // before the push above landed and marked its head pending. Re-read the PR
-  // head now that the signature is on main and mark it as well. Together with
+  // head now that the signature is pushed and mark it as well. Together with
   // the post-pending re-read in handlePullRequestTarget, every interleaving
   // ends with the latest head marked success.
   const shas = new Set([headSha]);
@@ -420,8 +417,8 @@ export async function handlePullRequestTarget(gh, event, eventRepo, ledger = cre
 
   // This job runs outside the signature-write concurrency group, so the
   // checkout can predate a signature the author recorded while this job was
-  // starting. Re-read origin/main *after* posting pending: a signature that
-  // landed meanwhile overwrites the pending status here, and the write job
+  // starting. Re-read the ledger branch *after* posting pending: a signature
+  // that landed meanwhile overwrites the pending status here, and the write job
   // re-marks the latest head after its push to cover the opposite order.
   if (await setStatusIfSigned(gh, eventRepo, headSha, prAuthor, ledger.readLatest())) return;
 

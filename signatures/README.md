@@ -1,11 +1,15 @@
 # IPR Signatures
 
-This directory holds the canonical ledger of contributors who have agreed to the
+This page describes the ledger of contributors who have agreed to the
 [IPR Policy](../IPR_POLICY.md).
 
 ## The ledger
 
-- File: [`ipr-signatures.json`](./ipr-signatures.json)
+- File: [`signatures/ipr-signatures.json` on the `ipr-ledger` branch](https://github.com/adcontextprotocol/adcp/blob/ipr-ledger/signatures/ipr-signatures.json).
+  That branch holds the ledger and nothing else. Signatures recorded before the
+  ledger moved there keep their earlier git history on `main`.
+- The copy of `ipr-signatures.json` in this directory on `main` is kept so that
+  older links still work. It is not the current ledger.
 - Scope: one ledger covers all AgenticAdvertising.Org repositories
   (`adcontextprotocol/adcp`, `adcontextprotocol/adcp-client`,
   `adcontextprotocol/adcp-client-python`, `adcontextprotocol/adcp-go`,
@@ -25,7 +29,7 @@ This directory holds the canonical ledger of contributors who have agreed to the
    ```
 
 4. The workflow verifies the commenter is the PR author, appends a new entry to
-   `ipr-signatures.json` on `main`, and marks the `IPR Policy / Signature`
+   `ipr-signatures.json` on the `ipr-ledger` branch, and marks the `IPR Policy / Signature`
    commit status as success.
 
 Only the PR author's signature is required. A signature applies to all future
@@ -52,17 +56,20 @@ identity. Historical signatures were backfilled via
 ### Re-run the backfill
 
 ```bash
+git fetch origin ipr-ledger
+git worktree add ../ipr-ledger origin/ipr-ledger
+export LEDGER_DIR=../ipr-ledger
 GITHUB_TOKEN=$(gh auth token) node scripts/ipr/backfill.mjs           # dry-run
 GITHUB_TOKEN=$(gh auth token) node scripts/ipr/backfill.mjs --write   # update file
 ```
 
-Review the diff and commit manually. The script is idempotent: it will not
+Review the diff and commit to `ipr-ledger` manually. The script is idempotent: it will not
 duplicate signatures for a GitHub user already present in the ledger.
 
 ### Add a manual entry
 
 For entries that didn't come through a PR comment (e.g., Working Group
-consensus, recorded in minutes), edit `ipr-signatures.json` directly and use:
+consensus, recorded in minutes), edit `ipr-signatures.json` on `ipr-ledger` directly and use:
 
 ```json
 {
@@ -76,21 +83,15 @@ consensus, recorded in minutes), edit `ipr-signatures.json` directly and use:
 
 ## Adopting in a new repository
 
-Copy [`scripts/ipr/`](../scripts/ipr/) and
-[`.github/workflows/ipr-agreement.yml`](../.github/workflows/ipr-agreement.yml)
-into the new repo. Each repo currently keeps its own local ledger; a central
-cross-repo ledger (writing all signatures into `adcontextprotocol/adcp` from any
-repo's workflow) requires a GitHub App with `contents:write` on the central
-repo, installed on each downstream repo, with its credentials stored as secrets.
-That consolidation is a follow-up — tracked separately.
+Every repository records to the same ledger. Follow the
+[adoption checklist](../governance/ipr-bot-setup.md#adoption-checklist-for-a-new-downstream-repo)
+to call the shared workflow.
 
 ## Caveats
 
-- **Branch protection and the workflow**: this workflow pushes signature
-  updates directly to `main`. If `main` gets branch protection requiring pull
-  requests, the workflow will need an exempted bot identity (GitHub App) or a
-  different storage model (e.g., a `signatures` branch that syncs back via a
-  scheduled job).
+- **Pushes to the ledger**: the workflow pushes signature updates straight to
+  `ipr-ledger` with the AAO IPR Bot's token. If that branch has a ruleset, the
+  bot must be allowed to push to it. The workflow never pushes to `main`.
 - **PRs modifying the ledger**: pull requests should not modify
   `signatures/ipr-signatures.json`. The file is machine-managed; hand edits
   belong in separate, reviewed commits.
