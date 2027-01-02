@@ -1231,7 +1231,7 @@
 #      fails. Report a runner failure. Older runners that cannot implement the
 #      functional-dispatch contract use the declared `unavailable_behavior`
 #      compatibility disposition (`not_applicable`) rather than blaming the
-#      seller for `request_signature_required`.
+#      seller for `REQUEST_SIGNATURE_REQUIRED`.
 #
 # This is NOT a sandbox-mode verifier bypass. The seller processes the signed
 # request through its normal RFC 9421 authentication path. `endpoint_scope:

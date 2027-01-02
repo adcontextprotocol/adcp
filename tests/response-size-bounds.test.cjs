@@ -166,7 +166,7 @@ describe('client response-size bound (security.mdx)', () => {
       assert.ok(body.includes(surface), `discovery clause must cover ${surface}`);
     }
     assert.match(body, /MAX_CAPABILITIES_BYTES` \(64 KiB\)/);
-    assert.match(body, /request_signature_capabilities_unreachable/);
+    assert.match(body, /REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE/);
     // Recourse differs per surface; claiming none anywhere was the overstatement.
     assert.match(body, /narrow `get_adcp_capabilities` with `protocols\[\]`/);
     assert.match(body, /page size is the server's choice/i);

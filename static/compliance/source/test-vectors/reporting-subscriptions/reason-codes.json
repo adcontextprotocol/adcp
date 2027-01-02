@@ -37,18 +37,18 @@
       "verdict": "not_owed",
       "rule": "scope",
       "side": "both",
-      "definition": "No version in effect at the period's start selects the account: account_ids does not name it, the account is not one the caller's all_authorized_accounts covers, or operator_domains does not list its operator. An account listed in exclude_account_ids takes excluded:excluded_by_buyer instead.",
+      "definition": "No version in effect at the period's start selects the account: account_ids does not name it, the account is not one the caller's all_authorized_accounts covers, or operator_domains does not list its operator. An account listed in exclude_account_ids takes excluded:EXCLUDED_BY_BUYER instead.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
         "static/schemas/source/core/reporting-subscription.json#/properties/scope"
       ]
     },
     {
-      "code": "excluded:excluded_by_buyer",
+      "code": "excluded:EXCLUDED_BY_BUYER",
       "verdict": "not_owed",
       "rule": "scope",
       "side": "both",
-      "definition": "The version is all_authorized_accounts and its exclude_account_ids names the account; the seller records it as an excluded[] entry with reason excluded_by_buyer.",
+      "definition": "The version is all_authorized_accounts and its exclude_account_ids names the account; the seller records it as an excluded[] entry with reason EXCLUDED_BY_BUYER.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/properties/exclude_account_ids",
         "static/schemas/source/core/reporting-subscription-coverage.json#/definitions/ReportingSubscriptionExclusionReason"
@@ -90,11 +90,11 @@
       ]
     },
     {
-      "code": "excluded:offering_unsupported",
+      "code": "excluded:OFFERING_UNSUPPORTED",
       "verdict": "not_owed",
       "rule": "offering",
       "side": "both",
-      "definition": "No offering matching the selector is available on the account's or the buy's products, so the buy (or the account) resolves nothing, whether computed from the wire or read from an excluded[] entry with reason offering_unsupported. An entry with package_ids removes those packages, not periods; the buy stays covered for its other packages.",
+      "definition": "No offering matching the selector is available on the account's or the buy's products, so the buy (or the account) resolves nothing, whether computed from the wire or read from an excluded[] entry with reason OFFERING_UNSUPPORTED. An entry with package_ids removes those packages, not periods; the buy stays covered for its other packages.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/selection",
         "static/schemas/source/core/reporting-subscription-coverage.json#/properties/excluded"
@@ -145,7 +145,7 @@
       ]
     },
     {
-      "code": "excluded:capacity",
+      "code": "excluded:CAPACITY",
       "verdict": "not_owed",
       "rule": "exception",
       "side": "both",
@@ -156,7 +156,7 @@
       ]
     },
     {
-      "code": "excluded:overridden",
+      "code": "excluded:OVERRIDDEN",
       "verdict": "not_owed",
       "rule": "exception",
       "side": "both",
@@ -167,7 +167,7 @@
       ]
     },
     {
-      "code": "excluded:action_required",
+      "code": "excluded:ACTION_REQUIRED",
       "verdict": "not_owed",
       "rule": "exception",
       "side": "both",
@@ -177,7 +177,7 @@
       ]
     },
     {
-      "code": "gap:unauthorized",
+      "code": "gap:UNAUTHORIZED",
       "verdict": "not_owed",
       "rule": "gap",
       "side": "both",

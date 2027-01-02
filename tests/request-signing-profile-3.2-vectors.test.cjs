@@ -231,7 +231,7 @@ describe('AdCP 3.2 request-signing corpus covers content-digest (adcp#7733)', ()
       }
       const preCrypto = step === '9a' || (typeof step === 'number' && step < 10);
       if (preCrypto) assert.ok(zero, `${id} (step ${step}) must carry the zero placeholder signature`);
-      else if (vector.expected_outcome.error_code !== 'request_signature_invalid') {
+      else if (vector.expected_outcome.error_code !== 'REQUEST_SIGNATURE_INVALID') {
         assert.ok(!zero, `${id} (step ${step}) must carry a real signature so only the targeted check fails`);
       }
     }
@@ -248,7 +248,7 @@ describe('AdCP 3.2 request-signing corpus covers content-digest (adcp#7733)', ()
         assert.ok(NO_SIGNATURE_INPUT.has(key) || UNPARSEABLE_INPUT.has(key) || HAND_AUTHORED.has(id), `${id} has no parseable Signature-Input`);
         continue;
       }
-      const missingDigestCase = vector.expected_outcome.error_code === 'request_signature_components_incomplete'
+      const missingDigestCase = vector.expected_outcome.error_code === 'REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE'
         && slugOf(path.basename(id)) === 'missing-content-digest';
       assert.equal(parsed.components.includes('content-digest'), !missingDigestCase, `${id} content-digest coverage`);
     }
@@ -275,7 +275,7 @@ describe('AdCP 3.2 request-signing corpus covers content-digest (adcp#7733)', ()
     for (const { id, vector } of profileAll) {
       const expected = `sha-256=:${crypto.createHash('sha256').update(vector.request.body, 'utf8').digest('base64')}:`;
       const actual = vector.request.headers['Content-Digest'];
-      if (vector.expected_outcome.error_code === 'request_signature_digest_mismatch') {
+      if (vector.expected_outcome.error_code === 'REQUEST_SIGNATURE_DIGEST_MISMATCH') {
         assert.notEqual(actual, expected, id);
       } else if (MULTI_VALUED_DIGEST.has(slugKey(id))) {
         // Both members are the correct digest; the repeated algorithm (or its case) is the vector's only fault.
@@ -373,7 +373,9 @@ describe('AdCP 3.2 request-signing vectors verify independently', () => {
         return;
       }
       await assert.rejects(sdkVerify(vector, id), err => {
-        assert.equal(err.code, outcome.error_code);
+        // The 3.2 verifier speaks the 3.x code vocabulary. Its 4.0 spelling is the
+        // same code in upper case (the request-signing rename in v4-compatibility.yaml, #8885).
+        assert.equal(err.code.toUpperCase(), outcome.error_code);
         return true;
       });
     });

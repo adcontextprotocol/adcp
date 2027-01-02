@@ -49,7 +49,7 @@ const compactRequests = {
   },
   decline_proposals: {
     idempotency_key: 'decline-proposals-envelope-0001',
-    declines: [{ proposal_id: 'proposal-1', reason: 'inventory_fit' }],
+    declines: [{ proposal_id: 'proposal-1', reason: 'INVENTORY_FIT' }],
   },
   buy_products: {
     idempotency_key: 'buy-products-envelope-0001',

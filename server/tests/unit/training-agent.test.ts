@@ -21906,7 +21906,8 @@ describe('proposal lifecycle', () => {
     const schemaReasons = JSON.parse(
       readFileSync(new URL('../../../static/schemas/source/enums/proposal-decline-reason.json', import.meta.url), 'utf8'),
     ).enum as string[];
-    expect([...PROPOSAL_DECLINE_REASONS]).toEqual(schemaReasons);
+    // Handlers match the 3.x spelling; the schema spells the codes the 4.0 way (#8885).
+    expect([...PROPOSAL_DECLINE_REASONS]).toEqual(schemaReasons.map(reason => reason.toLowerCase()));
     expect(PROPOSAL_DECLINE_REASONS.has('unrecognized_terms')).toBe(true);
 
     // decline_proposals request check.

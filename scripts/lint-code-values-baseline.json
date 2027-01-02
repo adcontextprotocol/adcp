@@ -1,0 +1,1 @@
+{"$comment":"Error, reason and outcome codes that are not UPPER_SNAKE_CASE (scripts/lint-code-values.cjs, #8885). Empty: a new code that is not UPPER_SNAKE_CASE fails.","entries":[]}

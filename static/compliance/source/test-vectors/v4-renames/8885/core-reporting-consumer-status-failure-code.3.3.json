@@ -1,0 +1,7 @@
+[
+  "access_denied",
+  "resource_not_found",
+  "integrity_mismatch",
+  "reader_incompatible",
+  "transport_failed"
+]

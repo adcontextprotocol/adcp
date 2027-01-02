@@ -376,7 +376,7 @@ phases:
             description: "Could not check is unknown, not setup_required"
           - check: field_value
             path: "execution_readiness.products.execution_readiness_conversions.requirements[0].unknown_reason"
-            value: "permission_denied"
+            value: "PERMISSION_DENIED"
             description: "The reason distinguishes a permission failure from a missing resource"
           - check: field_absent
             path: "execution_readiness.products.execution_readiness_conversions.requirements[0].candidates"

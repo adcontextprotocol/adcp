@@ -13,7 +13,7 @@
     },
     "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
-      "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason relationship_expiring at a seller-chosen lead time before this instant."
+      "description": "When the relationship lapses unless renewed. Absent means no scheduled expiry. principal.changed fires with reason RELATIONSHIP_EXPIRING at a seller-chosen lead time before this instant."
     },
     "setup": {
       "type": "object",

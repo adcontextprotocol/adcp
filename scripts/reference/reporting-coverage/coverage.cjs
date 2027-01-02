@@ -291,11 +291,11 @@ function systemsMatch(wanted, offered) {
 /**
  * Whether the version's scope selects the account. Membership edits apply in
  * place (reporting-subscription.json membership): "A removed or newly excluded
- * account opens an excluded_by_buyer entry from E, so periods that started
+ * account opens an EXCLUDED_BY_BUYER entry from E, so periods that started
  * before T stay owed in full", and the readback configuration already shows
  * the edited membership. So an account the coverage records an
- * excluded_by_buyer entry for stays in scope as far as account_ids and
- * exclude_account_ids go, and its excluded_by_buyer windows remove the periods
+ * EXCLUDED_BY_BUYER entry for stays in scope as far as account_ids and
+ * exclude_account_ids go, and its EXCLUDED_BY_BUYER windows remove the periods
  * from E. The scope kind and operator_domains are versioned, so they still apply.
  */
 function inScope(config, account, membershipEdited) {
@@ -486,11 +486,11 @@ function normalizeVersions(input) {
   return versions;
 }
 
-/** Version numbers whose span an excluded_by_buyer entry overlaps: membership edits apply in place to them. */
+/** Version numbers whose span an EXCLUDED_BY_BUYER entry overlaps: membership edits apply in place to them. */
 function membershipEditedVersions(coverage, versions) {
   const edited = new Set();
   for (const [index, entry] of (coverage?.excluded ?? []).entries()) {
-    if (entry.reason !== 'excluded_by_buyer') continue;
+    if (entry.reason !== 'EXCLUDED_BY_BUYER') continue;
     const from = instant(entry.from, `excluded[${index}].from`);
     const until = entry.until === undefined ? Infinity : instant(entry.until, `excluded[${index}].until`);
     for (const version of versions) {
@@ -629,7 +629,7 @@ function expectedSubscriptionPeriods(input) {
   const margin = 2 * longest + 3 * DAY;
   const ctx = {
     input,
-    // An excluded_by_buyer entry records an in-place membership edit for the account, within the version in
+    // An EXCLUDED_BY_BUYER entry records an in-place membership edit for the account, within the version in
     // effect over its window; that version keeps the account in scope (see inScope).
     editedVersions: membershipEditedVersions(input.coverage, versions),
     versions,

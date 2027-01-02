@@ -23,7 +23,7 @@
     },
     "decline_reason": {
       "$ref": "/schemas/enums/seller-policy-decline-reason.json",
-      "description": "Coarse seller-policy dimension behind a buy-specific denial. Sellers SHOULD populate this for `reason: not_supported_on_buy` when they have a structured reason and disclosure does not expose private thresholds or enforcement controls. It SHOULD be omitted for structural reasons such as `wrong_status`, `not_supported_on_product`, `mode_mismatch`, and `condition_unresolved`. When present, it MUST be consistent with the enclosing error.recovery classification."
+      "description": "Coarse seller-policy dimension behind a buy-specific denial. Sellers SHOULD populate this for `reason: NOT_SUPPORTED_ON_BUY` when they have a structured reason and disclosure does not expose private thresholds or enforcement controls. It SHOULD be omitted for structural reasons such as `WRONG_STATUS`, `NOT_SUPPORTED_ON_PRODUCT`, `MODE_MISMATCH`, and `CONDITION_UNRESOLVED`. When present, it MUST be consistent with the enclosing error.recovery classification."
     }
   },
   "required": ["attempted_action", "reason"],

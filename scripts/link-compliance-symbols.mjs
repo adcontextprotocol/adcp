@@ -23,6 +23,8 @@ import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { visitParents } from 'unist-util-visit-parents';
 import buildSchemas from './build-schemas.cjs';
+import codeValues from './lint-code-values.cjs';
+import schemaConventionLint from './schema-convention-lint.cjs';
 
 const { discoverTools } = buildSchemas;
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -336,8 +338,23 @@ function collectStoryboardAuthorities(repoRoot) {
   return storyboards;
 }
 
+// Every code the schemas define at a code position (scripts/lint-code-values.cjs):
+// error codes and also reason and outcome codes. A reason code such as
+// `TERMS_CHANGE` is UPPER_SNAKE_CASE like an error code (#8885), so an
+// unknown UPPER_SNAKE_CASE token in an error-code context is unresolved only
+// when no code vocabulary defines it.
+function collectCodeValues(repoRoot) {
+  const tree = schemaConventionLint.loadSchemaTree(path.join(repoRoot, SCHEMA_SOURCE));
+  const codes = new Set();
+  for (const values of codeValues.collectValueSites(tree).values()) {
+    for (const [, value] of values) codes.add(value);
+  }
+  return codes;
+}
+
 function loadAuthorities(repoRoot) {
   return {
+    codes: collectCodeValues(repoRoot),
     errors: collectErrorAuthorities(repoRoot),
     fields: collectSchemaFields(repoRoot),
     storyboards: collectStoryboardAuthorities(repoRoot),
@@ -706,6 +723,7 @@ function transformDocument(source, context) {
       start: node.position.start.offset,
     });
     if (!family) return;
+    if (family === 'error_code' && context.authorities.codes?.has(token)) return;
     if (family === 'storyboard' || family === 'field') {
       addWarning(
         context,

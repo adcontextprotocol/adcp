@@ -46,7 +46,7 @@ test("availability requests require immutable identity, revision guards, and val
         ...identity,
         expected_overlay_revision: 0,
         action: "suppress",
-        reason: "out_of_stock",
+        reason: "OUT_OF_STOCK",
       },
     ],
     item_availability_queries: [identity],
@@ -63,14 +63,14 @@ test("availability requests require immutable identity, revision guards, and val
 
   const badOther = {
     ...request.item_availability_updates[0],
-    reason: "other",
+    reason: "OTHER",
   };
   assert.equal(validate({ ...request, item_availability_updates: [badOther] }), false);
 
   const wrongDirection = {
     ...request.item_availability_updates[0],
     action: "restore",
-    reason: "out_of_stock",
+    reason: "OUT_OF_STOCK",
   };
   assert.equal(
     validate({ ...request, item_availability_updates: [wrongDirection] }),
@@ -80,7 +80,7 @@ test("availability requests require immutable identity, revision guards, and val
   const expiringRestore = {
     ...request.item_availability_updates[0],
     action: "restore",
-    reason: "back_in_stock",
+    reason: "BACK_IN_STOCK",
     expires_at: "2027-08-16T12:00:00Z",
   };
   assert.equal(

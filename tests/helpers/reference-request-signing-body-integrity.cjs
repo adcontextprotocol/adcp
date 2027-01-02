@@ -32,7 +32,7 @@ function evaluateBodyIntegrity(input) {
   const universalBodyIntegrity = usesUniversalBodyIntegrity(input.endpoint_profile);
 
   if (input.signature_header_state === 'malformed_pair') {
-    return { action: 'reject', error_code: 'request_signature_header_malformed', verified_signer_identity: false };
+    return { action: 'reject', error_code: 'REQUEST_SIGNATURE_HEADER_MALFORMED', verified_signer_identity: false };
   }
 
   if (!input.signature_present) {
@@ -40,24 +40,24 @@ function evaluateBodyIntegrity(input) {
       return { action: 'accept', authentication_source: 'fallback', verified_signer_identity: false };
     }
     if (REQUIRED_MODES.has(input.mode)) {
-      return { action: 'reject', error_code: 'request_signature_required', verified_signer_identity: false };
+      return { action: 'reject', error_code: 'REQUEST_SIGNATURE_REQUIRED', verified_signer_identity: false };
     }
     return { action: 'reject_unauthenticated', verified_signer_identity: false };
   }
 
   if (universalBodyIntegrity && input.has_body && !input.covers_content_digest) {
     if (WARN_MODES.has(input.mode)) return fallbackOrUnauthenticated(input);
-    return { action: 'reject', error_code: 'request_signature_components_incomplete', verified_signer_identity: false };
+    return { action: 'reject', error_code: 'REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE', verified_signer_identity: false };
   }
 
   if (input.cryptographic_signature_valid === false) {
     if (WARN_MODES.has(input.mode)) return fallbackOrUnauthenticated(input);
-    return { action: 'reject', error_code: 'request_signature_invalid', verified_signer_identity: false };
+    return { action: 'reject', error_code: 'REQUEST_SIGNATURE_INVALID', verified_signer_identity: false };
   }
 
   if (input.covers_content_digest && input.digest_matches_body === false) {
     if (WARN_MODES.has(input.mode)) return fallbackOrUnauthenticated(input);
-    return { action: 'reject', error_code: 'request_signature_digest_mismatch', verified_signer_identity: false };
+    return { action: 'reject', error_code: 'REQUEST_SIGNATURE_DIGEST_MISMATCH', verified_signer_identity: false };
   }
 
   return { action: 'accept', authentication_source: 'signature', verified_signer_identity: true };

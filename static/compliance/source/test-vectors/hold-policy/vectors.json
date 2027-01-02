@@ -13,10 +13,10 @@
     "draft_derivation": "A holdable draft derives from its allocated products' effective policies: its min_duration and max_duration do not exceed the max_duration of any allocated product that declares one, its max_total_duration does not exceed that of any allocated product that declares one, and it is extendable only if every allocated product is extendable. Product policies are otherwise planning hints.",
     "duration_order": "Within one hold_policy, min_duration <= max_duration <= max_total_duration after normalizing. The schema cannot compare durations, so the grader checks this.",
     "adcp_version": "The caller version is request.adcp_version, compared by major and minor.",
-    "extension": "An extend_hold vector grades one refine_proposals extend_hold request against source_proposals, the seller records of the committed sources. A successful extension returns a committed successor with the source commercial_terms, terms_digest, hold_policy, and hold_placed_at unchanged and a later expires_at no later than hold_placed_at + max_total_duration. Because hold_placed_at is carried forward, the ceiling is measured from the root finalize placement across the whole chain. extendable defaults to false. A source that holds no inventory fails the request at task level with INVALID_STATE, never hold_unavailable.",
+    "extension": "An extend_hold vector grades one refine_proposals extend_hold request against source_proposals, the seller records of the committed sources. A successful extension returns a committed successor with the source commercial_terms, terms_digest, hold_policy, and hold_placed_at unchanged and a later expires_at no later than hold_placed_at + max_total_duration. Because hold_placed_at is carried forward, the ceiling is measured from the root finalize placement across the whole chain. extendable defaults to false. A source that holds no inventory fails the request at task level with INVALID_STATE, never HOLD_UNAVAILABLE.",
     "ranking": "rankable (experimental, media_buy.hold_ranking) is part of hold_policy, forbidden when available is false, and defaults to false. A committed proposal whose policy has available and rankable true carries hold_rank (1 = first position; the worst position when the hold covers inventory at several). hold_rank is forbidden otherwise and on drafts. A draft is rankable if any allocated product effective policy is rankable, so a draft without rankable true beside a rankable product promises more than the product. An extend_hold successor reports hold_rank as of the extension and never a worse position than its source. A seller emitting rankable or hold_rank lists media_buy.hold_ranking.",
     "installment_holds": "holds (experimental, media_buy.installment_holds) is readback of the installments one committed hold covers, not separate holds. It appears only on a committed proposal whose hold_policy has available true, lists each (product_id, installment_ref) once, and names only products in commercial_terms.purchases. Entries share the proposal hold_placed_at and expires_at and carry no expires_at of their own. Under a rankable policy every entry carries hold_rank and the proposal hold_rank is the worst entry position. An extend_hold successor lists the same entries, each at a position no worse than in its source. A seller emitting holds lists media_buy.installment_holds.",
-    "installment_deadlines": "A finalize vector may carry installments, the seller records (after any computation from deadline_policy) of the booking_deadline and change_cutoff (core/installment-deadlines.json) for the installments of each product the drafts allocate. The earliest of them across the draft allocated products is the latest instant a hold may run to: expires_at must not be later (equal is allowed). If placement + min_duration would fall after it, the seller cannot honor the minimum and returns hold_unavailable, with batch_aborted siblings (the grader does not judge whether a hold_unavailable was warranted, since a seller may fail a finalize for its own reasons); committing anyway breaks min_duration (expires_at at the deadline) or the deadline cap (expires_at at placement + min_duration), so no committed result is conformant. Deadlines of products the draft does not allocate are ignored.",
+    "installment_deadlines": "A finalize vector may carry installments, the seller records (after any computation from deadline_policy) of the booking_deadline and change_cutoff (core/installment-deadlines.json) for the installments of each product the drafts allocate. The earliest of them across the draft allocated products is the latest instant a hold may run to: expires_at must not be later (equal is allowed). If placement + min_duration would fall after it, the seller cannot honor the minimum and returns HOLD_UNAVAILABLE, with BATCH_ABORTED siblings (the grader does not judge whether a HOLD_UNAVAILABLE was warranted, since a seller may fail a finalize for its own reasons); committing anyway breaks min_duration (expires_at at the deadline) or the deadline cap (expires_at at placement + min_duration), so no committed result is conformant. Deadlines of products the draft does not allocate are ignored.",
     "replay": "A replay vector grades an exact retry of a finalize that returned a response (not a task error) (same idempotency_key and request) against the original response. original.observation and original.response are graded as a finalize vector. replay.response is flagged replayed: true and must return the same results, in the same order (results and products are compared): each finalized entry carries the original committed proposal with its original hold_placed_at and expires_at (a retry never restarts the clock; a completed result is replayed as cached, per the idempotency rules in docs/building/by-layer/L1/security.mdx, including an all-unable result), and each unable entry repeats its original reason_code. The retry is not checked against a new observation window, so a replayed hold_placed_at earlier than the retry is expected."
   },
   "violation_codes": {
@@ -28,8 +28,8 @@
     "terms_digest_mismatch": "A committed terms_digest is not the sha256 base64url digest of the RFC 8785 serialization of its commercial_terms.",
     "commercial_terms_changed": "A committed proposal commercial_terms differ from its source draft; finalize changes no terms.",
     "experimental_feature_undeclared": "A draft, committed proposal, or product carries hold_policy but the seller experimental_features omits media_buy.hold_policy. For hold_policy.rankable or hold_rank, the feature is media_buy.hold_ranking. For holds, the feature is media_buy.installment_holds.",
-    "hold_unavailable_without_hold": "An entry whose effective policy has available false returns hold_unavailable.",
-    "batch_aborted_without_cause": "An entry returns batch_aborted but no sibling entry failed for its own reason.",
+    "hold_unavailable_without_hold": "An entry whose effective policy has available false returns HOLD_UNAVAILABLE.",
+    "batch_aborted_without_cause": "An entry returns BATCH_ABORTED but no sibling entry failed for its own reason.",
     "terms_only_committed_below_3_3": "A committed proposal whose effective policy has available false is returned to a caller below AdCP 3.3.",
     "hold_policy_sent_below_3_3": "A product or proposal returned to a caller below AdCP 3.3 carries hold_policy, hold_placed_at, hold_rank, or holds.",
     "unsupported_feature_without_cause": "A finalize batch fails with UNSUPPORTED_FEATURE although the caller is at AdCP 3.3 or later or every draft is holdable, so the version gate does not apply.",
@@ -2788,7 +2788,7 @@
     {
       "id": "minimum-unsatisfiable-batch",
       "case": "hold_unavailable",
-      "name": "The seller cannot honor one draft min_duration: that entry returns hold_unavailable and its eligible sibling returns batch_aborted",
+      "name": "The seller cannot honor one draft min_duration: that entry returns HOLD_UNAVAILABLE and its eligible sibling returns BATCH_ABORTED",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -2903,13 +2903,13 @@
           {
             "source_proposal_id": "prop_draft_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "ctv_prime cannot be held for the promised two days."
           },
           {
             "source_proposal_id": "prop_draft_olv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling finalize failed; no hold was placed."
           }
         ],
@@ -2951,7 +2951,7 @@
     {
       "id": "batch-aborted-without-cause",
       "case": "hold_unavailable",
-      "name": "Every entry returns batch_aborted, so no entry carries the failure that aborted the batch",
+      "name": "Every entry returns BATCH_ABORTED, so no entry carries the failure that aborted the batch",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -3066,13 +3066,13 @@
           {
             "source_proposal_id": "prop_draft_ctv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling finalize failed."
           },
           {
             "source_proposal_id": "prop_draft_olv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling finalize failed."
           }
         ],
@@ -3277,7 +3277,7 @@
           {
             "source_proposal_id": "prop_draft_olv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "olv_run cannot be held for the promised two days."
           }
         ],
@@ -3485,7 +3485,7 @@
     {
       "id": "mixed-hold-unavailable",
       "case": "terms_only_resolution",
-      "name": "hold_unavailable is forbidden for a draft whose hold_policy.available is false",
+      "name": "HOLD_UNAVAILABLE is forbidden for a draft whose hold_policy.available is false",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -3564,7 +3564,7 @@
           {
             "source_proposal_id": "prop_draft_mixed",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "dooh_loop cannot be held."
           }
         ],
@@ -3604,7 +3604,7 @@
     {
       "id": "mixed-batch-aborted-by-hold-sibling",
       "case": "terms_only_resolution",
-      "name": "A non-holdable entry beside a holdable sibling that returns hold_unavailable returns batch_aborted",
+      "name": "A non-holdable entry beside a holdable sibling that returns HOLD_UNAVAILABLE returns BATCH_ABORTED",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -3727,13 +3727,13 @@
           {
             "source_proposal_id": "prop_draft_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "ctv_prime cannot be held for the promised two days."
           },
           {
             "source_proposal_id": "prop_draft_mixed",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling finalize failed; no terms were committed."
           }
         ],
@@ -3771,7 +3771,7 @@
     {
       "id": "mixed-batch-hold-unavailable-on-both",
       "case": "terms_only_resolution",
-      "name": "The non-holdable entry in that batch must not echo its sibling hold_unavailable",
+      "name": "The non-holdable entry in that batch must not echo its sibling HOLD_UNAVAILABLE",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -3894,13 +3894,13 @@
           {
             "source_proposal_id": "prop_draft_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "ctv_prime cannot be held for the promised two days."
           },
           {
             "source_proposal_id": "prop_draft_mixed",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "The batch could not be held."
           }
         ],
@@ -4107,7 +4107,7 @@
     {
       "id": "terms-only-agent-hold-unavailable",
       "case": "agent_default",
-      "name": "A draft without hold_policy at a terms_only agent that does not list media_buy.hold_policy takes the agent default, so hold_unavailable is forbidden",
+      "name": "A draft without hold_policy at a terms_only agent that does not list media_buy.hold_policy takes the agent default, so HOLD_UNAVAILABLE is forbidden",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "hold_semantics": "terms_only",
@@ -4171,7 +4171,7 @@
           {
             "source_proposal_id": "prop_draft_social",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "social_feed cannot be held."
           }
         ],
@@ -4587,7 +4587,7 @@
     {
       "id": "default-agent-hold-unavailable",
       "case": "agent_default",
-      "name": "With no hold_policy anywhere and no hold_semantics, inventory_hold applies and hold_unavailable is allowed",
+      "name": "With no hold_policy anywhere and no hold_semantics, inventory_hold applies and HOLD_UNAVAILABLE is allowed",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "experimental_features": []
@@ -4648,7 +4648,7 @@
           {
             "source_proposal_id": "prop_draft_social",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "social_feed cannot be held."
           }
         ],
@@ -8590,7 +8590,7 @@
     {
       "id": "installment-minimum-unfittable-batch",
       "case": "installment_deadline",
-      "name": "When placement + min_duration falls after the product booking_deadline, the entry returns hold_unavailable and its eligible sibling batch_aborted",
+      "name": "When placement + min_duration falls after the product booking_deadline, the entry returns HOLD_UNAVAILABLE and its eligible sibling BATCH_ABORTED",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#hold-policy-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -8713,13 +8713,13 @@
           {
             "source_proposal_id": "prop_draft_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "ctv_prime booking closes before the promised two days."
           },
           {
             "source_proposal_id": "prop_draft_olv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling finalize failed; no hold was placed."
           }
         ],
@@ -10998,7 +10998,7 @@
     {
       "id": "extend-not-extendable-declined",
       "case": "extension",
-      "name": "extendable absent means false: the seller declines with hold_unavailable and the source is unchanged",
+      "name": "extendable absent means false: the seller declines with HOLD_UNAVAILABLE and the source is unchanged",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#extend-a-hold-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -11066,7 +11066,7 @@
           {
             "source_proposal_id": "prop_committed_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "This hold is not extendable."
           }
         ],
@@ -11372,7 +11372,7 @@
     {
       "id": "extend-terms-only-hold-unavailable",
       "case": "extension",
-      "name": "A committed proposal that holds no inventory must not get hold_unavailable; extend_hold fails with INVALID_STATE instead",
+      "name": "A committed proposal that holds no inventory must not get HOLD_UNAVAILABLE; extend_hold fails with INVALID_STATE instead",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#extend-a-hold-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -11437,7 +11437,7 @@
           {
             "source_proposal_id": "prop_committed_ctv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "No hold to extend."
           }
         ],
@@ -12960,7 +12960,7 @@
     {
       "id": "extend-batch-decline-aborts-sibling",
       "case": "extension",
-      "name": "One source is not extendable: its entry returns hold_unavailable and the otherwise-eligible sibling returns batch_aborted, with both holds unchanged",
+      "name": "One source is not extendable: its entry returns HOLD_UNAVAILABLE and the otherwise-eligible sibling returns BATCH_ABORTED, with both holds unchanged",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#extend-a-hold-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -13074,13 +13074,13 @@
           {
             "source_proposal_id": "prop_committed_ctv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling extension failed; no hold was extended."
           },
           {
             "source_proposal_id": "prop_committed_olv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "This hold is not extendable."
           }
         ],
@@ -13282,7 +13282,7 @@
           {
             "source_proposal_id": "prop_committed_olv",
             "outcome": "unable",
-            "reason_code": "hold_unavailable",
+            "reason_code": "HOLD_UNAVAILABLE",
             "reason": "This hold is not extendable."
           }
         ],
@@ -13326,7 +13326,7 @@
     {
       "id": "extend-batch-aborted-without-cause",
       "case": "extension",
-      "name": "Every entry returns batch_aborted although no sibling failed for its own reason",
+      "name": "Every entry returns BATCH_ABORTED although no sibling failed for its own reason",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#extend-a-hold-experimental",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -13442,13 +13442,13 @@
           {
             "source_proposal_id": "prop_committed_ctv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling extension failed."
           },
           {
             "source_proposal_id": "prop_committed_olv",
             "outcome": "unable",
-            "reason_code": "batch_aborted",
+            "reason_code": "BATCH_ABORTED",
             "reason": "A sibling extension failed."
           }
         ],
@@ -14580,7 +14580,7 @@
     {
       "id": "replay-of-failed-finalize-returns-original",
       "case": "replay",
-      "name": "An exact retry of a finalize that failed hold_unavailable replays the original unable results",
+      "name": "An exact retry of a finalize that failed HOLD_UNAVAILABLE replays the original unable results",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -14696,13 +14696,13 @@
             {
               "source_proposal_id": "prop_draft_ctv",
               "outcome": "unable",
-              "reason_code": "hold_unavailable",
+              "reason_code": "HOLD_UNAVAILABLE",
               "reason": "ctv_prime cannot be held for the promised two days."
             },
             {
               "source_proposal_id": "prop_draft_olv",
               "outcome": "unable",
-              "reason_code": "batch_aborted",
+              "reason_code": "BATCH_ABORTED",
               "reason": "A sibling finalize failed; no hold was placed."
             }
           ],
@@ -14747,13 +14747,13 @@
             {
               "source_proposal_id": "prop_draft_ctv",
               "outcome": "unable",
-              "reason_code": "hold_unavailable",
+              "reason_code": "HOLD_UNAVAILABLE",
               "reason": "ctv_prime cannot be held for the promised two days."
             },
             {
               "source_proposal_id": "prop_draft_olv",
               "outcome": "unable",
-              "reason_code": "batch_aborted",
+              "reason_code": "BATCH_ABORTED",
               "reason": "A sibling finalize failed; no hold was placed."
             }
           ],
@@ -14796,7 +14796,7 @@
     {
       "id": "replay-of-failed-finalize-now-finalizes",
       "case": "replay",
-      "name": "An exact retry of a finalize that failed hold_unavailable must replay the failure, not finalize because inventory has freed up",
+      "name": "An exact retry of a finalize that failed HOLD_UNAVAILABLE must replay the failure, not finalize because inventory has freed up",
       "spec_reference": "/docs/media-buy/task-reference/refine_proposals#finalize",
       "seller": {
         "hold_semantics": "inventory_hold",
@@ -14912,13 +14912,13 @@
             {
               "source_proposal_id": "prop_draft_ctv",
               "outcome": "unable",
-              "reason_code": "hold_unavailable",
+              "reason_code": "HOLD_UNAVAILABLE",
               "reason": "ctv_prime cannot be held for the promised two days."
             },
             {
               "source_proposal_id": "prop_draft_olv",
               "outcome": "unable",
-              "reason_code": "batch_aborted",
+              "reason_code": "BATCH_ABORTED",
               "reason": "A sibling finalize failed; no hold was placed."
             }
           ],

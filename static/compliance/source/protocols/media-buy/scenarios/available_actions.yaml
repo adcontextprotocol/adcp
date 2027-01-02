@@ -414,8 +414,8 @@ phases:
     narrative: |
       The buyer attempts updates against the created buy. The self-serve action
       succeeds, approval modes reject direct mutation with
-      mode_mismatch, and an action never advertised by the product rejects as
-      not_supported_on_product.
+      MODE_MISMATCH, and an action never advertised by the product rejects as
+      NOT_SUPPORTED_ON_PRODUCT.
     steps:
       - id: increase_budget
         title: "Apply the advertised self-serve budget action"
@@ -511,7 +511,7 @@ phases:
             description: "Error identifies the attempted fine-grained action"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "mode_mismatch"
+            value: "MODE_MISMATCH"
             description: "Error distinguishes mode mismatch from unsupported action"
           - check: field_value
             path: "errors[0].recovery"
@@ -567,7 +567,7 @@ phases:
             description: "Error identifies the attempted fine-grained action"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "mode_mismatch"
+            value: "MODE_MISMATCH"
             description: "Error distinguishes approval routing from unsupported action"
           - check: field_value
             path: "errors[0].recovery"
@@ -625,7 +625,7 @@ phases:
             description: "Error identifies the attempted fine-grained action"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "wrong_status"
+            value: "WRONG_STATUS"
             description: "Error distinguishes status scoping from unsupported action"
           - check: field_value
             path: "errors[0].recovery"
@@ -680,7 +680,7 @@ phases:
             description: "Error identifies the attempted fine-grained action"
           - check: field_value
             path: "errors[0].details.reason"
-            value: "not_supported_on_product"
+            value: "NOT_SUPPORTED_ON_PRODUCT"
             description: "Error distinguishes product capability from transient buy state"
           - check: field_value
             path: "errors[0].recovery"

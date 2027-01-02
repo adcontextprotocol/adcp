@@ -50,11 +50,11 @@
           "items": {
             "type": "string",
             "enum": [
-              "offering_unsupported",
-              "capacity",
-              "overridden",
-              "excluded_by_buyer",
-              "action_required"
+              "OFFERING_UNSUPPORTED",
+              "CAPACITY",
+              "OVERRIDDEN",
+              "EXCLUDED_BY_BUYER",
+              "ACTION_REQUIRED"
             ]
           },
           "minItems": 1,
@@ -125,7 +125,7 @@
     "state": {
       "type": "string",
       "enum": ["active", "inactive", "action_required"],
-      "description": "active: accepted and resolving per account. inactive: the caller set active false. action_required: the subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason reporting_subscription_changed."
+      "description": "active: accepted and resolving per account. inactive: the caller set active false. action_required: the subscription cannot deliver anywhere until the caller acts, for example because its destination is suspended or not ready; issues names the cause. Moving to action_required fires principal.changed with reason REPORTING_SUBSCRIPTION_CHANGED."
     },
     "accepted_at": {
       "$ref": "/schemas/core/timestamp.json",
@@ -175,7 +175,7 @@
     },
     "accounts_with_exceptions": {
       "type": "array",
-      "description": "Accounts where this subscription has an open get_reporting_status exception, so a caller need not poll every account, in account_id byte order. At most 1000 are listed inline; accounts_with_exceptions_count gives the total, and the rest are read through get_principal reporting_subscription_page. Changes fire principal.changed with reason reporting_subscription_changed.",
+      "description": "Accounts where this subscription has an open get_reporting_status exception, so a caller need not poll every account, in account_id byte order. At most 1000 are listed inline; accounts_with_exceptions_count gives the total, and the rest are read through get_principal reporting_subscription_page. Changes fire principal.changed with reason REPORTING_SUBSCRIPTION_CHANGED.",
       "items": { "$ref": "#/definitions/ReportingSubscriptionAccountExceptions" },
       "maxItems": 1000
     },
@@ -198,7 +198,7 @@
     },
     "accounts_unauthorized": {
       "type": "array",
-      "description": "Accounts this subscription covered whose authority the caller has since lost, in account_id byte order, so a revoked grant reads differently from a seller that stopped publishing. A grant reduced to allowed_tasks without get_reporting_status is such a loss, listed from the reduction; a reduced grant that still lists get_reporting_status is not. At most 1000 are listed inline; accounts_unauthorized_count gives the total, and the rest are read through get_principal reporting_subscription_page. Only accounts the subscription previously covered appear. Entries carry no current account data and nothing created after unauthorized_at. An entry is removed on re-grant, including when get_reporting_status is added back to a reduced grant, and is otherwise retained for status_retention_days after unauthorized_at; after that it drops, and a later re-grant is a fresh coverage start from authorized_at with no gap claimed. Every addition or removal fires principal.changed with reason reporting_subscription_changed.",
+      "description": "Accounts this subscription covered whose authority the caller has since lost, in account_id byte order, so a revoked grant reads differently from a seller that stopped publishing. A grant reduced to allowed_tasks without get_reporting_status is such a loss, listed from the reduction; a reduced grant that still lists get_reporting_status is not. At most 1000 are listed inline; accounts_unauthorized_count gives the total, and the rest are read through get_principal reporting_subscription_page. Only accounts the subscription previously covered appear. Entries carry no current account data and nothing created after unauthorized_at. An entry is removed on re-grant, including when get_reporting_status is added back to a reduced grant, and is otherwise retained for status_retention_days after unauthorized_at; after that it drops, and a later re-grant is a fresh coverage start from authorized_at with no gap claimed. Every addition or removal fires principal.changed with reason REPORTING_SUBSCRIPTION_CHANGED.",
       "items": { "$ref": "#/definitions/ReportingSubscriptionUnauthorizedAccount" },
       "maxItems": 1000
     }

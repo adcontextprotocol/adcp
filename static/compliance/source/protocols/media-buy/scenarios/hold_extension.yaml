@@ -3,7 +3,7 @@ version: "1.0.0"
 introduced_in: "3.3"
 title: "extend_hold within and past the hold policy's limits"
 category: media_buy_seller
-summary: "Extends a hold within max_total_duration and checks the successor and the superseded source; checks that a hold already at its ceiling and a hold whose policy is not extendable return hold_unavailable, that an all-or-none extension batch aborts its sibling, and that extending a commitment with no hold fails with INVALID_STATE."
+summary: "Extends a hold within max_total_duration and checks the successor and the superseded source; checks that a hold already at its ceiling and a hold whose policy is not extendable return HOLD_UNAVAILABLE, that an all-or-none extension batch aborts its sibling, and that extending a commitment with no hold fails with INVALID_STATE."
 track: media_buy
 
 requires_all_capabilities:
@@ -36,8 +36,8 @@ narrative: |
   `INVALID_STATE`.
 
   A hold whose policy is not extendable, or that no later `expires_at` fits
-  under its ceiling, returns `unable` with `hold_unavailable`; an extension
-  batch is all-or-none, so its siblings return `batch_aborted`. A committed
+  under its ceiling, returns `unable` with `HOLD_UNAVAILABLE`; an extension
+  batch is all-or-none, so its siblings return `BATCH_ABORTED`. A committed
   proposal with no hold has nothing to extend, and an entry targeting it fails
   the whole request with `INVALID_STATE`.
 
@@ -550,8 +550,8 @@ phases:
             description: "No later expires_at fits under the ceiling"
           - check: field_value
             path: "results[0].reason_code"
-            value: "hold_unavailable"
-            description: "The extension is declined with hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
+            description: "The extension is declined with HOLD_UNAVAILABLE"
           - check: field_absent
             path: "results[0].proposal"
             description: "No successor is created"
@@ -631,8 +631,8 @@ phases:
             description: "The extension is declined"
           - check: field_value
             path: "results[0].reason_code"
-            value: "hold_unavailable"
-            description: "A policy that is not extendable is declined with hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
+            description: "A policy that is not extendable is declined with HOLD_UNAVAILABLE"
 
   - id: extension_batch
     title: "An extension batch is all-or-none"
@@ -657,14 +657,14 @@ phases:
             description: "Response matches refine-proposals-response.json"
           - check: field_value
             path: "results[0].reason_code"
-            value: "batch_aborted"
+            value: "BATCH_ABORTED"
             description: "The extendable sibling is aborted"
           - check: field_absent
             path: "results[0].proposal"
             description: "No successor is created for the aborted sibling"
           - check: field_value
             path: "results[1].reason_code"
-            value: "hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
             description: "The entry that is not extendable is declined"
 
   - id: no_hold_to_extend

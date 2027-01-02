@@ -180,12 +180,12 @@ Completed `buy_products` and `accept_proposal` commitments and completed `contro
 
 | Code | Typical durable readback |
 |---|---|
-| `inventory_shortfall_forecast` | Package indicator of the same name |
-| `flight_change_creates_pacing_risk` | Package `pacing_risk` |
-| `fields_ignored_due_to_precedence` | Operation-relative receipt; no continuing condition. `details` identifies ignored fields |
+| `INVENTORY_SHORTFALL_FORECAST` | Package indicator of the same name |
+| `FLIGHT_CHANGE_CREATES_PACING_RISK` | Package `pacing_risk` |
+| `FIELDS_IGNORED_DUE_TO_PRECEDENCE` | Operation-relative receipt; no continuing condition. `details` identifies ignored fields |
 
-Canonical commitments use the first two codes: direct or newly accepted purchases may report `inventory_shortfall_forecast`, and an accepted flight amendment may report `flight_change_creates_pacing_risk`. `control_media_buy` does not change flight dates and therefore only uses `inventory_shortfall_forecast` from this initial catalog. `fields_ignored_due_to_precedence` remains a compatibility-facade receipt; canonical inputs reject conflicting intent instead of silently applying legacy precedence.
+Canonical commitments use the first two codes: direct or newly accepted purchases may report `INVENTORY_SHORTFALL_FORECAST`, and an accepted flight amendment may report `FLIGHT_CHANGE_CREATES_PACING_RISK`. `control_media_buy` does not change flight dates and therefore only uses `INVENTORY_SHORTFALL_FORECAST` from this initial catalog. `FIELDS_IGNORED_DUE_TO_PRECEDENCE` remains a compatibility-facade receipt; canonical inputs reject conflicting intent instead of silently applying legacy precedence.
 
 Every warning includes typed `affected_resource` identity so buyers can join it to durable state in multi-package and multi-creative responses. On compact commitment responses, package IDs come from `purchase_bindings[]`. Warnings never change success, never appear on terminal or submitted arms, and never grant action authority. Codes are the closed vocabulary of the negotiated AdCP release. `details` is seller-specific in 3.2; portable handling relies only on `code` and `affected_resource`. Whether `inventory_shortfall_forecast` surfaces as a warning on a completed commitment or instead blocks via `input-required` is seller discretion; a buyer unconditionally carries delivery risk on a MediaBuy committed with that warning.
 
-A seller MUST NOT emit `inventory_shortfall_forecast` unless it advertises that indicator type, or `flight_change_creates_pacing_risk` unless it advertises `pacing_risk`. This keeps the promised durable readback available; `fields_ignored_due_to_precedence` is operation-relative and needs no indicator capability.
+A seller MUST NOT emit `INVENTORY_SHORTFALL_FORECAST` unless it advertises that indicator type, or `FLIGHT_CHANGE_CREATES_PACING_RISK` unless it advertises `pacing_risk`. This keeps the promised durable readback available; `FIELDS_IGNORED_DUE_TO_PRECEDENCE` is operation-relative and needs no indicator capability.

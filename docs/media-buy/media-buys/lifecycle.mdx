@@ -384,7 +384,7 @@ The buy's `impairments[]` array carries one entry per affected dependency:
       "resource_id": "aud_123",
       "package_ids": ["pkg_a"],
       "transition": { "from": "ready", "to": "suspended" },
-      "reason_code": "consent_expired",
+      "reason_code": "CONSENT_EXPIRED",
       "reason": "Hashed identifier consent basis expired on 2026-06-01.",
       "observed_at": "2026-06-02T14:11:00Z",
       "remediation": "Re-sync audience after refreshing consent upstream."
@@ -417,17 +417,17 @@ Each `reason_code` has a typical buyer remediation path. Sellers don't fill this
 
 | `reason_code` | Typical buyer remediation |
 |---|---|
-| `consent_expired` | Refresh upstream consent (e.g., hashed-id consent renewal on a clean-room flow), then re-sync the audience via `sync_audiences`. |
-| `ttl_expired` | Re-sync the audience via `sync_audiences` to renew. |
-| `pii_audit_failed` | Address audit findings upstream (hashing, identifier hygiene). Re-sync only **after** the seller signals the audit is cleared — a buyer agent that loops `sync_audiences` against an uncleared audit will not converge. |
-| `content_rejected` | Fix or replace the asset through `sync_creatives`, then use an explicit assignment operation. Campaign-level replace-versus-wait policy stays with the buyer. |
-| `identity_authorization_revoked` | Restore the downstream identity/post authorization through the seller's connection flow, or replace the affected `published_post` creative if authorization cannot be restored. |
-| `identity_authorization_expired` | Renew the downstream identity/post authorization through the seller's connection flow, then let the seller re-check or re-review the creative. |
-| `source_private` | Restore source post visibility or replace the affected `published_post` reference. |
-| `source_offline` | Verify the tag is firing on the buyer's properties (this is often a buyer/publisher integration issue, not a seller-side outage), then re-sync via `sync_event_sources`. |
-| `seller_removed` | No buyer-side resubmit path. Find a replacement through `list_products` or `request_proposals`, inspect canonical product format options, or contact the seller for restoration ETA. |
-| `policy_violation` | Seller-side enforcement; buyer-side resubmit unlikely to clear. Await resolution or escalate per the seller's standard contact path. |
-| `property_depublished` | No buyer-side fix — property publication is controlled by the publisher's `brand.json` / `adagents.json`. Find a replacement through product listing or proposal planning, or remove it from targeting. |
+| `CONSENT_EXPIRED` | Refresh upstream consent (e.g., hashed-id consent renewal on a clean-room flow), then re-sync the audience via `sync_audiences`. |
+| `TTL_EXPIRED` | Re-sync the audience via `sync_audiences` to renew. |
+| `PII_AUDIT_FAILED` | Address audit findings upstream (hashing, identifier hygiene). Re-sync only **after** the seller signals the audit is cleared — a buyer agent that loops `sync_audiences` against an uncleared audit will not converge. |
+| `CONTENT_REJECTED` | Fix or replace the asset through `sync_creatives`, then use an explicit assignment operation. Campaign-level replace-versus-wait policy stays with the buyer. |
+| `IDENTITY_AUTHORIZATION_REVOKED` | Restore the downstream identity/post authorization through the seller's connection flow, or replace the affected `published_post` creative if authorization cannot be restored. |
+| `IDENTITY_AUTHORIZATION_EXPIRED` | Renew the downstream identity/post authorization through the seller's connection flow, then let the seller re-check or re-review the creative. |
+| `SOURCE_PRIVATE` | Restore source post visibility or replace the affected `published_post` reference. |
+| `SOURCE_OFFLINE` | Verify the tag is firing on the buyer's properties (this is often a buyer/publisher integration issue, not a seller-side outage), then re-sync via `sync_event_sources`. |
+| `SELLER_REMOVED` | No buyer-side resubmit path. Find a replacement through `list_products` or `request_proposals`, inspect canonical product format options, or contact the seller for restoration ETA. |
+| `POLICY_VIOLATION` | Seller-side enforcement; buyer-side resubmit unlikely to clear. Await resolution or escalate per the seller's standard contact path. |
+| `PROPERTY_DEPUBLISHED` | No buyer-side fix — property publication is controlled by the publisher's `brand.json` / `adagents.json`. Find a replacement through product listing or proposal planning, or remove it from targeting. |
 
 ### Triage ordering
 

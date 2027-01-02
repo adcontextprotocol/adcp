@@ -3,7 +3,7 @@ version: "1.0.0"
 introduced_in: "3.3"
 title: "A hold failure aborts the whole finalize batch"
 category: media_buy_seller
-summary: "Registers force_hold_unavailable for the second of two drafts, finalizes both in one request, and checks the all-or-none outcome: the named draft returns hold_unavailable, its sibling batch_aborted, nothing is committed, and an exact retry replays the failure."
+summary: "Registers force_hold_unavailable for the second of two drafts, finalizes both in one request, and checks the all-or-none outcome: the named draft returns HOLD_UNAVAILABLE, its sibling BATCH_ABORTED, nothing is committed, and an exact retry replays the failure."
 track: media_buy
 
 requires_all_capabilities:
@@ -23,8 +23,8 @@ required_tools:
 narrative: |
   Multi-proposal finalization is atomic. When any hold cannot be created, no
   result is `finalized`: the failing entry returns `unable` with
-  `reason_code: "hold_unavailable"`, and otherwise-eligible siblings return
-  `unable` with `reason_code: "batch_aborted"`. Exact retries use the same
+  `reason_code: "HOLD_UNAVAILABLE"`, and otherwise-eligible siblings return
+  `unable` with `reason_code: "BATCH_ABORTED"`. Exact retries use the same
   idempotency key and replay the original response.
 
   A seller cannot be made to fail a hold on demand by a buyer, so the
@@ -280,7 +280,7 @@ phases:
             description: "No entry is finalized when any hold fails"
           - check: field_value
             path: "results[0].reason_code"
-            value: "batch_aborted"
+            value: "BATCH_ABORTED"
             description: "The otherwise-eligible sibling is aborted"
           - check: field_absent
             path: "results[0].proposal"
@@ -295,8 +295,8 @@ phases:
             description: "The forced draft cannot be held"
           - check: field_value
             path: "results[1].reason_code"
-            value: "hold_unavailable"
-            description: "The named draft fails with hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
+            description: "The named draft fails with HOLD_UNAVAILABLE"
           - check: field_absent
             path: "results[1].proposal"
             description: "The failed entry commits nothing"
@@ -322,9 +322,9 @@ phases:
             description: "The retry replays the original response"
           - check: field_value
             path: "results[0].reason_code"
-            value: "batch_aborted"
+            value: "BATCH_ABORTED"
             description: "The replay reports the original failure"
           - check: field_value
             path: "results[1].reason_code"
-            value: "hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
             description: "The replay reports the original failure"

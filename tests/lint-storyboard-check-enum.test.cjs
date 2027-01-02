@@ -198,7 +198,7 @@ phases:
       - id: step_a
         task: get_products
         expect_error: true
-        negative_path: wrong_status
+        negative_path: WRONG_STATUS
 `;
   withTempStoryboardDir('negative-path.yaml', doc, (dir) => {
     const violations = lint(dir);

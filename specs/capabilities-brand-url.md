@@ -61,7 +61,7 @@ Add one field to `static/schemas/source/protocol/get-adcp-capabilities-response.
 - **Not** required by `request_signing.supported: true` with empty `supported_for`/`required_for`/`warn_for` — that's a no-op declaration that doesn't bind any operation. Also not required by `identity.compromise_notification` or `identity.per_principal_key_isolation` alone.
 - Optional otherwise (read-only browse-only agents that never sign).
 
-**`identity.key_origins` is required when signing.** The schema's existing description treats `key_origins` as advisory. This spec tightens it: when `request_signing.supported_for`/`required_for` is non-empty or `webhook_signing.supported === true`, `identity.key_origins.{purpose}` for the relevant purpose(s) MUST be present. Without it the consistency check (verifier algorithm step 7) is no-op, and the only spoofing defense is the agent-URL-in-brand.json check — which alone is vulnerable to shared-tenancy spoofing. The AAO hosted resolver (below) MUST itself enforce this — returning `consistency.key_origin_match: false` and `request_signature_key_origin_missing` when signing is declared without `key_origins`. Storyboard enforcement alone is insufficient because a verifier in `mode:"aao"` would otherwise silently lose the H2 protection until 4.0 schema enforcement lands.
+**`identity.key_origins` is required when signing.** The schema's existing description treats `key_origins` as advisory. This spec tightens it: when `request_signing.supported_for`/`required_for` is non-empty or `webhook_signing.supported === true`, `identity.key_origins.{purpose}` for the relevant purpose(s) MUST be present. Without it the consistency check (verifier algorithm step 7) is no-op, and the only spoofing defense is the agent-URL-in-brand.json check — which alone is vulnerable to shared-tenancy spoofing. The AAO hosted resolver (below) MUST itself enforce this — returning `consistency.key_origin_match: false` and `REQUEST_SIGNATURE_KEY_ORIGIN_MISSING` when signing is declared without `key_origins`. Storyboard enforcement alone is insufficient because a verifier in `mode:"aao"` would otherwise silently lose the H2 protection until 4.0 schema enforcement lands.
 
 No `jwks_uri` field is added to capabilities — by design.
 
@@ -69,15 +69,15 @@ No `jwks_uri` field is added to capabilities — by design.
 
 For any signature verification on a request from agent URL `A`:
 
-1. Fetch `A`'s `get_adcp_capabilities` (cached per the existing `last_updated` semantic). On unreachable/timeout, reject with `request_signature_capabilities_unreachable`.
+1. Fetch `A`'s `get_adcp_capabilities` (cached per the existing `last_updated` semantic). On unreachable/timeout, reject with `REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE`.
 2. Read `brand_url`. If absent and the request is signed, reject with `request_signature_brand_url_missing`.
-3. **Origin binding**. The agent URL `A`'s host eTLD+1 MUST equal `brand_url`'s host eTLD+1. If not, fetch brand.json and check that `authorized_operators[]` lists `A`'s eTLD+1. If neither holds, reject with `request_signature_brand_origin_mismatch`. (Public Suffix List for eTLD+1 computation; canonicalize per `docs/reference/url-canonicalization` before extracting the host.)
+3. **Origin binding**. The agent URL `A`'s host eTLD+1 MUST equal `brand_url`'s host eTLD+1. If not, fetch brand.json and check that `authorized_operators[]` lists `A`'s eTLD+1. If neither holds, reject with `REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH`. (Public Suffix List for eTLD+1 computation; canonicalize per `docs/reference/url-canonicalization` before extracting the host.)
 4. Fetch brand.json at `brand_url` with SSRF validation (HTTPS only, DNS-pin the resolved IP for the request's lifetime, block RFC1918/loopback/link-local/cloud-metadata IPs, body cap 32 KB, redirects disallowed, 5 s connect / 10 s total). Cache TTL bounded by the JWKS revocation polling interval.
-5. Find the entry in `agents[]` whose `url` **byte-equals** `A` (matches the existing `security.mdx:552` rule for `iss`-to-brand.json matching; do not canonicalize at this step — a future cross-cutting PR can flip all three resolution paths to canonical at once if desired). If none matches, reject with `request_signature_agent_not_in_brand_json`. If multiple match, reject with `request_signature_brand_json_ambiguous`. (The brand.json schema does not currently constrain `agents[]` to be unique-by-URL; filed as a separate brand.json schema bug — link in Open question 6.)
+5. Find the entry in `agents[]` whose `url` **byte-equals** `A` (matches the existing `security.mdx:552` rule for `iss`-to-brand.json matching; do not canonicalize at this step — a future cross-cutting PR can flip all three resolution paths to canonical at once if desired). If none matches, reject with `REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON`. If multiple match, reject with `REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS`. (The brand.json schema does not currently constrain `agents[]` to be unique-by-URL; filed as a separate brand.json schema bug — link in Open question 6.)
 6. Resolve the JWKS source by purpose:
    - **Sell-side webhook-signing**: the publisher's `adagents.json signing_keys` pin (when present) is the authoritative source per `adagents.mdx:477` and overrides everything below.
    - **All other purposes** (request-signing, operator-side webhook-signing, governance-signing, TMP-signing): use the matched entry's `jwks_uri`, defaulting to `/.well-known/jwks.json` at the origin of `A` when absent (existing rule, `static/schemas/source/brand.json:631`).
-7. **Consistency check (mandatory when signing).** For every `purpose` declared under `identity.key_origins` on the capabilities response **whose JWKS source in step 6 was the operator brand.json** (i.e., not a publisher `adagents.json signing_keys` pin), the host of the resolved `jwks_uri` MUST equal the declared origin for that purpose. Mismatch on any purpose → reject with `request_signature_key_origin_mismatch` carrying `{ purpose, expected_origin, actual_origin }`. Skip the check for purposes whose source was a publisher pin — the pin is a publisher's intentional override and may legitimately point at a different host than the operator's `key_origins` declaration.
+7. **Consistency check (mandatory when signing).** For every `purpose` declared under `identity.key_origins` on the capabilities response **whose JWKS source in step 6 was the operator brand.json** (i.e., not a publisher `adagents.json signing_keys` pin), the host of the resolved `jwks_uri` MUST equal the declared origin for that purpose. Mismatch on any purpose → reject with `REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH` carrying `{ purpose, expected_origin, actual_origin }`. Skip the check for purposes whose source was a publisher pin — the pin is a publisher's intentional override and may legitimately point at a different host than the operator's `key_origins` declaration.
 8. Fetch JWKS, find the `kid`, verify per the existing RFC 9421 profile.
 
 ## Multi-tenant operators
@@ -115,13 +115,13 @@ New rejection reasons, joining the existing `request_signature_*` family (`secur
 | Code | When | Detail fields |
 |------|------|---------------|
 | `request_signature_brand_url_missing` | Capabilities did not carry `brand_url` and a signed request was received | `agent_url` |
-| `request_signature_capabilities_unreachable` | Capabilities fetch failed | `agent_url`, `http_status`, `dns_error`, `last_attempt_at` |
-| `request_signature_brand_json_unreachable` | brand.json fetch failed | `brand_url`, `http_status`, `dns_error`, `last_attempt_at` |
-| `request_signature_brand_origin_mismatch` | Agent eTLD+1 ≠ brand_url eTLD+1 and `authorized_operators[]` does not delegate | `agent_url`, `agent_etld1`, `brand_url_etld1` |
-| `request_signature_agent_not_in_brand_json` | Agent URL not present in `agents[]` of resolved brand.json | `agent_url`, `brand_url` |
-| `request_signature_brand_json_ambiguous` | Multiple `agents[]` entries match the agent URL | `agent_url`, `brand_url`, `matched_count`, `matched_entries[]` (URL + id) |
-| `request_signature_key_origin_mismatch` | `jwks_uri` host ≠ declared `identity.key_origins.{purpose}` | `purpose`, `expected_origin`, `actual_origin` |
-| `request_signature_key_origin_missing` | Signing posture declared but `identity.key_origins.{purpose}` absent | `purpose`, `posture` |
+| `REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE` | Capabilities fetch failed | `agent_url`, `http_status`, `dns_error`, `last_attempt_at` |
+| `REQUEST_SIGNATURE_BRAND_JSON_UNREACHABLE` | brand.json fetch failed | `brand_url`, `http_status`, `dns_error`, `last_attempt_at` |
+| `REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH` | Agent eTLD+1 ≠ brand_url eTLD+1 and `authorized_operators[]` does not delegate | `agent_url`, `agent_etld1`, `brand_url_etld1` |
+| `REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON` | Agent URL not present in `agents[]` of resolved brand.json | `agent_url`, `brand_url` |
+| `REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS` | Multiple `agents[]` entries match the agent URL | `agent_url`, `brand_url`, `matched_count`, `matched_entries[]` (URL + id) |
+| `REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH` | `jwks_uri` host ≠ declared `identity.key_origins.{purpose}` | `purpose`, `expected_origin`, `actual_origin` |
+| `REQUEST_SIGNATURE_KEY_ORIGIN_MISSING` | Signing posture declared but `identity.key_origins.{purpose}` absent | `purpose`, `posture` |
 
 Detail fields surface in error responses so operators can fix the misconfiguration without log archaeology.
 
@@ -130,9 +130,9 @@ Detail fields surface in error responses so operators can fix the misconfigurati
 New universal storyboard: `capabilities-brand-url-discovery`. Variants:
 - Capabilities returns `brand_url`; brand.json contains the agent; eTLD+1 matches; `key_origins` matches; verifier resolves keys end-to-end. Expected: pass.
 - Capabilities omits `brand_url` while declaring `request_signing.supported: true`. Expected: storyboard fails the agent.
-- Capabilities returns a `brand_url` whose brand.json does NOT list the agent. Expected: verifier rejects with `request_signature_agent_not_in_brand_json`.
-- Capabilities `brand_url` host is on a different eTLD+1 than the agent URL, with no `authorized_operators[]` delegation. Expected: verifier rejects with `request_signature_brand_origin_mismatch`.
-- Capabilities declares `identity.key_origins.request_signing` whose host disagrees with the resolved `jwks_uri` host. Expected: verifier rejects with `request_signature_key_origin_mismatch`.
+- Capabilities returns a `brand_url` whose brand.json does NOT list the agent. Expected: verifier rejects with `REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON`.
+- Capabilities `brand_url` host is on a different eTLD+1 than the agent URL, with no `authorized_operators[]` delegation. Expected: verifier rejects with `REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH`.
+- Capabilities declares `identity.key_origins.request_signing` whose host disagrees with the resolved `jwks_uri` host. Expected: verifier rejects with `REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH`.
 - Capabilities omits `identity.key_origins.request_signing` while declaring `request_signing.supported: true`. Expected: storyboard fails the agent.
 
 The required-when rules land as storyboard assertions regardless of whether they're encoded in JSON Schema (Open question 1).
@@ -353,7 +353,7 @@ What we lose vs. the hosted shape: the three-line `createRemoteJWKSet(aaoUrl)` i
 
 ## Reviewer feedback addressed
 
-- **Security H1 (shared-tenancy spoofing)**: added eTLD+1 origin binding between agent URL and `brand_url` host, with `authorized_operators[]` opt-in for the SaaS-platform-as-operator case (verifier algorithm step 3, error `request_signature_brand_origin_mismatch`).
+- **Security H1 (shared-tenancy spoofing)**: added eTLD+1 origin binding between agent URL and `brand_url` host, with `authorized_operators[]` opt-in for the SaaS-platform-as-operator case (verifier algorithm step 3, error `REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH`).
 - **Security H2 (`key_origin_mismatch` optional)**: made `identity.key_origins.{purpose}` mandatory whenever the corresponding signing posture is supported, and the consistency check mandatory for every declared purpose (verifier algorithm step 7).
 - **Security M1 (SSRF)**: explicit hardening list for the AAO resolver — HTTPS, DNS pin, RFC1918 block, body caps, redirect cap, per-host rate limit.
 - **Security M2 (stale-while-revalidate on JWKS)**: dropped — JWKS endpoint propagates upstream `Cache-Control` byte-for-byte and never extends TTLs.
@@ -385,7 +385,7 @@ What we lose vs. the hosted shape: the three-line `createRemoteJWKSet(aaoUrl)` i
 - **Security (IPv6 ULA + cloud metadata)**: SSRF list expanded with explicit IPv6 unique-local, IPv4-mapped IPv6, multicast, AWS/GCP/Azure metadata IPs, bracketed-IPv6 zone-ID handling.
 - **Security (DNS rebinding ordering)**: address-family filter MUST run before DNS-pin.
 - **Security (per-caller < per-host rate cap)**: explicit invariant added so a single caller cannot exhaust an operator's quota.
-- **Security (AAO must enforce required-when at runtime)**: AAO resolver itself returns `request_signature_key_origin_missing` when signing is declared without `key_origins` — storyboard alone is insufficient because `mode:"aao"` callers would lose H2 protection until 4.0.
+- **Security (AAO must enforce required-when at runtime)**: AAO resolver itself returns `REQUEST_SIGNATURE_KEY_ORIGIN_MISSING` when signing is declared without `key_origins` — storyboard alone is insufficient because `mode:"aao"` callers would lose H2 protection until 4.0.
 - **DX (full-path breadcrumb)**: added `trace[]` array + `freshness` aggregate to `/resolve` response. Per-step fields: `step`, `url`, `method`, `status`, `etag`, `last_modified`, `cache_control`, `fetched_at`, `age_seconds`, `bytes`, `from_cache`, `ok`, `error`. JWKS endpoint surfaces `X-AAO-Trace-URL` header pointing at the resolve endpoint (preserves RFC 7517 purity in the body).
 - **DX (failure breadcrumbs render up to the failed step)**: 502 response carries the same body shape; failed step marked `ok: false` with the matching `request_signature_*` error code.
 - **DX (privacy filters on trace)**: query strings stripped, IPs not echoed, redirect chains not echoed (disallowed anyway), HTML-escaped reflection.

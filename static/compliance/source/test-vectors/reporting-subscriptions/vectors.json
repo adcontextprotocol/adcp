@@ -2409,7 +2409,7 @@
     },
     {
       "id": "excluded-by-buyer-scope",
-      "name": "excluded_by_buyer scope",
+      "name": "EXCLUDED_BY_BUYER scope",
       "origin": "adcp-client#3505",
       "rule": "An all-accounts subscription that lists the account in exclude_account_ids covers nothing for it.",
       "spec_refs": [
@@ -3096,7 +3096,7 @@
           }
         ],
         "now": "2026-12-01T00:00:00Z",
-        "coverage": {"gaps": [{"from": "2026-11-04T00:00:00Z", "until": "2026-11-05T00:00:00Z", "reason": "unauthorized"}]}
+        "coverage": {"gaps": [{"from": "2026-11-04T00:00:00Z", "until": "2026-11-05T00:00:00Z", "reason": "UNAUTHORIZED"}]}
       },
       "expected": [
         {
@@ -3135,7 +3135,7 @@
       "id": "exceptions-only-remove-periods",
       "name": "exceptions only remove periods",
       "origin": "adcp-client#3505",
-      "rule": "Account-level capacity [11-04, 11-06) removes 11-04 and 11-05 for every buy; a buy-level offering_unsupported removes mb_2 from 11-03; a package_ids entry removes packages, not periods; an exception before coverage adds nothing.",
+      "rule": "Account-level capacity [11-04, 11-06) removes 11-04 and 11-05 for every buy; a buy-level OFFERING_UNSUPPORTED removes mb_2 from 11-03; a package_ids entry removes packages, not periods; an exception before coverage adds nothing.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
         "static/schemas/source/core/reporting-subscription-coverage.json#/properties/excluded",
@@ -3202,10 +3202,10 @@
         "now": "2026-12-01T00:00:00Z",
         "coverage": {
           "excluded": [
-            {"reason": "capacity", "from": "2026-11-04T00:00:00Z", "until": "2026-11-06T00:00:00Z"},
-            {"reason": "offering_unsupported", "media_buy_id": "mb_2", "from": "2026-11-03T00:00:00Z"},
-            {"reason": "offering_unsupported", "media_buy_id": "mb_1", "package_ids": ["pkg_9"], "from": "2026-11-03T00:00:00Z"},
-            {"reason": "excluded_by_buyer", "from": "2026-10-01T00:00:00Z", "until": "2026-10-05T00:00:00Z"}
+            {"reason": "CAPACITY", "from": "2026-11-04T00:00:00Z", "until": "2026-11-06T00:00:00Z"},
+            {"reason": "OFFERING_UNSUPPORTED", "media_buy_id": "mb_2", "from": "2026-11-03T00:00:00Z"},
+            {"reason": "OFFERING_UNSUPPORTED", "media_buy_id": "mb_1", "package_ids": ["pkg_9"], "from": "2026-11-03T00:00:00Z"},
+            {"reason": "EXCLUDED_BY_BUYER", "from": "2026-10-01T00:00:00Z", "until": "2026-10-05T00:00:00Z"}
           ]
         }
       },
@@ -3341,7 +3341,7 @@
         "coverage": {
           "excluded": [
             {
-              "reason": "overridden",
+              "reason": "OVERRIDDEN",
               "media_buy_id": "mb_1",
               "package_ids": [
                 "pkg_1"
@@ -3379,7 +3379,7 @@
       "id": "package-exclusion-names-some-resolving-packages",
       "name": "package exclusion names some resolving packages",
       "origin": "adcp",
-      "rule": "adcp#8678: mb_1 has pkg_1 and pkg_2, both resolving off_a_pkg; an offering_unsupported entry names only pkg_1. The buy stays covered for off_a_pkg through pkg_2, so every period stays owed.",
+      "rule": "adcp#8678: mb_1 has pkg_1 and pkg_2, both resolving off_a_pkg; an OFFERING_UNSUPPORTED entry names only pkg_1. The buy stays covered for off_a_pkg through pkg_2, so every period stays owed.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription-coverage.json#/properties/excluded",
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
@@ -3480,7 +3480,7 @@
         "coverage": {
           "excluded": [
             {
-              "reason": "offering_unsupported",
+              "reason": "OFFERING_UNSUPPORTED",
               "media_buy_id": "mb_1",
               "package_ids": [
                 "pkg_1"
@@ -3547,7 +3547,7 @@
       "id": "membership-removal-keeps-earlier-periods",
       "name": "membership removal keeps earlier periods",
       "origin": "adcp",
-      "rule": "adcp#8678: the account was removed from account_ids in place, so the readback scope no longer names it, and an excluded_by_buyer entry opens at E = 11-05. Periods that started before the removal stay owed in full (11-03, 11-04); 11-05 is not.",
+      "rule": "adcp#8678: the account was removed from account_ids in place, so the readback scope no longer names it, and an EXCLUDED_BY_BUYER entry opens at E = 11-05. Periods that started before the removal stay owed in full (11-03, 11-04); 11-05 is not.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/membership",
         "static/schemas/source/core/reporting-subscription-coverage.json#/properties/excluded",
@@ -3644,7 +3644,7 @@
         "coverage": {
           "excluded": [
             {
-              "reason": "excluded_by_buyer",
+              "reason": "EXCLUDED_BY_BUYER",
               "from": "2026-11-05T00:00:00Z"
             }
           ]
@@ -3750,7 +3750,7 @@
           }
         ],
         "now": "2026-12-01T00:00:00Z",
-        "coverage": {"excluded": [{"reason": "capacity", "from": "2026-11-04T00:00:00Z"}]}
+        "coverage": {"excluded": [{"reason": "CAPACITY", "from": "2026-11-04T00:00:00Z"}]}
       },
       "expected": [
         {
@@ -3837,7 +3837,7 @@
         "coverage": {
           "excluded": [
             {
-              "reason": "overridden",
+              "reason": "OVERRIDDEN",
               "from": "2026-11-04T00:00:00Z",
               "until": "2026-11-05T00:00:00Z",
               "overridden_by": {"delivery_config_id": "acme-analytics"}
@@ -4470,7 +4470,7 @@
       "id": "match-exact-with-no-equal-offering",
       "name": "match exact with no equal offering",
       "origin": "adcp-client#3505",
-      "rule": "exact [package] against package x creative, package x country and package x device (unmapped) resolves nothing: offering_unsupported, no periods.",
+      "rule": "exact [package] against package x creative, package x country and package x device (unmapped) resolves nothing: OFFERING_UNSUPPORTED, no periods.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/selection",
@@ -7853,7 +7853,7 @@
           }
         ],
         "now": "2026-12-01T00:00:00Z",
-        "coverage": {"gaps": [{"offering_id": "off_a_pkg", "from": "2026-11-04T00:00:00Z", "until": "2026-11-05T00:00:00Z", "reason": "unauthorized"}]}
+        "coverage": {"gaps": [{"offering_id": "off_a_pkg", "from": "2026-11-04T00:00:00Z", "until": "2026-11-05T00:00:00Z", "reason": "UNAUTHORIZED"}]}
       },
       "expected": [
         {
@@ -10828,7 +10828,7 @@
         ],
         "now": "2026-12-01T00:00:00Z",
         "status_retention_days": 30,
-        "coverage": {"gaps": [{"from": "2026-11-04T00:00:00Z", "until": "2026-11-06T00:00:00Z", "reason": "unauthorized"}]}
+        "coverage": {"gaps": [{"from": "2026-11-04T00:00:00Z", "until": "2026-11-06T00:00:00Z", "reason": "UNAUTHORIZED"}]}
       },
       "expected": [
         {
@@ -11825,7 +11825,7 @@
           }
         ],
         "now": "2026-12-01T00:00:00Z",
-        "coverage": {"excluded": [{"reason": "capacity", "from": "2026-11-04T12:00:00Z", "until": "2026-11-06T12:00:00Z"}]}
+        "coverage": {"excluded": [{"reason": "CAPACITY", "from": "2026-11-04T12:00:00Z", "until": "2026-11-06T12:00:00Z"}]}
       },
       "expected": [
         {
@@ -18111,8 +18111,8 @@
         "now": "2026-12-01T00:00:00Z",
         "coverage": {
           "excluded": [
-            {"offering_id": "off_a_pkg", "reason": "capacity", "from": "2026-11-05T00:00:00Z", "until": "2026-11-07T00:00:00Z"},
-            {"offering_id": "off_e_pkg_acct_tz", "reason": "capacity", "from": "2026-11-05T05:00:00Z", "until": "2026-11-07T05:00:00Z"}
+            {"offering_id": "off_a_pkg", "reason": "CAPACITY", "from": "2026-11-05T00:00:00Z", "until": "2026-11-07T00:00:00Z"},
+            {"offering_id": "off_e_pkg_acct_tz", "reason": "CAPACITY", "from": "2026-11-05T05:00:00Z", "until": "2026-11-07T05:00:00Z"}
           ]
         }
       },
@@ -19039,14 +19039,14 @@
         "coverage": {
           "excluded": [
             {
-              "reason": "overridden",
+              "reason": "OVERRIDDEN",
               "media_buy_id": "mb_1",
               "package_ids": ["pkg_1"],
               "overridden_by": {"subscription_id": "analytics-daily-2"},
               "from": "2026-11-04T00:00:00Z"
             },
             {
-              "reason": "overridden",
+              "reason": "OVERRIDDEN",
               "media_buy_id": "mb_1",
               "package_ids": ["pkg_1", "pkg_2"],
               "overridden_by": {"subscription_id": "analytics-daily-2"},
@@ -19691,7 +19691,7 @@
         ],
         "now": "2026-12-01T00:00:00Z",
         "coverage": {
-          "gaps": [{"from": "2026-11-05T00:00:00Z", "until": "2026-11-08T00:00:00Z", "reason": "unauthorized"}]
+          "gaps": [{"from": "2026-11-05T00:00:00Z", "until": "2026-11-08T00:00:00Z", "reason": "UNAUTHORIZED"}]
         },
         "status_retention_days": 31
       },

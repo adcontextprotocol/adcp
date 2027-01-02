@@ -419,18 +419,18 @@ Multiple termination reasons:
 
 | Reason | Meaning | What Happens |
 |--------|---------|--------------|
-| `handoff_transaction` | User wants to buy | Host initiates ACP checkout |
-| `handoff_complete` | Conversation done | Return to normal chat |
-| `user_exit` | User ended it | Clean up, maybe save context |
-| `session_timeout` | Inactivity | Auto-cleanup |
-| `host_terminated` | Policy/error | End session |
+| `HANDOFF_TRANSACTION` | User wants to buy | Host initiates ACP checkout |
+| `HANDOFF_COMPLETE` | Conversation done | Return to normal chat |
+| `USER_EXIT` | User ended it | Clean up, maybe save context |
+| `SESSION_TIMEOUT` | Inactivity | Auto-cleanup |
+| `HOST_TERMINATED` | Policy/error | End session |
 
 ## ACP Integration
 
-When the termination reason is `handoff_transaction`, the host initiates checkout via the Agentic Commerce Protocol (ACP):
+When the termination reason is `HANDOFF_TRANSACTION`, the host initiates checkout via the Agentic Commerce Protocol (ACP):
 
 ```
-Brand Agent → Host: terminate_session(handoff_transaction)
+Brand Agent → Host: terminate_session(HANDOFF_TRANSACTION)
 Host → ACP: Initiate checkout with Delta
 ACP → User: Complete purchase flow
 ```

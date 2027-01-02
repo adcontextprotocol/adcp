@@ -87,7 +87,7 @@ const INPUT_CATALOG = {
 const UNKNOWN_CATALOG = {
   requirement: CATALOG,
   readiness_status: "unknown",
-  unknown_reason: "permission_denied",
+  unknown_reason: "PERMISSION_DENIED",
 };
 const connection = (status, extra = {}) => ({
   requirement: CONNECTION,
@@ -106,7 +106,7 @@ const connection = (status, extra = {}) => ({
     status,
     ...extra,
   },
-  ...(status === "unknown" ? { unknown_reason: "platform_unavailable" } : {}),
+  ...(status === "unknown" ? { unknown_reason: "PLATFORM_UNAVAILABLE" } : {}),
 });
 
 // The documented rollup: the first blocking state any requirement reports.
@@ -151,7 +151,7 @@ test("every requirement state has a valid shape", async () => {
     SETUP_EVENT_SOURCE,
     INPUT_CATALOG,
     UNKNOWN_CATALOG,
-    { ...UNKNOWN_CATALOG, unknown_reason: "not_evaluated" },
+    { ...UNKNOWN_CATALOG, unknown_reason: "NOT_EVALUATED" },
     connection("connected", {
       resource_ref: { identity_id: "pg_1", handle: "Brand FR" },
     }),
@@ -203,7 +203,7 @@ test("could not check is distinct from lacks: unknown needs a reason and carries
       "unknown must not carry candidates",
     ],
     [
-      { ...SETUP_EVENT_SOURCE, unknown_reason: "permission_denied" },
+      { ...SETUP_EVENT_SOURCE, unknown_reason: "PERMISSION_DENIED" },
       "unknown_reason is only for unknown",
     ],
   ];
@@ -501,7 +501,7 @@ test("requirement readiness mirrors the declared requirement kinds", async () =>
     validate({
       requirement: { kind: "lead_form" },
       readiness_status: "unknown",
-      unknown_reason: "not_evaluated",
+      unknown_reason: "NOT_EVALUATED",
     }),
     false,
     "readiness cannot name a kind the requirement vocabulary does not declare",

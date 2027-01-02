@@ -31,7 +31,7 @@
  * - Positive vectors and the post-crypto negatives (digest mismatch, replay)
  *   carry real signatures from the test keys in keys.json. Pre-crypto
  *   negatives keep the legacy 64-zero-byte placeholder so a verifier that runs
- *   crypto before the targeted check fails with `request_signature_invalid`
+ *   crypto before the targeted check fails with `REQUEST_SIGNATURE_INVALID`
  *   (step-ordering canary), exactly like their 3.1 originals.
  * - Step-0/1 mirrors (adcp#7733) are single-fault: covering `content-digest`
  *   removes the step-6 fault a `required` verifier would otherwise find first.
@@ -79,7 +79,7 @@ const UNSIGNED_PROFILE_NOTE =
 const MALFORMED_PROFILE_NOTE =
   'AdCP 3.2 profile: the verifier advertises covers_content_digest=\'required\' and the request carries a correct Content-Digest.';
 const PLACEHOLDER_NOTE =
-  'Signature is the 64-zero-byte placeholder (step-ordering canary): the targeted check runs before cryptographic verification, so a verifier that verifies first returns request_signature_invalid instead of the expected code.';
+  'Signature is the 64-zero-byte placeholder (step-ordering canary): the targeted check runs before cryptographic verification, so a verifier that verifies first returns REQUEST_SIGNATURE_INVALID instead of the expected code.';
 
 const keys = JSON.parse(readFileSync(join(VECTOR_DIR, 'keys.json'), 'utf8')).keys;
 
@@ -218,7 +218,7 @@ const DEFINITIONS = [
     from: 'negative/010-content-digest-mismatch.json',
     name: 'AdCP 3.2 Content-Digest header does not match SHA-256 of received body',
     contentDigest: `sha-256=:${Buffer.alloc(32).toString('base64')}:`,
-    comment: 'The Content-Digest header asserts the sha-256 of 32 zero bytes, which is not the digest of the body. The Signature IS a valid Ed25519 signature by test-ed25519-2026 over expected_signature_base (which includes the header value as sent), so step 10 passes and step 11 fails. Rejecting earlier with request_signature_invalid is non-conformant for this vector.',
+    comment: 'The Content-Digest header asserts the sha-256 of 32 zero bytes, which is not the digest of the body. The Signature IS a valid Ed25519 signature by test-ed25519-2026 over expected_signature_base (which includes the header value as sent), so step 10 passes and step 11 fails. Rejecting earlier with REQUEST_SIGNATURE_INVALID is non-conformant for this vector.',
   },
   {
     from: 'negative/012-missing-expires-param.json',
@@ -249,20 +249,20 @@ const DEFINITIONS = [
     from: 'negative/016-replayed-nonce.json',
     name: 'AdCP 3.2 second submission of a previously-accepted (keyid, nonce) within the replay window (content-digest covered)',
     harnessComment: 'Pre-populate the replay cache as if this exact request was just verified. Harness sets replay_cache[(test-ed25519-2026, KXYnfEfJ0PBRZXQyVXfVQA)] = valid-until 1776521100.',
-    comment: 'This vector has the same shape as root negative/016 with content-digest covered, and is submitted after the replay cache has already recorded the (keyid, nonce) pair. The Signature is a valid Ed25519 signature by test-ed25519-2026 over expected_signature_base, so steps 1–11 pass. White-box harnesses MAY inject the cache entry directly (see test_harness_state). Black-box runners SHOULD send the request twice in sequence per test-kits/signed-requests-runner.yaml → stateful_vector_contract.replay_window; the first submission is accepted as a real create_media_buy and MUST be sent against a sandbox endpoint only (see endpoint_scope in the test-kit), the second MUST be rejected at step 12 with request_signature_replayed without reaching step 13\'s cache insert. The side_effects: mutating marker is a belt-and-suspenders signal for consumers that read vectors outside the storyboard runner: the black-box path for this vector has a first-request side effect by design.',
+    comment: 'This vector has the same shape as root negative/016 with content-digest covered, and is submitted after the replay cache has already recorded the (keyid, nonce) pair. The Signature is a valid Ed25519 signature by test-ed25519-2026 over expected_signature_base, so steps 1–11 pass. White-box harnesses MAY inject the cache entry directly (see test_harness_state). Black-box runners SHOULD send the request twice in sequence per test-kits/signed-requests-runner.yaml → stateful_vector_contract.replay_window; the first submission is accepted as a real create_media_buy and MUST be sent against a sandbox endpoint only (see endpoint_scope in the test-kit), the second MUST be rejected at step 12 with REQUEST_SIGNATURE_REPLAYED without reaching step 13\'s cache insert. The side_effects: mutating marker is a belt-and-suspenders signal for consumers that read vectors outside the storyboard runner: the black-box path for this vector has a first-request side effect by design.',
   },
   {
     from: 'negative/017-key-revoked.json',
     name: 'AdCP 3.2 signing keyid is listed in the revocation list (content-digest covered)',
     params: { keyid: 'test-revoked-2026' },
     placeholder: true,
-    comment: 'Revocation (step 9) runs BEFORE cryptographic verification (step 10). A crypto-first verifier returns request_signature_invalid instead of request_signature_key_revoked, which is a graded mismatch and an exploitable step-ordering bug (cheap amplification on revoked-key replay). Black-box runners rely on the agent pre-configuring test-revoked-2026 as revoked per test-kits/signed-requests-runner.yaml → stateful_vector_contract.revocation.',
+    comment: 'Revocation (step 9) runs BEFORE cryptographic verification (step 10). A crypto-first verifier returns REQUEST_SIGNATURE_INVALID instead of REQUEST_SIGNATURE_KEY_REVOKED, which is a graded mismatch and an exploitable step-ordering bug (cheap amplification on revoked-key replay). Black-box runners rely on the agent pre-configuring test-revoked-2026 as revoked per test-kits/signed-requests-runner.yaml → stateful_vector_contract.revocation.',
   },
   {
     from: 'negative/020-rate-abuse.json',
     name: 'AdCP 3.2 per-keyid replay cache entry cap exceeded (content-digest covered)',
     placeholder: true,
-    comment: 'When the per-keyid replay cache has reached its configured cap, new signatures from that keyid MUST be rejected with request_signature_rate_abuse — not silently evicted, not accepted. The nonce is fresh; the rejection is due to the cap, not replay. The cap check (step 9a) runs BEFORE crypto verify (step 10); a crypto-first verifier returns request_signature_invalid instead. Black-box runners target the cap declared in test-kits/signed-requests-runner.yaml → stateful_vector_contract.rate_abuse.',
+    comment: 'When the per-keyid replay cache has reached its configured cap, new signatures from that keyid MUST be rejected with REQUEST_SIGNATURE_RATE_ABUSE — not silently evicted, not accepted. The nonce is fresh; the rejection is due to the cap, not replay. The cap check (step 9a) runs BEFORE crypto verify (step 10); a crypto-first verifier returns REQUEST_SIGNATURE_INVALID instead. Black-box runners target the cap declared in test-kits/signed-requests-runner.yaml → stateful_vector_contract.rate_abuse.',
   },
   {
     from: 'negative/025-jwk-alg-crv-mismatch.json',
@@ -319,7 +319,7 @@ const DEFINITIONS = [
   {
     from: 'negative/026-non-ascii-host.json',
     name: 'AdCP 3.2 URL authority contains raw IDN U-label (non-ASCII bytes in host, content-digest covered)',
-    comment: 'The Signature is a valid Ed25519 signature over the base for the A-label form of the host (xn--bcher-kva.example.com), the base a signer that canonicalized correctly would produce. A verifier that silently re-normalizes the U-label would therefore verify the signature; docs/reference/url-canonicalization.mdx requires the comparer to reject a raw non-ASCII host instead, so the raw U-label on the wire is the only fault. The expected code follows root 026 (request_target_uri_malformed at step 10, per the maintainer decision on adcp#7905).',
+    comment: 'The Signature is a valid Ed25519 signature over the base for the A-label form of the host (xn--bcher-kva.example.com), the base a signer that canonicalized correctly would produce. A verifier that silently re-normalizes the U-label would therefore verify the signature; docs/reference/url-canonicalization.mdx requires the comparer to reject a raw non-ASCII host instead, so the raw U-label on the wire is the only fault. The expected code follows root 026 (REQUEST_TARGET_URI_MALFORMED at step 10, per the maintainer decision on adcp#7905).',
   },
   {
     from: 'negative/028-unsigned-protocol-method-required.json',

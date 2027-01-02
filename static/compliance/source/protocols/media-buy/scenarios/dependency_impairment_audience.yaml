@@ -237,7 +237,7 @@ phases:
           params:
             audience_id: "acme_impairment_audience"
             status: "suspended"
-            reason: "consent_expired"
+            reason: "CONSENT_EXPIRED"
         validations:
           - check: field_value
             path: "success"
@@ -287,7 +287,7 @@ phases:
                 - "$context.package_id"
               transition:
                 to: "suspended"
-              reason_code: "consent_expired"
+              reason_code: "CONSENT_EXPIRED"
             description: "Impairment identifies the suspended audience and affected package"
 
   - id: recover_audience

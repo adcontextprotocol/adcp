@@ -34,7 +34,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
   "$comment": "A 1.0 Part is a oneof by member presence. A lenient parser can read it as the TextPart while another reads it as the DataPart, so a Part with more than one content member is rejected."

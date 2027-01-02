@@ -124,9 +124,21 @@
                   "relationship_ended",
                   "compliance_violation",
                   "publisher_request",
-                  "other"
+                  "other",
+                  "RELATIONSHIP_ENDED",
+                  "COMPLIANCE_VIOLATION",
+                  "PUBLISHER_REQUEST",
+                  "OTHER"
                 ],
-                "description": "Reason for revocation. **Operator-internal self-classification for review routing — not a public accusation.** `relationship_ended` is the routine commercial case. `compliance_violation` SHOULD be used only when the network has itself determined the publisher is out of policy; for un-adjudicated third-party allegations (regulator inquiries, advertiser complaints, ongoing investigations), use `other` to avoid making a discoverable adverse statement. `publisher_request` is for publisher-initiated exits. Compare to sellers.json, which deliberately carries no reason field for the same exposure concern."
+                "x-deprecated-enum-values": ["relationship_ended", "compliance_violation", "publisher_request", "other"],
+                "x-deprecated-enum-values-doc": "Lowercase 3.x spellings. Readers fetch this document without version negotiation, so 4.x keeps them beside the UPPER_SNAKE_CASE values (#8885) until 5.0.0; publishers send the uppercase value.",
+                "enumMetadata": {
+                  "relationship_ended": { "deprecated": true, "x-removed-in": "5.0.0" },
+                  "compliance_violation": { "deprecated": true, "x-removed-in": "5.0.0" },
+                  "publisher_request": { "deprecated": true, "x-removed-in": "5.0.0" },
+                  "other": { "deprecated": true, "x-removed-in": "5.0.0" }
+                },
+                "description": "Reason for revocation. **Operator-internal self-classification for review routing — not a public accusation.** `RELATIONSHIP_ENDED` is the routine commercial case. `COMPLIANCE_VIOLATION` SHOULD be used only when the network has itself determined the publisher is out of policy; for un-adjudicated third-party allegations (regulator inquiries, advertiser complaints, ongoing investigations), use `OTHER` to avoid making a discoverable adverse statement. `PUBLISHER_REQUEST` is for publisher-initiated exits. Compare to sellers.json, which deliberately carries no reason field for the same exposure concern."
               }
             },
             "required": [

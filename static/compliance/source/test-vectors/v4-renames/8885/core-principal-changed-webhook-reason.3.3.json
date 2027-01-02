@@ -1,0 +1,11 @@
+[
+  "destination_state_changed",
+  "setup_expiring",
+  "setup_expired",
+  "proof_invalidated",
+  "declarations_intersection_changed",
+  "relationship_changed",
+  "relationship_expiring",
+  "reporting_subscription_changed",
+  "other"
+]

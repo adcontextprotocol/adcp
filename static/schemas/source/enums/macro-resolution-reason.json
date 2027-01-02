@@ -5,17 +5,17 @@
   "description": "Structured reason for a macro preflight result.",
   "type": "string",
   "enum": [
-    "capability_match",
-    "preserved_unknown",
-    "preserved_for_downstream",
-    "dialect_unsupported",
-    "namespace_mismatch",
-    "revision_mismatch",
-    "semantic_unsupported",
-    "operation_unsupported",
-    "resolver_mismatch",
-    "context_unsupported",
-    "encoding_unsupported",
-    "ambiguous_mapping"
+    "CAPABILITY_MATCH",
+    "PRESERVED_UNKNOWN",
+    "PRESERVED_FOR_DOWNSTREAM",
+    "DIALECT_UNSUPPORTED",
+    "NAMESPACE_MISMATCH",
+    "REVISION_MISMATCH",
+    "SEMANTIC_UNSUPPORTED",
+    "OPERATION_UNSUPPORTED",
+    "RESOLVER_MISMATCH",
+    "CONTEXT_UNSUPPORTED",
+    "ENCODING_UNSUPPORTED",
+    "AMBIGUOUS_MAPPING"
   ]
 }

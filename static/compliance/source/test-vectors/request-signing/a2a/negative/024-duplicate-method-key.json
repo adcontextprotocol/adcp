@@ -34,7 +34,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
   "$comment": "A first-wins gate classifies the request as tasks/get (no operation) while a last-wins executor dispatches SendMessage carrying create_media_buy."

@@ -239,7 +239,7 @@ phases:
           idempotency_key: "$generate:uuid_v4#declined_proposal_execution_decline"
           declines:
             - proposal_id: "$context.declined_committed_id"
-              reason: "budget_changed"
+              reason: "BUDGET_CHANGED"
               detail: "The campaign budget is no longer available."
         validations:
           - check: response_schema

@@ -181,11 +181,11 @@ The agent calls `sync_accounts` for Nova Motors, operator-billed:
 }
 ```
 
-StreamHaus checks authority from Nova Motors' trust.json. The grant names Pinnacle, covers `adcp:media_buying`, and `account.operator` is Pinnacle, the signer's operator. Pinnacle already has an operator billing relationship with StreamHaus, so the account comes back `active`. Without the grant, the request would fail with `PERMISSION_DENIED` and `reason: "grant_absent"`. No account is created, and Sam knows to ask Nova Motors for the grant.
+StreamHaus checks authority from Nova Motors' trust.json. The grant names Pinnacle, covers `adcp:media_buying`, and `account.operator` is Pinnacle, the signer's operator. Pinnacle already has an operator billing relationship with StreamHaus, so the account comes back `active`. Without the grant, the request would fail with `PERMISSION_DENIED` and `reason: "GRANT_ABSENT"`. No account is created, and Sam knows to ask Nova Motors for the grant.
 
 ## 7. Stay current
 
-The agent subscribes to `principal.changed`. When StreamHaus approves agent billing, suspends the relationship, or the relationship nears its `expires_at`, the webhook fires (`relationship_changed`, `relationship_expiring`), and the agent re-reads `get_principal`. A lapse arrives as a warning, not as `AGENT_SUSPENDED` in the middle of a campaign.
+The agent subscribes to `principal.changed`. When StreamHaus approves agent billing, suspends the relationship, or the relationship nears its `expires_at`, the webhook fires (`RELATIONSHIP_CHANGED`, `RELATIONSHIP_EXPIRING`), and the agent re-reads `get_principal`. A lapse arrives as a warning, not as `AGENT_SUSPENDED` in the middle of a campaign.
 
 ## Failure branches
 
@@ -194,7 +194,7 @@ The agent subscribes to `principal.changed`. When StreamHaus approves agent bill
 | The seller is `invite_only` for every mode | The posture | Drop the seller and record why. |
 | The mode is `application` | The posture's `url` and requirements | Hand the URL and unmet list to a human. Watch `get_principal` for `relationship`. |
 | The trust record doesn't list the origin | `PERMISSION_DENIED` with no `details` | Add the origin to `trust.json` with role `adcp:buying`. |
-| No grant covers the brand | `PERMISSION_DENIED`, `reason: "grant_absent"` | Ask the advertiser, or the agency acting for it, to publish the grant. |
+| No grant covers the brand | `PERMISSION_DENIED`, `reason: "GRANT_ABSENT"` | Ask the advertiser, or the agency acting for it, to publish the grant. |
 | The origin hosts two agents | `PERMISSION_DENIED` with no `details`, because the trust record fails the match | Give each agent its own subdomain. |
 | Pinnacle revokes a key with `reason: keyCompromise` | Requests under that key get `AUTH_INVALID`; buys stand | Review the buys the seller shows you; pause or cancel the ones you didn't intend with `control_media_buy`. |
 

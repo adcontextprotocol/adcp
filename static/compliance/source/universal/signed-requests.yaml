@@ -163,30 +163,30 @@ phases:
       failure mode in the verifier checklist (13 numbered steps plus sub-step 9a for
       the per-keyid cap) plus the pre-check:
 
-        001 unsigned + required_for           → request_signature_required
-        002 wrong tag                         → request_signature_tag_invalid
-        003 expired signature                 → request_signature_window_invalid
-        004 window > 300s                     → request_signature_window_invalid
-        005 alg not allowed                   → request_signature_alg_not_allowed
-        006 missing covered component         → request_signature_components_incomplete
-        007 missing content-digest (required) → request_signature_components_incomplete
-        008 unknown keyid                     → request_signature_key_unknown
-        009 wrong adcp_use                    → request_signature_key_purpose_invalid
-        010 content-digest mismatch           → request_signature_digest_mismatch
-        011 malformed Signature-Input         → request_signature_header_malformed
-        012 missing expires param             → request_signature_params_incomplete
-        013 expires ≤ created                 → request_signature_window_invalid
-        014 missing nonce param               → request_signature_params_incomplete
-        015 signature cryptographically invalid → request_signature_invalid
-        016 replayed nonce                    → request_signature_replayed
-        017 key revoked                       → request_signature_key_revoked
-        018 content-digest when forbidden     → request_signature_components_unexpected
-        019 Signature without Signature-Input → request_signature_header_malformed
-        020 per-keyid replay cache cap        → request_signature_rate_abuse
-        028 unsigned tasks/cancel + protocol_methods_required_for → request_signature_required
-        029 duplicate label on Signature      → request_signature_header_malformed
-        030 Content-Digest SHA-256 + sha-256  → request_signature_header_malformed
-        031 unbracketed IPv6 in Host header   → request_target_uri_malformed
+        001 unsigned + required_for           → REQUEST_SIGNATURE_REQUIRED
+        002 wrong tag                         → REQUEST_SIGNATURE_TAG_INVALID
+        003 expired signature                 → REQUEST_SIGNATURE_WINDOW_INVALID
+        004 window > 300s                     → REQUEST_SIGNATURE_WINDOW_INVALID
+        005 alg not allowed                   → REQUEST_SIGNATURE_ALG_NOT_ALLOWED
+        006 missing covered component         → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE
+        007 missing content-digest (required) → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE
+        008 unknown keyid                     → REQUEST_SIGNATURE_KEY_UNKNOWN
+        009 wrong adcp_use                    → REQUEST_SIGNATURE_KEY_PURPOSE_INVALID
+        010 content-digest mismatch           → REQUEST_SIGNATURE_DIGEST_MISMATCH
+        011 malformed Signature-Input         → REQUEST_SIGNATURE_HEADER_MALFORMED
+        012 missing expires param             → REQUEST_SIGNATURE_PARAMS_INCOMPLETE
+        013 expires ≤ created                 → REQUEST_SIGNATURE_WINDOW_INVALID
+        014 missing nonce param               → REQUEST_SIGNATURE_PARAMS_INCOMPLETE
+        015 signature cryptographically invalid → REQUEST_SIGNATURE_INVALID
+        016 replayed nonce                    → REQUEST_SIGNATURE_REPLAYED
+        017 key revoked                       → REQUEST_SIGNATURE_KEY_REVOKED
+        018 content-digest when forbidden     → REQUEST_SIGNATURE_COMPONENTS_UNEXPECTED
+        019 Signature without Signature-Input → REQUEST_SIGNATURE_HEADER_MALFORMED
+        020 per-keyid replay cache cap        → REQUEST_SIGNATURE_RATE_ABUSE
+        028 unsigned tasks/cancel + protocol_methods_required_for → REQUEST_SIGNATURE_REQUIRED
+        029 duplicate label on Signature      → REQUEST_SIGNATURE_HEADER_MALFORMED
+        030 Content-Digest SHA-256 + sha-256  → REQUEST_SIGNATURE_HEADER_MALFORMED
+        031 unbracketed IPv6 in Host header   → REQUEST_TARGET_URI_MALFORMED
 
       Vector 028 is gated on `request_signing.protocol_methods_required_for`
       being non-empty: the runner skips when the agent does not declare the
@@ -194,7 +194,7 @@ phases:
       It's the only vector that targets a JSON-RPC protocol method rather
       than a `tools/call` AdCP envelope.
 
-      4.0 removes vector 027 with condition (b) of `request_signature_required`
+      4.0 removes vector 027 with condition (b) of `REQUEST_SIGNATURE_REQUIRED`
       and the webhook `authentication` block it tested
       ([#8662](https://github.com/adcontextprotocol/adcp/issues/8662)). The 3.x
       bundles keep it.

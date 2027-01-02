@@ -153,7 +153,7 @@ Seller-bound representation resolution follows this order:
 3. Match every declared macro occurrence independently against the exact macro-capability tuple.
 4. Select only a representation that satisfies both checks.
 
-With a complete contract, an unlisted tracker makes the candidate incompatible. A failed representation receives `tracker_contract_mismatch`, with the representation ID, manifest asset JSON Pointer, normalized selector identity, and destination format-option reference. Macro incompatibility remains the separate `macro_unsupported` rejection; an implementation must not collapse the two causes.
+With a complete contract, an unlisted tracker makes the candidate incompatible. A failed representation receives `TRACKER_CONTRACT_MISMATCH`, with the representation ID, manifest asset JSON Pointer, normalized selector identity, and destination format-option reference. Macro incompatibility remains the separate `MACRO_UNSUPPORTED` rejection; an implementation must not collapse the two causes.
 
 Library-only `sync_creatives` can validate manifest structure and preserve revision/selection lineage, but it does not prove that an arbitrary product accepts the tracker. Package assignment and `create_media_buy` revalidate the selected manifest against the immutable package snapshot before spend. A mismatch rejects assignment; it never silently removes a tracker or weakens the package contract.
 

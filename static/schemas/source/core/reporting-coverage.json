@@ -44,7 +44,7 @@
       "items": {
         "type": "object",
         "properties": {
-          "reason": { "type": "string", "enum": ["offering_unsupported", "account_entitlement_unavailable", "credential_scope_insufficient", "provider_limitation", "capability_unknown"] },
+          "reason": { "type": "string", "enum": ["OFFERING_UNSUPPORTED", "ACCOUNT_ENTITLEMENT_UNAVAILABLE", "CREDENTIAL_SCOPE_INSUFFICIENT", "PROVIDER_LIMITATION", "CAPABILITY_UNKNOWN"] },
           "media_buy_id": { "$ref": "#/definitions/ReportingMediaBuyId" },
           "package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/definitions/ReportingPackageId" }, "minItems": 1, "uniqueItems": true }
         },

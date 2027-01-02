@@ -33,7 +33,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_signature_required",
+    "error_code": "REQUEST_SIGNATURE_REQUIRED",
     "failed_step": 0,
     "resolved_operation": "create_media_buy"
   },

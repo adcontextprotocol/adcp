@@ -3,7 +3,7 @@
   "adjustment": {
     "reporting_adjustment_id": "adjustment-example",
     "adjusts_reporting_revision_id": "revision-example",
-    "reason_code": "source_correction",
+    "reason_code": "SOURCE_CORRECTION",
     "accounting_period": {"start": "2026-09-01T00:00:00Z", "end": "2026-10-01T00:00:00Z"},
     "correction_observed_at": "2026-08-29T10:00:00Z",
     "created_at": "2026-08-29T10:00:01Z"
@@ -21,9 +21,9 @@
     "unsupported_package_ids": ["b2", "c1"],
     "unknown_package_ids": ["d1"],
     "limitations": [
-      {"reason": "offering_unsupported", "media_buy_id": "b", "package_ids": ["b2"]},
-      {"reason": "offering_unsupported", "media_buy_id": "c", "package_ids": ["c1"]},
-      {"reason": "capability_unknown", "media_buy_id": "d", "package_ids": ["d1"]}
+      {"reason": "OFFERING_UNSUPPORTED", "media_buy_id": "b", "package_ids": ["b2"]},
+      {"reason": "OFFERING_UNSUPPORTED", "media_buy_id": "c", "package_ids": ["c1"]},
+      {"reason": "CAPABILITY_UNKNOWN", "media_buy_id": "d", "package_ids": ["d1"]}
     ]
   },
   "booking_pairs": [
@@ -43,7 +43,7 @@
   "vectors": [
     {
       "id": "partial_mixed_metrics",
-      "expected_canonical_adjustment_sha256": "0c47c986bab24e0856d18b1617c7cd87bbb2f74975e8b81fb51aba89382599c7",
+      "expected_canonical_adjustment_sha256": "447c64240aacb158dc97f087ab35436152827e4861d7ad51526aafeee85e985e",
       "dimensions": ["media_buy_id", "package_id"],
       "control_total_deltas": [
         {"name": "spend", "value": "3.00", "value_type": "decimal", "unit": "USD"},

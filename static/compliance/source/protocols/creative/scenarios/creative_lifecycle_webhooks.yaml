@@ -221,7 +221,7 @@ phases:
           params:
             creative_id: "acme_lifecycle_banner_001"
             status: "suspended"
-            reason_code: "identity_authorization_expired"
+            reason_code: "IDENTITY_AUTHORIZATION_EXPIRED"
             reason_detail: "Lifecycle webhook storyboard: recoverable published-post authorization outage."
           context:
             correlation_id: "creative_lifecycle_webhooks--force_suspended"
@@ -363,7 +363,7 @@ phases:
           params:
             creative_id: "acme_lifecycle_banner_001"
             status: "suspended"
-            reason_code: "identity_authorization_revoked"
+            reason_code: "IDENTITY_AUTHORIZATION_REVOKED"
             reason_detail: "Lifecycle webhook storyboard: authorization revoked."
           context:
             correlation_id: "creative_lifecycle_webhooks--force_suspended_again"
@@ -394,7 +394,7 @@ phases:
           params:
             creative_id: "acme_lifecycle_banner_001"
             status: "rejected"
-            reason_code: "identity_authorization_revoked"
+            reason_code: "IDENTITY_AUTHORIZATION_REVOKED"
             rejection_reason: "Lifecycle webhook storyboard: forced terminal authorization revocation."
           context:
             correlation_id: "creative_lifecycle_webhooks--force_rejected"
@@ -500,7 +500,7 @@ phases:
           params:
             creative_id: "acme_lifecycle_banner_001"
             purge_kind: "soft"
-            reason_code: "retention_expired"
+            reason_code: "RETENTION_EXPIRED"
             reason_detail: "Lifecycle webhook storyboard: soft purge for account-level notification coverage."
           context:
             correlation_id: "creative_lifecycle_webhooks--force_purged"

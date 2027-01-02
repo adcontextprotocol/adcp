@@ -21,11 +21,11 @@
     "reason": {
       "type": "string",
       "enum": [
-        "handoff_transaction",
-        "handoff_complete",
-        "user_exit",
-        "session_timeout",
-        "host_terminated"
+        "HANDOFF_TRANSACTION",
+        "HANDOFF_COMPLETE",
+        "USER_EXIT",
+        "SESSION_TIMEOUT",
+        "HOST_TERMINATED"
       ],
       "description": "Reason for termination"
     },
@@ -40,7 +40,7 @@
         },
         "transaction_intent": {
           "type": "object",
-          "description": "For handoff_transaction - what user wants to buy",
+          "description": "For HANDOFF_TRANSACTION - what user wants to buy",
           "properties": {
             "action": {
               "type": "string",
@@ -59,7 +59,7 @@
         "cause": {
           "type": "string",
           "maxLength": 500,
-          "description": "For host_terminated - why host ended session"
+          "description": "For HOST_TERMINATED - why host ended session"
         }
       },
       "additionalProperties": true

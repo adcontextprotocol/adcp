@@ -1,0 +1,10 @@
+[
+  "commercially_declined",
+  "constraint_unsatisfiable",
+  "unsupported_dimension",
+  "uninterpreted",
+  "alternatives_unavailable",
+  "source_unavailable",
+  "hold_unavailable",
+  "batch_aborted"
+]

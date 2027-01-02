@@ -269,7 +269,7 @@ const responseCases = [
   ['/schemas/media-buy/request-proposals-response.json', { status: 'completed', outcome: 'proposed', proposals: [draftProposal], products: [canonicalProduct] }],
   ['/schemas/media-buy/refine-proposals-response.json', {
     status: 'completed',
-    results: [{ source_proposal_id: 'proposal-1', outcome: 'unable', reason_code: 'commercially_declined', reason: 'Declined.' }],
+    results: [{ source_proposal_id: 'proposal-1', outcome: 'unable', reason_code: 'COMMERCIALLY_DECLINED', reason: 'Declined.' }],
     products: [canonicalProduct],
   }],
 ];

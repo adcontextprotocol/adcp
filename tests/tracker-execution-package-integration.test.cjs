@@ -100,7 +100,7 @@ test('compact lifecycle responses accept every canonical format kind', async () 
         products,
         results: [{
           source_proposal_id: 'creative-format-proposal', outcome: 'unable',
-          reason_code: 'commercially_declined', reason: 'The requested terms were declined.'
+          reason_code: 'COMMERCIALLY_DECLINED', reason: 'The requested terms were declined.'
         }]
       }
     ];

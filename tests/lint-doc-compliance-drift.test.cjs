@@ -43,7 +43,7 @@ function findUnqualifiedBrandRequirement(markdown) {
       !isCatalogQualifiedRequirement(clause));
 }
 
-function makeFixture({ code = 'request_signature_required' } = {}) {
+function makeFixture({ code = 'REQUEST_SIGNATURE_REQUIRED' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lint-doc-compliance-drift-'));
   const contractRoot = path.join(
     root,
@@ -71,7 +71,7 @@ function makeFixture({ code = 'request_signature_required' } = {}) {
 test('repository request-signing guide matches the current source vectors', () => {
   const result = lint();
   assert.deepEqual(result.errors, []);
-  assert.ok(result.contractCodes.has('request_signature_required'));
+  assert.ok(result.contractCodes.has('REQUEST_SIGNATURE_REQUIRED'));
 });
 
 test('the original seven-code phantom table fails completely', () => {
@@ -112,31 +112,31 @@ test('a table grounded in a vector code passes', () => {
   const fixture = makeFixture();
   fs.writeFileSync(
     fixture.docPath,
-    withVerifyVector('### Error codes\n\n| Code | Meaning |\n|---|---|\n| `request_signature_required` | missing |\n'),
+    withVerifyVector('### Error codes\n\n| Code | Meaning |\n|---|---|\n| `REQUEST_SIGNATURE_REQUIRED` | missing |\n'),
   );
 
   const result = lint(fixture);
   assert.deepEqual(result.errors, []);
-  assert.deepEqual([...result.docCodes], ['request_signature_required']);
+  assert.deepEqual([...result.docCodes], ['REQUEST_SIGNATURE_REQUIRED']);
 });
 
 test('the malformed target-URI taxonomy code is accepted', () => {
-  const fixture = makeFixture({ code: 'request_target_uri_malformed' });
+  const fixture = makeFixture({ code: 'REQUEST_TARGET_URI_MALFORMED' });
   fs.writeFileSync(
     fixture.docPath,
-    withVerifyVector('### Error codes\n\n| Code | Meaning |\n|---|---|\n| `request_target_uri_malformed` | malformed host |\n'),
+    withVerifyVector('### Error codes\n\n| Code | Meaning |\n|---|---|\n| `REQUEST_TARGET_URI_MALFORMED` | malformed host |\n'),
   );
 
   const result = lint(fixture);
   assert.deepEqual(result.errors, []);
-  assert.deepEqual([...result.docCodes], ['request_target_uri_malformed']);
+  assert.deepEqual([...result.docCodes], ['REQUEST_TARGET_URI_MALFORMED']);
 });
 
 test('taxonomy prose and family references are outside the vector-code claim scope', () => {
   const fixture = makeFixture();
   fs.writeFileSync(fixture.docPath, withVerifyVector(`# Guide
 
-The discovery path may return \`request_signature_brand_json_url_missing\`.
+The discovery path may return \`REQUEST_SIGNATURE_BRAND_JSON_URL_MISSING\`.
 
 ### Error codes
 
@@ -154,11 +154,11 @@ The \`brand_json_url\` field raises \`request_signature_brand_*\` and
 test('concrete request-signing literals in the section are checked outside tables too', () => {
   const claims = extractDocCodeClaims(`### Error codes
 
-Return \`request_signature_required\`. The \`request_signature_brand_*\` family is separate.
+Return \`REQUEST_SIGNATURE_REQUIRED\`. The \`request_signature_brand_*\` family is separate.
 
 ## Related
 `);
-  assert.deepEqual([...claims], ['request_signature_required']);
+  assert.deepEqual([...claims], ['REQUEST_SIGNATURE_REQUIRED']);
 });
 
 test('headings inside fenced examples do not terminate the guarded section', () => {

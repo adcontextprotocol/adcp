@@ -342,8 +342,8 @@ Rules:
   `bundle_id`, `apple_id`, and `store_url`. Platforms typically promote one app
   on one store per package, so a seller MAY require the app catalog to resolve
   to a single item (select it with `ids`) and treat a multi-item catalog as
-  `ineligible`. An `app_install` or other app event source that is not
-  associated with the bound app is also `ineligible`.
+  `INELIGIBLE`. An `app_install` or other app event source that is not
+  associated with the bound app is also `INELIGIBLE`.
 - **Rejection.** When an `event_source` or `catalog` entry is unmet on a
   buyer-supplied `create_media_buy` `packages[]` entry or `update_media_buy`
   `new_packages[]` entry, or when an update removes or replaces a package's
@@ -352,10 +352,10 @@ Rules:
   example `packages[0].optimization_goals` on create, or
   `new_packages[0].catalogs` on update) and `error.details` conforming to
   [`execution-requirement-unmet.json`](https://adcontextprotocol.org/schemas/v3/error-details/execution-requirement-unmet.json).
-  `reason` distinguishes `not_bound` (nothing referenced), `not_found` (the
-  referenced resource is not available to the account), and `ineligible` (the
-  resource exists but does not satisfy the requirement). For `not_found` and
-  `ineligible`, sellers SHOULD point `field` at the offending entry, such as
+  `reason` distinguishes `NOT_BOUND` (nothing referenced), `NOT_FOUND` (the
+  referenced resource is not available to the account), and `INELIGIBLE` (the
+  resource exists but does not satisfy the requirement). For `NOT_FOUND` and
+  `INELIGIBLE`, sellers SHOULD point `field` at the offending entry, such as
   `packages[0].optimization_goals[1].event_sources[0]`. A seller that also
   emits `issues[]` SHOULD emit one entry per unmet requirement in the same
   order. Unrelated updates to an existing package are not re-checked. An unmet
@@ -453,7 +453,7 @@ Statuses, per requirement and rolled up per product:
 | `setup_required` | The account has none, or the connection is `missing`, `pending`, `expired`, or `revoked` | Create or restore it, for example with `sync_event_sources`, `sync_catalogs`, or `connection_state.authorization_url` |
 | `selection_required` | The account has several suitable resources | Choose one from `candidates[]` and bind it |
 | `input-required` | The seller cannot discover a suitable resource from the account | Supply one on the request, such as an inline catalog |
-| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `permission_denied` needs a human to fix the seller's grant on the account, `platform_unavailable` is worth retrying, `not_evaluated` means refetch fewer products. Meanwhile the purchase task decides |
+| `unknown` | The seller could not read the account's resources | Depends on `unknown_reason`: `PERMISSION_DENIED` needs a human to fix the seller's grant on the account, `PLATFORM_UNAVAILABLE` is worth retrying, `NOT_EVALUATED` means refetch fewer products. Meanwhile the purchase task decides |
 
 Rules:
 
@@ -468,14 +468,14 @@ Rules:
   reports, else `ready`: the most blocking state the seller could establish.
   Buyers needing more MUST read `requirements[]`.
 - **Could not check is not lacking.** `unknown` carries `unknown_reason`
-  (`permission_denied`, `platform_unavailable`, or `not_evaluated`) and no
+  (`PERMISSION_DENIED`, `PLATFORM_UNAVAILABLE`, or `NOT_EVALUATED`) and no
   resources. A seller MUST NOT report `setup_required` for a resource it could
   not read, and a buyer MUST NOT filter out or treat as not runnable a product
   that is `unknown`. A seller MAY report products beyond its evaluation budget
-  as `unknown` with `not_evaluated`.
+  as `unknown` with `NOT_EVALUATED`.
 - **`ready` does not waive binding.** For `event_source` and `catalog`, the
   buyer still passes `resolved.resource_id` in `binding_field`; on the legacy
-  `create_media_buy`, an unbound requirement is `not_bound` per
+  `create_media_buy`, an unbound requirement is `NOT_BOUND` per
   [`execution-requirement-unmet.json`](https://adcontextprotocol.org/schemas/v3/error-details/execution-requirement-unmet.json).
   `resolved` is required when such a requirement is `ready`.
 - **Candidates are directly usable.** A `resource_id` MUST be a value the
@@ -703,7 +703,7 @@ A media buy MAY declare the earlier buy it succeeds — a renewal onto a new fli
 - **Same seller, same account.** The value MUST be the `media_buy_id` of an existing buy owned by the same seller and the same account as the request. `media_buy_id` is seller-namespaced, so cross-seller lineage is not expressible. The predecessor MAY be in any status; it need not be terminal.
 - **Invalid links are rejected.** The seller MUST reject the request with [`MEDIA_BUY_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-media-buy-not-found) when no such buy is accessible to the caller in the request's account, and MUST NOT reveal whether the ID exists under another account. It MUST reject with [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) when `predecessor_media_buy_id` and `lineage_reason` are not supplied together, or when an `accept_proposal` request carries them for a proposal whose `proposal_kind` is `media_buy_update` or `media_buy_cancellation`. A rejected request creates no media buy. Because the link is set once and must name an already-existing buy, a cycle cannot form; there is no depth limit and no lineage-specific error code.
 - **No silent drop.** A seller that receives a schema-valid link it cannot record MUST reject the request with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and MUST NOT create an unlinked buy. Because these schemas allow additional properties, a seller that predates lineage may ignore the fields; a buyer therefore reads the echo on [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) after creation and treats its absence as "link not recorded".
-- **Closed reason.** `lineage_reason` is `renewal`, `terms_change`, `migration`, `sunset`, or `replacement`. `replacement` is the seller substituting a buy for one it could not fulfill as booked. Reasons outside the enum travel in `ext`; buyers branch only on the enum.
+- **Closed reason.** `lineage_reason` is `RENEWAL`, `TERMS_CHANGE`, `MIGRATION`, `SUNSET`, or `REPLACEMENT`. `REPLACEMENT` is the seller substituting a buy for one it could not fulfill as booked. Reasons outside the enum travel in `ext`; buyers branch only on the enum.
 - **Async and replay.** A seller SHOULD validate the link before returning a `submitted` envelope, and the link MUST appear on the completed buy. The fields are part of the request the idempotency key protects: an exact replay returns the stored outcome without re-validating the predecessor, and a changed link under the same key is an idempotency conflict.
 - **Read and reverse lookup.** `get_media_buys` echoes both fields on every buy created with them and accepts a `predecessor_media_buy_id` filter that returns the direct successors of a buy in every status. Chains are walked one hop at a time, and the predecessor of a returned buy MAY no longer be retrievable.
 - **No commercial effect.** Lineage is a record, not a contract: it carries no pricing, budget, delivery, or creative inheritance, the seller applies none of the predecessor's terms to the successor, and the fields are outside any proposal terms digest.

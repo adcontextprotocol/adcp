@@ -473,7 +473,7 @@ not evidence that processing occurred.
 VAST/DAAST version before comparing every first-class manifest tracker instance
 with the destination's effective tracker contract. With `complete: true`, an
 unlisted instance makes that representation incompatible and produces a typed
-`tracker_contract_mismatch` rejection carrying the representation ID, manifest
+`TRACKER_CONTRACT_MISMATCH` rejection carrying the representation ID, manifest
 asset JSON Pointer, normalized selector identity, and product format-option
 reference. Macro capability matching remains a separate check and separate
 rejection reason.

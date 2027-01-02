@@ -5,6 +5,7 @@
  * lints:
  *
  *   lint-enum-values.cjs          enum values usable as identifiers (#8901)
+ *   lint-code-values.cjs          UPPER_SNAKE_CASE error, reason and outcome codes (#8885)
  *   lint-property-names.cjs       one naming convention for properties (#8902)
  *   lint-schema-paths.cjs         one rule for a schema's path, name and $id (#8903)
  *   lint-value-lists.cjs          one form for value lists (#9002)

@@ -6,7 +6,7 @@ const Ajv = require('ajv');
 const addFormats = require('ajv-formats');
 
 const SCHEMA_ROOT = path.join(__dirname, '../static/schemas/source');
-const REASONS = ['renewal', 'terms_change', 'migration', 'sunset', 'replacement'];
+const REASONS = ['RENEWAL', 'TERMS_CHANGE', 'MIGRATION', 'SUNSET', 'REPLACEMENT'];
 
 function readSchema(uri) {
   assert.ok(uri.startsWith('/schemas/'), `Unexpected schema URI: ${uri}`);
@@ -19,7 +19,7 @@ async function compile(schema) {
   return ajv.compileAsync(schema);
 }
 
-const lineage = { predecessor_media_buy_id: 'mb_pinnacle_q3', lineage_reason: 'renewal' };
+const lineage = { predecessor_media_buy_id: 'mb_pinnacle_q3', lineage_reason: 'RENEWAL' };
 
 const REQUESTS = {
   create_media_buy: {
@@ -82,7 +82,7 @@ for (const [task, { uri, base }] of Object.entries(REQUESTS)) {
   test(`${task} requires the two lineage fields together and rejects off-enum reasons`, async () => {
     const validate = await compile(readSchema(uri));
     assert.equal(validate({ ...base, predecessor_media_buy_id: 'mb_pinnacle_q3' }), false);
-    assert.equal(validate({ ...base, lineage_reason: 'renewal' }), false);
+    assert.equal(validate({ ...base, lineage_reason: 'RENEWAL' }), false);
     assert.equal(validate({ ...base, ...lineage, lineage_reason: 'bogus' }), false);
     assert.equal(validate({ ...base, ...lineage, predecessor_media_buy_id: '' }), false);
   });
@@ -108,7 +108,7 @@ test('the core media buy pairs the lineage fields', async () => {
   const buy = { media_buy_id: 'mb_pinnacle_q4', status: 'active', confirmed_at: '2026-09-28T15:00:00Z', revision: 1, total_budget: 40000, packages: [] };
   assert.equal(validate({ ...buy, ...lineage }), true, JSON.stringify(validate.errors));
   assert.equal(validate({ ...buy, predecessor_media_buy_id: 'mb_pinnacle_q3' }), false);
-  assert.equal(validate({ ...buy, lineage_reason: 'renewal' }), false);
+  assert.equal(validate({ ...buy, lineage_reason: 'RENEWAL' }), false);
 });
 
 test('get_media_buys filters by predecessor_media_buy_id', async () => {

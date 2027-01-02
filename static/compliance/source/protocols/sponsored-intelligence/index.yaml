@@ -239,7 +239,7 @@ phases:
 
         sample_request:
           session_id: "$context.session_id"
-          reason: "handoff_complete"
+          reason: "HANDOFF_COMPLETE"
 
           context:
             correlation_id: "si_session--si_terminate_session"

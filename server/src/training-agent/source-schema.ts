@@ -5,6 +5,7 @@ import Ajv, { type ErrorObject, type ValidateFunction } from 'ajv';
 import addFormats from 'ajv-formats';
 import { canonicalize } from '@adcp/sdk';
 import { withAdcp3BrandDomain } from '../services/adcp3-brand-domain.js';
+import { codesAsReceived, codesInSourceSpelling } from './served-code-spelling.js';
 
 type JsonSchema = Record<string, unknown>;
 
@@ -297,7 +298,8 @@ export function validateSourceSchema(relativePath: string, value: unknown): {
   errors: ErrorObject[];
 } {
   const validator = sourceValidator(relativePath);
-  const valid = validator(value) === true;
+  // The source schemas spell codes the 4.0 way; check the value in that spelling.
+  const valid = validator(codesInSourceSpelling(value)) === true;
   return { valid, errors: [...(validator.errors ?? [])] };
 }
 
@@ -406,7 +408,7 @@ export function validateProductDiscoverySourceInput(
   args: Record<string, unknown>,
 ): { message: string; field?: string } | undefined {
   const validator = adcp3RequestValidator(`media-buy/${fileName}.json`);
-  if (!validator(args)) {
+  if (!validator(codesInSourceSpelling(args))) {
     const error = validator.errors?.[0];
     const field = error && errorField(error);
     return {
@@ -438,11 +440,14 @@ export function validateProductDiscoverySourceInput(
  * the compact wire. The response must carry its envelope `status`. */
 export function validateProductDiscoverySourceResponse(
   fileName: string,
-  response: Record<string, unknown>,
+  servedResponse: Record<string, unknown>,
   request?: Record<string, unknown>,
 ): { message: string; field?: string } | undefined {
   const validator = sourceValidator(`media-buy/${fileName}.json`);
-  if (!validator(response)) {
+  // The schema is checked in the 4.0 code spelling; the rules below read
+  // codes the way handlers write them (served-code-spelling.ts).
+  const response = codesAsReceived(servedResponse);
+  if (!validator(codesInSourceSpelling(servedResponse))) {
     const error = validator.errors?.[0];
     const field = error && errorField(error);
     return {

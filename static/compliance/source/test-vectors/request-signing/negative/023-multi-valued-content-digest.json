@@ -26,7 +26,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_signature_header_malformed",
+    "error_code": "REQUEST_SIGNATURE_HEADER_MALFORMED",
     "failed_step": 1
   },
   "$comment": "Content-Digest per RFC 9530 §2 is a Dictionary-Structured-Field where each member is a digest algorithm — duplicates of the same algorithm are ambiguous and undefined for signature coverage. Even if the two sha-256 values happened to be identical, permitting multiple on the wire creates a parser-differential attack: signer and verifier might disagree on which value enters the signature base. Verifier MUST reject. Distinct from 010-content-digest-mismatch (where the single declared digest doesn't match the body)."

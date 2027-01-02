@@ -328,10 +328,10 @@ async function resolveAgent(agentUrl: string, ctx: CallContext): Promise<Resolut
   // Step 2: read identity.brand_json_url
   const brandJsonUrl = caps.data.identity?.brand_json_url;
   if (!brandJsonUrl) {
-    throw new ResolutionError('request_signature_brand_json_url_missing', { agent_url: agentUrl });
+    throw new ResolutionError('REQUEST_SIGNATURE_BRAND_JSON_URL_MISSING', { agent_url: agentUrl });
   }
   if (!brandJsonUrl.startsWith('https://')) {
-    throw new ResolutionError('request_signature_brand_json_url_missing', { agent_url: agentUrl, value: brandJsonUrl });
+    throw new ResolutionError('REQUEST_SIGNATURE_BRAND_JSON_URL_MISSING', { agent_url: agentUrl, value: brandJsonUrl });
   }
 
   // Step 3: eTLD+1 origin binding (initial check)
@@ -349,7 +349,7 @@ async function resolveAgent(agentUrl: string, ctx: CallContext): Promise<Resolut
   if (!etldMatch) {
     const delegated = brandRes.data.authorized_operators?.some(o => o.domain === agentEtld);
     if (!delegated) {
-      throw new ResolutionError('request_signature_brand_origin_mismatch', {
+      throw new ResolutionError('REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH', {
         agent_etld1: agentEtld,
         brand_json_url_etld1: brandEtld,
       });
@@ -360,14 +360,14 @@ async function resolveAgent(agentUrl: string, ctx: CallContext): Promise<Resolut
   const agents = brandRes.data.agents ?? [];
   const matched = agents.filter(a => a.url === agentUrl);
   if (matched.length === 0) {
-    throw new ResolutionError('request_signature_agent_not_in_brand_json', {
+    throw new ResolutionError('REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON', {
       agent_url: agentUrl,
       brand_json_url: brandJsonUrl,
       agents_present: agents.map(a => a.url),
     });
   }
   if (matched.length > 1) {
-    throw new ResolutionError('request_signature_brand_json_ambiguous', {
+    throw new ResolutionError('REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS', {
       agent_url: agentUrl,
       matched_count: matched.length,
     });
@@ -389,7 +389,7 @@ async function resolveAgent(agentUrl: string, ctx: CallContext): Promise<Resolut
     }
   }
   if (!keyOriginMatch) {
-    throw new ResolutionError('request_signature_key_origin_mismatch', { issues });
+    throw new ResolutionError('REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH', { issues });
   }
 
   // Step 8: fetch JWKS
@@ -404,21 +404,21 @@ async function resolveAgent(agentUrl: string, ctx: CallContext): Promise<Resolut
   const seenKids = new Set<string>();
   for (const key of jwksRes.data.keys) {
     if (key.use !== 'sig') {
-      throw new ResolutionError('request_signature_key_purpose_invalid', { reason: `use!=sig`, key });
+      throw new ResolutionError('REQUEST_SIGNATURE_KEY_PURPOSE_INVALID', { reason: `use!=sig`, key });
     }
     const keyOps = key.key_ops as string[] | undefined;
     if (!Array.isArray(keyOps) || !keyOps.includes('verify')) {
-      throw new ResolutionError('request_signature_key_purpose_invalid', { reason: `key_ops missing verify`, key });
+      throw new ResolutionError('REQUEST_SIGNATURE_KEY_PURPOSE_INVALID', { reason: `key_ops missing verify`, key });
     }
     if (typeof key.adcp_use !== 'string') {
-      throw new ResolutionError('request_signature_key_purpose_invalid', { reason: `adcp_use absent`, key });
+      throw new ResolutionError('REQUEST_SIGNATURE_KEY_PURPOSE_INVALID', { reason: `adcp_use absent`, key });
     }
     const kid = key.kid as string | undefined;
     if (!kid) {
-      throw new ResolutionError('request_signature_key_purpose_invalid', { reason: `kid absent`, key });
+      throw new ResolutionError('REQUEST_SIGNATURE_KEY_PURPOSE_INVALID', { reason: `kid absent`, key });
     }
     if (seenKids.has(kid)) {
-      throw new ResolutionError('request_signature_brand_json_ambiguous', { reason: `duplicate kid`, kid });
+      throw new ResolutionError('REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS', { reason: `duplicate kid`, kid });
     }
     seenKids.add(kid);
   }

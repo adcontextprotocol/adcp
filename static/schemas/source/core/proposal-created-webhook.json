@@ -83,7 +83,7 @@
       "account_id": "acc_nova_za",
       "proposal_id": "prop_nova_za_evt_07",
       "opportunity_id": "opp_nova_za_q4",
-      "later_reason": "event_package",
+      "later_reason": "EVENT_PACKAGE",
       "expires_at": "2026-10-30T23:59:59Z"
     }
   ]

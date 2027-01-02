@@ -55,19 +55,19 @@
     "reason_code": {
       "type": "string",
       "enum": [
-        "seller_approved",
-        "seller_rejected",
-        "payment_required",
-        "credit_limit_reached",
-        "funds_depleted",
-        "setup_required",
-        "policy_review",
-        "policy_violation",
-        "compliance_hold",
-        "buyer_requested",
-        "seller_closed",
-        "manual_update",
-        "other"
+        "SELLER_APPROVED",
+        "SELLER_REJECTED",
+        "PAYMENT_REQUIRED",
+        "CREDIT_LIMIT_REACHED",
+        "FUNDS_DEPLETED",
+        "SETUP_REQUIRED",
+        "POLICY_REVIEW",
+        "POLICY_VIOLATION",
+        "COMPLIANCE_HOLD",
+        "BUYER_REQUESTED",
+        "SELLER_CLOSED",
+        "MANUAL_UPDATE",
+        "OTHER"
       ],
       "description": "Machine-readable reason for the transition. This is advisory routing/debug metadata; receivers MUST re-read list_accounts rather than relying on the reason code as the source of truth."
     },
@@ -123,7 +123,7 @@
       "previous_status": "pending_approval",
       "status": "payment_required",
       "observed_at": "2026-07-19T10:07:12Z",
-      "reason_code": "setup_required",
+      "reason_code": "SETUP_REQUIRED",
       "setup": {
         "message": "Complete advertiser billing setup.",
         "expires_at": "2026-07-30T00:00:00Z"

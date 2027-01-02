@@ -1,0 +1,7 @@
+[
+  "handoff_transaction",
+  "handoff_complete",
+  "user_exit",
+  "session_timeout",
+  "host_terminated"
+]

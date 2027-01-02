@@ -1,0 +1,9 @@
+[
+  "invalid_request",
+  "unknown_package",
+  "seller_not_authorized",
+  "rate_limited",
+  "timeout",
+  "internal_error",
+  "provider_unavailable"
+]

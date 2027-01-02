@@ -650,19 +650,19 @@ test('creative representation resolution vectors retain the complete revision an
 
     for (const variant of vector.representation_set.representations) {
       if (variant.format_kind !== vector.target.format_kind) {
-        rejections.push({ representation_id: variant.representation_id, code: 'incompatible_format_kind' });
+        rejections.push({ representation_id: variant.representation_id, code: 'INCOMPATIBLE_FORMAT_KIND' });
         continue;
       }
       const firstAsset = Object.values(variant.assets).flat()[0];
       if (variant.format_kind === 'display_tag' &&
           !vector.target.supported_delivery_types.includes(firstAsset.delivery_type)) {
-        rejections.push({ representation_id: variant.representation_id, code: 'unsupported_delivery_type' });
+        rejections.push({ representation_id: variant.representation_id, code: 'UNSUPPORTED_DELIVERY_TYPE' });
         continue;
       }
       if (variant.format_kind === 'video_vast') {
         const version = firstAsset.vast_version;
         if (!vector.target.vast_versions.includes(version) || !vector.seller.vast_versions.includes(version)) {
-          rejections.push({ representation_id: variant.representation_id, code: 'vast_version_mismatch' });
+          rejections.push({ representation_id: variant.representation_id, code: 'VAST_VERSION_MISMATCH' });
           continue;
         }
       }
@@ -710,7 +710,7 @@ test('creative representation resolution vectors retain the complete revision an
   };
   const allRejected = fixture.vectors[0].representation_set.representations.map(variant => ({
     representation_id: variant.representation_id,
-    code: 'other',
+    code: 'OTHER',
     message: 'incompatible'
   }));
   assert.equal(exactRejectionCoverage(fixture.vectors[0].representation_set, allRejected), true);
@@ -955,32 +955,32 @@ test('macro processing vectors preserve bytes and match exact owner/context/enco
   const encodingEqual = (left, right) => left.kind === right.kind && left.depth === right.depth;
   const evaluateLayer = (declaration, capabilities) => {
     let candidates = capabilities.filter(capability => capability.dialect === declaration.dialect);
-    if (!candidates.length) return 'dialect_unsupported';
+    if (!candidates.length) return 'DIALECT_UNSUPPORTED';
     candidates = candidates.filter(capability => capability.dialect_namespace === declaration.dialect_namespace);
-    if (!candidates.length) return 'namespace_mismatch';
+    if (!candidates.length) return 'NAMESPACE_MISMATCH';
     candidates = candidates.filter(capability => capability.dialect_revision === declaration.dialect_revision);
-    if (!candidates.length) return 'revision_mismatch';
+    if (!candidates.length) return 'REVISION_MISMATCH';
     candidates = candidates.filter(capability =>
       capability.dialect_semantic === declaration.dialect_semantic &&
       capability.universal_semantic === declaration.universal_semantic
     );
-    if (!candidates.length) return 'semantic_unsupported';
+    if (!candidates.length) return 'SEMANTIC_UNSUPPORTED';
     candidates = candidates.filter(capability => capability.operation === declaration.operation);
-    if (!candidates.length) return 'operation_unsupported';
+    if (!candidates.length) return 'OPERATION_UNSUPPORTED';
     candidates = candidates.filter(capability => capability.performed_by === declaration.performed_by);
-    if (!candidates.length) return 'resolver_mismatch';
+    if (!candidates.length) return 'RESOLVER_MISMATCH';
     candidates = candidates.filter(capability => capability.supported_contexts.includes(declaration.location.context));
-    if (!candidates.length) return 'context_unsupported';
+    if (!candidates.length) return 'CONTEXT_UNSUPPORTED';
     if (declaration.operation === 'translate_to_native') {
       candidates = candidates.filter(capability =>
         isDeepStrictEqual(capability.translation_target, declaration.translation_target)
       );
-      return candidates.length ? null : 'semantic_unsupported';
+      return candidates.length ? null : 'SEMANTIC_UNSUPPORTED';
     }
     candidates = candidates.filter(capability =>
       capability.supported_encodings?.some(encoding => encodingEqual(encoding, declaration.encoding))
     );
-    return candidates.length ? null : 'encoding_unsupported';
+    return candidates.length ? null : 'ENCODING_UNSUPPORTED';
   };
   const strictRfc3986 = value => encodeURIComponent(value).replace(/[!'()*]/g, char =>
     `%${char.charCodeAt(0).toString(16).toUpperCase()}`
@@ -994,7 +994,7 @@ test('macro processing vectors preserve bytes and match exact owner/context/enco
 
     if (declaration.operation === 'preserve') {
       status = 'preserved_for_downstream';
-      reason = declaration.dialect === 'unknown' ? 'preserved_unknown' : 'preserved_for_downstream';
+      reason = declaration.dialect === 'unknown' ? 'PRESERVED_UNKNOWN' : 'PRESERVED_FOR_DOWNSTREAM';
     } else {
       reason = evaluateLayer(declaration, vector.seller_capabilities) ||
         evaluateLayer(declaration, vector.product_capabilities);
@@ -1002,7 +1002,7 @@ test('macro processing vectors preserve bytes and match exact owner/context/enco
         status = 'unsupported';
       } else {
         status = 'resolvable';
-        reason = 'capability_match';
+        reason = 'CAPABILITY_MATCH';
         if (declaration.operation === 'translate_to_native') {
           const target = declaration.translation_target;
           const emittedDeclaration = {
@@ -1070,7 +1070,7 @@ test('macro processing vectors preserve bytes and match exact owner/context/enco
   const coveredReasons = new Set(fixture.vectors.map(vector => vector.expected.reason));
   const reasonEnum = ajv.getSchema('/schemas/enums/macro-resolution-reason.json').schema.enum;
   assert.deepEqual(
-    reasonEnum.filter(reason => reason !== 'ambiguous_mapping' && !coveredReasons.has(reason)),
+    reasonEnum.filter(reason => reason !== 'AMBIGUOUS_MAPPING' && !coveredReasons.has(reason)),
     [],
     'portable processing vectors cover every deterministic match, preservation, and unsupported reason'
   );
@@ -1096,11 +1096,11 @@ test('validation and sync response schemas expose per-token macro results', () =
     required: false,
     unavailable_behavior: 'preserve',
     status: 'preserved_for_downstream',
-    reason: 'preserved_unknown'
+    reason: 'PRESERVED_UNKNOWN'
   };
   assert.equal(validateResult(unknownResult), true, JSON.stringify(validateResult.errors));
-  assert.equal(validateResult({ ...unknownResult, status: 'resolvable', reason: 'capability_match' }), false);
-  assert.equal(validateResult({ ...unknownResult, status: 'unsupported', reason: 'capability_match' }), false);
+  assert.equal(validateResult({ ...unknownResult, status: 'resolvable', reason: 'CAPABILITY_MATCH' }), false);
+  assert.equal(validateResult({ ...unknownResult, status: 'unsupported', reason: 'CAPABILITY_MATCH' }), false);
   assert.equal(validateResult({
     ...unknownResult,
     dialect: 'adcp',
@@ -1111,7 +1111,7 @@ test('validation and sync response schemas expose per-token macro results', () =
     performed_by: 'seller',
     requested_encoding: { kind: 'rfc3986', depth: 1 },
     status: 'preserved_for_downstream',
-    reason: 'preserved_for_downstream'
+    reason: 'PRESERVED_FOR_DOWNSTREAM'
   }), false, 'an advertised resolver is resolvable or unsupported, never a preservation result');
   const daastResult = {
     declaration_id: 'daast-error',
@@ -1128,18 +1128,18 @@ test('validation and sync response schemas expose per-token macro results', () =
     required: true,
     unavailable_behavior: 'reject',
     status: 'resolvable',
-    reason: 'capability_match'
+    reason: 'CAPABILITY_MATCH'
   };
   assert.equal(validateResult(daastResult), true, JSON.stringify(validateResult.errors));
   assert.equal(validateResult({ ...daastResult, performed_by: 'seller' }), false);
   const ambiguousResult = {
     ...daastResult,
     status: 'ambiguous',
-    reason: 'ambiguous_mapping',
+    reason: 'AMBIGUOUS_MAPPING',
     message: 'Two declarations claim the same token occurrence with different meanings'
   };
   assert.equal(validateResult(ambiguousResult), true, JSON.stringify(validateResult.errors));
-  assert.equal(validateResult({ ...ambiguousResult, reason: 'semantic_unsupported' }), false,
+  assert.equal(validateResult({ ...ambiguousResult, reason: 'SEMANTIC_UNSUPPORTED' }), false,
     'ambiguous occurrence identity has one machine-stable reason distinct from unsupported matching');
 });
 
@@ -1192,7 +1192,7 @@ test('creative delivery errors use typed detail schemas without closing the gene
   const deliveryDetails = {
     representation_rejections: [{
       representation_id: 'source-vast-2',
-      code: 'vast_version_mismatch',
+      code: 'VAST_VERSION_MISMATCH',
       message: 'VAST 2.0 is outside the compatibility intersection'
     }]
   };
@@ -1219,7 +1219,7 @@ test('creative delivery errors use typed detail schemas without closing the gene
       required: false,
       unavailable_behavior: 'preserve',
       status: 'preserved_for_downstream',
-      reason: 'preserved_unknown'
+      reason: 'PRESERVED_UNKNOWN'
     }]
   };
   assert.equal(validateMacroDetails(macroDetails), true, JSON.stringify(validateMacroDetails.errors));
@@ -1227,7 +1227,7 @@ test('creative delivery errors use typed detail schemas without closing the gene
 
   const validateVastDetails = ajv.getSchema('/schemas/error-details/vast-version-mismatch.json');
   const vastDetails = {
-    mismatch_reason: 'asset_outside_acceptance',
+    mismatch_reason: 'ASSET_OUTSIDE_ACCEPTANCE',
     asset_vast_version: '4.0',
     product_vast_versions: ['4.1', '4.2'],
     seller_vast_versions: ['4.0', '4.1'],
@@ -1241,19 +1241,19 @@ test('creative delivery errors use typed detail schemas without closing the gene
   assert.equal(validateVastDetails({ ...vastDetails, seller_vast_versions: [] }), false,
     'advertised seller acceptance sets cannot be empty');
   assert.equal(validateVastDetails({
-    mismatch_reason: 'document_version_mismatch',
+    mismatch_reason: 'DOCUMENT_VERSION_MISMATCH',
     asset_vast_version: '4.0',
     observed_document_vast_version: '5.0',
     document_role: 'submitted'
   }), true, JSON.stringify(validateVastDetails.errors));
   assert.equal(validateVastDetails({
-    mismatch_reason: 'document_version_mismatch',
+    mismatch_reason: 'DOCUMENT_VERSION_MISMATCH',
     asset_vast_version: '4.0',
     observed_document_vast_version: null,
     document_role: 'submitted'
   }), true, 'a missing VAST version attribute remains representable');
   const wrapperMismatch = {
-    mismatch_reason: 'document_version_mismatch',
+    mismatch_reason: 'DOCUMENT_VERSION_MISMATCH',
     asset_vast_version: '4.0',
     observed_document_vast_version: '3.0',
     document_role: 'wrapper',
@@ -1267,5 +1267,5 @@ test('creative delivery errors use typed detail schemas without closing the gene
     'terminal and wrapper mismatch details cannot omit the seller acceptance set');
   assert.equal(validateVastDetails({ supported_versions: ['3.0', '4.0'] }), true,
     'deprecated 3.x details remain accepted');
-  assert.equal(validateVastDetails({ mismatch_reason: 'asset_outside_acceptance', asset_vast_version: '4.0' }), false);
+  assert.equal(validateVastDetails({ mismatch_reason: 'ASSET_OUTSIDE_ACCEPTANCE', asset_vast_version: '4.0' }), false);
 });

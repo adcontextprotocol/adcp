@@ -230,8 +230,8 @@ describe('A2A operation-resolution vectors: corpus shape', () => {
     const methods = new Set(all.map(({ vector }) => JSON.parse(vector.request.body).method).filter(Boolean));
     for (const method of ['SendMessage', 'SendStreamingMessage', 'message/send']) assert.ok(methods.has(method), method);
     assert.ok(positive.some(e => e.vector.expected_outcome.status === 'verified'));
-    assert.ok(negative.some(e => e.vector.expected_outcome.error_code === 'request_signature_required'));
-    assert.ok(negative.some(e => e.vector.expected_outcome.error_code === 'request_body_malformed'));
+    assert.ok(negative.some(e => e.vector.expected_outcome.error_code === 'REQUEST_SIGNATURE_REQUIRED'));
+    assert.ok(negative.some(e => e.vector.expected_outcome.error_code === 'REQUEST_BODY_MALFORMED'));
   });
 
   it('tags every vector as contradiction-resolution or hardening', () => {
@@ -290,8 +290,8 @@ describe('A2A operation-resolution vectors verify independently', () => {
   for (const { id, vector } of all) {
     const outcome = vector.expected_outcome;
 
-    it(`${id}: reference resolver ${outcome.error_code === 'request_body_malformed' ? 'rejects the body as unresolvable' : 'resolves the expected operation'}`, () => {
-      if (outcome.error_code === 'request_body_malformed') {
+    it(`${id}: reference resolver ${outcome.error_code === 'REQUEST_BODY_MALFORMED' ? 'rejects the body as unresolvable' : 'resolves the expected operation'}`, () => {
+      if (outcome.error_code === 'REQUEST_BODY_MALFORMED') {
         assert.throws(() => resolveOperation(vector.request), /malformed/);
       } else {
         assert.equal(resolveOperation(vector.request), outcome.resolved_operation ?? undefined);
@@ -312,13 +312,15 @@ describe('A2A operation-resolution vectors verify independently', () => {
       });
     }
 
-    if (outcome.error_code !== 'request_body_malformed') {
+    if (outcome.error_code !== 'REQUEST_BODY_MALFORMED') {
       it(`${id}: @adcp/sdk verifier called with the resolved operation returns the expected outcome`, async () => {
         if (outcome.success) {
           assert.equal((await gate(vector)).status, outcome.status);
         } else {
           await assert.rejects(gate(vector), err => {
-            assert.equal(err.code, outcome.error_code);
+            // The SDK verifier speaks the 3.x code vocabulary. Its 4.0 spelling is the
+            // same code in upper case (the request-signing rename in v4-compatibility.yaml, #8885).
+            assert.equal(err.code.toUpperCase(), outcome.error_code);
             return true;
           });
         }

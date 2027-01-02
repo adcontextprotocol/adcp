@@ -60,8 +60,10 @@ import {
   acceptancePolicyDiscoveryCapability,
   creativePreviewCapability,
   resolveServedAdcpVersion,
+  resolveServedAdcpVersionForTool,
   supportedCanonicalFormatsCapability,
 } from '../task-handlers.js';
+import { codesAsReceived, codesForServedRelease, runWithServedCodeRelease } from '../served-code-spelling.js';
 import { sellerOptimizedDeclarationForVersion, sellerOptimizedFeatureFlags } from '../seller-optimized-budget.js';
 import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_REGISTERS_ACCOUNT_SURFACES_33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, supportsGetProductsRejected, supportsReliableReporting, supportsReportingStatus, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_INVENTORY_SUPPORTED_RELEASE_VERSIONS, TRAINING_AGENT_STABLE_REGISTRY_VERSIONS, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
@@ -631,6 +633,11 @@ function tenantMcpHandler(
     // Serialize the connect/handle/close window per tenant — see
     // `withTenantLock` above for the race this prevents (adcp#4084).
     await withTenantLock(resolved.tenantId, async () => {
+      // Handlers match codes in their 3.x spelling; a 4.x caller's codes are
+      // read that way, and work the call triggers (webhooks) is spelled for
+      // its served release (served-code-spelling.ts).
+      readToolCallCodesAsReceived(req.body);
+      const codeRelease = toolCallServedRelease(req.body, routeVersions);
       if (
         principal
         && req.body?.method === 'tools/call'
@@ -709,10 +716,10 @@ function tenantMcpHandler(
         else delete controllerArgs.ext;
       }
 
-      if (await tryHandleInventoryComplyScenario(req, res, resolved.tenantId, principal, routeVersions)) {
+      if (await runWithServedCodeRelease(codeRelease, () => tryHandleInventoryComplyScenario(req, res, resolved.tenantId, principal, routeVersions))) {
         return;
       }
-      if (await tryHandleLocalComplyScenario(req, res, resolved.tenantId, principal, storyboardCompat, routeVersions)) {
+      if (await runWithServedCodeRelease(codeRelease, () => tryHandleLocalComplyScenario(req, res, resolved.tenantId, principal, storyboardCompat, routeVersions))) {
         return;
       }
       if (await tryRefuseByAccountGrant(req, res, principal, storyboardCompat, routeVersions)) {
@@ -729,10 +736,10 @@ function tenantMcpHandler(
         installConflictEnvelopeRedaction(res);
         await runWithReleaseLineEcho(req.body, () => runWithTrainingTaskScope(
           trainingTaskScope(resolved.tenantId, principal ?? 'anonymous'),
-          () => withStableAccountIdScope(principal, storyboardCompat, () => runWithSessionContext(async () => {
+          () => withStableAccountIdScope(principal, storyboardCompat, () => runWithServedCodeRelease(codeRelease, () => runWithSessionContext(async () => {
             await transport.handleRequest(req, res, req.body);
             await flushDirtySessions();
-          })),
+          }))),
         ));
       } catch (err) {
         logger.error({ err, tenantId: resolved.tenantId }, 'tenant MCP error');
@@ -750,6 +757,33 @@ function tenantMcpHandler(
       }
     });
   };
+}
+
+function toolCallOf(body: unknown): { name: string; arguments: Record<string, unknown> } | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const call = body as { method?: unknown; params?: { name?: unknown; arguments?: unknown } };
+  if (call.method !== 'tools/call' || typeof call.params?.name !== 'string') return undefined;
+  const args = call.params.arguments;
+  if (!args || typeof args !== 'object' || Array.isArray(args)) return undefined;
+  return { name: call.params.name, arguments: args as Record<string, unknown> };
+}
+
+/**
+ * Read a `tools/call`'s codes in their 3.x spelling, in place: the SDK and
+ * the local controller paths read `req.body` (served-code-spelling.ts).
+ */
+function readToolCallCodesAsReceived(body: unknown): void {
+  const call = toolCallOf(body);
+  if (call) (body as { params: { arguments: unknown } }).params.arguments = codesAsReceived(call.arguments);
+}
+
+/** The release a `tools/call` is served at, or undefined for anything else. */
+function toolCallServedRelease(body: unknown, routeVersions: readonly string[]): string | undefined {
+  const call = toolCallOf(body);
+  if (!call) return undefined;
+  const { context: _context, ...versionArgs } = call.arguments;
+  const resolution = resolveServedAdcpVersionForTool(call.name, versionArgs, routeVersions);
+  return resolution.ok ? resolution.servedVersion : undefined;
 }
 
 /**
@@ -936,7 +970,7 @@ async function tryHandleInventoryComplyScenario(
       structuredContent: {
         status: 'completed',
         adcp_version: versionResolution.servedVersion,
-        ...result,
+        ...codesForServedRelease(result, versionResolution.servedVersion),
         ...(context !== undefined && { context }),
       },
     },
@@ -1082,7 +1116,7 @@ async function tryHandleLocalComplyScenario(
   const structuredContent = {
     status: 'completed',
     adcp_version: versionResolution.servedVersion,
-    ...result,
+    ...codesForServedRelease(result, versionResolution.servedVersion),
     ...(context !== undefined && { context }),
   };
   res.json({

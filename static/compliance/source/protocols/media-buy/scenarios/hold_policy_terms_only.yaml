@@ -3,7 +3,7 @@ version: "1.0.0"
 introduced_in: "3.3"
 title: "Terms-only entries, mixed drafts, and the hold_semantics default"
 category: media_buy_seller
-summary: "Checks that a draft mixing holdable and non-holdable products is terms-only and finalizes without a hold, that a product without hold_policy follows the agent's hold_semantics, and that in a forced hold failure a terms-only sibling returns batch_aborted, never hold_unavailable."
+summary: "Checks that a draft mixing holdable and non-holdable products is terms-only and finalizes without a hold, that a product without hold_policy follows the agent's hold_semantics, and that in a forced hold failure a terms-only sibling returns BATCH_ABORTED, never HOLD_UNAVAILABLE."
 track: media_buy
 
 requires_all_capabilities:
@@ -25,8 +25,8 @@ narrative: |
   proposal: a draft is non-holdable (`available: false`) if any allocated
   product is, and an entry whose effective policy is terms-only commits its
   terms in the same atomic batch with no hold, no `hold_placed_at`, and no
-  `hold_rank`. The seller never returns `hold_unavailable` for such an entry;
-  when a holdable sibling fails, it returns `batch_aborted`.
+  `hold_rank`. The seller never returns `HOLD_UNAVAILABLE` for such an entry;
+  when a holdable sibling fails, it returns `BATCH_ABORTED`.
 
   A product or draft without `hold_policy` takes the agent's `hold_semantics`
   (`inventory_hold` when that is absent too). One of the three default
@@ -553,12 +553,12 @@ phases:
             description: "Nothing is committed when a hold in the batch fails"
           - check: field_value
             path: "results[0].reason_code"
-            value: "batch_aborted"
-            description: "The terms-only entry is aborted, never hold_unavailable"
+            value: "BATCH_ABORTED"
+            description: "The terms-only entry is aborted, never HOLD_UNAVAILABLE"
           - check: field_value
             path: "results[1].reason_code"
-            value: "hold_unavailable"
-            description: "The holdable entry fails with hold_unavailable"
+            value: "HOLD_UNAVAILABLE"
+            description: "The holdable entry fails with HOLD_UNAVAILABLE"
       - id: finalize_batch_after_directive
         title: "Finalize the same drafts again"
         task: refine_proposals

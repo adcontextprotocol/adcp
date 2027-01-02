@@ -150,14 +150,14 @@ Published-post references can become unavailable after approval. Use `suspended`
 
 | Condition | Lifecycle result | Reason code |
 |---|---|---|
-| Authorization revoked | `suspended` | `identity_authorization_revoked` |
-| Authorization expired | `suspended` | `identity_authorization_expired` |
-| Source post becomes private | `suspended` | `source_private` |
-| Source post deleted | status `archived`/`rejected`, or `creative.purged` event | `source_deleted` |
+| Authorization revoked | `suspended` | `IDENTITY_AUTHORIZATION_REVOKED` |
+| Authorization expired | `suspended` | `IDENTITY_AUTHORIZATION_EXPIRED` |
+| Source post becomes private | `suspended` | `SOURCE_PRIVATE` |
+| Source post deleted | status `archived`/`rejected`, or `creative.purged` event | `SOURCE_DELETED` |
 
 For active buys, a suspended creative also creates a media-buy impairment with `resource_type: "creative"` and `transition.to: "suspended"`. Buyers reconcile the creative snapshot via `list_creatives` and the buy snapshot via `get_media_buys`; webhook ordering is not guaranteed.
 
-If the seller later determines the dependency cannot be restored for that creative, it may transition `suspended → rejected` with the same reason family, such as `identity_authorization_revoked`. The buyer then needs to replace the referenced post or resubmit a different creative.
+If the seller later determines the dependency cannot be restored for that creative, it may transition `suspended → rejected` with the same reason family, such as `IDENTITY_AUTHORIZATION_REVOKED`. The buyer then needs to replace the referenced post or resubmit a different creative.
 
 ## Discovery boundary
 

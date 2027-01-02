@@ -22,19 +22,19 @@ End an SI session. Either the host or brand agent can initiate termination, with
 
 | Reason | Meaning | Typical Initiator |
 |--------|---------|-------------------|
-| `handoff_transaction` | User wants to complete a purchase | Brand agent (via pending_handoff) |
-| `handoff_complete` | Conversation naturally concluded | Brand agent |
-| `user_exit` | User explicitly ended the conversation | Host |
-| `session_timeout` | Inactivity timeout reached | Host |
-| `host_terminated` | Host ended for policy/error reasons | Host |
+| `HANDOFF_TRANSACTION` | User wants to complete a purchase | Brand agent (via pending_handoff) |
+| `HANDOFF_COMPLETE` | Conversation naturally concluded | Brand agent |
+| `USER_EXIT` | User explicitly ended the conversation | Host |
+| `SESSION_TIMEOUT` | Inactivity timeout reached | Host |
+| `HOST_TERMINATED` | Host ended for policy/error reasons | Host |
 
 ### Termination Context Object
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `summary` | string | Summary of the conversation (max 2,000 characters) |
-| `transaction_intent` | object | For `handoff_transaction`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
-| `cause` | string | For `host_terminated`: why the host ended the session (max 500 characters) |
+| `transaction_intent` | object | For `HANDOFF_TRANSACTION`: what the user wants to buy. `action` is `purchase` or `subscribe`; `product` carries the product or service details. |
+| `cause` | string | For `HOST_TERMINATED`: why the host ended the session (max 500 characters) |
 
 ## Response
 
@@ -42,7 +42,7 @@ End an SI session. Either the host or brand agent can initiate termination, with
 |-------|------|-------------|
 | `session_id` | string | Confirms which session was terminated |
 | `terminated` | boolean | Always `true` on success |
-| `session_status` | string | Resulting session state: `complete` for `handoff_transaction` and `handoff_complete`, `terminated` for `user_exit`, `session_timeout` and `host_terminated` |
+| `session_status` | string | Resulting session state: `complete` for `HANDOFF_TRANSACTION` and `HANDOFF_COMPLETE`, `terminated` for `USER_EXIT`, `SESSION_TIMEOUT` and `HOST_TERMINATED` |
 | `acp_handoff` | object | Present for transaction handoffs |
 | `follow_up` | object | Optional actions for future engagement |
 
@@ -78,7 +78,7 @@ After receiving `pending_handoff` with `type: "transaction"`:
 {
   "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
-  "reason": "handoff_transaction",
+  "reason": "HANDOFF_TRANSACTION",
   "termination_context": {
     "transaction_intent": {
       "action": "purchase",
@@ -130,7 +130,7 @@ When the conversation naturally ends without a transaction:
 {
   "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
-  "reason": "handoff_complete"
+  "reason": "HANDOFF_COMPLETE"
 }
 ```
 
@@ -164,7 +164,7 @@ When the user changes topic or explicitly leaves:
 {
   "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
-  "reason": "user_exit",
+  "reason": "USER_EXIT",
   "termination_context": {
     "summary": "User viewed flight DL628, reached seat selection, then changed topic."
   }
@@ -202,7 +202,7 @@ When the session times out due to inactivity:
 {
   "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
-  "reason": "session_timeout",
+  "reason": "SESSION_TIMEOUT",
   "termination_context": {
     "summary": "No user activity for 5 minutes after the brand agent's last reply."
   }
@@ -231,7 +231,7 @@ When the host ends the session for policy or error reasons:
 {
   "$schema": "/schemas/sponsored-intelligence/si-terminate-session-request.json",
   "session_id": "sess_abc123",
-  "reason": "host_terminated",
+  "reason": "HOST_TERMINATED",
   "termination_context": {
     "cause": "user_left_app"
   }
@@ -252,7 +252,7 @@ When the host ends the session for policy or error reasons:
 
 ## ACP Integration Flow
 
-When the reason is `handoff_transaction`:
+When the reason is `HANDOFF_TRANSACTION`:
 
 ```mermaid
 sequenceDiagram
@@ -260,7 +260,7 @@ sequenceDiagram
     participant B as Brand Agent
     participant A as ACP
 
-    H->>B: si_terminate_session(handoff_transaction)
+    H->>B: si_terminate_session(HANDOFF_TRANSACTION)
     B->>H: { acp_handoff: { checkout_url, checkout_token/payload } }
     H->>A: Initiate checkout with token/payload
     A->>H: Checkout flow

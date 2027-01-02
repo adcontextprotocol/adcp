@@ -34,8 +34,8 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
-  "$comment": "A batch has no top-level method. A verifier MUST (SHOULD in 3.2.x, per the hardening tier) reject a JSON array body with request_body_malformed (adcp#7565); the 3.2 interim rule that allowed resolving every element and returning request_signature_required is superseded."
+  "$comment": "A batch has no top-level method. A verifier MUST (SHOULD in 3.2.x, per the hardening tier) reject a JSON array body with REQUEST_BODY_MALFORMED (adcp#7565); the 3.2 interim rule that allowed resolving every element and returning REQUEST_SIGNATURE_REQUIRED is superseded."
 }

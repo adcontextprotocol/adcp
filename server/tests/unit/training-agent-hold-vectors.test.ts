@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clearSessions, stopSessionCleanup } from '../../src/training-agent/state.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION } from '../../src/training-agent/types.js';
+import { codesInSourceSpelling } from '../../src/training-agent/served-code-spelling.js';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'hold-vectors-token';
 const TOKEN = 'hold-vectors-token';
@@ -35,9 +36,17 @@ interface Grader {
   gradeExtend(vector: Json): { violations: string[] };
 }
 
-const grader = createRequire(import.meta.url)(
+const referenceGrader = createRequire(import.meta.url)(
   path.resolve(__dirname, '../../../tests/helpers/hold-policy-grader.cjs'),
 ) as Grader;
+// The reference grader reads the 4.0 code spelling (#8885); these 3.3
+// responses are read through the 3.3 → 4.0 code mapping.
+const grader: Grader = {
+  gradeFinalize: vector => referenceGrader.gradeFinalize(codesInSourceSpelling(vector)),
+  gradeReplay: vector => referenceGrader.gradeReplay(codesInSourceSpelling(vector)),
+  gradeDraft: vector => referenceGrader.gradeDraft(codesInSourceSpelling(vector)),
+  gradeExtend: vector => referenceGrader.gradeExtend(codesInSourceSpelling(vector)),
+};
 
 interface Timed {
   structured: Json;

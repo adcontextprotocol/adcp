@@ -9,6 +9,7 @@
  * shapes the response to the served release.
  */
 
+import { codesForServedRelease } from './served-code-spelling.js';
 import { servesOutcomeInEnvelopeStatus } from './types.js';
 
 /** Tool name → the field that carries its outcome from 3.1. */
@@ -24,9 +25,12 @@ export const OUTCOME_FIELD_RENAMED_FROM_STATUS: Readonly<Record<string, string>>
  * outcome is also carried in `status`, as the 3.0 schemas define it. The 3.1
  * field stays: the 3.0 response schemas are open, and in-process readers use
  * it. Results for other tools and releases, and results without the outcome
- * field (errors), are returned unchanged.
+ * field (errors), keep their shape. Every result's codes are spelled for the
+ * served release.
  */
-export function projectTaskOutcomeForRelease<T>(toolName: string, result: T, servedVersion: string | undefined): T {
+export function projectTaskOutcomeForRelease<T>(toolName: string, handlerResult: T, servedVersion: string | undefined): T {
+  // Codes, too, are spelled for the served release (served-code-spelling.ts).
+  const result = codesForServedRelease(handlerResult, servedVersion);
   const field = OUTCOME_FIELD_RENAMED_FROM_STATUS[toolName];
   if (!field || !servesOutcomeInEnvelopeStatus(servedVersion)) return result;
   if (!result || typeof result !== 'object' || Array.isArray(result)) return result;

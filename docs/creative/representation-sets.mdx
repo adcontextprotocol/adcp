@@ -246,17 +246,17 @@ When no candidate works, return `CREATIVE_REPRESENTATION_UNRESOLVED`. `error.det
     "representation_rejections": [
       {
         "representation_id": "source-vast-2",
-        "code": "vast_version_mismatch",
+        "code": "VAST_VERSION_MISMATCH",
         "message": "VAST 2.0 is outside the product and seller compatibility intersection"
       },
       {
         "representation_id": "source-vast-4",
-        "code": "macro_unsupported",
+        "code": "MACRO_UNSUPPORTED",
         "message": "A required player-owned macro is not supported on this execution path"
       },
       {
         "representation_id": "source-vast-trackers",
-        "code": "tracker_contract_mismatch",
+        "code": "TRACKER_CONTRACT_MISMATCH",
         "message": "The complete destination contract does not honor this normalized tracker selector"
       }
     ]
@@ -264,7 +264,7 @@ When no candidate works, return `CREATIVE_REPRESENTATION_UNRESOLVED`. `error.det
 }
 ```
 
-`tracker_contract_mismatch` and `macro_unsupported` are deliberately distinct. A seller reports the former with the manifest asset path, normalized selector identity, and destination option reference. Library-only `sync_creatives` can preserve a selected output and validate its structure, but package assignment must revalidate the trackers against the immutable package snapshot before spend.
+`TRACKER_CONTRACT_MISMATCH` and `MACRO_UNSUPPORTED` are deliberately distinct. A seller reports the former with the manifest asset path, normalized selector identity, and destination option reference. Library-only `sync_creatives` can preserve a selected output and validate its structure, but package assignment must revalidate the trackers against the immutable package snapshot before spend.
 
 ## VAST representations
 

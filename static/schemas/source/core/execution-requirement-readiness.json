@@ -21,7 +21,7 @@
     },
     "resolved": {
       "type": "object",
-      "description": "The resource to use when `readiness_status` is `ready`, for `event_source` and `catalog`; REQUIRED then. The buyer MUST still bind `resource_id`: `ready` does not waive binding (`not_bound` per `error-details/execution-requirement-unmet.json`).",
+      "description": "The resource to use when `readiness_status` is `ready`, for `event_source` and `catalog`; REQUIRED then. The buyer MUST still bind `resource_id`: `ready` does not waive binding (`NOT_BOUND` per `error-details/execution-requirement-unmet.json`).",
       "properties": {
         "resource_id": {
           "type": "string",
@@ -75,8 +75,8 @@
     },
     "unknown_reason": {
       "type": "string",
-      "enum": ["permission_denied", "platform_unavailable", "not_evaluated"],
-      "description": "Why the seller could not check; REQUIRED when `unknown`. `permission_denied`: its credential cannot read this resource kind. `platform_unavailable`: the read failed or timed out. `not_evaluated`: skipped, for example past its evaluation budget."
+      "enum": ["PERMISSION_DENIED", "PLATFORM_UNAVAILABLE", "NOT_EVALUATED"],
+      "description": "Why the seller could not check; REQUIRED when `unknown`. `PERMISSION_DENIED`: its credential cannot read this resource kind. `PLATFORM_UNAVAILABLE`: the read failed or timed out. `NOT_EVALUATED`: skipped, for example past its evaluation budget."
     },
     "issues": {
       "type": "array",

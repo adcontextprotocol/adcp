@@ -137,6 +137,22 @@ test('synthetic unknowns fail only when the prose structurally claims a namespac
   assert.match(context.errors[1], /unresolved task symbol/);
 });
 
+test('a reason code a schema defines is not an unresolved error code (#8885)', () => {
+  const context = fixture();
+  context.authorities.codes = new Set(['TERMS_CHANGE']);
+  const source = [
+    'The error code `SYNTHETIC_UNKNOWN_ERROR` is unknown, while the lineage reason `TERMS_CHANGE` is a code.',
+    '',
+    '| Code | Meaning |',
+    '| --- | --- |',
+    '| `TERMS_CHANGE` | a reason code from a code vocabulary |',
+    '',
+  ].join('\n');
+  assert.equal(transformDocument(source, context), source);
+  assert.equal(context.errors.length, 1);
+  assert.match(context.errors[0], /unresolved error_code symbol `SYNTHETIC_UNKNOWN_ERROR`/);
+});
+
 test('first-column error and task tables are high-confidence contexts', () => {
   const context = fixture();
   const source = [

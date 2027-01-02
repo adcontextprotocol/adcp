@@ -38,7 +38,7 @@
               { "$ref": "/schemas/core/warning.json" },
               {
                 "properties": {
-                  "code": { "const": "inventory_shortfall_forecast" }
+                  "code": { "const": "INVENTORY_SHORTFALL_FORECAST" }
                 }
               }
             ]

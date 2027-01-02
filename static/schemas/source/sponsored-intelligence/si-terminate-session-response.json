@@ -27,7 +27,7 @@
     },
     "acp_handoff": {
       "type": "object",
-      "description": "ACP checkout handoff data. Present when reason is handoff_transaction.",
+      "description": "ACP checkout handoff data. Present when reason is HANDOFF_TRANSACTION.",
       "properties": {
         "checkout_url": {
           "type": "string",

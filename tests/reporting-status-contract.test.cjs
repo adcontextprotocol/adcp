@@ -346,7 +346,7 @@ describe('managed reporting status contract', () => {
       unsupported_package_ids: [],
       unknown_package_ids: [],
       limitations: [{
-        reason: 'offering_unsupported',
+        reason: 'OFFERING_UNSUPPORTED',
         media_buy_id: 'mb_123',
       }],
     };
@@ -1068,11 +1068,11 @@ describe('managed reporting status contract', () => {
       consumer_status: 'unreadable',
       reporting_obligation_id: 'robl_20260826_daily',
       reporting_revision_id: revision.reporting_revision_id,
-      failure_code: 'access_denied',
+      failure_code: 'ACCESS_DENIED',
     };
     assert.equal(validateConsumerStatus(unreadable), true, JSON.stringify(validateConsumerStatus.errors));
     assert.equal(validateConsumerStatus({ ...unreadable, observed_revision_content_sha256: revision.revision_content_sha256 }), false);
-    assert.equal(validateConsumerStatus({ ...unreadable, mismatch_code: 'coverage_short' }), false);
+    assert.equal(validateConsumerStatus({ ...unreadable, mismatch_code: 'COVERAGE_SHORT' }), false);
 
     // content_mismatch names a contract fact the accepted generation already
     // fixed, and proves which exact bytes the consumer read.
@@ -1083,10 +1083,10 @@ describe('managed reporting status contract', () => {
       reporting_obligation_id: 'robl_20260826_daily',
       reporting_revision_id: revision.reporting_revision_id,
       observed_revision_content_sha256: revision.revision_content_sha256,
-      mismatch_code: 'scope_media_buy_missing',
+      mismatch_code: 'SCOPE_MEDIA_BUY_MISSING',
     };
     assert.equal(validateConsumerStatus(contentMismatch), true, JSON.stringify(validateConsumerStatus.errors));
-    for (const code of ['coverage_short', 'metric_missing', 'schema_nonconformant', 'currency_mismatch', 'period_mismatch']) {
+    for (const code of ['COVERAGE_SHORT', 'METRIC_MISSING', 'SCHEMA_NONCONFORMANT', 'CURRENCY_MISMATCH', 'PERIOD_MISMATCH']) {
       assert.equal(validateConsumerStatus({ ...contentMismatch, mismatch_code: code }), true, code);
     }
     assert.equal(validateConsumerStatus({ ...contentMismatch, mismatch_code: 'impression_variance' }), false);
@@ -1094,10 +1094,10 @@ describe('managed reporting status contract', () => {
     assert.equal(validateConsumerStatus(contentMismatchWithoutCode), false);
     const { observed_revision_content_sha256: _digest, ...contentMismatchWithoutDigest } = contentMismatch;
     assert.equal(validateConsumerStatus(contentMismatchWithoutDigest), false);
-    assert.equal(validateConsumerStatus({ ...contentMismatch, failure_code: 'integrity_mismatch' }), false);
-    assert.equal(validateConsumerStatus({ ...received, mismatch_code: 'coverage_short' }), false);
-    assert.equal(validateConsumerStatus({ ...obligationMissing, mismatch_code: 'coverage_short' }), false);
-    assert.equal(validateConsumerStatus({ ...revisionMissing, mismatch_code: 'coverage_short' }), false);
+    assert.equal(validateConsumerStatus({ ...contentMismatch, failure_code: 'INTEGRITY_MISMATCH' }), false);
+    assert.equal(validateConsumerStatus({ ...received, mismatch_code: 'COVERAGE_SHORT' }), false);
+    assert.equal(validateConsumerStatus({ ...obligationMissing, mismatch_code: 'COVERAGE_SHORT' }), false);
+    assert.equal(validateConsumerStatus({ ...revisionMissing, mismatch_code: 'COVERAGE_SHORT' }), false);
     assert.match(
       readSchema('/schemas/core/reporting-consumer-status.json')['x-adcp-validation'].revision_binding,
       /MUST NOT use content_mismatch to dispute how many impressions the seller counted/,
@@ -1612,7 +1612,7 @@ describe('managed reporting status contract', () => {
     const adjustment = {
       reporting_adjustment_id: 'radj_20260829_001',
       adjusts_reporting_revision_id: officialRevision.reporting_revision_id,
-      reason_code: 'invalid_traffic',
+      reason_code: 'INVALID_TRAFFIC',
       accounting_period: {
         start: '2026-09-01T00:00:00Z',
         end: '2026-10-01T00:00:00Z',

@@ -28,6 +28,7 @@ import type { AdcpJsonWebKey } from '@adcp/sdk/signing';
 import { createLogger } from '../logger.js';
 import { isDatabaseInitialized } from '../db/client.js';
 import { createTrainingWebhookFetch } from './webhook-fetch.js';
+import { codesForServedRelease, servedCodeReleaseInScope } from './served-code-spelling.js';
 import { getWebhookSigningProvider } from '../security/gcp-kms-signer.js';
 import {
   WEBHOOK_SIGNING_KID,
@@ -253,7 +254,8 @@ export function maybeEmitCompletionWebhook(opts: {
     status: 'completed',
     timestamp: new Date().toISOString(),
     ...(token !== undefined && { token }),
-    result: opts.response,
+    // Spelled for the release the triggering request was served at.
+    result: codesForServedRelease(opts.response, servedCodeReleaseInScope()),
   };
   const authentication = extractWebhookAuthentication(opts.args);
   void emitter.emit({
@@ -338,7 +340,9 @@ export async function emitAccountNotificationWebhook(opts: {
   ));
   return emitter.emit({
     url: opts.url,
-    payload: opts.payload,
+    // Codes are spelled for the release the triggering request was served at
+    // (served-code-spelling.ts).
+    payload: codesForServedRelease(opts.payload, servedCodeReleaseInScope()),
     delivery_id: opts.operationId,
     ...(opts.authentication !== undefined && { authentication: opts.authentication }),
   });

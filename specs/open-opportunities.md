@@ -169,7 +169,7 @@ the working group can overturn them.
 - **Retention.** Snapshots stay readable through `list_proposals` while
   available and for at least 30 days after a terminal disposition. Accepted
   terms remain on `get_media_buys` after that. Older change-feed records repair
-  with `available: false` and `unavailable_reason: "deleted"`.
+  with `available: false` and `unavailable_reason: "DELETED"`.
 - **Withdrawal notification.** None. Only drafts can be withdrawn, and a draft
   cannot be accepted, so a buyer that learns late loses nothing. Refining or
   accepting a withdrawn snapshot fails with `INVALID_STATE`, as for a declined

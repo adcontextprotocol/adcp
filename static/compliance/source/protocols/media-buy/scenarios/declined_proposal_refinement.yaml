@@ -209,7 +209,7 @@ phases:
           idempotency_key: "$generate:uuid_v4#declined_proposal_refinement_decline"
           declines:
             - proposal_id: "$context.declined_draft_id"
-              reason: "inventory_fit"
+              reason: "INVENTORY_FIT"
               detail: "The proposed placement mix does not fit the campaign."
         validations:
           - check: response_schema

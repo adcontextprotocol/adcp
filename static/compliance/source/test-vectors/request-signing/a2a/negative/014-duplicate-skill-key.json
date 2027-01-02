@@ -34,7 +34,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
   "$comment": "Parser differential: first-wins reads get_products, last-wins reads create_media_buy. The resolver MUST use a duplicate-key-rejecting parser on the unsigned path too, not only at checklist step 14."

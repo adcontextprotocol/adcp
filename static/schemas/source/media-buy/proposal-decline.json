@@ -24,7 +24,7 @@
   "allOf": [
     {
       "if": {
-        "properties": { "reason": { "const": "other" } },
+        "properties": { "reason": { "const": "OTHER" } },
         "required": ["reason"]
       },
       "then": { "required": ["detail"] }

@@ -150,7 +150,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
         disposition: "available",
         disposition_changed_at: "2026-10-20T14:01:00Z",
         origin: "seller_offer",
-        offer_reason: "installment_postponed",
+        offer_reason: "INSTALLMENT_POSTPONED",
         ...extra,
       });
       const listed = (entry) => ({ status: "completed", outcome: "listed", proposals: [entry], opportunities: [] });
@@ -188,11 +188,11 @@ describe("seller offers (media_buy.seller_offers)", () => {
     it("closes offer_reason to the five declared values", () => {
       const reasons = readSchema("/schemas/enums/offer-reason.json");
       assert.deepEqual(reasons.enum, [
-        "installment_postponed",
-        "installment_cancelled",
-        "preemption",
-        "under_delivery",
-        "seller_request",
+        "INSTALLMENT_POSTPONED",
+        "INSTALLMENT_CANCELLED",
+        "PREEMPTION",
+        "UNDER_DELIVERY",
+        "SELLER_REQUEST",
       ]);
       assert.deepEqual(Object.keys(reasons.enumDescriptions), reasons.enum);
     });
@@ -230,7 +230,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
       media_buy_id: "mb_a",
       proposal_id: "prop_offer_mb_a_0007",
       expires_at: "2026-10-24T17:00:00Z",
-      offer_reason: "installment_postponed",
+      offer_reason: "INSTALLMENT_POSTPONED",
     });
 
     it("validates the documented payload and every schema example", () => {
@@ -251,7 +251,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
 
     it("pairs a buy offer only with a buy offer_reason", () => {
       assert.equal(validateWebhook({ ...webhook(), offer_reason: "price_update" }), false);
-      assert.ok(validateWebhook({ ...webhook(), offer_reason: "under_delivery" }));
+      assert.ok(validateWebhook({ ...webhook(), offer_reason: "UNDER_DELIVERY" }));
     });
 
     it("carries no commercial terms on a buy offer", () => {

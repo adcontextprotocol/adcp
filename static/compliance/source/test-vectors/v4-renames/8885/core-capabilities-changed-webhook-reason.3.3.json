@@ -1,0 +1,9 @@
+[
+  "configuration_changed",
+  "deployment_changed",
+  "capability_enabled",
+  "capability_disabled",
+  "protocol_versions_changed",
+  "manual_refresh",
+  "other"
+]

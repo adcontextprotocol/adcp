@@ -1,0 +1,19 @@
+[
+  "review_passed",
+  "review_failure",
+  "processing_failure",
+  "seller_rereview",
+  "policy_revocation",
+  "content_drift",
+  "identity_authorization_revoked",
+  "identity_authorization_expired",
+  "source_private",
+  "source_deleted",
+  "takedown_request",
+  "advertiser_request",
+  "seller_archive",
+  "account_closed",
+  "account_suspended",
+  "retention_expired",
+  "legal_erasure"
+]

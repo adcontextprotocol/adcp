@@ -34,7 +34,7 @@
   ],
   "expected_outcome": {
     "success": false,
-    "error_code": "request_body_malformed",
+    "error_code": "REQUEST_BODY_MALFORMED",
     "failed_step": 0
   },
   "$comment": "FileParts are outside the AdCP A2A invocation profile; a Message that carries one does not resolve to exactly one operation."

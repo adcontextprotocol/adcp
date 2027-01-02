@@ -15,12 +15,6 @@
       "reason": "Compliance controller action, not an AdCP manifest task."
     },
     {
-      "family": "error_code",
-      "symbol": "INTERNAL_ERROR",
-      "path": "docs/building/by-layer/L3/error-handling.mdx",
-      "reason": "Explicit non-code example explaining that the standard catalog deliberately has no generic INTERNAL_ERROR."
-    },
-    {
       "family": "task",
       "symbol": "seed_product",
       "path": "docs/building/verification/get-test-ready.mdx",

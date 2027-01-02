@@ -9,14 +9,14 @@
     "code": {
       "type": "string",
       "enum": [
-        "incompatible_format_kind",
-        "format_option_mismatch",
-        "unsupported_delivery_type",
-        "vast_version_mismatch",
-        "macro_unsupported",
-        "tracker_contract_mismatch",
-        "asset_requirement_failed",
-        "other"
+        "INCOMPATIBLE_FORMAT_KIND",
+        "FORMAT_OPTION_MISMATCH",
+        "UNSUPPORTED_DELIVERY_TYPE",
+        "VAST_VERSION_MISMATCH",
+        "MACRO_UNSUPPORTED",
+        "TRACKER_CONTRACT_MISMATCH",
+        "ASSET_REQUIREMENT_FAILED",
+        "OTHER"
       ]
     },
     "message": { "type": "string", "minLength": 1 },

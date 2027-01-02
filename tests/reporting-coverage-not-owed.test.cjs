@@ -58,8 +58,8 @@ test('consumer statements distinguish valid exemptions from an omitted buy or sh
       !represented.has(buy) && !partition.not_owed_media_buy_ids?.includes(buy));
     const short = frozen.covered_package_ids.some(pkg =>
       !partition.covered_package_ids?.includes(pkg) && !partition.not_owed_package_ids?.includes(pkg));
-    assert.equal(missingBuy, expected.mismatch_code === 'scope_media_buy_missing', id);
-    assert.equal(short, expected.mismatch_code === 'coverage_short', id);
+    assert.equal(missingBuy, expected.mismatch_code === 'SCOPE_MEDIA_BUY_MISSING', id);
+    assert.equal(short, expected.mismatch_code === 'COVERAGE_SHORT', id);
     assert.equal(expected.consumer_status, missingBuy || short ? 'content_mismatch' : 'received', id);
     outcomes.add(expected.mismatch_code ?? expected.consumer_status);
 
@@ -79,7 +79,7 @@ test('consumer statements distinguish valid exemptions from an omitted buy or sh
     assert.ok(validate(statement), `${id}: ${JSON.stringify(validate.errors)}`);
     assert.equal(validate({ ...statement, consumer_status: missingBuy || short ? 'received' : 'content_mismatch' }), false, id);
   }
-  assert.deepEqual(outcomes, new Set(['received', 'scope_media_buy_missing', 'coverage_short']));
+  assert.deepEqual(outcomes, new Set(['received', 'SCOPE_MEDIA_BUY_MISSING', 'COVERAGE_SHORT']));
 });
 
 test('both exemption lists enforce unique, bounded IDs and may be omitted', async () => {

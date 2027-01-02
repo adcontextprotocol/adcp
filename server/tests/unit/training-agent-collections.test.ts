@@ -28,6 +28,7 @@ import { stopSessionCleanup } from '../../src/training-agent/state.js';
 import { clearCollectionCardState } from '../../src/training-agent/collections/card-catalog.js';
 import { bulkThreshold } from '../../src/training-agent/collections/seed-collection.js';
 import { monotonicUuidV7 } from '../../src/training-agent/collections/card-webhooks.js';
+import { codesInSourceSpelling } from '../../src/training-agent/served-code-spelling.js';
 
 const grader = createRequire(import.meta.url)('../../../tests/helpers/collection-copies-grader.cjs') as {
   CATALOG_FEATURE: string;
@@ -545,11 +546,13 @@ describe('experimental 3.3 collections on the training agent', () => {
     for (const body of deliveries) {
       expect(body.account_id).toBe(accountId);
       expect(body.product_payload_view).toBeUndefined();
+      // The reference grader reads the 4.0 code spelling (#8885); this 3.3
+      // delivery is read through the 3.3 → 4.0 code mapping.
       const violations = grader.gradeWebhook({
         seller: SELLER,
         subscription: { account_id: accountId, event_types: CARD_EVENTS },
         subscriber_visible_keys: visibleKeys,
-        webhook: body,
+        webhook: codesInSourceSpelling(body),
       });
       expect(violations, JSON.stringify(body).slice(0, 400)).toEqual([]);
     }

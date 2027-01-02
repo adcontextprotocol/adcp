@@ -20,36 +20,36 @@ test-vectors/request-signing/
 ├── body-integrity-policy.json            3.2 substitution, list-mode, fallback-auth, downgrade, and no-body policy matrix
 ├── protocol-method-names.json            3.2 A2A 0.3/1.0 declaration grammar and exact decoded-string matching cases
 ├── negative/                             legacy 3.1 vectors that MUST fail verification
-│   ├── 001-no-signature-header.json      → request_signature_required (pre-check 0; op in required_for)
-│   ├── 002-wrong-tag.json                → request_signature_tag_invalid (step 3)
-│   ├── 003-expired-signature.json        → request_signature_window_invalid (step 5; expired)
-│   ├── 004-window-too-long.json          → request_signature_window_invalid (step 5; window > 300s)
-│   ├── 005-alg-not-allowed.json          → request_signature_alg_not_allowed (step 4)
-│   ├── 006-missing-covered-component.json → request_signature_components_incomplete (step 6; @authority missing)
-│   ├── 007-missing-content-digest.json   → request_signature_components_incomplete (step 6; policy 'required')
-│   ├── 008-unknown-keyid.json            → request_signature_key_unknown (step 7)
-│   ├── 009-key-ops-missing-verify.json   → request_signature_key_purpose_invalid (step 8; adcp_use mismatch)
-│   ├── 010-content-digest-mismatch.json  → request_signature_digest_mismatch (step 11)
-│   ├── 011-malformed-header.json         → request_signature_header_malformed (step 1; downgrade protection)
-│   ├── 012-missing-expires-param.json    → request_signature_params_incomplete (step 2)
-│   ├── 013-expires-le-created.json       → request_signature_window_invalid (step 5; expires ≤ created)
-│   ├── 014-missing-nonce-param.json      → request_signature_params_incomplete (step 2)
-│   ├── 015-signature-invalid.json        → request_signature_invalid (step 10; canonicalization catcher)
-│   ├── 016-replayed-nonce.json           → request_signature_replayed (step 12; requires test_harness_state preload)
-│   ├── 017-key-revoked.json              → request_signature_key_revoked (step 9; requires test_harness_state preload)
-│   ├── 018-digest-covered-when-forbidden.json → request_signature_components_unexpected (step 6; policy 'forbidden')
-│   ├── 019-signature-without-signature-input.json → request_signature_header_malformed (pre-check; downgrade loophole)
-│   ├── 020-rate-abuse.json               → request_signature_rate_abuse (step 9a cap; abuse signal)
-│   ├── 021-duplicate-signature-input-label.json → request_signature_header_malformed (step 1; RFC 8941 dict duplicate-key)
-│   ├── 022-multi-valued-content-type.json → request_signature_header_malformed (step 1; covered non-list field must be single-valued)
-│   ├── 023-multi-valued-content-digest.json → request_signature_header_malformed (step 1; RFC 9530 dict duplicate algorithm)
-│   ├── 024-unquoted-string-param.json     → request_signature_header_malformed (step 1; RFC 8941 §3.3 string values must be quoted)
-│   ├── 025-jwk-alg-crv-mismatch.json      → request_signature_key_purpose_invalid (step 8; alg=EdDSA with crv=P-256 is impossible per RFC 8037)
-│   ├── 026-non-ascii-host.json            → request_target_uri_malformed (step 10; raw IDN U-label on wire; MUST be A-label; real signature over the A-label base)
-│   ├── 028-unsigned-protocol-method-required.json → request_signature_required (unsigned `tasks/cancel` JSON-RPC POST; method is in `protocol_methods_required_for`)
-│   ├── 029-duplicate-signature-label.json → request_signature_header_malformed (step 1; RFC 9421 §4.2 / RFC 8941 §3.2 duplicate key on the `Signature` header)
-│   ├── 030-content-digest-key-case.json   → request_signature_header_malformed (step 1; RFC 8941 §3.1.2 keys are lowercase only — `SHA-256` is not a synonym of `sha-256`)
-│   └── 031-malformed-host-authority.json  → request_target_uri_malformed (step 10; unbracketed IPv6 literal in the `Host` header, URL clean, real signature)
+│   ├── 001-no-signature-header.json      → REQUEST_SIGNATURE_REQUIRED (pre-check 0; op in required_for)
+│   ├── 002-wrong-tag.json                → REQUEST_SIGNATURE_TAG_INVALID (step 3)
+│   ├── 003-expired-signature.json        → REQUEST_SIGNATURE_WINDOW_INVALID (step 5; expired)
+│   ├── 004-window-too-long.json          → REQUEST_SIGNATURE_WINDOW_INVALID (step 5; window > 300s)
+│   ├── 005-alg-not-allowed.json          → REQUEST_SIGNATURE_ALG_NOT_ALLOWED (step 4)
+│   ├── 006-missing-covered-component.json → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE (step 6; @authority missing)
+│   ├── 007-missing-content-digest.json   → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE (step 6; policy 'required')
+│   ├── 008-unknown-keyid.json            → REQUEST_SIGNATURE_KEY_UNKNOWN (step 7)
+│   ├── 009-key-ops-missing-verify.json   → REQUEST_SIGNATURE_KEY_PURPOSE_INVALID (step 8; adcp_use mismatch)
+│   ├── 010-content-digest-mismatch.json  → REQUEST_SIGNATURE_DIGEST_MISMATCH (step 11)
+│   ├── 011-malformed-header.json         → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; downgrade protection)
+│   ├── 012-missing-expires-param.json    → REQUEST_SIGNATURE_PARAMS_INCOMPLETE (step 2)
+│   ├── 013-expires-le-created.json       → REQUEST_SIGNATURE_WINDOW_INVALID (step 5; expires ≤ created)
+│   ├── 014-missing-nonce-param.json      → REQUEST_SIGNATURE_PARAMS_INCOMPLETE (step 2)
+│   ├── 015-signature-invalid.json        → REQUEST_SIGNATURE_INVALID (step 10; canonicalization catcher)
+│   ├── 016-replayed-nonce.json           → REQUEST_SIGNATURE_REPLAYED (step 12; requires test_harness_state preload)
+│   ├── 017-key-revoked.json              → REQUEST_SIGNATURE_KEY_REVOKED (step 9; requires test_harness_state preload)
+│   ├── 018-digest-covered-when-forbidden.json → REQUEST_SIGNATURE_COMPONENTS_UNEXPECTED (step 6; policy 'forbidden')
+│   ├── 019-signature-without-signature-input.json → REQUEST_SIGNATURE_HEADER_MALFORMED (pre-check; downgrade loophole)
+│   ├── 020-rate-abuse.json               → REQUEST_SIGNATURE_RATE_ABUSE (step 9a cap; abuse signal)
+│   ├── 021-duplicate-signature-input-label.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; RFC 8941 dict duplicate-key)
+│   ├── 022-multi-valued-content-type.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; covered non-list field must be single-valued)
+│   ├── 023-multi-valued-content-digest.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; RFC 9530 dict duplicate algorithm)
+│   ├── 024-unquoted-string-param.json     → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; RFC 8941 §3.3 string values must be quoted)
+│   ├── 025-jwk-alg-crv-mismatch.json      → REQUEST_SIGNATURE_KEY_PURPOSE_INVALID (step 8; alg=EdDSA with crv=P-256 is impossible per RFC 8037)
+│   ├── 026-non-ascii-host.json            → REQUEST_TARGET_URI_MALFORMED (step 10; raw IDN U-label on wire; MUST be A-label; real signature over the A-label base)
+│   ├── 028-unsigned-protocol-method-required.json → REQUEST_SIGNATURE_REQUIRED (unsigned `tasks/cancel` JSON-RPC POST; method is in `protocol_methods_required_for`)
+│   ├── 029-duplicate-signature-label.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; RFC 9421 §4.2 / RFC 8941 §3.2 duplicate key on the `Signature` header)
+│   ├── 030-content-digest-key-case.json   → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; RFC 8941 §3.1.2 keys are lowercase only — `SHA-256` is not a synonym of `sha-256`)
+│   └── 031-malformed-host-authority.json  → REQUEST_TARGET_URI_MALFORMED (step 10; unbracketed IPv6 literal in the `Host` header, URL clean, real signature)
 ├── a2a/                                  A2A operation-resolution vectors (adcp#7820, 33 vectors): `required_for` over A2A; see "A2A operation-resolution vectors" below
 ├── profile-3.2/                          3.2 vectors: RFC 8941 Base64 sf-binary, content-digest covered, covers_content_digest 'required'
 │   ├── positive/                         counterparts keep the root vector's number and slug; the absence of `positive/001-basic-post` and `positive/002-post-with-content-digest` is by design (both map to `001-post-with-content-digest`)
@@ -68,37 +68,37 @@ test-vectors/request-signing/
 │   │   ├── 014-content-digest-two-algorithms.json              guard for negative/030
 │   │   └── 015-bracketed-ipv6-host-with-port.json              guard for negative/031
 │   └── negative/
-│       ├── 001-base64url-sf-binary.json       → request_signature_header_malformed (3.2-only; legacy alphabet)
-│       ├── 001-no-signature-header.json       → request_signature_required (pre-check; unsigned, Content-Digest sent)
-│       ├── 002-multiple-trailing-dots.json    → request_target_uri_malformed (3.2-only; empty DNS label)
-│       ├── 002-wrong-tag.json                 → request_signature_tag_invalid (step 3)
-│       ├── 003-expired-signature.json         → request_signature_window_invalid (step 5)
-│       ├── 004-window-too-long.json           → request_signature_window_invalid (step 5)
-│       ├── 005-alg-not-allowed.json           → request_signature_alg_not_allowed (step 4)
-│       ├── 006-missing-covered-component.json → request_signature_components_incomplete (step 6)
-│       ├── 007-missing-content-digest.json    → request_signature_components_incomplete (step 6; unconditional in 3.2)
-│       ├── 008-unknown-keyid.json             → request_signature_key_unknown (step 7)
-│       ├── 009-key-ops-missing-verify.json    → request_signature_key_purpose_invalid (step 8)
-│       ├── 010-content-digest-mismatch.json   → request_signature_digest_mismatch (step 11)
-│       ├── 011-malformed-header.json          → request_signature_header_malformed (step 1; unparseable Signature-Input, placeholder Signature)
-│       ├── 012-missing-expires-param.json     → request_signature_params_incomplete (step 2)
-│       ├── 013-expires-le-created.json        → request_signature_window_invalid (step 5)
-│       ├── 014-missing-nonce-param.json       → request_signature_params_incomplete (step 2)
-│       ├── 015-signature-invalid.json         → request_signature_invalid (step 10)
-│       ├── 016-replayed-nonce.json            → request_signature_replayed (step 12; requires test_harness_state preload)
-│       ├── 017-key-revoked.json               → request_signature_key_revoked (step 9; requires test_harness_state preload)
-│       ├── 019-signature-without-signature-input.json → request_signature_header_malformed (pre-check; real Signature, Signature-Input stripped, operation outside required_for)
-│       ├── 020-rate-abuse.json                → request_signature_rate_abuse (step 9a; requires test_harness_state preload)
-│       ├── 021-duplicate-signature-input-label.json → request_signature_header_malformed (step 1; real Signature)
-│       ├── 022-multi-valued-content-type.json → request_signature_header_malformed (step 1; real Signature)
-│       ├── 023-multi-valued-content-digest.json → request_signature_header_malformed (step 1; real Signature)
-│       ├── 024-unquoted-string-param.json     → request_signature_header_malformed (step 1; real Signature)
-│       ├── 025-jwk-alg-crv-mismatch.json      → request_signature_key_purpose_invalid (step 8; jwks_override)
-│       ├── 026-non-ascii-host.json            → request_target_uri_malformed (step 10; raw U-label on the wire, real Signature over the A-label base)
-│       ├── 028-unsigned-protocol-method-required.json → request_signature_required (pre-check; unsigned)
-│       ├── 029-duplicate-signature-label.json → request_signature_header_malformed (step 1; real Signature repeated under `sig1`)
-│       ├── 030-content-digest-key-case.json   → request_signature_header_malformed (step 1; `SHA-256` and `sha-256`, real Signature)
-│       └── 031-malformed-host-authority.json  → request_target_uri_malformed (step 10; unbracketed IPv6 `Host`, URL clean, real Signature)
+│       ├── 001-base64url-sf-binary.json       → REQUEST_SIGNATURE_HEADER_MALFORMED (3.2-only; legacy alphabet)
+│       ├── 001-no-signature-header.json       → REQUEST_SIGNATURE_REQUIRED (pre-check; unsigned, Content-Digest sent)
+│       ├── 002-multiple-trailing-dots.json    → REQUEST_TARGET_URI_MALFORMED (3.2-only; empty DNS label)
+│       ├── 002-wrong-tag.json                 → REQUEST_SIGNATURE_TAG_INVALID (step 3)
+│       ├── 003-expired-signature.json         → REQUEST_SIGNATURE_WINDOW_INVALID (step 5)
+│       ├── 004-window-too-long.json           → REQUEST_SIGNATURE_WINDOW_INVALID (step 5)
+│       ├── 005-alg-not-allowed.json           → REQUEST_SIGNATURE_ALG_NOT_ALLOWED (step 4)
+│       ├── 006-missing-covered-component.json → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE (step 6)
+│       ├── 007-missing-content-digest.json    → REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE (step 6; unconditional in 3.2)
+│       ├── 008-unknown-keyid.json             → REQUEST_SIGNATURE_KEY_UNKNOWN (step 7)
+│       ├── 009-key-ops-missing-verify.json    → REQUEST_SIGNATURE_KEY_PURPOSE_INVALID (step 8)
+│       ├── 010-content-digest-mismatch.json   → REQUEST_SIGNATURE_DIGEST_MISMATCH (step 11)
+│       ├── 011-malformed-header.json          → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; unparseable Signature-Input, placeholder Signature)
+│       ├── 012-missing-expires-param.json     → REQUEST_SIGNATURE_PARAMS_INCOMPLETE (step 2)
+│       ├── 013-expires-le-created.json        → REQUEST_SIGNATURE_WINDOW_INVALID (step 5)
+│       ├── 014-missing-nonce-param.json       → REQUEST_SIGNATURE_PARAMS_INCOMPLETE (step 2)
+│       ├── 015-signature-invalid.json         → REQUEST_SIGNATURE_INVALID (step 10)
+│       ├── 016-replayed-nonce.json            → REQUEST_SIGNATURE_REPLAYED (step 12; requires test_harness_state preload)
+│       ├── 017-key-revoked.json               → REQUEST_SIGNATURE_KEY_REVOKED (step 9; requires test_harness_state preload)
+│       ├── 019-signature-without-signature-input.json → REQUEST_SIGNATURE_HEADER_MALFORMED (pre-check; real Signature, Signature-Input stripped, operation outside required_for)
+│       ├── 020-rate-abuse.json                → REQUEST_SIGNATURE_RATE_ABUSE (step 9a; requires test_harness_state preload)
+│       ├── 021-duplicate-signature-input-label.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; real Signature)
+│       ├── 022-multi-valued-content-type.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; real Signature)
+│       ├── 023-multi-valued-content-digest.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; real Signature)
+│       ├── 024-unquoted-string-param.json     → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; real Signature)
+│       ├── 025-jwk-alg-crv-mismatch.json      → REQUEST_SIGNATURE_KEY_PURPOSE_INVALID (step 8; jwks_override)
+│       ├── 026-non-ascii-host.json            → REQUEST_TARGET_URI_MALFORMED (step 10; raw U-label on the wire, real Signature over the A-label base)
+│       ├── 028-unsigned-protocol-method-required.json → REQUEST_SIGNATURE_REQUIRED (pre-check; unsigned)
+│       ├── 029-duplicate-signature-label.json → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; real Signature repeated under `sig1`)
+│       ├── 030-content-digest-key-case.json   → REQUEST_SIGNATURE_HEADER_MALFORMED (step 1; `SHA-256` and `sha-256`, real Signature)
+│       └── 031-malformed-host-authority.json  → REQUEST_TARGET_URI_MALFORMED (step 10; unbracketed IPv6 `Host`, URL clean, real Signature)
 └── positive/                             vectors that MUST verify successfully
     ├── 001-basic-post.json                   Ed25519, no content-digest
     ├── 002-post-with-content-digest.json     Ed25519, content-digest covered
@@ -142,7 +142,7 @@ Shape:
       "input_url": "https://:443/p",
       "reject": true,
       "reject_reason": "authority missing host",
-      "expected_error_code": "request_signature_header_malformed"
+      "expected_error_code": "REQUEST_SIGNATURE_HEADER_MALFORMED"
     }
   ]
 }
@@ -190,7 +190,7 @@ Every vector is a single JSON file with this shape:
   "expected_signature_base": "\"@method\": POST\n...",
   "expected_outcome": {
     "success": false,
-    "error_code": "request_signature_window_invalid",
+    "error_code": "REQUEST_SIGNATURE_WINDOW_INVALID",
     "failed_step": 5
   },
   "$comment": "optional free-form notes"
@@ -225,17 +225,17 @@ Every vector is a single JSON file with this shape:
 Differences from the root vector format:
 
 - **`request.url`** is the A2A JSON-RPC endpoint and **`request.body`** is the JSON-RPC request. The verifier derives the operation from the body, not from the URL.
-- **No unsigned vector carries an `Authorization` header**, so no fallback credential applies and an unsigned request to an operation in `required_for` rejects with `request_signature_required`.
+- **No unsigned vector carries an `Authorization` header**, so no fallback credential applies and an unsigned request to an operation in `required_for` rejects with `REQUEST_SIGNATURE_REQUIRED`.
 - **`expected_outcome.status`** is `verified` (valid signature) or `unsigned` (no signature required for the resolved operation, so the request proceeds to dispatch).
 - **`expected_outcome.resolved_operation`** is the operation the verifier MUST resolve. Where the vector says `dispatched_operation` or `dispatch`, the agent MUST also dispatch exactly that operation (or reject an unknown skill as unsupported) and MUST NOT re-derive it from TextParts, metadata, or a case-insensitive alias.
-- **`request_body_malformed` at `failed_step: 0`** means the body does not resolve to exactly one operation. It applies whether or not the request is signed, and a valid signature does not change the outcome. Resolution runs before the signature-header checks, so `negative/018` expects `request_body_malformed` even though a header pair is also malformed.
+- **`REQUEST_BODY_MALFORMED` at `failed_step: 0`** means the body does not resolve to exactly one operation. It applies whether or not the request is signed, and a valid signature does not change the outcome. Resolution runs before the signature-header checks, so `negative/018` expects `REQUEST_BODY_MALFORMED` even though a header pair is also malformed.
 - **`tier`** is `contradiction-resolution` or `hardening`; see above.
 - **`verifier_capability.operation_sources`** is present on every vector, because each one grades a verifier that claims `a2a_invocation_skill`, which commits it to both tiers. A harness MAY strip it before handing the capability to a verifier that predates the field.
 - **`failed_step: 0`** is the pre-check, not a numbered checklist step. (The general `failed_step` field above otherwise names steps 1 to 13.)
 - **Bindings.** `negative/022` uses the A2A HTTP+JSON binding (`POST …/message:send`), which has no JSON-RPC `method`; the other vectors use the JSON-RPC binding.
 - **Deriving the operation.** For these vectors the harness resolves the operation from the body per the resolution rule, not from the URL (step 5 of "Running vectors against an implementation" describes the root vectors).
 
-`warn_for` and `supported_for` use the same resolved operation and lookup as `required_for` and have no separate vectors. Not covered by static vectors, and therefore by the checklist text alone: the `message.taskId` continuation binding and the gate-to-dispatcher hand-off, which need a stateful agent harness. Vector `023` covers JSON-RPC batch bodies, which are rejected with `request_body_malformed` ([#7565](https://github.com/adcontextprotocol/adcp/issues/7565)).
+`warn_for` and `supported_for` use the same resolved operation and lookup as `required_for` and have no separate vectors. Not covered by static vectors, and therefore by the checklist text alone: the `message.taskId` continuation binding and the gate-to-dispatcher hand-off, which need a stateful agent harness. Vector `023` covers JSON-RPC batch bodies, which are rejected with `REQUEST_BODY_MALFORMED` ([#7565](https://github.com/adcontextprotocol/adcp/issues/7565)).
 
 ## Test keypairs
 
@@ -278,7 +278,7 @@ Each counterpart keeps its original's request shape but:
 - advertises `covers_content_digest: "required"`;
 - re-keys the body's `idempotency_key`, so the counterpart is a distinct request.
 
-As in the root corpus, pre-crypto negatives (steps 2–9a) carry a 64-zero-byte placeholder `Signature`. That makes them step-ordering canaries: a verifier that verifies the signature before the targeted check returns `request_signature_invalid`. The post-crypto negatives (`profile-3.2/negative/010` and `016`) carry real signatures, so only the targeted check fails.
+As in the root corpus, pre-crypto negatives (steps 2–9a) carry a 64-zero-byte placeholder `Signature`. That makes them step-ordering canaries: a verifier that verifies the signature before the targeted check returns `REQUEST_SIGNATURE_INVALID`. The post-crypto negatives (`profile-3.2/negative/010` and `016`) carry real signatures, so only the targeted check fails.
 
 The step-0 and step-1 vectors are mirrored with `content-digest` covered, so that the step-0/1 fault is the vector's only fault. Without that, a `required` verifier would also find a step-6 fault (a body-bound signature that does not cover `content-digest`) in `021`, `022`, `024`, `026`, `029` and `031`, and the vector would grade the verifier's evaluation order rather than the step-1 rule. The unsigned vectors (`001`, `028`) stay unsigned and carry only a correct `Content-Digest`. Where the fault does not depend on the signature bytes (`021`–`024`, `026`, `029`–`031`), the `Signature` is real rather than a placeholder, so a signature the verifier can validate is not a second fault; `021`, `023`, `029` and `030` repeat the same member or value so that keeping either one finds no second fault. `029` and `030` carry real signatures where the root vectors use placeholders, and the root's false-positive guards `positive/013`–`015` are mirrored as well. `031` is a real signature over the base for the clean URL authority, so the malformed `Host` header is the only fault; its `Host` header is carried over unchanged. `019` is a real signature whose `Signature-Input` was stripped, on an operation outside `required_for` so that only the header-pair rule applies; `026` signs the base for the A-label form of the host, so only the raw U-label on the wire is wrong. `011` keeps the placeholder because its `Signature-Input` is unparseable and no signature base exists.
 
@@ -293,7 +293,7 @@ A reference harness is in progress at https://github.com/adcontextprotocol/adcp-
 1. Parse each vector JSON.
 2. Build a `Request` object from `vector.request.method`, `vector.request.url`, `vector.request.headers`, `vector.request.body`.
 3. Build the verifier's JWKS from `vector.jwks_ref` (selecting entries from `keys.json`) or `vector.jwks_override` (use as-is).
-4. Preload any `test_harness_state` sub-keys into the verifier's replay cache and revocation snapshot. **Reset verifier state (replay cache, per-keyid cap, revocation snapshot) before every vector.** Vectors are independent: many share a `(keyid, nonce)` pair and a `reference_now`, so a replay cache carried over from an earlier vector rejects a later positive vector as `request_signature_replayed`, and cap or revocation state carried over fails unrelated vectors.
+4. Preload any `test_harness_state` sub-keys into the verifier's replay cache and revocation snapshot. **Reset verifier state (replay cache, per-keyid cap, revocation snapshot) before every vector.** Vectors are independent: many share a `(keyid, nonce)` pair and a `reference_now`, so a replay cache carried over from an earlier vector rejects a later positive vector as `REQUEST_SIGNATURE_REPLAYED`, and cap or revocation state carried over fails unrelated vectors.
 5. Invoke verification with `reference_now` as the wall clock, `vector.verifier_capability` as the advertised capability, and the operation name derived from the request URL or `expected_outcome.failed_step == 0`'s pre-check expectation.
 6. Assert:
    - Negative: error code matches `expected_outcome.error_code` exactly.
@@ -308,7 +308,7 @@ Run vectors in this order when validating a new implementation — it isolates f
 3. **Semantic negatives** (`003`, `004`, `005`, `006`, `007`, `013`, `018`). These exercise specific rules (window, alg allowlist, covered components, content-digest policy) without requiring valid signatures.
 4. **Key-path negatives** (`008`, `009`). JWKS resolution + `adcp_use` enforcement.
 5. **Stateful pre-crypto negatives** (`017`, `020`). These require preloaded harness state and reject before crypto verify — `017` on revocation (step 9), `020` on the per-keyid cap (step 9a). The committed `Signature` on these vectors is a placeholder and is NOT expected to verify cryptographically; the rejection MUST land on the pre-crypto cheap check.
-6. **Crypto / stateful-post negatives last** (`015`, `010`, `016`, `031`). These require the verifier to have run most of the checklist before reaching the failure point. `031` is a real-signature negative: the signature verifies over the URL authority, so only a verifier that also judges the `Host` header rejects it with `request_target_uri_malformed`. `015` specifically catches canonicalization bugs where your implementation computes a different signature base than the spec — if you pass `positive/001` but fail `015`, your canonicalization is still off somewhere and `015` is picking it up.
+6. **Crypto / stateful-post negatives last** (`015`, `010`, `016`, `031`). These require the verifier to have run most of the checklist before reaching the failure point. `031` is a real-signature negative: the signature verifies over the URL authority, so only a verifier that also judges the `Host` header rejects it with `REQUEST_TARGET_URI_MALFORMED`. `015` specifically catches canonicalization bugs where your implementation computes a different signature base than the spec — if you pass `positive/001` but fail `015`, your canonicalization is still off somewhere and `015` is picking it up.
 
 ## Adding vectors
 
@@ -317,6 +317,6 @@ Every new vector MUST:
 1. Cite a specific normative requirement in `security.mdx`.
 2. Identify the verifier-checklist step it exercises (or the pre-check).
 3. Use only keypairs from `keys.json`, OR supply a documented `jwks_override` explaining why a non-canonical key shape is required.
-4. Include `expected_signature_base` for positive vectors and for step-10 `request_signature_invalid` catchers.
+4. Include `expected_signature_base` for positive vectors and for step-10 `REQUEST_SIGNATURE_INVALID` catchers.
 5. Include `test_harness_state` for any vector that requires preloaded verifier state.
 6. Carry exactly one fault (adcp#7577). A request MUST NOT contain a second fault that a verifier could detect through a different evaluation order, because multi-fault vectors implicitly grade verifier step ordering. Build the request so that every other check passes: cover `content-digest`, send a correct `Content-Digest`, and sign the base the verifier would otherwise verify. Keep a placeholder `Signature` only where no signature base can exist.

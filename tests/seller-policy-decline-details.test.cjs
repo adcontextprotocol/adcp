@@ -21,13 +21,13 @@ async function compile(uri) {
 test('seller policy decline vocabulary includes the Phase 1 reasons', async () => {
   const vocabulary = await loadSchema('/schemas/enums/seller-policy-decline-reason.json');
   assert.deepEqual(vocabulary.enum, [
-    'inventory',
-    'share_of_voice',
-    'minimum_commitment',
-    'notice_period',
-    'contract_terms',
-    'frequency_cap',
-    'other',
+    'INVENTORY',
+    'SHARE_OF_VOICE',
+    'MINIMUM_COMMITMENT',
+    'NOTICE_PERIOD',
+    'CONTRACT_TERMS',
+    'FREQUENCY_CAP',
+    'OTHER',
   ]);
   assert.deepEqual(Object.keys(vocabulary.enumDescriptions), vocabulary.enum);
 
@@ -48,7 +48,7 @@ test('REQUOTE_REQUIRED details accept typed policy context, and 4.0 rejects the 
   const details = {
     envelope_field: ['packages[0].budget', 'end_time'],
     change_term_id: 'right_increase_budget',
-    decline_reason: 'share_of_voice',
+    decline_reason: 'SHARE_OF_VOICE',
   };
 
   assert.equal(validate(details), true, JSON.stringify(validate.errors));
@@ -62,9 +62,9 @@ test('ACTION_NOT_ALLOWED details accept an optional seller policy decline reason
   const validate = await compile('/schemas/error-details/action-not-allowed.json');
   const details = {
     attempted_action: 'increase_budget',
-    reason: 'not_supported_on_buy',
+    reason: 'NOT_SUPPORTED_ON_BUY',
     currently_available_actions: [],
-    decline_reason: 'contract_terms',
+    decline_reason: 'CONTRACT_TERMS',
   };
 
   assert.equal(validate(details), true, JSON.stringify(validate.errors));

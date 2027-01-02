@@ -139,7 +139,7 @@
         },
         "unavailable_reason": {
           "type": "string",
-          "enum": ["deleted", "purged", "legal_erasure", "access_revoked", "other"]
+          "enum": ["DELETED", "PURGED", "LEGAL_ERASURE", "ACCESS_REVOKED", "OTHER"]
         }
       },
       "required": ["task"],

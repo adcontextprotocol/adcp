@@ -104,6 +104,21 @@
 # bundle named by `removal_baseline` (`dist/schemas/<removal_baseline>/`), and
 # must no longer be marked in the source schemas.
 #
+# Renames
+# -------
+# A rename gives a 3.3 name its 4.0 spelling, with no 3.x alias. Each entry
+# in `renames` names the 3.3 site (`site_3_3`, resolved in the
+# `rename_baseline` bundle) and the 4.0 site (`site_4_0`, resolved in the
+# source schemas), the names it maps (`properties` or `values`, old: new), and
+# a vector: `test-vectors/<vector>.3.3.json` and `.4.0.json` hold the same
+# payload in each form, and each validates against its own release
+# (tests/v4-rename-vectors.test.cjs). The list is the mechanical 3.3-to-4.0
+# mapping (#9764): applying it to a 3.3 payload gives the 4.0 payload.
+# Documents read without version negotiation (brand.json, adagents.json,
+# trust.json, the registry change feed, the AAO directory and registry
+# mappings, and the schemas they reach) keep the old name in 4.x, marked
+# deprecated with `x-removed-in: "5.0.0"`, beside the new one.
+#
 # Each id has an anchor of the same name on the migration guide
 # (`migration_guide` below). `scripts/lint-v4-compatibility-registry.cjs`
 # checks the ids, the observing validations and notices, and the anchors.
@@ -116,6 +131,8 @@ migration_guide: "docs/reference/migration/v4-compatibility.mdx"
 # The last released bundle that still carries every node marked for 4.0
 # removal. Removed sites are checked against it.
 removal_baseline: "4.0.0-beta.0"
+# The released 3.3 bundle that rename sites (`site_3_3`) resolve in.
+rename_baseline: "3.3.7"
 
 checks:
   - id: format_ids_removed_in_4_0
@@ -716,3 +733,664 @@ schema_removals_not_checked:
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
     removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"
+
+renames:
+  - issue: 8885
+    change: rename
+    site_3_3: "adagents.json#/oneOf/1/properties/revoked_publisher_domains/items/properties/reason"
+    site_4_0: "adagents.json#/oneOf/1/properties/revoked_publisher_domains/items/properties/reason"
+    values:
+      relationship_ended: RELATIONSHIP_ENDED
+      compliance_violation: COMPLIANCE_VIOLATION
+      publisher_request: PUBLISHER_REQUEST
+      other: OTHER
+    vector: v4-renames/8885/adagents-oneof1-revoked-publisher-domains-items-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "brand.json#/oneOf/0/properties/redirect_reason"
+    site_4_0: "brand.json#/oneOf/0/properties/redirect_reason"
+    values:
+      acquisition: ACQUISITION
+      divestiture: DIVESTITURE
+      rebrand: REBRAND
+      regional: REGIONAL
+      legacy: LEGACY
+      consolidation: CONSOLIDATION
+      other: OTHER
+    vector: v4-renames/8885/brand-oneof0-redirect-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "brand.json#/oneOf/1/properties/redirect_reason"
+    site_4_0: "brand.json#/oneOf/1/properties/redirect_reason"
+    values:
+      acquisition: ACQUISITION
+      divestiture: DIVESTITURE
+      rebrand: REBRAND
+      regional: REGIONAL
+      legacy: LEGACY
+      consolidation: CONSOLIDATION
+      other: OTHER
+    vector: v4-renames/8885/brand-oneof1-redirect-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/account-change.json#/properties/repair/properties/unavailable_reason"
+    site_4_0: "core/account-change.json#/properties/repair/properties/unavailable_reason"
+    values:
+      deleted: DELETED
+      purged: PURGED
+      legal_erasure: LEGAL_ERASURE
+      access_revoked: ACCESS_REVOKED
+      other: OTHER
+    vector: v4-renames/8885/core-account-change-repair-unavailable-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/account-status-changed-webhook.json#/properties/reason_code"
+    site_4_0: "core/account-status-changed-webhook.json#/properties/reason_code"
+    values:
+      seller_approved: SELLER_APPROVED
+      seller_rejected: SELLER_REJECTED
+      payment_required: PAYMENT_REQUIRED
+      credit_limit_reached: CREDIT_LIMIT_REACHED
+      funds_depleted: FUNDS_DEPLETED
+      setup_required: SETUP_REQUIRED
+      policy_review: POLICY_REVIEW
+      policy_violation: POLICY_VIOLATION
+      compliance_hold: COMPLIANCE_HOLD
+      buyer_requested: BUYER_REQUESTED
+      seller_closed: SELLER_CLOSED
+      manual_update: MANUAL_UPDATE
+      other: OTHER
+    vector: v4-renames/8885/core-account-status-changed-webhook-reason-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/brand-response-authorization-result.json#/properties/reason"
+    site_4_0: "core/brand-response-authorization-result.json#/properties/reason"
+    values:
+      brand_json_unavailable: BRAND_JSON_UNAVAILABLE
+      agent_not_authorized: AGENT_NOT_AUTHORIZED
+      agent_authorization_ambiguous: AGENT_AUTHORIZATION_AMBIGUOUS
+      jwks_unavailable: JWKS_UNAVAILABLE
+      kid_not_authorized: KID_NOT_AUTHORIZED
+      kid_authorization_ambiguous: KID_AUTHORIZATION_AMBIGUOUS
+      key_material_mismatch: KEY_MATERIAL_MISMATCH
+      key_purpose_invalid: KEY_PURPOSE_INVALID
+    vector: v4-renames/8885/core-brand-response-authorization-result-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/capabilities-changed-webhook.json#/properties/reason"
+    site_4_0: "core/capabilities-changed-webhook.json#/properties/reason"
+    values:
+      configuration_changed: CONFIGURATION_CHANGED
+      deployment_changed: DEPLOYMENT_CHANGED
+      capability_enabled: CAPABILITY_ENABLED
+      capability_disabled: CAPABILITY_DISABLED
+      protocol_versions_changed: PROTOCOL_VERSIONS_CHANGED
+      manual_refresh: MANUAL_REFRESH
+      other: OTHER
+    vector: v4-renames/8885/core-capabilities-changed-webhook-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/catalog-item-availability-update.json#/properties/reason"
+    site_4_0: "core/catalog-item-availability-update.json#/properties/reason"
+    values:
+      out_of_stock: OUT_OF_STOCK
+      back_in_stock: BACK_IN_STOCK
+      content_unavailable: CONTENT_UNAVAILABLE
+      content_available: CONTENT_AVAILABLE
+      promotion_start: PROMOTION_START
+      promotion_end: PROMOTION_END
+      time_window_started: TIME_WINDOW_STARTED
+      time_window_expired: TIME_WINDOW_EXPIRED
+      buyer_request: BUYER_REQUEST
+      other: OTHER
+    vector: v4-renames/8885/core-catalog-item-availability-update-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/catalog-item-availability-update.json#/allOf/0/else/properties/reason"
+    site_4_0: "core/catalog-item-availability-update.json#/allOf/0/else/properties/reason"
+    values:
+      back_in_stock: BACK_IN_STOCK
+      content_available: CONTENT_AVAILABLE
+      promotion_start: PROMOTION_START
+      time_window_started: TIME_WINDOW_STARTED
+      buyer_request: BUYER_REQUEST
+      other: OTHER
+    vector: v4-renames/8885/core-catalog-item-availability-update-allof0-else-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/catalog-item-availability-update.json#/allOf/0/then/properties/reason"
+    site_4_0: "core/catalog-item-availability-update.json#/allOf/0/then/properties/reason"
+    values:
+      out_of_stock: OUT_OF_STOCK
+      content_unavailable: CONTENT_UNAVAILABLE
+      promotion_end: PROMOTION_END
+      time_window_expired: TIME_WINDOW_EXPIRED
+      buyer_request: BUYER_REQUEST
+      other: OTHER
+    vector: v4-renames/8885/core-catalog-item-availability-update-allof0-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/execution-requirement-readiness.json#/properties/unknown_reason"
+    site_4_0: "core/execution-requirement-readiness.json#/properties/unknown_reason"
+    values:
+      permission_denied: PERMISSION_DENIED
+      platform_unavailable: PLATFORM_UNAVAILABLE
+      not_evaluated: NOT_EVALUATED
+    vector: v4-renames/8885/core-execution-requirement-readiness-unknown-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/macro-resolution-result.json#/allOf/10/then/properties/reason"
+    site_4_0: "core/macro-resolution-result.json#/allOf/10/then/properties/reason"
+    values:
+      preserved_unknown: PRESERVED_UNKNOWN
+      preserved_for_downstream: PRESERVED_FOR_DOWNSTREAM
+    vector: v4-renames/8885/core-macro-resolution-result-allof10-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/macro-resolution-result.json#/allOf/11/then/properties/reason"
+    site_4_0: "core/macro-resolution-result.json#/allOf/11/then/properties/reason"
+    values:
+      dialect_unsupported: DIALECT_UNSUPPORTED
+      namespace_mismatch: NAMESPACE_MISMATCH
+      revision_mismatch: REVISION_MISMATCH
+      semantic_unsupported: SEMANTIC_UNSUPPORTED
+      operation_unsupported: OPERATION_UNSUPPORTED
+      resolver_mismatch: RESOLVER_MISMATCH
+      context_unsupported: CONTEXT_UNSUPPORTED
+      encoding_unsupported: ENCODING_UNSUPPORTED
+    vector: v4-renames/8885/core-macro-resolution-result-allof11-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/macro-resolution-result.json#/allOf/9/then/properties/reason"
+    site_4_0: "core/macro-resolution-result.json#/allOf/9/then/properties/reason"
+    values:
+      capability_match: CAPABILITY_MATCH
+    vector: v4-renames/8885/core-macro-resolution-result-allof9-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/macro-resolution-result.json#/allOf/12/then/properties/reason"
+    site_4_0: "core/macro-resolution-result.json#/allOf/12/then/properties/reason"
+    values:
+      ambiguous_mapping: AMBIGUOUS_MAPPING
+    vector: v4-renames/8885/core-macro-resolution-result-allof12-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/opportunity-context.json#/properties/close_reason"
+    site_4_0: "core/opportunity-context.json#/properties/close_reason"
+    values:
+      accepted_with_seller: ACCEPTED_WITH_SELLER
+      purchased_elsewhere: PURCHASED_ELSEWHERE
+      selected_alternative: SELECTED_ALTERNATIVE
+      not_pursued: NOT_PURSUED
+      budget_changed: BUDGET_CHANGED
+      timing_changed: TIMING_CHANGED
+      other: OTHER
+    vector: v4-renames/8885/core-opportunity-context-close-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/principal-changed-webhook.json#/properties/reason"
+    site_4_0: "core/principal-changed-webhook.json#/properties/reason"
+    values:
+      destination_state_changed: DESTINATION_STATE_CHANGED
+      setup_expiring: SETUP_EXPIRING
+      setup_expired: SETUP_EXPIRED
+      proof_invalidated: PROOF_INVALIDATED
+      declarations_intersection_changed: DECLARATIONS_INTERSECTION_CHANGED
+      relationship_changed: RELATIONSHIP_CHANGED
+      relationship_expiring: RELATIONSHIP_EXPIRING
+      reporting_subscription_changed: REPORTING_SUBSCRIPTION_CHANGED
+      other: OTHER
+    vector: v4-renames/8885/core-principal-changed-webhook-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/proposal-offered-webhook.json#/allOf/0/properties/offer_reason"
+    site_4_0: "core/proposal-offered-webhook.json#/allOf/0/properties/offer_reason"
+    values:
+      installment_postponed: INSTALLMENT_POSTPONED
+      installment_cancelled: INSTALLMENT_CANCELLED
+      preemption: PREEMPTION
+      under_delivery: UNDER_DELIVERY
+      seller_request: SELLER_REQUEST
+    vector: v4-renames/8885/core-proposal-offered-webhook-allof0-offer-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-adjustment.json#/properties/reason_code"
+    site_4_0: "core/reporting-adjustment.json#/properties/reason_code"
+    values:
+      invalid_traffic: INVALID_TRAFFIC
+      late_attribution: LATE_ATTRIBUTION
+      source_correction: SOURCE_CORRECTION
+      mapping_correction: MAPPING_CORRECTION
+      commercial_adjustment: COMMERCIAL_ADJUSTMENT
+      other: OTHER
+    vector: v4-renames/8885/core-reporting-adjustment-reason-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-consumer-status.json#/properties/mismatch_code"
+    site_4_0: "core/reporting-consumer-status.json#/properties/mismatch_code"
+    values:
+      scope_media_buy_missing: SCOPE_MEDIA_BUY_MISSING
+      coverage_short: COVERAGE_SHORT
+      metric_missing: METRIC_MISSING
+      schema_nonconformant: SCHEMA_NONCONFORMANT
+      currency_mismatch: CURRENCY_MISMATCH
+      period_mismatch: PERIOD_MISMATCH
+    vector: v4-renames/8885/core-reporting-consumer-status-mismatch-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-consumer-status.json#/properties/failure_code"
+    site_4_0: "core/reporting-consumer-status.json#/properties/failure_code"
+    values:
+      access_denied: ACCESS_DENIED
+      resource_not_found: RESOURCE_NOT_FOUND
+      integrity_mismatch: INTEGRITY_MISMATCH
+      reader_incompatible: READER_INCOMPATIBLE
+      transport_failed: TRANSPORT_FAILED
+    vector: v4-renames/8885/core-reporting-consumer-status-failure-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-coverage.json#/properties/limitations/items/properties/reason"
+    site_4_0: "core/reporting-coverage.json#/properties/limitations/items/properties/reason"
+    values:
+      offering_unsupported: OFFERING_UNSUPPORTED
+      account_entitlement_unavailable: ACCOUNT_ENTITLEMENT_UNAVAILABLE
+      credential_scope_insufficient: CREDENTIAL_SCOPE_INSUFFICIENT
+      provider_limitation: PROVIDER_LIMITATION
+      capability_unknown: CAPABILITY_UNKNOWN
+    vector: v4-renames/8885/core-reporting-coverage-limitations-items-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-subscription-coverage.json#/definitions/ReportingSubscriptionExclusionReason"
+    site_4_0: "core/reporting-subscription-coverage.json#/definitions/ReportingSubscriptionExclusionReason"
+    values:
+      offering_unsupported: OFFERING_UNSUPPORTED
+      capacity: CAPACITY
+      overridden: OVERRIDDEN
+      excluded_by_buyer: EXCLUDED_BY_BUYER
+      action_required: ACTION_REQUIRED
+    vector: v4-renames/8885/core-reporting-subscription-coverage-definitions-reportingsubscriptionexclusionreason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/2/then/properties/reason"
+    site_4_0: "core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/2/then/properties/reason"
+    values:
+      offering_unsupported: OFFERING_UNSUPPORTED
+      overridden: OVERRIDDEN
+    vector: v4-renames/8885/core-reporting-subscription-coverage-excluded-items-allof2-then-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-subscription-coverage.json#/properties/gaps/items/properties/reason"
+    site_4_0: "core/reporting-subscription-coverage.json#/properties/gaps/items/properties/reason"
+    values:
+      unauthorized: UNAUTHORIZED
+    vector: v4-renames/8885/core-reporting-subscription-coverage-gaps-items-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/1/if/properties/reason"
+    site_4_0: "core/reporting-subscription-coverage.json#/properties/excluded/items/allOf/1/if/properties/reason"
+    values:
+      action_required: ACTION_REQUIRED
+    vector: v4-renames/8885/core-reporting-subscription-coverage-excluded-items-allof1-if-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "core/reporting-subscription-state.json#/definitions/ReportingSubscriptionAccountExceptions/properties/reasons/items"
+    site_4_0: "core/reporting-subscription-state.json#/definitions/ReportingSubscriptionAccountExceptions/properties/reasons/items"
+    values:
+      offering_unsupported: OFFERING_UNSUPPORTED
+      capacity: CAPACITY
+      overridden: OVERRIDDEN
+      excluded_by_buyer: EXCLUDED_BY_BUYER
+      action_required: ACTION_REQUIRED
+    vector: v4-renames/8885/core-reporting-subscription-state-definitions-reportingsubscriptionaccountexceptions-reasons-items
+  - issue: 8885
+    change: rename
+    site_3_3: "core/representation-rejection.json#/properties/code"
+    site_4_0: "core/representation-rejection.json#/properties/code"
+    values:
+      incompatible_format_kind: INCOMPATIBLE_FORMAT_KIND
+      format_option_mismatch: FORMAT_OPTION_MISMATCH
+      unsupported_delivery_type: UNSUPPORTED_DELIVERY_TYPE
+      vast_version_mismatch: VAST_VERSION_MISMATCH
+      macro_unsupported: MACRO_UNSUPPORTED
+      tracker_contract_mismatch: TRACKER_CONTRACT_MISMATCH
+      asset_requirement_failed: ASSET_REQUIREMENT_FAILED
+      other: OTHER
+    vector: v4-renames/8885/core-representation-rejection-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/warning.json#/allOf/0/if/properties/code"
+    site_4_0: "core/warning.json#/allOf/0/if/properties/code"
+    values:
+      inventory_shortfall_forecast: INVENTORY_SHORTFALL_FORECAST
+      flight_change_creates_pacing_risk: FLIGHT_CHANGE_CREATES_PACING_RISK
+    vector: v4-renames/8885/core-warning-allof0-if-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/warning.json#/allOf/1/if/properties/code"
+    site_4_0: "core/warning.json#/allOf/1/if/properties/code"
+    values:
+      fields_ignored_due_to_precedence: FIELDS_IGNORED_DUE_TO_PRECEDENCE
+    vector: v4-renames/8885/core-warning-allof1-if-code
+  - issue: 8885
+    change: rename
+    site_3_3: "core/wholesale-feed-event.json#/$defs/removalReason"
+    site_4_0: "core/wholesale-feed-event.json#/$defs/removalReason"
+    values:
+      withdrawn: WITHDRAWN
+      cancellation: CANCELLATION
+      expired: EXPIRED
+      depublication: DEPUBLICATION
+      policy_takedown: POLICY_TAKEDOWN
+    vector: v4-renames/8885/core-wholesale-feed-event-defs-removalreason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/action-not-allowed-reason.json#"
+    site_4_0: "enums/action-not-allowed-reason.json#"
+    values:
+      wrong_status: WRONG_STATUS
+      not_supported_on_product: NOT_SUPPORTED_ON_PRODUCT
+      not_supported_on_buy: NOT_SUPPORTED_ON_BUY
+      mode_mismatch: MODE_MISMATCH
+      condition_unresolved: CONDITION_UNRESOLVED
+    vector: v4-renames/8885/enums-action-not-allowed-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/creative-event-reason-code.json#"
+    site_4_0: "enums/creative-event-reason-code.json#"
+    values:
+      review_passed: REVIEW_PASSED
+      review_failure: REVIEW_FAILURE
+      processing_failure: PROCESSING_FAILURE
+      seller_rereview: SELLER_REREVIEW
+      policy_revocation: POLICY_REVOCATION
+      content_drift: CONTENT_DRIFT
+      identity_authorization_revoked: IDENTITY_AUTHORIZATION_REVOKED
+      identity_authorization_expired: IDENTITY_AUTHORIZATION_EXPIRED
+      source_private: SOURCE_PRIVATE
+      source_deleted: SOURCE_DELETED
+      takedown_request: TAKEDOWN_REQUEST
+      advertiser_request: ADVERTISER_REQUEST
+      seller_archive: SELLER_ARCHIVE
+      account_closed: ACCOUNT_CLOSED
+      account_suspended: ACCOUNT_SUSPENDED
+      retention_expired: RETENTION_EXPIRED
+      legal_erasure: LEGAL_ERASURE
+    vector: v4-renames/8885/enums-creative-event-reason-code
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/creative-merge-rejection-reason.json#"
+    site_4_0: "enums/creative-merge-rejection-reason.json#"
+    values:
+      content_mismatch: CONTENT_MISMATCH
+      format_mismatch: FORMAT_MISMATCH
+      not_on_package: NOT_ON_PACKAGE
+      not_supported: NOT_SUPPORTED
+    vector: v4-renames/8885/enums-creative-merge-rejection-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/impairment-reason-code.json#"
+    site_4_0: "enums/impairment-reason-code.json#"
+    values:
+      policy_violation: POLICY_VIOLATION
+      consent_expired: CONSENT_EXPIRED
+      ttl_expired: TTL_EXPIRED
+      pii_audit_failed: PII_AUDIT_FAILED
+      seller_removed: SELLER_REMOVED
+      content_rejected: CONTENT_REJECTED
+      identity_authorization_revoked: IDENTITY_AUTHORIZATION_REVOKED
+      identity_authorization_expired: IDENTITY_AUTHORIZATION_EXPIRED
+      source_private: SOURCE_PRIVATE
+      source_offline: SOURCE_OFFLINE
+      property_depublished: PROPERTY_DEPUBLISHED
+    vector: v4-renames/8885/enums-impairment-reason-code
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/later-proposal-reason.json#"
+    site_4_0: "enums/later-proposal-reason.json#"
+    values:
+      delayed_response: DELAYED_RESPONSE
+      revised_terms: REVISED_TERMS
+      new_inventory: NEW_INVENTORY
+      event_package: EVENT_PACKAGE
+      other: OTHER
+    vector: v4-renames/8885/enums-later-proposal-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/macro-resolution-reason.json#"
+    site_4_0: "enums/macro-resolution-reason.json#"
+    values:
+      capability_match: CAPABILITY_MATCH
+      preserved_unknown: PRESERVED_UNKNOWN
+      preserved_for_downstream: PRESERVED_FOR_DOWNSTREAM
+      dialect_unsupported: DIALECT_UNSUPPORTED
+      namespace_mismatch: NAMESPACE_MISMATCH
+      revision_mismatch: REVISION_MISMATCH
+      semantic_unsupported: SEMANTIC_UNSUPPORTED
+      operation_unsupported: OPERATION_UNSUPPORTED
+      resolver_mismatch: RESOLVER_MISMATCH
+      context_unsupported: CONTEXT_UNSUPPORTED
+      encoding_unsupported: ENCODING_UNSUPPORTED
+      ambiguous_mapping: AMBIGUOUS_MAPPING
+    vector: v4-renames/8885/enums-macro-resolution-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/media-buy-lineage-reason.json#"
+    site_4_0: "enums/media-buy-lineage-reason.json#"
+    values:
+      renewal: RENEWAL
+      terms_change: TERMS_CHANGE
+      migration: MIGRATION
+      sunset: SUNSET
+      replacement: REPLACEMENT
+    vector: v4-renames/8885/enums-media-buy-lineage-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/offer-reason.json#"
+    site_4_0: "enums/offer-reason.json#"
+    values:
+      installment_postponed: INSTALLMENT_POSTPONED
+      installment_cancelled: INSTALLMENT_CANCELLED
+      preemption: PREEMPTION
+      under_delivery: UNDER_DELIVERY
+      seller_request: SELLER_REQUEST
+    vector: v4-renames/8885/enums-offer-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/proposal-decline-reason.json#"
+    site_4_0: "enums/proposal-decline-reason.json#"
+    values:
+      price: PRICE
+      inventory_fit: INVENTORY_FIT
+      audience_fit: AUDIENCE_FIT
+      creative_unsupported: CREATIVE_UNSUPPORTED
+      measurement_unsupported: MEASUREMENT_UNSUPPORTED
+      policy: POLICY
+      timing: TIMING
+      budget_changed: BUDGET_CHANGED
+      selected_alternative: SELECTED_ALTERNATIVE
+      unrecognized_terms: UNRECOGNIZED_TERMS
+      other: OTHER
+    vector: v4-renames/8885/enums-proposal-decline-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/proposal-refinement-reason.json#"
+    site_4_0: "enums/proposal-refinement-reason.json#"
+    values:
+      commercially_declined: COMMERCIALLY_DECLINED
+      constraint_unsatisfiable: CONSTRAINT_UNSATISFIABLE
+      unsupported_dimension: UNSUPPORTED_DIMENSION
+      uninterpreted: UNINTERPRETED
+      alternatives_unavailable: ALTERNATIVES_UNAVAILABLE
+      source_unavailable: SOURCE_UNAVAILABLE
+      hold_unavailable: HOLD_UNAVAILABLE
+      batch_aborted: BATCH_ABORTED
+    vector: v4-renames/8885/enums-proposal-refinement-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/request-signing-error-code.json#"
+    site_4_0: "enums/request-signing-error-code.json#"
+    values:
+      request_signature_brand_json_url_missing: REQUEST_SIGNATURE_BRAND_JSON_URL_MISSING
+      request_signature_capabilities_unreachable: REQUEST_SIGNATURE_CAPABILITIES_UNREACHABLE
+      request_signature_brand_json_unreachable: REQUEST_SIGNATURE_BRAND_JSON_UNREACHABLE
+      request_signature_brand_json_malformed: REQUEST_SIGNATURE_BRAND_JSON_MALFORMED
+      request_signature_brand_origin_mismatch: REQUEST_SIGNATURE_BRAND_ORIGIN_MISMATCH
+      request_signature_agent_not_in_brand_json: REQUEST_SIGNATURE_AGENT_NOT_IN_BRAND_JSON
+      request_signature_brand_json_ambiguous: REQUEST_SIGNATURE_BRAND_JSON_AMBIGUOUS
+      request_signature_key_origin_mismatch: REQUEST_SIGNATURE_KEY_ORIGIN_MISMATCH
+      request_signature_key_origin_missing: REQUEST_SIGNATURE_KEY_ORIGIN_MISSING
+      request_signature_required: REQUEST_SIGNATURE_REQUIRED
+      request_target_uri_malformed: REQUEST_TARGET_URI_MALFORMED
+      request_signature_header_malformed: REQUEST_SIGNATURE_HEADER_MALFORMED
+      request_signature_params_incomplete: REQUEST_SIGNATURE_PARAMS_INCOMPLETE
+      request_signature_tag_invalid: REQUEST_SIGNATURE_TAG_INVALID
+      request_signature_alg_not_allowed: REQUEST_SIGNATURE_ALG_NOT_ALLOWED
+      request_signature_window_invalid: REQUEST_SIGNATURE_WINDOW_INVALID
+      request_signature_components_incomplete: REQUEST_SIGNATURE_COMPONENTS_INCOMPLETE
+      request_signature_components_unexpected: REQUEST_SIGNATURE_COMPONENTS_UNEXPECTED
+      request_signature_key_unknown: REQUEST_SIGNATURE_KEY_UNKNOWN
+      request_signature_key_purpose_invalid: REQUEST_SIGNATURE_KEY_PURPOSE_INVALID
+      request_signature_key_revoked: REQUEST_SIGNATURE_KEY_REVOKED
+      request_signature_revocation_stale: REQUEST_SIGNATURE_REVOCATION_STALE
+      request_signature_invalid: REQUEST_SIGNATURE_INVALID
+      request_signature_digest_mismatch: REQUEST_SIGNATURE_DIGEST_MISMATCH
+      request_body_malformed: REQUEST_BODY_MALFORMED
+      request_signature_replayed: REQUEST_SIGNATURE_REPLAYED
+      request_signature_rate_abuse: REQUEST_SIGNATURE_RATE_ABUSE
+      request_signature_jwks_unavailable: REQUEST_SIGNATURE_JWKS_UNAVAILABLE
+      request_signature_jwks_untrusted: REQUEST_SIGNATURE_JWKS_UNTRUSTED
+    vector: v4-renames/8885/enums-request-signing-error-code
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/seller-policy-decline-reason.json#"
+    site_4_0: "enums/seller-policy-decline-reason.json#"
+    values:
+      inventory: INVENTORY
+      share_of_voice: SHARE_OF_VOICE
+      minimum_commitment: MINIMUM_COMMITMENT
+      notice_period: NOTICE_PERIOD
+      contract_terms: CONTRACT_TERMS
+      frequency_cap: FREQUENCY_CAP
+      other: OTHER
+    vector: v4-renames/8885/enums-seller-policy-decline-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "enums/warning-code.json#"
+    site_4_0: "enums/warning-code.json#"
+    values:
+      inventory_shortfall_forecast: INVENTORY_SHORTFALL_FORECAST
+      flight_change_creates_pacing_risk: FLIGHT_CHANGE_CREATES_PACING_RISK
+      fields_ignored_due_to_precedence: FIELDS_IGNORED_DUE_TO_PRECEDENCE
+    vector: v4-renames/8885/enums-warning-code
+  - issue: 8885
+    change: rename
+    site_3_3: "error-details/agent-permission-denied.json#/properties/reason"
+    site_4_0: "error-details/agent-permission-denied.json#/properties/reason"
+    values:
+      sandbox_only: SANDBOX_ONLY
+      grant_absent: GRANT_ABSENT
+    vector: v4-renames/8885/error-details-agent-permission-denied-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "error-details/execution-requirement-unmet.json#/properties/unmet_requirements/items/properties/reason"
+    site_4_0: "error-details/execution-requirement-unmet.json#/properties/unmet_requirements/items/properties/reason"
+    values:
+      not_bound: NOT_BOUND
+      not_found: NOT_FOUND
+      ineligible: INELIGIBLE
+    vector: v4-renames/8885/error-details-execution-requirement-unmet-unmet-requirements-items-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "error-details/vast-version-mismatch.json#/properties/mismatch_reason"
+    site_4_0: "error-details/vast-version-mismatch.json#/properties/mismatch_reason"
+    values:
+      asset_outside_acceptance: ASSET_OUTSIDE_ACCEPTANCE
+      document_version_mismatch: DOCUMENT_VERSION_MISMATCH
+    vector: v4-renames/8885/error-details-vast-version-mismatch-mismatch-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/accept-proposal-request.json#/properties/opportunity/allOf/1/then/properties/close_reason"
+    site_4_0: "media-buy/accept-proposal-request.json#/properties/opportunity/allOf/1/then/properties/close_reason"
+    values:
+      accepted_with_seller: ACCEPTED_WITH_SELLER
+    vector: v4-renames/8885/media-buy-accept-proposal-request-opportunity-allof1-then-close-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/buy-products-request.json#/properties/opportunity/allOf/1/then/properties/close_reason"
+    site_4_0: "media-buy/buy-products-request.json#/properties/opportunity/allOf/1/then/properties/close_reason"
+    values:
+      accepted_with_seller: ACCEPTED_WITH_SELLER
+    vector: v4-renames/8885/media-buy-buy-products-request-opportunity-allof1-then-close-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/control-media-buy-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code"
+    site_4_0: "media-buy/control-media-buy-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code"
+    values:
+      inventory_shortfall_forecast: INVENTORY_SHORTFALL_FORECAST
+    vector: v4-renames/8885/media-buy-control-media-buy-response-oneof0-warnings-items-allof1-code
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/create-media-buy-request.json#/anyOf/2/properties/opportunity/then/properties/close_reason"
+    site_4_0: "media-buy/create-media-buy-request.json#/anyOf/2/properties/opportunity/then/properties/close_reason"
+    values:
+      accepted_with_seller: ACCEPTED_WITH_SELLER
+    vector: v4-renames/8885/media-buy-create-media-buy-request-anyof2-opportunity-then-close-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/list-proposals-response.json#/properties/opportunities/items/properties/close_reason"
+    site_4_0: "media-buy/list-proposals-response.json#/properties/opportunities/items/properties/close_reason"
+    values:
+      accepted_with_seller: ACCEPTED_WITH_SELLER
+      purchased_elsewhere: PURCHASED_ELSEWHERE
+      selected_alternative: SELECTED_ALTERNATIVE
+      not_pursued: NOT_PURSUED
+      budget_changed: BUDGET_CHANGED
+      timing_changed: TIMING_CHANGED
+      other: OTHER
+    vector: v4-renames/8885/media-buy-list-proposals-response-opportunities-items-close-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/media-buy-commitment-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code"
+    site_4_0: "media-buy/media-buy-commitment-response.json#/oneOf/0/properties/warnings/items/allOf/1/properties/code"
+    values:
+      inventory_shortfall_forecast: INVENTORY_SHORTFALL_FORECAST
+      flight_change_creates_pacing_risk: FLIGHT_CHANGE_CREATES_PACING_RISK
+    vector: v4-renames/8885/media-buy-media-buy-commitment-response-oneof0-warnings-items-allof1-code
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/proposal-decline.json#/allOf/0/if/properties/reason"
+    site_4_0: "media-buy/proposal-decline.json#/allOf/0/if/properties/reason"
+    values:
+      other: OTHER
+    vector: v4-renames/8885/media-buy-proposal-decline-allof0-if-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "media-buy/refine-proposals-response.json#/properties/results/items/allOf/0/if/properties/reason_code"
+    site_4_0: "media-buy/refine-proposals-response.json#/properties/results/items/allOf/0/if/properties/reason_code"
+    values:
+      constraint_unsatisfiable: CONSTRAINT_UNSATISFIABLE
+    vector: v4-renames/8885/media-buy-refine-proposals-response-results-items-allof0-if-reason-code
+  - issue: 8885
+    change: rename
+    site_3_3: "sponsored-intelligence/si-terminate-session-request.json#/properties/reason"
+    site_4_0: "sponsored-intelligence/si-terminate-session-request.json#/properties/reason"
+    values:
+      handoff_transaction: HANDOFF_TRANSACTION
+      handoff_complete: HANDOFF_COMPLETE
+      user_exit: USER_EXIT
+      session_timeout: SESSION_TIMEOUT
+      host_terminated: HOST_TERMINATED
+    vector: v4-renames/8885/sponsored-intelligence-si-terminate-session-request-reason
+  - issue: 8885
+    change: rename
+    site_3_3: "trusted-match/error.json#/properties/code"
+    site_4_0: "trusted-match/error.json#/properties/code"
+    values:
+      invalid_request: INVALID_REQUEST
+      unknown_package: UNKNOWN_PACKAGE
+      seller_not_authorized: SELLER_NOT_AUTHORIZED
+      rate_limited: RATE_LIMITED
+      timeout: TIMEOUT
+      internal_error: INTERNAL_ERROR
+      provider_unavailable: PROVIDER_UNAVAILABLE
+    vector: v4-renames/8885/trusted-match-error-code
