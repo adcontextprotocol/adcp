@@ -157,6 +157,8 @@ Retargeting has no goal and no minimum-spend target, so it carries no `projectio
 
 **Fix:** change what your package pacing logic measures against in seller-optimized buys. If you want to tell the buyer that the shared total will end short, use media-buy [`pacing_risk`](/docs/media-buy/media-buys/indicators#on-the-media-buy), new in 4.0.
 
+**Buyers moving to 4.0:** in a seller-optimized buy, drop any stored `pacing_risk` for a package with no goal and no minimum-spend target. A 3.x seller may have measured it against a cap, and no 4.0 snapshot will clear it.
+
 **Serving 3.x and 4.0:** to a buyer on an earlier release, keep your earlier package behavior and leave the media-buy `pacing_risk` out. The training agent emits no indicators or projections, so it has nothing to change.
 
 The suite does not grade this check. No field says what a signal was measured against.
