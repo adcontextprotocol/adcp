@@ -105,7 +105,7 @@
       "additionalProperties": true
     },
     "reporting_revision": { "$ref": "/schemas/core/reporting-revision.json", "description": "Full immutable revision metadata, identical to the get_reporting_status revision record." },
-    "account_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "account" },
+    "account_id": { "$ref": "/schemas/core/reporting-revision.json#/properties/account_id" },
     "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
     "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
     "selection": { "$ref": "/schemas/media-buy/get-reporting-status-request.json#/definitions/ReportingCoverageSelection" },

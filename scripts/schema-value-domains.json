@@ -280,7 +280,7 @@
         "format": "date-time"
       },
       "sources": [
-        "core/reporting-revision.json#/allOf/0/else/properties/data_through"
+        "core/reporting-revision.json#/allOf/1/else/properties/data_through"
       ]
     },
     {
@@ -926,8 +926,6 @@
         "media-buy/get-media-buy-delivery-response.json#/properties/reporting_revision_binding/properties/reporting_revision_id",
         "media-buy/get-reporting-status-request.json#/properties/delivery_config_ids/items",
         "media-buy/get-reporting-status-request.json#/properties/reporting_revision_id",
-        "media-buy/get-reporting-status-response.json#/properties/scope/properties/delivery_config_generations/items/properties/delivery_config_id",
-        "media-buy/get-reporting-status-response.json#/properties/scope/properties/delivery_config_generations/items/properties/offering_id",
         "media-buy/list-proposals-request.json#/properties/opportunity_ids/items",
         "media-buy/list-proposals-response.json#/properties/opportunities/items/properties/opportunity_id",
         "media-buy/sync-reporting-receipts-response.json#/properties/results/items/anyOf/4/properties/reporting_receipt_id",
