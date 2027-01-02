@@ -49,10 +49,10 @@ narrative: |
   Some fixed-rate sellers review a buy before they commit to it. When they do, the buy is
   not an async task: `create_media_buy` returns synchronous success with a `media_buy_id`
   and `confirmed_at: null`, and the buy stays provisional until the seller commits. Two
-  fields describe a buy and they are independent. `status` (`media_buy_status` on create,
-  `status` on `get_media_buys`) tells the buyer what is actionable next, such as supplying
-  creatives. `confirmed_at` records seller commitment. Commitment is keyed off
-  `confirmed_at`, never off `status`. A provisional buy reports the status it will have on
+  fields describe a buy and they are independent. `media_buy_status` tells the buyer what
+  is actionable next, such as supplying creatives. `confirmed_at` records seller
+  commitment. Commitment is keyed off `confirmed_at`, never off
+  `media_buy_status`. A provisional buy reports the status it will have on
   confirmation: `pending_creatives` when missing creatives or a blocking rejection
   requires buyer action, and `pending_start` while waiting only on seller creative review
   or other initial-start conditions. It is never `active`. This storyboard asserts that
@@ -404,7 +404,7 @@ phases:
         comply_scenario: media_buy_lifecycle
         stateful: true
         expected: |
-          The provisional buy is retrievable. confirmed_at is null and status is
+          The provisional buy is retrievable. confirmed_at is null and media_buy_status is
           pending_creatives or pending_start, never active.
         sample_request:
           account:
@@ -429,7 +429,7 @@ phases:
             path: "media_buys[0].confirmed_at"
             description: "Readback shows no seller commitment yet"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             allowed_values: ["pending_creatives", "pending_start"]
             description: "A held buy is not active"
 
@@ -470,7 +470,7 @@ phases:
         comply_scenario: media_buy_lifecycle
         stateful: true
         expected: |
-          confirmed_at is now set and revision has been incremented. The status is unchanged
+          confirmed_at is now set and revision has been incremented. media_buy_status is unchanged
           or advanced along the ordinary lifecycle, and any valid status is accepted.
         sample_request:
           account:
@@ -495,9 +495,9 @@ phases:
             value: 1
             description: "Confirmation incremented revision beyond the initial value of 1"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             allowed_values: ["pending_creatives", "pending_start", "active"]
-            description: "Status after confirmation follows the ordinary lifecycle; any valid status is accepted"
+            description: "media_buy_status after confirmation follows the ordinary lifecycle; any valid value is accepted"
 
   - id: held_buy_rejection
     title: "Optional: seller rejects a held buy"
@@ -618,7 +618,7 @@ phases:
         comply_scenario: media_buy_lifecycle
         stateful: true
         expected: |
-          status is rejected and confirmed_at is still null.
+          media_buy_status is rejected and confirmed_at is still null.
         sample_request:
           account:
             brand:
@@ -635,7 +635,7 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json schema"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "rejected"
             description: "The held buy ended as rejected"
           - check: field_absent
@@ -759,7 +759,7 @@ phases:
         comply_scenario: media_buy_lifecycle
         stateful: true
         expected: |
-          status is canceled and confirmed_at is still null.
+          media_buy_status is canceled and confirmed_at is still null.
         sample_request:
           account:
             brand:
@@ -776,7 +776,7 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json schema"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "canceled"
             description: "The held buy ended as canceled"
           - check: field_absent

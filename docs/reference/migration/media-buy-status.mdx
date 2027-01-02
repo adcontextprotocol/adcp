@@ -1,10 +1,10 @@
 ---
-title: "Migrating to `media_buy_status` (3.1 → 3.2)"
-description: "Move from body-level `status` to `media_buy_status` on create_media_buy and update_media_buy success responses. Additive in 3.1; legacy field removed in 3.2; nested status cascade follows in 4.0."
+title: "Migrating to `media_buy_status` (3.1 → 4.0)"
+description: "Move from `status` to `media_buy_status`: create_media_buy and update_media_buy success responses in 3.1 and 3.2, then every nested media buy row in 4.0."
 "og:title": "AdCP — Migrating to media_buy_status"
 ---
 
-# Migrating to `media_buy_status` (3.1 → 3.2)
+# Migrating to `media_buy_status` (3.1 → 4.0)
 
 <Note>
   The deprecated response-body `status: MediaBuyStatus` existed only during the
@@ -21,13 +21,14 @@ Under MCP flat-on-the-wire serialization both fields share the response root. In
 
 ## What changed
 
-| Surface | 3.0 | 3.1 migration window | 3.2 |
-|---------|-----|----------------------|-----|
-| `create_media_buy` success response | `status` (MediaBuyStatus) at root | `media_buy_status` at root; legacy body `status` marked `deprecated: true` | Legacy body `status` removed; root `status` is TaskStatus only |
-| `update_media_buy` success response | Same | Same | Same |
-| `get_media_buys` items | `media_buys[].status` (MediaBuyStatus) | Unchanged | Unchanged — renamed to `media_buys[].media_buy_status` in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)) |
-| `get_media_buy_delivery` items | `media_buy_deliveries[].status` (MediaBuyStatus) | Unchanged | Unchanged — renamed in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)) |
-| `core/media-buy.json` | `status` (MediaBuyStatus) | Unchanged | Unchanged — renamed in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)) |
+| Surface | 3.0 | 3.1 migration window | 3.2 and 3.3 | 4.0 |
+|---------|-----|----------------------|-------------|-----|
+| `create_media_buy` success response | `status` (MediaBuyStatus) at root | `media_buy_status` at root; legacy body `status` marked `deprecated: true` | Legacy body `status` removed; root `status` is TaskStatus only | Unchanged |
+| `update_media_buy` success response | Same | Same | Same | Unchanged |
+| `get_media_buys` items | `media_buys[].status` | Unchanged | Unchanged | `media_buys[].media_buy_status` |
+| `get_media_buy_delivery` items | `media_buy_deliveries[].status` | Unchanged | Unchanged | `media_buy_deliveries[].media_buy_status` |
+| `media_buy_delivery` webhook result | `media_buy_deliveries[].status` | Unchanged | Unchanged | `media_buy_deliveries[].media_buy_status` |
+| `core/media-buy.json` | `status` | Unchanged | Unchanged | `media_buy_status` |
 
 ## Before (3.0)
 
@@ -79,13 +80,33 @@ If your 3.1 toolchain doesn't surface the deprecation, the storyboard gate is yo
 ## When the legacy field disappears
 
 - **3.2** ([#4906](https://github.com/adcontextprotocol/adcp/issues/4906)): the deprecated top-level `status: MediaBuyStatus` is **removed** from `CreateMediaBuySuccess` and `UpdateMediaBuySuccess`. After 3.2, top-level `status` on these responses unambiguously carries envelope TaskStatus only. The deprecation window is short by design — the storyboard gate already forces 3.1-conformant sellers off the legacy field.
-- **4.0** ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)): the nested `status` cascade lands — `media_buys[].status` on `get-media-buys-response`, `media_buy_deliveries[].status` on `get-media-buy-delivery-response`, and `status` on `core/media-buy.json` rename to `media_buy_status`. Genuinely breaking (a `required[]` swap), held to the major.
+- **4.0** ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)): the nested rows follow. See [Nested rows in 4.0](#nested-rows-in-40). Breaking (a `required[]` swap), so it waited for the major.
 
-This removal is the narrow same-major compatibility exception ratified in DR-0011 and tracked by [#4906](https://github.com/adcontextprotocol/adcp/issues/4906). The repository records it with a `minor` changeset so it is mechanically released as AdCP 3.2 after the enforced 3.1 deprecation window. The broader nested status cascade remains reserved for 4.0.
+This removal is the narrow same-major compatibility exception ratified in DR-0011 and tracked by [#4906](https://github.com/adcontextprotocol/adcp/issues/4906). The repository records it with a `minor` changeset so it is mechanically released as AdCP 3.2 after the enforced 3.1 deprecation window. The nested media buy rows were held for 4.0.
+
+## Nested rows in 4.0
+
+In 4.0 the lifecycle state of a media buy has one name, `media_buy_status`, wherever a response carries it: `get_media_buys` rows, `get_media_buy_delivery` rows, the rows of a `media_buy_delivery` webhook result, and `core/media-buy.json`. The field stays required and its values are unchanged. There is no 3.x alias: a 4.0 row that carries only `status` fails validation.
+
+Before (3.x):
+
+```json
+{ "media_buy_id": "mb_12345", "status": "active", "status_as_of": "2027-01-02T08:00:00Z" }
+```
+
+After (4.0):
+
+```json
+{ "media_buy_id": "mb_12345", "media_buy_status": "active", "status_as_of": "2027-01-02T08:00:00Z" }
+```
+
+- **Sellers** emit `media_buy_status` on 4.0 responses. A seller that also serves 3.x callers keeps sending them `status`, chosen by the release it serves.
+- **Buyers** that read both 3.x and 4.0 sellers read `media_buy_status ?? status` on a media buy row.
+- **Unchanged:** `status_as_of` (it dates `media_buy_status`), the `status_filter` request field, the task-envelope `status`, and the `status` of creatives, accounts and approvals.
 
 ## Forward-compatible buyer code
 
-Code that needs to span 3.0, 3.1, and 4.0 sellers:
+Code that needs to span 3.0, 3.1, and 4.0 sellers. The root of a create or update response and a nested media buy row need different fallbacks:
 
 ```js
 // Never interpret the 3.2+ envelope TaskStatus as a MediaBuyStatus.

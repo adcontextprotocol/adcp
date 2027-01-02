@@ -92,7 +92,7 @@ test('complete list/get responses validate effective assignment landing pages', 
       data: {
         status: 'completed',
         media_buys: [{
-          media_buy_id: 'mb_display', status: 'active', currency: 'USD', total_budget: 1000,
+          media_buy_id: 'mb_display', media_buy_status: 'active', currency: 'USD', total_budget: 1000,
           confirmed_at: '2026-10-13T12:00:00Z', revision: 1,
           packages: [{
             package_id: 'pkg_display',

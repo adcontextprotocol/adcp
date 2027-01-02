@@ -89,7 +89,11 @@ describe('training seller core gender targeting', () => {
     expect(created.packages[0].targeting_resolution.demographics.applied).not.toHaveProperty('age');
     const audit = await call('get_media_buys', { account, media_buy_ids: [created.media_buy_id] });
     expect(audit).toMatchObject({ media_buys: [{ packages: [{ targeting_resolution: created.packages[0].targeting_resolution }] }] });
-    expect(validateSourceSchema('media-buy/get-media-buys-response.json', audit).valid).toBe(true);
+    // A 3.3 caller gets `status` on the row; the source schema is 4.0.
+    const rows = audit.media_buys.map(({ status, ...row }: Record<string, unknown>) => ({ ...row, media_buy_status: status }));
+    expect(audit.media_buys[0].status).toEqual(expect.any(String));
+    const validation = validateSourceSchema('media-buy/get-media-buys-response.json', { ...audit, media_buys: rows });
+    expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
   });
 
   it('refreshes mixed execution and clears whole demographics while preserving geography', async () => {

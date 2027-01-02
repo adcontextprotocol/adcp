@@ -228,7 +228,7 @@ test('package and readback surfaces publish PackageFormatSnapshot rather than mu
     status: 'completed',
     media_buys: [{
       media_buy_id: 'mb_homepage',
-      status: 'pending_creatives',
+      media_buy_status: 'pending_creatives',
       currency: 'USD',
       total_budget: 1000,
       confirmed_at: '2026-08-23T12:00:00Z',

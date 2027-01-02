@@ -65,7 +65,7 @@ test('demographic delivery rows reuse the shared demographic system vocabulary',
     media_buy_deliveries: [{
       media_buy_id: 'mb_demo',
       buyer_ref: 'buyer_demo',
-      status: 'active',
+      media_buy_status: 'active',
       currency: 'USD',
       total_spend: 14400,
       totals: {

@@ -244,7 +244,7 @@ Create a MediaBuy directly from published `list_products` offers, accepting thei
 **Response contains:**
 
 - `media_buy_id`: The created campaign identifier
-- `status`: Current lifecycle state — `pending_creatives` (no creatives assigned yet), `pending_start` (creatives in place, not yet serving: waiting for the flight date, or for seller confirmation when `confirmed_at` is null), or `active` (serving immediately)
+- `media_buy_status`: Current lifecycle state — `pending_creatives` (no creatives assigned yet), `pending_start` (creatives in place, not yet serving: waiting for the flight date, or for seller confirmation when `confirmed_at` is null), or `active` (serving immediately)
 - `packages`: Created packages with their IDs
 
 ---
@@ -458,7 +458,7 @@ Retrieve media buy state: status, available_actions, creative approvals, pending
 
 **Response contains:**
 
-- `media_buys`: Array with `media_buy_id`, `status`, `available_actions`, `packages`, creative approval state
+- `media_buys`: Array with `media_buy_id`, `media_buy_status` (`status` on a 3.x seller), `available_actions`, `packages`, creative approval state
 - Optional `snapshot` per package (impressions, spend, pacing)
 - Optional `history` entries (revision, timestamp, actor, action, summary)
 
@@ -558,7 +558,7 @@ Retrieve performance metrics for a campaign.
 **Response contains:**
 
 - `reporting_period`: The period the data covers
-- `media_buy_deliveries`: One entry per buy, with `status`, `totals` (impressions, spend, clicks, etc.), and `by_package` rows
+- `media_buy_deliveries`: One entry per buy, with `media_buy_status` (`status` on a 3.x seller), `totals` (impressions, spend, clicks, etc.), and `by_package` rows
 
 ---
 

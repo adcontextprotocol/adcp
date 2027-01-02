@@ -142,7 +142,7 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
-import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
+import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, mediaBuyRowForRelease, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
 import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation, withVideoDurationStandIns } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
@@ -18081,7 +18081,7 @@ export async function handleGetMediaBuys(args: ToolArgs, ctx: TrainingContext): 
           accepted_proposal_terms_digest: mb.acceptedProposal.terms_digest,
           accepted_proposal: structuredClone(mb.acceptedProposal),
         }),
-        status,
+        media_buy_status: status,
         revision: mb.revision,
         confirmed_at: mb.confirmedAt,
         created_at: mb.createdAt,
@@ -18197,7 +18197,7 @@ export async function handleGetMediaBuys(args: ToolArgs, ctx: TrainingContext): 
         })),
         }),
       };
-      return buy;
+      return mediaBuyRowForRelease(buy, ctx.servedAdcpVersion);
     }),
     pagination: paginationBlock,
     ...(req.context !== undefined && { context: req.context }),
@@ -19015,16 +19015,16 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
       ...(echoReportingTimezone && { timezone: reportingTimezone }),
     },
     currency: mb.currency,
-    media_buy_deliveries: [{
+    media_buy_deliveries: [mediaBuyRowForRelease({
       media_buy_id: mb.mediaBuyId,
-      status: deriveStatus(mb, session, lifecycleSplitVersionForContext(ctx)),
+      media_buy_status: deriveStatus(mb, session, lifecycleSplitVersionForContext(ctx)),
       ...(includeThreeOneFields(ctx) && simDelivery?.isFinal !== undefined ? { is_final: simDelivery.isFinal } : {}),
       ...(includeThreeOneFields(ctx) && simDelivery?.isFinal === true && simDelivery.finalizedAt ? { finalized_at: simDelivery.finalizedAt } : {}),
       totals: requestedMetrics ? narrowDeliveryMetricObject(totals, requestedMetrics) : totals,
       by_package: requestedMetrics
         ? byPackage.map(row => narrowDeliveryMetricObject(row, requestedMetrics))
         : byPackage,
-    }],
+    }, ctx.servedAdcpVersion)],
   };
 }
 

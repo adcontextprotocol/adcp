@@ -105,7 +105,7 @@ test('create_media_buy is a deprecated task and declares no lineage field (adcp#
 
 test('the core media buy pairs the lineage fields', async () => {
   const validate = await compile(readSchema('/schemas/core/media-buy.json'));
-  const buy = { media_buy_id: 'mb_pinnacle_q4', status: 'active', confirmed_at: '2026-09-28T15:00:00Z', revision: 1, total_budget: 40000, packages: [] };
+  const buy = { media_buy_id: 'mb_pinnacle_q4', media_buy_status: 'active', confirmed_at: '2026-09-28T15:00:00Z', revision: 1, total_budget: 40000, packages: [] };
   assert.equal(validate({ ...buy, ...lineage }), true, JSON.stringify(validate.errors));
   assert.equal(validate({ ...buy, predecessor_media_buy_id: 'mb_pinnacle_q3' }), false);
   assert.equal(validate({ ...buy, lineage_reason: 'renewal' }), false);
@@ -133,7 +133,7 @@ test('get_media_buys items and the core media buy echo the lineage fields', asyn
   const validate = await compile(response);
   const buy = {
     media_buy_id: 'mb_pinnacle_q4',
-    status: 'active',
+    media_buy_status: 'active',
     confirmed_at: '2026-09-28T15:00:00Z',
     currency: 'USD',
     total_budget: 40000,

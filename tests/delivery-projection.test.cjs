@@ -105,7 +105,7 @@ test('a delivery response with and without projection both validate', async () =
     media_buy_deliveries: [
       {
         media_buy_id: 'mb_pinnacle_fall',
-        status: 'active',
+        media_buy_status: 'active',
         totals: { impressions: 400000, spend: 3200.0 },
         by_package,
       },

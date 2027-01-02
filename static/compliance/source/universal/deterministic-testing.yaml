@@ -699,7 +699,7 @@ phases:
         comply_scenario: deterministic_media_buy
         stateful: true
         expected: |
-          Return the media buy with status: active.
+          Return the media buy with media_buy_status: active.
 
         sample_request:
           account:
@@ -717,8 +717,8 @@ phases:
           - check: response_schema
             description: 'Response matches get-media-buys-response.json schema'
           - check: field_present
-            path: 'media_buys[0].status'
-            description: 'Media buy has a status field'
+            path: 'media_buys[0].media_buy_status'
+            description: 'Media buy has a media_buy_status field'
 
           - check: field_present
             path: "context"

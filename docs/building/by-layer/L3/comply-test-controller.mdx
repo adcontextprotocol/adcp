@@ -784,7 +784,7 @@ One scenario covers both halves through `action`.
 }
 ```
 
-**`confirm`.** Commits the held buy as the seller would on approval: it sets `confirmed_at` exactly once and increments `revision`. The resulting `status` follows the ordinary lifecycle for the buy's creative readiness and flight (it never becomes `active` while `confirmed_at` is null, and it MAY advance once `confirmed_at` is set). The response is a `StateTransitionSuccess`:
+**`confirm`.** Commits the held buy as the seller would on approval: it sets `confirmed_at` exactly once and increments `revision`. The resulting `media_buy_status` follows the ordinary lifecycle for the buy's creative readiness and flight (it never becomes `active` while `confirmed_at` is null, and it MAY advance once `confirmed_at` is set). The response is a `StateTransitionSuccess`:
 
 ```json
 {

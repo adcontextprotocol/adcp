@@ -16,9 +16,16 @@ const originalCancellation = {
   reason: 'First line canceled before the whole buy',
 };
 
+// The seeded fixture is comply_test_controller input and keeps `status`; a
+// read-back row carries the same state as media_buy_status.
+function recordedBuy() {
+  const { status, ...buy } = structuredClone(storyboard.fixtures.media_buys[0]);
+  return { ...buy, media_buy_status: status };
+}
+
 function readback(status = 'canceled') {
-  const buy = structuredClone(storyboard.fixtures.media_buys[0]);
-  buy.status = status;
+  const buy = recordedBuy();
+  buy.media_buy_status = status;
   buy.packages[0].cancellation = structuredClone(originalCancellation);
   buy.packages[1].budget = 4000;
   return { adcp_version: '3.3', status: 'completed', media_buys: [buy] };
@@ -68,7 +75,7 @@ test('retention checks accept stable, beta, and RC releases with either package 
       assert.equal(passes('read_recorded_buy', {
         adcp_version: adcpVersion,
         status: 'completed',
-        media_buys: [structuredClone(storyboard.fixtures.media_buys[0])],
+        media_buys: [recordedBuy()],
       }), true, `initial read: ${adcpVersion}`);
     }
   }
@@ -115,7 +122,7 @@ test('whole-buy read rejects rewritten or missing original package cancellation 
 test('whole-buy read rejects a different buy, nonterminal status, or a downshifted release', () => {
   for (const mutate of [
     data => { data.media_buys[0].media_buy_id = 'different-buy'; },
-    data => { data.media_buys[0].status = 'paused'; },
+    data => { data.media_buys[0].media_buy_status = 'paused'; },
     data => { data.adcp_version = '3.2'; },
     data => { delete data.adcp_version; },
   ]) {

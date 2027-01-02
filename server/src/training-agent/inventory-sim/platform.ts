@@ -13,6 +13,7 @@ import { trainingBuyerAgentRegistry } from '../buyer-agent-registry.js';
 import { getAgentUrl } from '../config.js';
 import { decodeOffsetCursor, encodeOffsetCursor } from '../pagination.js';
 import { reportingMetricIsAvailable } from '../task-handlers.js';
+import { mediaBuyRowForRelease } from '../served-field-renames.js';
 import { formatOptionsForTrainingFormats } from '../product-factory.js';
 import {
   DAY_MS,
@@ -1212,10 +1213,10 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       const buys = market.doc.media_buys.filter(buy => buy.account_id === accountIdOf(ctx) && (!ids || ids.has(buy.media_buy_id)));
       market.save();
       return {
-        media_buys: buys.map(buy => ({
+        media_buys: buys.map(buy => mediaBuyRowForRelease({
           media_buy_id: buy.media_buy_id,
           ...(buy.name && { name: buy.name }),
-          status: this.buyStatus(buy, market.nowMs),
+          media_buy_status: this.buyStatus(buy, market.nowMs),
           currency: buy.currency,
           total_budget: buy.packages.reduce((sum, pkg) => sum + pkg.budget, 0),
           start_time: buy.start_time,
@@ -1229,7 +1230,7 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
             const approvals = creativeApprovals(pkg);
             return { ...this.wirePackage(pkg, buy.currency), ...(approvals && { creative_approvals: approvals }) };
           }),
-        })),
+        }, ctx.servedAdcpVersion)),
         sandbox: true,
       } as never;
     }),
@@ -1290,16 +1291,16 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
           clicks: acc.clicks + row.clicks,
           conversions: acc.conversions + row.conversions,
         }), { impressions: 0, spend: 0, clicks: 0, conversions: 0 });
-        return {
+        return mediaBuyRowForRelease({
           media_buy_id: buy.media_buy_id,
           currency: buy.currency,
-          status: this.buyStatus(buy, market.nowMs),
+          media_buy_status: this.buyStatus(buy, market.nowMs),
           pricing_model: 'cpm',
           ...rowFinality,
           totals,
           by_package: byPackage,
           daily_breakdown: [...daily.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, row]) => ({ date, ...row })),
-        };
+        }, ctx.servedAdcpVersion);
       });
       const starts = buys.map(buy => Date.parse(buy.start_time));
       const periodStart = fromDate ? Date.parse(`${fromDate}T00:00:00Z`) : starts.length > 0 ? Math.min(...starts) : market.nowMs;

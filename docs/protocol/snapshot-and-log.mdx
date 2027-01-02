@@ -16,7 +16,7 @@ You don't need to read this page to call an AdCP task. You do need to read it to
 
 The current truth, exposed on a read API:
 
-- [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) returns each buy's `status`, `health`, open `impairments[]`, and optional `webhook_activity[]`.
+- [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) returns each buy's `media_buy_status`, `health`, open `impairments[]`, and optional `webhook_activity[]`.
 - [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) returns delivery data for the same reporting windows carried by delivery-report fires.
 - [`list_creatives`](/docs/creative/task-reference/list_creatives) returns each creative's current lifecycle state, including soft-purge tombstones when requested.
 - [`list_accounts`](/docs/accounts/tasks/list_accounts) returns each account's current status.
@@ -208,4 +208,4 @@ When a use case genuinely needs an event with no snapshot half — a high-freque
 ## Related
 
 - [Push notifications](/docs/building/by-layer/L3/webhooks) — the transport contract that this page sits on top of.
-- [Media buy lifecycle](/docs/media-buy/media-buys/lifecycle) — applies snapshot/log to `status` + `health` + `impairments[]`.
+- [Media buy lifecycle](/docs/media-buy/media-buys/lifecycle) — applies snapshot/log to `media_buy_status` + `health` + `impairments[]`.

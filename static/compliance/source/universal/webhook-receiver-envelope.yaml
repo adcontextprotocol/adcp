@@ -115,7 +115,7 @@ phases:
         expected: |
           Receiver rejects because top-level `status` must be a task-status enum
           value. Media buy lifecycle state belongs under
-          `result.media_buy_deliveries[].status`.
+          `result.media_buy_deliveries[].media_buy_status`.
 
 grading:
   pass_criteria: |

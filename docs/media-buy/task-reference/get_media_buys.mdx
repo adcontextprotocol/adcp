@@ -67,7 +67,7 @@ Returns an array of media buys with current status, creative approval state, and
 ### Media Buy Object
 
 <Note>
-**3.1 vocabulary note.** `get_media_buys` returns the lifecycle state on a nested `media_buys[].status` field (no envelope collision — nested at depth 1). [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) success responses return the same state on a top-level **`media_buy_status`** field (added in 3.1 to avoid colliding with the envelope task-status `status`). Same enum, two field names in 3.1 — the cascade unifies in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)). Buyers maintaining cross-call state should treat the two as the same logical value. See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status) for the full picture.
+**Field name.** In AdCP 4.0 each `media_buys[]` row names the lifecycle state `media_buy_status`, the same name [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) success responses use. A 3.x seller names the row field `status`, so a buyer that reads both reads `media_buy_status ?? status`. The `status_filter` request field keeps its name. See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status#nested-rows-in-40).
 </Note>
 
 | Field | Description |
@@ -80,8 +80,8 @@ Returns an array of media buys with current status, creative approval state, and
 | `invoice_recipient` | Per-buy invoice recipient when provided at creation. Confirms the seller accepted the billing override. Bank details are omitted (write-only). |
 | `predecessor_media_buy_id` | Experimental (`media_buy.lineage`). The buy this one succeeds, as set at creation. Same seller and account. Present only when the buy was created with it; the predecessor carries no reverse pointer, so use the `predecessor_media_buy_id` filter to find successors. The predecessor may no longer be retrievable. |
 | `lineage_reason` | `renewal`, `terms_change`, `migration`, `sunset`, or `replacement`. Present whenever `predecessor_media_buy_id` is. |
-| `status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). A buyer-actionable readiness axis, independent of seller commitment (see `confirmed_at`). Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
-| `status_as_of` | ISO 8601 timestamp when the seller last refreshed the returned media-buy-level `status` from its source of truth. For rolled-up statuses, this MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up. Optional; omitted or `null` makes no freshness assertion, and buyers MUST NOT infer live status from absence. Use this to interpret cached or rolled-up statuses separately from `updated_at`, which means the media buy's last modification time. |
+| `media_buy_status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). A buyer-actionable readiness axis, independent of seller commitment (see `confirmed_at`). Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
+| `status_as_of` | ISO 8601 timestamp when the seller last refreshed the returned `media_buy_status` from its source of truth. For rolled-up statuses, this MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up. Optional; omitted or `null` makes no freshness assertion, and buyers MUST NOT infer live status from absence. Use this to interpret cached or rolled-up statuses separately from `updated_at`, which means the media buy's last modification time. |
 | `currency` | ISO 4217 currency for media-buy-level monetary values |
 | `total_budget` | Hard aggregate lifetime budget (in `currency`) |
 | `daily_budget_cap` | Current hard aggregate spend ceiling per calendar day. It limits total buy spend without allocating package amounts. |
@@ -93,9 +93,9 @@ Returns an array of media buys with current status, creative approval state, and
 | `creative_deadline` | Creative upload deadline (ISO 8601) |
 | `confirmed_at` | ISO 8601 timestamp when the seller committed to this media buy. May be `null` until seller commitment occurs in deferred/manual approval flows; stable after it is set. Commitment is keyed off this field, never off `status`: a buy with `confirmed_at: null` is never `active` and reports the `status` it will have on confirmation. |
 | `expected_confirmation_at` | Optional, informational estimate (ISO 8601) of when the seller expects to confirm a provisional buy (`confirmed_at: null`). Absent once `confirmed_at` is set. Not an SLA or expiry; a passed timestamp is not a failure. Buyers key commitment off `confirmed_at`, never off this field. |
-| `cancellation` | Cancellation metadata (present only when `status` is `canceled`). Object with `canceled_at` (ISO 8601), `canceled_by` (`"buyer"` or `"seller"`), and optional `reason`. |
-| `cancellation_effective_at` | Optional (3.3, experimental). Present only when `status` is `canceled`: when delivery stops under the cancellation, later than `cancellation.canceled_at` when the seller delivers through a notice period. Sellers advertising `media_buy.reporting_subscriptions` populate it, because [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) is owed through that instant. |
-| `completed_at` | Optional (3.3). ISO 8601 timestamp when the seller moved the buy to `completed`; present when `status` is `completed`. Sellers advertising `media_buy.reporting_subscriptions` populate it for every completed buy, because a buy that completes before `end_time` stops being owed [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) there. |
+| `cancellation` | Cancellation metadata (present only when `media_buy_status` is `canceled`). Object with `canceled_at` (ISO 8601), `canceled_by` (`"buyer"` or `"seller"`), and optional `reason`. |
+| `cancellation_effective_at` | Optional (3.3, experimental). Present only when `media_buy_status` is `canceled`: when delivery stops under the cancellation, later than `cancellation.canceled_at` when the seller delivers through a notice period. Sellers advertising `media_buy.reporting_subscriptions` populate it, because [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) is owed through that instant. |
+| `completed_at` | Optional (3.3). ISO 8601 timestamp when the seller moved the buy to `completed`; present when `media_buy_status` is `completed`. Sellers advertising `media_buy.reporting_subscriptions` populate it for every completed buy, because a buy that completes before `end_time` stops being owed [subscription reporting](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed) there. |
 | `flight_history` | Optional (3.3, experimental). Retroactive flight edits, oldest first: each entry has `recorded_at` and the `start_time` and `stop_time` in force before an edit whose before or after value was earlier than `recorded_at`. Sellers advertising `media_buy.reporting_subscriptions` list every such edit recorded within `status_retention_days`, so a buyer can recompute [which periods were owed](/docs/media-buy/task-reference/get_reporting_status#which-periods-are-owed). At most 64 entries are kept: a buyer's retroactive edit beyond that is refused with [`INVALID_STATE`](/docs/building/verification/compliance-catalog#error-code-invalid-state), and a change the seller can't refuse, such as one from a connected platform, applies only from when the seller records it. |
 | `revision` | Current revision number. Advances on every committed change to the state this read reports, whatever its origin. Pass in [`control_media_buy`](/docs/media-buy/task-reference/control_media_buy) or the 3.x `update_media_buy` facade for optimistic concurrency. |
 | `available_actions` | Canonical routed actions for compact-lifecycle buys. Package-scoped actions may carry `applicable_package_ids`; omission means all relevant packages. Required whenever `accepted_proposal` is present. See [available actions mapping](#available-actions-mapping). 4.0 removes the flat `valid_actions` array ([#8378](https://github.com/adcontextprotocol/adcp/issues/8378)). |
@@ -143,7 +143,7 @@ returns the buy; it does not establish a retention period for the buy itself.
 
 Terminal state uses the existing fields:
 
-- The containing buy's `canceled` or `completed` status makes all retained
+- The containing buy's `canceled` or `completed` `media_buy_status` makes all retained
   packages terminal for serving. There is no separate package `status` field.
 - Package `canceled` and `cancellation` fields describe package-level
   cancellation independently of the buy's status. Whole-buy cancellation MAY
@@ -188,7 +188,7 @@ been deleted. `ext.streamhaus.ad_set_id` here is a seller-defined extension:
   "media_buys": [
     {
       "media_buy_id": "mb_nova_autumn",
-      "status": "canceled",
+      "media_buy_status": "canceled",
       "currency": "USD",
       "total_budget": 5000,
       "confirmed_at": "2026-10-01T09:00:00Z",
@@ -519,7 +519,7 @@ The `available_actions` array tells agents what operations are permitted on a me
 
 Sellers MAY omit actions based on business rules (e.g., omit `cancel` when the media buy has contractual obligations that prevent cancellation).
 
-The mapping is by `status` alone. A provisional buy (`confirmed_at: null`) reports `pending_creatives` or `pending_start` and uses those rows; it does not get a separate row. A seller that does not accept buyer `pause` or `resume` on a buy it is still reviewing SHOULD omit them from `available_actions`. See [provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
+The mapping is by `media_buy_status` alone. A provisional buy (`confirmed_at: null`) reports `pending_creatives` or `pending_start` and uses those rows; it does not get a separate row. A seller that does not accept buyer `pause` or `resume` on a buy it is still reviewing SHOULD omit them from `available_actions`. See [provisional buys](/docs/media-buy/specification#provisional-buys-seller-review-hold).
 
 For creative changes, `sync_creatives` in `available_actions` is a legacy creative-change action label, not proof that the `sync_creatives` task exists. Use the creative path the seller advertises: `sync_creatives` and `creative_assignments` for sellers with `creative.has_creative_library: true`, or `packages[].creatives` on [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) for inline-only sellers.
 
@@ -571,7 +571,7 @@ Each returned buy echoes the link. A buy that has not been renewed yields an emp
       "media_buy_id": "mb_pinnacle_q4",
       "predecessor_media_buy_id": "mb_pinnacle_q3",
       "lineage_reason": "renewal",
-      "status": "active",
+      "media_buy_status": "active",
       "confirmed_at": "2026-09-28T15:00:00Z",
       "currency": "USD",
       "total_budget": 40000,

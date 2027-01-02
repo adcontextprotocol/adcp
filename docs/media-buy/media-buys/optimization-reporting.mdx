@@ -471,7 +471,7 @@ Reporting webhooks send a full MCP webhook envelope. The delivery report itself 
       {
         "media_buy_id": "mb_001",
         "currency": "USD",
-        "status": "active",
+        "media_buy_status": "active",
         "totals": {
           "impressions": 125000,
           "spend": 5625.0,
@@ -500,7 +500,7 @@ The inner `result` object can be shown or stored separately, but this shape is n
     {
       "media_buy_id": "mb_001",
       "currency": "USD",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": {
         "impressions": 125000,
         "spend": 5625.0
@@ -519,7 +519,7 @@ The inner `result` object can be shown or stored separately, but this shape is n
 - **`next_expected_at`**: ISO 8601 timestamp for next notification (omitted for final notifications)
 - **`currency`**: Deprecated response-wide compatibility field. It is not an aggregation currency and does not imply conversion.
 - **`media_buy_deliveries[].currency`**: ISO 4217 denomination for that media-buy row's monetary values. Sellers SHOULD populate it whenever the row has one currency. Legacy or external mixed-currency buys omit row currency and monetary row totals, then report monetary values at package grain.
-- **`media_buy_deliveries[].status`**: Media buy lifecycle or reporting status, distinct from the top-level async webhook status.
+- **`media_buy_deliveries[].media_buy_status`**: Media buy lifecycle or reporting status, distinct from the top-level async webhook status. A 3.x seller names it `status`.
 - **`media_buy_deliveries`**: Array of media buy delivery data (may contain multiple media buys aggregated by publisher)
 
 Webhook signatures and content digests are computed over the exact raw bytes of the full envelope being sent, not over a reserialized `result` object.
@@ -679,7 +679,7 @@ The `media_buy_deliveries` array may contain 1 to N media buys per webhook. Buye
   },
   "media_buy_deliveries": [{
     "media_buy_id": "mb_external_001",
-    "status": "active",
+    "media_buy_status": "active",
     "totals": { "impressions": 98500 },
     "by_package": [
       {
@@ -726,7 +726,7 @@ Publishers SHOULD send aggregated webhooks containing all available data, using 
     {
       "media_buy_id": "mb_001",
       "currency": "USD",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": {
         "impressions": 50000,
         "spend": 1750
@@ -736,7 +736,7 @@ Publishers SHOULD send aggregated webhooks containing all available data, using 
     {
       "media_buy_id": "mb_002",
       "currency": "USD",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": {
         "impressions": 48500,
         "spend": 1695
@@ -745,7 +745,7 @@ Publishers SHOULD send aggregated webhooks containing all available data, using 
     },
     {
       "media_buy_id": "mb_003",
-      "status": "reporting_delayed",
+      "media_buy_status": "reporting_delayed",
       "totals": {},
       "by_package": [],
       "message": "Reporting data temporarily unavailable for this campaign",
@@ -760,7 +760,7 @@ Publishers SHOULD send aggregated webhooks containing all available data, using 
 **Key Fields for Partial Failures:**
 - `partial_data`: Boolean indicating if any campaigns are missing data
 - `unavailable_count`: Number of campaigns with delayed/missing data
-- `status`: Per-campaign status (`"active"`, `"reporting_delayed"`, `"failed"`)
+- `media_buy_status`: Per-campaign status (`"active"`, `"reporting_delayed"`, `"failed"`)
 - `expected_availability`: When delayed data is expected (if known)
 
 **When to Use Partial Delivery:**
@@ -782,14 +782,16 @@ function processAggregatedWebhook(webhook) {
   }
 
   for (const delivery of webhook.media_buy_deliveries) {
-    if (delivery.status === 'reporting_delayed') {
+    // 3.x sellers name the field `status`
+    const status = delivery.media_buy_status ?? delivery.status;
+    if (status === 'reporting_delayed') {
       // Mark campaign as pending, retry via polling or wait for next webhook
       markCampaignPending(delivery.media_buy_id, delivery.expected_availability);
-    } else if (delivery.status === 'active') {
+    } else if (status === 'active') {
       // Process normal delivery data
       processCampaignMetrics(delivery);
     } else {
-      console.error(`Unexpected status for ${delivery.media_buy_id}: ${delivery.status}`);
+      console.error(`Unexpected status for ${delivery.media_buy_id}: ${status}`);
     }
   }
 }
@@ -1504,7 +1506,7 @@ Rows are ordered ascending, and a spot that moves from `scheduled` to `aired` ca
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": { "impressions": 0, "spend": 0 },
       "by_package": [
         {
@@ -1550,7 +1552,7 @@ After the evening, the same `spot_id` is `aired` with its actual time and measur
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": { "impressions": 410000, "spend": 7585 },
       "by_package": [
         {
@@ -1604,7 +1606,7 @@ After the evening, the same `spot_id` is `aired` with its actual time and measur
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_pinnacle_q4",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": { "impressions": 800000, "spend": 14800 },
       "by_package": [
         {
@@ -1696,7 +1698,7 @@ A `by_installment` row can follow one installment from plan to proof. `installme
   "media_buy_deliveries": [
     {
       "media_buy_id": "mb_nova_creators",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": { "impressions": 0, "spend": 8000 },
       "by_package": [
         {

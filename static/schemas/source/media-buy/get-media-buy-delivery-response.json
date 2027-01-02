@@ -123,7 +123,7 @@
             "description": "ISO 4217 denomination for monetary values in this media-buy delivery row, including totals, package spend, and currency-denominated package rates. Sellers SHOULD populate this field whenever all monetary values in the row share one currency. For AdCP-authored buys it MUST equal the media-buy currency, and every by_package[].currency MUST equal it. For a legacy or externally created mixed-currency buy, omit this field, daily_breakdown, and all monetary or money-derived values from row and window totals; report those values only at package grain with each package's own currency. AdCP does not perform currency conversion.",
             "pattern": "^[A-Z]{3}$"
           },
-          "status": {
+          "media_buy_status": {
             "type": "string",
             "description": "Current media buy status. Lifecycle states use the same taxonomy as media-buy-status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled`). In webhook context, reporting_delayed indicates data temporarily unavailable. `pending` is accepted as a legacy alias for pending_start.",
             "enum": [
@@ -141,7 +141,7 @@
           },
           "expected_availability": {
             "$ref": "/schemas/core/timestamp.json",
-            "description": "When delayed data is expected to be available (only present when status is reporting_delayed)"
+            "description": "When delayed data is expected to be available (only present when media_buy_status is reporting_delayed)"
           },
           "is_adjusted": {
             "type": "boolean",
@@ -1106,7 +1106,7 @@
         ],
         "required": [
           "media_buy_id",
-          "status",
+          "media_buy_status",
           "totals",
           "by_package"
         ],

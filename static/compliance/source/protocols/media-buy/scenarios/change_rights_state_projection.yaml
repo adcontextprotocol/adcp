@@ -154,7 +154,7 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "active"
             description: "The seeded buy begins active"
           - check: field_contains
@@ -288,7 +288,7 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "paused"
             description: "The buy remains paused"
           - check: field_contains

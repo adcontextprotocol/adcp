@@ -387,7 +387,7 @@ test("accepted compact proposal is controlled and read back without legacy mutat
     "proposal_controlled_revision"
   );
   assert.equal(
-    validation(readback, "field_equals_context", "media_buys[0].status")
+    validation(readback, "field_equals_context", "media_buys[0].media_buy_status")
       ?.context_key,
     "proposal_controlled_status"
   );
@@ -606,7 +606,7 @@ test("compact direct-buy lifecycle threads versioned offers through control read
     "controlled_revision"
   );
   assert.equal(
-    validation(readback, "field_equals_context", "media_buys[0].status")
+    validation(readback, "field_equals_context", "media_buys[0].media_buy_status")
       ?.context_key,
     "controlled_media_buy_status"
   );
