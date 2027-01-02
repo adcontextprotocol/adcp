@@ -4,6 +4,7 @@ import { createTrainingAgentServer, clearTaskStore, invalidateCache } from '../.
 import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
+import { CAPABILITIES_FIELDS_RENAMED_IN_4_0, namesIn4_0 } from '../../src/training-agent/served-field-renames.js';
 import { TrainingSalesPlatform } from '../../src/training-agent/v6-sales-platform.js';
 
 // Seller-wide targeting rollups gate the optional targeting_aware_discovery
@@ -41,7 +42,8 @@ describe('training seller targeting declarations', () => {
     expect(targeting).toMatchObject(DECLARED);
     expect(targeting.geo_proximity).toEqual({ radius: true });
     for (const field of UNDECLARED) expect(targeting).not.toHaveProperty(field);
-    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', result);
+    // A 3.x response carries the 3.x names (#8902): grade its shape under the 4.0 names.
+    const validation = validateSourceSchema('protocol/get-adcp-capabilities-response.json', namesIn4_0(result, CAPABILITIES_FIELDS_RENAMED_IN_4_0));
     expect(validation.valid, JSON.stringify(validation.errors)).toBe(true);
   });
 

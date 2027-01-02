@@ -13,6 +13,12 @@ import {
 import { clearSessions } from '../../src/training-agent/state.js';
 import { MUTATING_TOOLS, clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import type { TrainingContext } from '../../src/training-agent/types.js';
+import { CAPABILITIES_FIELDS_RENAMED_IN_4_0, namesIn4_0, type RenamedFields } from '../../src/training-agent/served-field-renames.js';
+
+/** Response schemas whose 3.x responses this storyboard reads under renamed fields. */
+const RESPONSE_RENAMES_IN_4_0: Readonly<Record<string, RenamedFields>> = {
+  'protocol/get-adcp-capabilities-response.json': CAPABILITIES_FIELDS_RENAMED_IN_4_0,
+};
 
 // Storyboard sample_requests declare `idempotency_key: "$generate:uuid_v4#<alias>"`
 // per the convention in static/compliance/source/universal/idempotency.yaml.
@@ -185,7 +191,13 @@ describe('collection-lists specialism storyboard', () => {
 
         for (const v of step.validations) {
           if (v.check === 'response_schema' && step.response_schema_ref) {
-            const { valid, errors } = await validateAgainstSchema(result, step.response_schema_ref);
+            // The unpinned steps are served at 3.0, which carries the 3.x
+            // names; the source schema spells the 4.0 ones (#8902).
+            const renamed = RESPONSE_RENAMES_IN_4_0[step.response_schema_ref];
+            const { valid, errors } = await validateAgainstSchema(
+              renamed ? namesIn4_0(result, renamed) : result,
+              step.response_schema_ref,
+            );
             expect(valid, `step ${step.id}: ${step.response_schema_ref} validation failed: ${errors}`).toBe(true);
           } else if (v.check === 'field_present' && v.path) {
             expect(

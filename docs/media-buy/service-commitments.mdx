@@ -25,7 +25,7 @@ combine business durations from different calendars without computing a common b
 ## Creative review
 
 `creative_policy.review_sla` is a creative review SLA with a required
-`completion_max`, in elapsed time by default or in business time on a declared
+`max_completion_duration`, in elapsed time by default or in business time on a declared
 calendar. Completion means an **approved or rejected decision** for a
 creative in an accepted format. Ingestion, `processing`, `pending_review`, and
 `suspended` do not complete review. Every applicable approval scope must reach
@@ -41,7 +41,7 @@ working day on the calendar below:
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-review-sla.json",
   "clock": "business",
   "business_calendar_id": "review_team_2027_q1",
-  "completion_max": "P1D"
+  "max_completion_duration": "P1D"
 }
 ```
 
@@ -68,7 +68,7 @@ entry can carry `typical_review_duration`: how long most submissions take to rea
 decision, as the seller or its platform publishes it (for example `PT24H`), in
 elapsed time. It is informational and never a commitment: a buyer MUST NOT treat a
 decision that takes longer as a breach. It can appear without `review_sla`, when the
-seller can say what is usual but commits to nothing. When `review_sla.completion_max`
+seller can say what is usual but commits to nothing. When `review_sla.max_completion_duration`
 is also present, `typical_review_duration` SHOULD NOT exceed it.
 
 ## Business-time calendars
@@ -129,8 +129,8 @@ To calculate a business deadline:
    boundary advances to the first existing local instant. For an ambiguous
    boundary, use the earlier instant for a start and the later instant for
    an end. Count actual elapsed seconds inside these intervals.
-5. Both maxima run from the same receipt, independently; `completion_max` is
-   not additional time after `response_max`. A zero duration has the receipt
+5. Both maxima run from the same receipt, independently; `max_completion_duration` is
+   not additional time after `max_response_duration`. A zero duration has the receipt
    instant as its deadline. The maxima are independent upper bounds; acknowledgement
    must still precede actual completion.
 
@@ -167,13 +167,13 @@ The mixed-package rule above applies to report SLAs too. A report without
 `package_id` concerns the entire buy and requires an action covering all packages.
 A package-scoped report cannot inherit another package's promise.
 
-For a **critical** report, `sla.response_max` is the maximum elapsed time from
+For a **critical** report, `sla.max_response_duration` is the maximum elapsed time from
 seller receipt until a **person acknowledges responsibility**. An automated
-receipt does not stop this clock. For example, `response_max: "PT15M"` promises
+receipt does not stop this clock. For example, `max_response_duration: "PT15M"` promises
 human acknowledgement within fifteen minutes, including nights and holidays.
 The [escalation SLA schema](https://adcontextprotocol.org/schemas/v3/core/escalation-sla.json)
 uses the existing SLA window with elapsed time only;
-`completion_max` is not part of the escalation commitment. Support without an
+`max_completion_duration` is not part of the escalation commitment. Support without an
 SLA makes no timing promise. Warnings use the same lifecycle without the critical
 response promise. The seller preserves the applicable promise internally at
 receipt; later policy changes and retries cannot restart or extend the clock.

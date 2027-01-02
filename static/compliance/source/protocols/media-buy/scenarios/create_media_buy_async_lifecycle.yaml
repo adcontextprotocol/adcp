@@ -279,7 +279,7 @@ phases:
           - check: response_schema
             description: "Response matches list-tasks-response.json"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 1
             description: "The exact task filter matches one task"
           - check: field_value
@@ -460,7 +460,7 @@ phases:
           - check: response_schema
             description: "Response matches list-tasks-response.json"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 1
             description: "The completed-task filter matches one task"
           - check: field_value

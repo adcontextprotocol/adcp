@@ -1,0 +1,7 @@
+[
+  {
+    "period_duration": "PT1H",
+    "alignment": "utc",
+    "delivery_sla": "PT1H"
+  }
+]

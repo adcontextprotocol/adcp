@@ -61,7 +61,7 @@ function resolveDoohPlacement(publisherPlacement = {}, productPlacement = {}) {
 
 function validateDoohPricingLoop(effectivePlacement, pricingOption) {
   const placementLoop = effectivePlacement.dooh_placement_attributes?.loop_duration_seconds;
-  const pricingLoop = pricingOption.parameters?.loop_duration_seconds;
+  const pricingLoop = pricingOption.params?.loop_duration_seconds;
   if (placementLoop !== undefined && pricingLoop !== undefined && placementLoop !== pricingLoop) {
     throw new Error('pricing loop_duration_seconds conflicts with the effective placement');
   }
@@ -708,7 +708,7 @@ test('placement dooh_placement_attributes.location accepts coordinates and addre
     lat: 40.7527,
     lon: -73.9772,
     address: {
-      line1: '89 E 42nd St',
+      street: '89 E 42nd St',
       city: 'New York',
       region: 'US-NY',
       postal_code: '10017',
@@ -907,10 +907,10 @@ test('DOOH publisher and product attributes resolve before slot-to-loop validati
   );
 
   assert.doesNotThrow(() =>
-    validateDoohPricingLoop(effective, { parameters: { type: 'dooh', loop_duration_seconds: 60 } })
+    validateDoohPricingLoop(effective, { params: { type: 'dooh', loop_duration_seconds: 60 } })
   );
   assert.throws(
-    () => validateDoohPricingLoop(effective, { parameters: { type: 'dooh', loop_duration_seconds: 90 } }),
+    () => validateDoohPricingLoop(effective, { params: { type: 'dooh', loop_duration_seconds: 90 } }),
     /conflicts with the effective placement/
   );
 });

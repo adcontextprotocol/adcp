@@ -243,11 +243,11 @@ test("compact lifecycle discovery requires every product-derived change right it
   );
 
   assert.deepEqual(rights.get("decrease_budget")["/modes"], ["equals", ["self_serve"]]);
-  assert.deepEqual(rights.get("decrease_budget")["/constraints/max_delta_percent"], ["equals", 50]);
+  assert.deepEqual(rights.get("decrease_budget")["/constraints/max_delta_percentage"], ["equals", 50]);
   assert.deepEqual(rights.get("increase_budget")["/modes"], ["equals", ["seller_managed"]]);
-  assert.deepEqual(rights.get("increase_budget")["/sla/response_max"], ["equals", "PT30M"]);
-  assert.deepEqual(rights.get("increase_budget")["/sla/completion_max"], ["equals", "PT24H"]);
-  assert.deepEqual(rights.get("increase_budget")["/constraints/max_delta_percent"], ["equals", 20]);
+  assert.deepEqual(rights.get("increase_budget")["/sla/max_response_duration"], ["equals", "PT30M"]);
+  assert.deepEqual(rights.get("increase_budget")["/sla/max_completion_duration"], ["equals", "PT24H"]);
+  assert.deepEqual(rights.get("increase_budget")["/constraints/max_delta_percentage"], ["equals", 20]);
   // The authored contract URL is a placeholder: discovery requires one, and
   // the change-term check no longer compares the literal.
   assert.deepEqual(rights.get("increase_budget")["/terms_ref"], ["present", undefined]);
@@ -262,7 +262,7 @@ test("compact lifecycle discovery requires every product-derived change right it
     (check) => check.check === "field_contains" && check.value?.action === "increase_budget"
   );
   assert.equal(increase.value.terms_ref, undefined);
-  assert.deepEqual(increase.value.processing_sla, { response_max: "PT30M", completion_max: "PT24H" });
+  assert.deepEqual(increase.value.processing_sla, { max_response_duration: "PT30M", max_completion_duration: "PT24H" });
 });
 
 test("a mismatched terms digest is refused before the real acceptance", () => {

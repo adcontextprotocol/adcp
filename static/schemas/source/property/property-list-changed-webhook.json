@@ -38,7 +38,7 @@
           "type": "integer",
           "description": "Number of properties removed since last resolution"
         },
-        "total_properties": {
+        "property_count": {
           "type": "integer",
           "description": "Total properties in the resolved list"
         }

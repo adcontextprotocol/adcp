@@ -3,6 +3,7 @@
  * Schema-level types (Product, Format, etc.) come from @adcp/sdk.
  */
 import type { StagedCreativeUpdate } from './live-creative-updates.js';
+import type { SlaWindow } from './served-field-renames.js';
 import type {
   Adcp3FormatIds,
   LegacyProduct,
@@ -1018,10 +1019,8 @@ export interface MediaBuyAvailableActionState {
   task?: 'control_media_buy' | 'refine_proposals' | 'sync_creatives';
   action: string;
   mode: 'self_serve' | 'conditional_self_serve' | 'seller_managed' | 'requires_approval';
-  sla?: {
-    response_max?: string;
-    completion_max?: string;
-  };
+  /** Durations under the seller's names (served-field-renames.ts `slaWindow`). */
+  sla?: SlaWindow;
   change_term_id?: string;
   terms_ref?: string;
   /** Package-scoped actions list the exact eligible packages; omission means
@@ -1033,10 +1032,8 @@ export interface MediaBuyProductAllowedActionState {
   action: string;
   modes: MediaBuyAvailableActionState['mode'][];
   allowed_statuses?: string[];
-  sla?: {
-    response_max?: string;
-    completion_max?: string;
-  };
+  /** Durations under the seller's names (served-field-renames.ts `slaWindow`). */
+  sla?: SlaWindow;
   constraints?: Record<string, unknown>;
   terms_ref?: string;
 }
@@ -1400,7 +1397,7 @@ export interface GovernancePlanState {
   channels?: {
     required?: string[];
     allowed?: string[];
-    mixTargets?: Record<string, { min_pct?: number; max_pct?: number }>;
+    mixTargets?: Record<string, { min_percentage?: number; max_percentage?: number }>;
   };
   flight: { start: string; end: string };
   countries?: string[];

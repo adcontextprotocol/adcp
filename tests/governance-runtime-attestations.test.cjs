@@ -62,7 +62,7 @@ function buildEvaluation({ presentation, source, outcome, checkId }) {
   }
   if (outcome === 'verified') {
     evaluation.confidence = 0.98;
-    evaluation.valid_until = '2026-08-04T13:00:00Z';
+    evaluation.expires_at = '2026-08-04T13:00:00Z';
   } else {
     evaluation.reason_codes = [`signal_attestation:${outcome}`];
   }

@@ -166,7 +166,7 @@ fixtures:
       pricing_model: "flat_rate"
       currency: "USD"
       fixed_price: 5000
-      parameters:
+      params:
         type: "dooh"
         sov_percentage: 25
         slot_span: 2
@@ -241,14 +241,14 @@ fixture_resolution:
             - path: /currency
               operator: equals
               value: USD
-            - path: /parameters/type
+            - path: /params/type
               operator: equals
               value: dooh
-            - path: /parameters/sov_percentage
+            - path: /params/sov_percentage
               operator: present
-            - path: /parameters/slot_span
+            - path: /params/slot_span
               operator: present
-            - path: /parameters/loop_position
+            - path: /params/loop_position
               operator: present
         - path: /pricing_options
           operator: any_match
@@ -281,11 +281,11 @@ fixture_resolution:
         - key: __adcp_fixture_dooh_flat_rate_id
           path: pricing_option_id
         - key: __adcp_fixture_dooh_sov_percentage
-          path: parameters.sov_percentage
+          path: params.sov_percentage
         - key: __adcp_fixture_dooh_slot_span
-          path: parameters.slot_span
+          path: params.slot_span
         - key: __adcp_fixture_dooh_loop_position
-          path: parameters.loop_position
+          path: params.loop_position
 
 phases:
   - id: capability_discovery
@@ -447,21 +447,21 @@ phases:
             path: "products[0].pricing_options[*]"
             value:
               pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
-              parameters:
+              params:
                 sov_percentage: "$context.__adcp_fixture_dooh_sov_percentage"
             description: "Unequal-segment loop offer uses reserved duration divided by loop duration"
           - check: field_contains
             path: "products[0].pricing_options[*]"
             value:
               pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
-              parameters:
+              params:
                 slot_span: "$context.__adcp_fixture_dooh_slot_span"
             description: "Flat-rate offer guarantees consecutive slots"
           - check: field_contains
             path: "products[0].pricing_options[*]"
             value:
               pricing_option_id: "$context.__adcp_fixture_dooh_flat_rate_id"
-              parameters:
+              params:
                 loop_position: "$context.__adcp_fixture_dooh_loop_position"
             description: "Flat-rate offer discloses its seller-defined loop position"
           - check: field_value

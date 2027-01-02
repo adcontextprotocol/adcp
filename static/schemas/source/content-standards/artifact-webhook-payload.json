@@ -54,7 +54,7 @@
       "type": "object",
       "description": "Pagination info when batching large artifact sets",
       "properties": {
-        "total_artifacts": {
+        "artifact_count": {
           "type": "integer",
           "description": "Total artifacts in the delivery period"
         },
@@ -62,7 +62,7 @@
           "type": "integer",
           "description": "Current batch number (1-indexed)"
         },
-        "total_batches": {
+        "batch_count": {
           "type": "integer",
           "description": "Total batches for this delivery period"
         }

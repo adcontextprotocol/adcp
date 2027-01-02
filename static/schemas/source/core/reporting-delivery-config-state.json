@@ -20,7 +20,7 @@
     }
   },
   "properties": {
-    "configuration": {
+    "config": {
       "$ref": "/schemas/core/reporting-delivery-config.json"
     },
     "state": {
@@ -98,7 +98,7 @@
     }
   },
   "required": [
-    "configuration",
+    "config",
     "state"
   ],
   "allOf": [
@@ -112,7 +112,7 @@
       },
       "then": {
         "properties": {
-          "configuration": {
+          "config": {
             "properties": {
               "active": {
                 "const": true

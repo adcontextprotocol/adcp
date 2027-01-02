@@ -73,6 +73,7 @@ import { PUBLISHERS, buildVendorMetricOptimizationCapability } from './publisher
 import { waitForForcedTaskCompletion } from './comply-test-controller.js';
 import { proposalCapabilitiesForProfile } from './proposal-negotiation-profiles.js';
 import { buildCatalog } from './product-factory.js';
+import { namesForServedRelease, REPORTING_STATUS_FIELDS_RENAMED_IN_4_0 } from './served-field-renames.js';
 import {
   getReportingStatusForAccountDurably,
   reportingStatusUnavailable,
@@ -84,6 +85,7 @@ import {
   TRAINING_REPORTING_MANAGED_OFFERING,
   TRAINING_REPORTING_OPERATIONS_CONTACT,
   TRAINING_REPORTING_RECONCILED_OFFERING,
+  reportingOfferingBefore4_0,
   validateReliableReportingResponse,
   withDurableReportingLedger,
 } from './reporting-reliability.js';
@@ -484,14 +486,12 @@ export const TRAINING_SALES_CAPABILITIES = {
         status_task: 'get_reporting_status' as const,
         consumer_status_task: 'sync_reporting_status' as const,
         receipt_task: 'sync_reporting_receipts' as const,
+        // The SDK capability types name the schedule SLA the 3.x way; the
+        // capabilities projection serves delivery_sla_duration at 4.0 (#8902).
         offerings: [
-          TRAINING_REPORTING_CORE_OFFERING,
-          TRAINING_REPORTING_MANAGED_OFFERING,
-          TRAINING_REPORTING_RECONCILED_OFFERING,
-        ] as [
-          typeof TRAINING_REPORTING_CORE_OFFERING,
-          typeof TRAINING_REPORTING_MANAGED_OFFERING,
-          typeof TRAINING_REPORTING_RECONCILED_OFFERING,
+          reportingOfferingBefore4_0(TRAINING_REPORTING_CORE_OFFERING),
+          reportingOfferingBefore4_0(TRAINING_REPORTING_MANAGED_OFFERING),
+          reportingOfferingBefore4_0(TRAINING_REPORTING_RECONCILED_OFFERING),
         ],
         // Both windows come from the ledger's own constants: the projection is
         // required to use the exact value advertised here, so a duplicated
@@ -1352,9 +1352,14 @@ export function legacyGetReportingStatusHandler(): NonNullable<LegacyMediaBuyHan
       })),
       subscriptionOverlay,
     );
-    return supportsReliableReporting(version.servedVersion)
-      ? validateReliableReportingResponse(response)
-      : projectRc0ReportingStatus(response as unknown as Record<string, unknown>) as never;
+    // Validated in the 4.0 shape, then served under the release's names (#8902).
+    return namesForServedRelease(
+      supportsReliableReporting(version.servedVersion)
+        ? validateReliableReportingResponse(response)
+        : projectRc0ReportingStatus(response as unknown as Record<string, unknown>) as never,
+      REPORTING_STATUS_FIELDS_RENAMED_IN_4_0,
+      version.servedVersion,
+    );
   };
 }
 

@@ -14,7 +14,7 @@ interface AssetRequirements {
   max_file_size_bytes?: number;
   min_width?: number;
   min_height?: number;
-  max_length?: number;
+  max_chars?: number;
   min_length?: number;
   url_type?: string;
   vast_versions?: string[];
@@ -24,7 +24,7 @@ interface AssetRequirements {
   max_duration_ms?: number;
   min_resolution_dpi?: number;
   catalog_type?: string;
-  parameters_from_format_id?: boolean;
+  params_from_format_id?: boolean;
 }
 
 interface IndividualAsset {
@@ -60,7 +60,7 @@ interface TrainingFormat {
   name: string;
   description: string;
   type?: string;
-  accepts_parameters?: string[];
+  accepts_params?: string[];
   renders: Array<Record<string, unknown>>;
   assets: FormatAsset[];
 }
@@ -76,11 +76,11 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       format_id: { agent_url: agentUrl, id: 'display_image' },
       name: 'Static display',
       description: 'Static image display ad. Provide logical width and height plus optional pixel_ratio in format_id (for example, 300x250 at 2x uses a 600x500 asset).',
-      accepts_parameters: ['dimensions', 'pixel_ratio'],
-      renders: [{ role: 'primary', parameters_from_format_id: true }],
+      accepts_params: ['dimensions', 'pixel_ratio'],
+      renders: [{ role: 'primary', params_from_format_id: true }],
       assets: [
         { item_type: 'individual', asset_id: 'image', asset_type: 'image', asset_role: 'hero_image', required: true,
-          requirements: { parameters_from_format_id: true, mime_types: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], max_file_size_bytes: 200000 } },
+          requirements: { params_from_format_id: true, mime_types: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], max_file_size_bytes: 200000 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
           requirements: { url_type: 'click_through' } },
         { item_type: 'individual', asset_id: 'impression_tracker', asset_type: 'url', asset_role: 'third_party_tracking', required: false,
@@ -132,8 +132,8 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       format_id: { agent_url: agentUrl, id: 'video_preroll' },
       name: 'Pre-roll video',
       description: 'In-stream pre-roll video ad. Provide duration_ms in format_id (15000 or 30000). Accepts VAST tags or hosted video.',
-      accepts_parameters: ['duration'],
-      renders: [{ role: 'primary', parameters_from_format_id: true }],
+      accepts_params: ['duration'],
+      renders: [{ role: 'primary', params_from_format_id: true }],
       assets: [
         { item_type: 'individual', asset_id: 'video', asset_type: 'vast', asset_role: 'video_ad', required: true,
           requirements: { vast_versions: ['3.0', '4.0', '4.1', '4.2'] } },
@@ -168,8 +168,8 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       format_id: { agent_url: agentUrl, id: 'audio_spot' },
       name: 'Audio spot',
       description: 'Audio ad spot for streaming platforms. Provide duration_ms in format_id (15000, 30000, or 60000).',
-      accepts_parameters: ['duration'],
-      renders: [{ role: 'primary', parameters_from_format_id: true }],
+      accepts_params: ['duration'],
+      renders: [{ role: 'primary', params_from_format_id: true }],
       assets: [
         { item_type: 'individual', asset_id: 'audio', asset_type: 'daast', asset_role: 'audio_ad', required: true,
           requirements: { daast_versions: ['1.0'] } },
@@ -211,11 +211,11 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
         { item_type: 'individual', asset_id: 'image', asset_type: 'image', asset_role: 'hero_image', required: true,
           requirements: { mime_types: ['image/jpeg', 'image/png'], min_width: 1080, min_height: 1080 } },
         { item_type: 'individual', asset_id: 'headline', asset_type: 'text', asset_role: 'headline', required: true,
-          requirements: { max_length: 100 } },
+          requirements: { max_chars: 100 } },
         { item_type: 'individual', asset_id: 'body', asset_type: 'text', asset_role: 'body_copy', required: true,
-          requirements: { max_length: 300 } },
+          requirements: { max_chars: 300 } },
         { item_type: 'individual', asset_id: 'cta', asset_type: 'text', asset_role: 'call_to_action', required: false,
-          requirements: { max_length: 30 } },
+          requirements: { max_chars: 30 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
           requirements: { url_type: 'click_through' } },
       ],
@@ -257,11 +257,11 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
         { item_type: 'individual', asset_id: 'image', asset_type: 'image', asset_role: 'thumbnail', required: true,
           requirements: { mime_types: ['image/jpeg', 'image/png', 'image/webp'], min_width: 600, min_height: 400 } },
         { item_type: 'individual', asset_id: 'headline', asset_type: 'text', asset_role: 'headline', required: true,
-          requirements: { max_length: 90 } },
+          requirements: { max_chars: 90 } },
         { item_type: 'individual', asset_id: 'description', asset_type: 'text', asset_role: 'body_copy', required: true,
-          requirements: { max_length: 200 } },
+          requirements: { max_chars: 200 } },
         { item_type: 'individual', asset_id: 'sponsor', asset_type: 'text', asset_role: 'sponsor_name', required: true,
-          requirements: { max_length: 50 } },
+          requirements: { max_chars: 50 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
           requirements: { url_type: 'click_through' } },
       ],
@@ -280,7 +280,7 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
             { asset_id: 'card_image', asset_type: 'image', required: true,
               requirements: { mime_types: ['image/jpeg', 'image/png'], min_width: 1080, min_height: 1080 } },
             { asset_id: 'card_headline', asset_type: 'text', required: true,
-              requirements: { max_length: 80 } },
+              requirements: { max_chars: 80 } },
             { asset_id: 'card_url', asset_type: 'url', required: true,
               requirements: { url_type: 'click_through' } },
           ],
@@ -298,9 +298,9 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
         { item_type: 'individual', asset_id: 'image', asset_type: 'image', asset_role: 'hero_image', required: true,
           requirements: { mime_types: ['image/jpeg', 'image/png', 'image/gif'], min_width: 600, min_height: 200, max_file_size_bytes: 300000 } },
         { item_type: 'individual', asset_id: 'headline', asset_type: 'text', asset_role: 'headline', required: true,
-          requirements: { max_length: 80 } },
+          requirements: { max_chars: 80 } },
         { item_type: 'individual', asset_id: 'body', asset_type: 'text', asset_role: 'body_copy', required: true,
-          requirements: { max_length: 250 } },
+          requirements: { max_chars: 250 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
           requirements: { url_type: 'click_through' } },
       ],
@@ -364,17 +364,17 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       renders: [{ role: 'primary', dimensions: { responsive: { width: true, height: true } } }],
       assets: [
         { item_type: 'individual', asset_id: 'headline_1', asset_type: 'text', asset_role: 'headline', required: true,
-          requirements: { max_length: 30 } },
+          requirements: { max_chars: 30 } },
         { item_type: 'individual', asset_id: 'headline_2', asset_type: 'text', asset_role: 'headline', required: true,
-          requirements: { max_length: 30 } },
+          requirements: { max_chars: 30 } },
         { item_type: 'individual', asset_id: 'headline_3', asset_type: 'text', asset_role: 'headline', required: false,
-          requirements: { max_length: 30 } },
+          requirements: { max_chars: 30 } },
         { item_type: 'individual', asset_id: 'description_1', asset_type: 'text', asset_role: 'body_copy', required: true,
-          requirements: { max_length: 90 } },
+          requirements: { max_chars: 90 } },
         { item_type: 'individual', asset_id: 'description_2', asset_type: 'text', asset_role: 'body_copy', required: false,
-          requirements: { max_length: 90 } },
+          requirements: { max_chars: 90 } },
         { item_type: 'individual', asset_id: 'display_url', asset_type: 'text', asset_role: 'display_url', required: true,
-          requirements: { max_length: 35 } },
+          requirements: { max_chars: 35 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
           requirements: { url_type: 'click_through' } },
       ],
@@ -401,7 +401,7 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       renders: [{ role: 'primary', dimensions: { responsive: { width: true, height: true } } }],
       assets: [
         { item_type: 'individual', asset_id: 'content', asset_type: 'markdown', asset_role: 'recommendation_content', required: true,
-          requirements: { max_length: 500 } },
+          requirements: { max_chars: 500 } },
         { item_type: 'individual', asset_id: 'image', asset_type: 'image', asset_role: 'product_image', required: false,
           requirements: { mime_types: ['image/jpeg', 'image/png', 'image/webp'], min_width: 400, min_height: 400 } },
         { item_type: 'individual', asset_id: 'click_url', asset_type: 'url', asset_role: 'click_through', required: true,
@@ -419,11 +419,11 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       ],
       assets: [
         { item_type: 'individual', asset_id: 'agent_name', asset_type: 'text', asset_role: 'agent_identity', required: true,
-          requirements: { max_length: 60 } },
+          requirements: { max_chars: 60 } },
         { item_type: 'individual', asset_id: 'system_prompt', asset_type: 'text', asset_role: 'system_prompt', required: true,
-          requirements: { min_length: 50, max_length: 4000 } },
+          requirements: { min_length: 50, max_chars: 4000 } },
         { item_type: 'individual', asset_id: 'welcome_message', asset_type: 'text', asset_role: 'greeting', required: true,
-          requirements: { max_length: 300 } },
+          requirements: { max_chars: 300 } },
         { item_type: 'individual', asset_id: 'agent_icon', asset_type: 'image', asset_role: 'brand_logo', required: true,
           requirements: { mime_types: ['image/png', 'image/webp'], min_width: 256, min_height: 256, max_file_size_bytes: 500000 } },
         { item_type: 'individual', asset_id: 'knowledge_base', asset_type: 'url', asset_role: 'data_source', required: false,
@@ -450,8 +450,8 @@ export function buildFormats(agentUrl: string): TrainingFormat[] {
       format_id: { agent_url: agentUrl, id: 'radio_spot' },
       name: 'Radio spot',
       description: 'Terrestrial radio ad spot. 15s, 30s, or 60s audio. Delivered as broadcast-quality audio file.',
-      accepts_parameters: ['duration'],
-      renders: [{ role: 'primary', parameters_from_format_id: true }],
+      accepts_params: ['duration'],
+      renders: [{ role: 'primary', params_from_format_id: true }],
       assets: [
         { item_type: 'individual', asset_id: 'audio', asset_type: 'audio', asset_role: 'radio_spot', required: true,
           requirements: { mime_types: ['audio/wav', 'audio/mpeg'], max_file_size_bytes: 20000000 } },

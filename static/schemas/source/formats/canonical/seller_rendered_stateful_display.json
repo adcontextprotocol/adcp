@@ -105,6 +105,15 @@
                   "description": "Inclusive [minimum, maximum] accepted canvas height. The first value MUST be no greater than the second; semantic validators enforce ordering."
                 },
                 "viewport_height_percent": {
+                  "deprecated": true,
+                  "x-deprecated-in": "4.0.0",
+                  "x-removed-in": "5.0.0",
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 100,
+                  "description": "Deprecated in 4.0.0: use `viewport_height_percentage`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+                },
+                "viewport_height_percentage": {
                   "type": "number",
                   "exclusiveMinimum": 0,
                   "maximum": 100,
@@ -127,9 +136,9 @@
                 },
                 {
                   "anyOf": [
-                    { "required": ["height"], "not": { "anyOf": [{ "required": ["height_range"] }, { "required": ["viewport_height_percent"] }] } },
-                    { "required": ["height_range"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["viewport_height_percent"] }] } },
-                    { "required": ["viewport_height_percent"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["height_range"] }] } }
+                    { "required": ["height"], "not": { "anyOf": [{ "required": ["height_range"] }, { "required": ["viewport_height_percentage"] }] } },
+                    { "required": ["height_range"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["viewport_height_percentage"] }] } },
+                    { "required": ["viewport_height_percentage"], "not": { "anyOf": [{ "required": ["height"] }, { "required": ["height_range"] }] } }
                   ]
                 }
               ],
@@ -214,6 +223,15 @@
             "description": "Duration of a seller-rendered animated transition."
           },
           "scroll_threshold_percent": {
+            "deprecated": true,
+            "x-deprecated-in": "4.0.0",
+            "x-removed-in": "5.0.0",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Deprecated in 4.0.0: use `scroll_threshold_percentage`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+          },
+          "scroll_threshold_percentage": {
             "type": "number",
             "minimum": 0,
             "maximum": 100,
@@ -225,16 +243,34 @@
             "description": "Reference frame for scroll percentages. Progress is `scroll_offset / max(scroll_extent - viewport_extent, 1) * 100`, measured on either the page document or the nearest seller-declared containing scroller."
           },
           "scroll_start_percent": {
+            "deprecated": true,
+            "x-deprecated-in": "4.0.0",
+            "x-removed-in": "5.0.0",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "Deprecated in 4.0.0: use `scroll_start_percentage`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+          },
+          "scroll_start_percentage": {
             "type": "number",
             "minimum": 0,
             "maximum": 100,
             "description": "Start of the bounded scroll interval for a `scroll_progress` transition."
           },
           "scroll_end_percent": {
+            "deprecated": true,
+            "x-deprecated-in": "4.0.0",
+            "x-removed-in": "5.0.0",
             "type": "number",
             "minimum": 0,
             "maximum": 100,
-            "description": "End of the bounded scroll interval for a `scroll_progress` transition. MUST be greater than `scroll_start_percent`."
+            "description": "Deprecated in 4.0.0: use `scroll_end_percentage`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+          },
+          "scroll_end_percentage": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "End of the bounded scroll interval for a `scroll_progress` transition. MUST be greater than `scroll_start_percentage`."
           },
           "preserve_playback": {
             "type": "boolean",
@@ -250,7 +286,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "delay_ms"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_end_percent"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -258,7 +294,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "delay_ms"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_end_percent"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -266,8 +302,8 @@
               "input": { "type": "string", "const": "scroll" },
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
-            "required": ["trigger", "input", "scroll_reference", "scroll_threshold_percent"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_end_percent"] }] }
+            "required": ["trigger", "input", "scroll_reference", "scroll_threshold_percentage"],
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }] }
           },
           {
             "properties": {
@@ -275,8 +311,8 @@
               "input": { "type": "string", "const": "scroll" },
               "transition_mode": { "type": "string", "const": "scroll_linked" }
             },
-            "required": ["trigger", "input", "scroll_reference", "scroll_start_percent", "scroll_end_percent"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["direction"] }] }
+            "required": ["trigger", "input", "scroll_reference", "scroll_start_percentage", "scroll_end_percentage"],
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["direction"] }] }
           },
           {
             "properties": {
@@ -284,7 +320,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "input"],
-            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_end_percent"] }, { "required": ["direction"] }] }
+            "not": { "anyOf": [{ "required": ["delay_ms"] }, { "required": ["media_event"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
           },
           {
             "properties": {
@@ -292,7 +328,7 @@
               "transition_mode": { "type": "string", "enum": ["instant", "animated"] }
             },
             "required": ["trigger", "media_event"],
-            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["delay_ms"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percent"] }, { "required": ["scroll_start_percent"] }, { "required": ["scroll_end_percent"] }, { "required": ["direction"] }] }
+            "not": { "anyOf": [{ "required": ["input"] }, { "required": ["delay_ms"] }, { "required": ["scroll_reference"] }, { "required": ["scroll_threshold_percentage"] }, { "required": ["scroll_start_percentage"] }, { "required": ["scroll_end_percentage"] }, { "required": ["direction"] }] }
           }
         ],
         "additionalProperties": true
@@ -362,7 +398,7 @@
       "transition_id_uniqueness": "transitions[].transition_id values must be unique",
       "transition_exit_determinism": "at most one transition out of a given state per cause tuple (trigger, plus input for user_action, media_event for media_event, direction for scroll_threshold); distinct causes may coexist and the seller runtime arms whichever inputs the device supports",
       "transition_state_resolution": "transition endpoints must resolve to distinct declared states",
-      "scroll_progress_bounds": "scroll_start_percent must be less than scroll_end_percent",
+      "scroll_progress_bounds": "scroll_start_percentage must be less than scroll_end_percentage",
       "scroll_linked_binding": "transition_mode scroll_linked is valid only with trigger scroll_progress",
       "state_reachability": "every non-initial state must be reachable from initial_state_id",
       "timer_cycle_floor": "timer and in_view_timer transitions participating in a state cycle must declare delay_ms >= 1000",
@@ -376,7 +412,7 @@
       "slot_binding_resolution": "states[].slot_bindings values must resolve to declared slot asset_group_ids",
       "allowed_slot_asset_types": "declaration slots (including params.slots overrides) must not widen the canonical's allowed asset types; executable types are rejected",
       "supply_mode_manifest": "components mode forbids state_canvases and layered_source assets; rendered_canvases mode requires full canvas coverage and forbids layered_source; layered_source mode requires a layered_source asset and forbids state_canvases",
-      "fluid_breakpoint_supply": "breakpoints using width_mode or viewport_height_percent cannot be targeted by rendered_canvases supply",
+      "fluid_breakpoint_supply": "breakpoints using width_mode or viewport_height_percentage cannot be targeted by rendered_canvases supply",
       "state_canvas_coverage": "in rendered_canvases mode, exactly one state_canvases image per declared state and breakpoint pair",
       "state_canvas_dimensions": "canvas width must equal declared width or fall within width_range; height must equal fixed height or fall within height_range",
       "state_canvas_extras": "undeclared and duplicate state/breakpoint pairs are rejected",

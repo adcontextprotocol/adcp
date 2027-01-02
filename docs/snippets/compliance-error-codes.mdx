@@ -382,7 +382,7 @@ Account or campaign budget has been fully spent. Distinct from BUDGET_TOO_LOW (r
 
 **Suggested action:** inspect the budget floor details; reconcile the constrained budget, then adjust that budget or its contributing bid within existing authorization
 
-Budget is below the seller's minimum. Optional recovery details follow error-details/budget-too-low.json: minimum_budget and currency describe the floor; basis distinguishes daily and lifetime budgets, constraint identifies its cause, budget_field identifies the constrained budget when error.field instead names a contributing bid, and related_field can identify that bid. error.field retains its existing consistency with issues[0].pointer. Without an unambiguous budget locator, the amount is diagnostic; reconcile current state before choosing a change. Recovery: correctable (adjust the constrained budget or contributing bid within the buyer's authorization).
+Budget is below the seller's minimum. Optional recovery details follow error-details/budget-too-low.json: min_budget and currency describe the floor; basis distinguishes daily and lifetime budgets, constraint identifies its cause, budget_field identifies the constrained budget when error.field instead names a contributing bid, and related_field can identify that bid. error.field retains its existing consistency with issues[0].pointer. Without an unambiguous budget locator, the amount is diagnostic; reconcile current state before choosing a change. Recovery: correctable (adjust the constrained budget or contributing bid within the buyer's authorization).
 
 </Accordion>
 <a id="error-code-campaign-suspended"></a>

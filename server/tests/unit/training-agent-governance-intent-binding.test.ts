@@ -979,7 +979,7 @@ describe('check_governance request-shape binding', () => {
     expect(result.errors?.[0]?.code).toBe('PERMISSION_DENIED');
     expect(result).not.toHaveProperty('check_id');
     // Only the buyer's own intent check is in the log.
-    expect(audit.plans[0].summary.checks_performed).toBe(1);
+    expect(audit.plans[0].summary.check_count).toBe(1);
   });
 
   it('rejects an expired context before the audience check, so it writes no audit entry', async () => {
@@ -997,7 +997,7 @@ describe('check_governance request-shape binding', () => {
     });
 
     expect(result.errors?.[0]?.code).toBe('PERMISSION_DENIED');
-    expect(audit.plans[0].summary.checks_performed).toBe(1);
+    expect(audit.plans[0].summary.check_count).toBe(1);
   });
 
   it.each([

@@ -385,7 +385,7 @@ describe('managed reporting status contract', () => {
       coverage_requirement: 'allow_partial',
       required_finality: 'snapshot',
       reconciliation_mode: 'delivery_only',
-      schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla: 'PT15M' },
+      schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla_duration: 'PT15M' },
       method: { pattern: 'file_transfer', transport: 's3', orchestration: 'producer_managed', destination: { mode: 'existing', destination_ref: 'dest_s3' }, format: 'parquet' },
     };
     assert.equal(validateConfig(configuration), true, JSON.stringify(validateConfig.errors));
@@ -509,7 +509,7 @@ describe('managed reporting status contract', () => {
         coverage_requirement: 'full',
         required_finality: 'official',
         reconciliation_mode: 'delivery_only',
-        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
         method,
       };
       assert.equal(validateConfig(configuration), true, JSON.stringify(validateConfig.errors));
@@ -535,7 +535,7 @@ describe('managed reporting status contract', () => {
           coverage_requirement: 'full',
           required_finality: 'official',
           reconciliation_mode: 'consumer_receipt',
-          schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+          schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
           method: {
             pattern: 'dataset_share',
             transport: 'delta_sharing',
@@ -582,9 +582,9 @@ describe('managed reporting status contract', () => {
       },
     };
     for (const configuration of [
-      { ...base, delivery_config_id: 'pacing-15m', feed_purpose: 'pacing', required_finality: 'snapshot', schedule: { period_duration: 'PT15M', alignment: 'utc', delivery_sla: 'PT5M' } },
-      { ...base, delivery_config_id: 'analytics-daily', feed_purpose: 'analytics', required_finality: 'official', schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla: 'PT4H' } },
-      { ...base, delivery_config_id: 'billing-cycle', feed_purpose: 'billing', required_finality: 'official', reconciliation_mode: 'consumer_receipt', schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' } },
+      { ...base, delivery_config_id: 'pacing-15m', feed_purpose: 'pacing', required_finality: 'snapshot', schedule: { period_duration: 'PT15M', alignment: 'utc', delivery_sla_duration: 'PT5M' } },
+      { ...base, delivery_config_id: 'analytics-daily', feed_purpose: 'analytics', required_finality: 'official', schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla_duration: 'PT4H' } },
+      { ...base, delivery_config_id: 'billing-cycle', feed_purpose: 'billing', required_finality: 'official', reconciliation_mode: 'consumer_receipt', schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' } },
     ]) assert.equal(validateConfig(configuration), true, JSON.stringify(validateConfig.errors));
 
     assert.equal(validateConfig({
@@ -592,7 +592,7 @@ describe('managed reporting status contract', () => {
       delivery_config_id: 'invalid-billing-snapshot',
       feed_purpose: 'billing',
       required_finality: 'snapshot',
-      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' },
+      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' },
     }), false);
     assert.equal(validateConfig({
       ...base,
@@ -600,7 +600,7 @@ describe('managed reporting status contract', () => {
       feed_purpose: 'billing',
       required_finality: 'official',
       reconciliation_mode: 'delivery_only',
-      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' },
+      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' },
     }), false);
   });
 
@@ -616,7 +616,7 @@ describe('managed reporting status contract', () => {
       delivery_config_id: 'billing-cycle',
       feed_purpose: 'billing',
       required_finality: 'official',
-      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' },
+      schedule: { period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' },
       reconciliation_mode: 'consumer_receipt',
       method: {
         pattern: 'dataset_share',
@@ -664,7 +664,7 @@ describe('managed reporting status contract', () => {
       coverage_requirement: 'full',
       required_finality: 'official',
       reconciliation_mode: 'consumer_receipt',
-      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
       method: {
         pattern: 'dataset_share',
         transport: 'delta_sharing',
@@ -678,7 +678,7 @@ describe('managed reporting status contract', () => {
       },
     };
     assert.equal(validateConfigState({
-      configuration,
+      config: configuration,
       state: 'pending_setup',
       destination_ref: 'dest_share_123',
       setup: {
@@ -707,18 +707,18 @@ describe('managed reporting status contract', () => {
 
   it('rejects zero schedules and mutable configuration-generation reuse', () => {
     for (const value of ['P0D', 'PT0S', 'PT']) {
-      assert.equal(validateSchedule({ period_duration: value, alignment: 'utc', delivery_sla: 'PT5M' }), false);
+      assert.equal(validateSchedule({ period_duration: value, alignment: 'utc', delivery_sla_duration: 'PT5M' }), false);
     }
-    assert.equal(validateSchedule({ period_duration: 'PT5M', alignment: 'utc', delivery_sla: 'PT0S' }), true, JSON.stringify(validateSchedule.errors));
-    assert.equal(validateSchedule({ period_duration: 'PT5M', alignment: 'utc', delivery_sla: 'PT' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', delivery_sla: 'P1D' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', delivery_sla: 'P1D' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' }), true, JSON.stringify(validateSchedule.errors));
-    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'utc', period_anchor: '2026-01-15T05:00:00Z', delivery_sla: 'PT4H' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'utc', period_timezone: 'America/New_York', delivery_sla: 'PT4H' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone: 'America/New_York', delivery_sla: 'PT8H' }), true, JSON.stringify(validateSchedule.errors));
-    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', delivery_sla: 'PT8H' }), false);
-    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'PT8H' }), false);
+    assert.equal(validateSchedule({ period_duration: 'PT5M', alignment: 'utc', delivery_sla_duration: 'PT0S' }), true, JSON.stringify(validateSchedule.errors));
+    assert.equal(validateSchedule({ period_duration: 'PT5M', alignment: 'utc', delivery_sla_duration: 'PT' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', delivery_sla_duration: 'P1D' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', delivery_sla_duration: 'P1D' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' }), true, JSON.stringify(validateSchedule.errors));
+    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'utc', period_anchor: '2026-01-15T05:00:00Z', delivery_sla_duration: 'PT4H' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'utc', period_timezone: 'America/New_York', delivery_sla_duration: 'PT4H' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone: 'America/New_York', delivery_sla_duration: 'PT8H' }), true, JSON.stringify(validateSchedule.errors));
+    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', delivery_sla_duration: 'PT8H' }), false);
+    assert.equal(validateSchedule({ period_duration: 'P1D', alignment: 'source_timezone', period_anchor: '2026-01-15T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'PT8H' }), false);
     assert.equal(isRecognizedIanaTimezone('America/New_York'), true);
     assert.equal(isRecognizedIanaTimezone('UTC'), true);
     assert.equal(isRecognizedIanaTimezone('Not/A_Timezone'), false);
@@ -818,15 +818,15 @@ describe('managed reporting status contract', () => {
   });
 
   it('separates global schedule constraints from account billing anchors', () => {
-    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'configurable', delivery_sla: 'P1D' }), true, JSON.stringify(validateScheduleOffering.errors));
-    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'fixed', period_anchor: '2026-01-31T05:00:00Z', period_timezone: 'America/New_York', delivery_sla: 'P1D' }), true, JSON.stringify(validateScheduleOffering.errors));
-    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'fixed', delivery_sla: 'P1D' }), false);
-    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'fixed', period_timezone: 'America/New_York', delivery_sla: 'PT8H' }), true, JSON.stringify(validateScheduleOffering.errors));
-    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'account_resolved', delivery_sla: 'PT8H' }), true, JSON.stringify(validateScheduleOffering.errors));
-    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'account_resolved', period_timezone: 'America/New_York', delivery_sla: 'PT8H' }), false);
+    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'configurable', delivery_sla_duration: 'P1D' }), true, JSON.stringify(validateScheduleOffering.errors));
+    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'fixed', period_anchor: '2026-01-31T05:00:00Z', period_timezone: 'America/New_York', delivery_sla_duration: 'P1D' }), true, JSON.stringify(validateScheduleOffering.errors));
+    assert.equal(validateScheduleOffering({ period_duration: 'P1M', alignment: 'billing_cycle', period_anchor_policy: 'fixed', delivery_sla_duration: 'P1D' }), false);
+    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'fixed', period_timezone: 'America/New_York', delivery_sla_duration: 'PT8H' }), true, JSON.stringify(validateScheduleOffering.errors));
+    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'account_resolved', delivery_sla_duration: 'PT8H' }), true, JSON.stringify(validateScheduleOffering.errors));
+    assert.equal(validateScheduleOffering({ period_duration: 'P1D', alignment: 'source_timezone', period_timezone_policy: 'account_resolved', period_timezone: 'America/New_York', delivery_sla_duration: 'PT8H' }), false);
     assert.match(readSchema('/schemas/core/reporting-schedule.json')['x-adcp-validation'].period_generation, /origin and the interval ordinal/);
     assert.match(readSchema('/schemas/core/reporting-schedule.json')['x-adcp-validation'].period_generation, /1970-01-01T00:00:00Z as interval zero/);
-    assert.equal(validateSchedule({ period_duration: 'P2D', alignment: 'utc', delivery_sla: 'PT4H' }), true, JSON.stringify(validateSchedule.errors));
+    assert.equal(validateSchedule({ period_duration: 'P2D', alignment: 'utc', delivery_sla_duration: 'PT4H' }), true, JSON.stringify(validateSchedule.errors));
   });
 
   it('pins inspectable source, restatement, and finality semantics', () => {
@@ -846,7 +846,7 @@ describe('managed reporting status contract', () => {
       metrics: [{ name: 'spend', source_expression: 'spend', aggregation: 'sum', unit: 'account_currency' }],
       dimensions: ['account_id', 'media_buy_id', 'period_start'],
       restatement_policy: { source_requery_duration: 'P28D', emit_only_on_content_change: true, official_correction_mode: 'adjustments_only' },
-      finality_policies: [{ finality_policy_id: officialRevision.finality_policy_id, basis: 'contractual_cutoff', duration_after_period_end: 'P2D' }],
+      finality_policies: [{ finality_policy_id: officialRevision.finality_policy_id, basis: 'contractual_cutoff', after_period_end_duration: 'P2D' }],
     };
     assert.equal(validateReportDefinition(definition), true, JSON.stringify(validateReportDefinition.errors));
     assert.match(readSchema('/schemas/core/reporting-report-definition.json')['x-adcp-validation'].binding, /official revision/);
@@ -1293,7 +1293,7 @@ describe('managed reporting status contract', () => {
       coverage: fullCoverage,
       period: obligationMissing.period,
       expected_at: '2026-08-27T04:00:00Z',
-      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
       required_finality: 'snapshot',
       reconciliation_mode: 'delivery_only',
       reconciliation_status: 'not_required',
@@ -1476,7 +1476,7 @@ describe('managed reporting status contract', () => {
       coverage: fullCoverage,
       period: revision.period,
       expected_at: '2026-08-27T04:00:00Z',
-      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+      schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
       destination_ref: 'dest_shared_reporting',
       required_finality: 'official',
       reconciliation_mode: 'delivery_only',
@@ -1568,7 +1568,7 @@ describe('managed reporting status contract', () => {
         coverage: fullCoverage,
         period: revision.period,
         expected_at: '2026-08-27T04:00:00Z',
-        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
         destination_ref: 'dest_shared_reporting',
         required_finality: 'official',
         reconciliation_mode: 'delivery_only',
@@ -1992,7 +1992,7 @@ describe('managed reporting status contract', () => {
               canonicalization_uri: 'https://schemas.example/reporting-canonicalization/v1.json',
               canonicalization_sha256: 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd',
             },
-            schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla: 'PT4H' },
+            schedule: { period_duration: 'P1D', alignment: 'account_timezone', delivery_sla_duration: 'PT4H' },
             supported_finality: ['snapshot', 'official'],
             reconciliation_mode: 'delivery_only',
             method: {
@@ -2114,7 +2114,7 @@ describe('managed reporting status contract', () => {
     assert.match(stateSchema['x-adcp-validation'].safe_setup_url, /must surface the URL for explicit human action/);
 
     const ready = {
-      configuration: {
+      config: {
         delivery_config_id: 'daily-share',
         delivery_config_version: 1,
         offering_id: 'analytics-daily-delta',
@@ -2126,7 +2126,7 @@ describe('managed reporting status contract', () => {
         coverage_requirement: 'full',
         required_finality: 'official',
         reconciliation_mode: 'delivery_only',
-        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
         method: { pattern: 'dataset_share', transport: 'delta_sharing', orchestration: 'producer_managed', destination: { mode: 'existing', destination_ref: 'dest_shared_reporting' } },
       },
       state: 'ready',
@@ -2136,9 +2136,9 @@ describe('managed reporting status contract', () => {
       current_coverage: { ...fullCoverage, evaluated_at: '2026-08-27T03:00:00Z' },
     };
     assert.equal(validateConfigState(ready), true, JSON.stringify(validateConfigState.errors));
-    ready.configuration.active = false;
+    ready.config.active = false;
     assert.equal(validateConfigState(ready), false);
-    ready.configuration.active = true;
+    ready.config.active = true;
     ready.issues = [{ code: 'ACCESS_REQUIRED', severity: 'action_required', responsible_party: 'buyer', recommended_action: 'repair_access', message: 'Repair access.' }];
     assert.equal(validateConfigState(ready), false);
   });

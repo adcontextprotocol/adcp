@@ -134,7 +134,8 @@ export interface AdagentsManifest {
   [key: string]: unknown;
 }
 
-const ADAGENTS_METADATA_FIELDS = new Set(['$schema', 'last_updated']);
+// updated_at is the 4.0 name of the timestamp; last_updated its deprecated 3.x name (#8902).
+const ADAGENTS_METADATA_FIELDS = new Set(['$schema', 'updated_at', 'last_updated']);
 const ADAGENTS_ARRAY_FIELDS = new Set([
   'authorized_agents',
   'properties',
@@ -219,7 +220,7 @@ export class PublisherCrawlLeaseLostError extends Error {
 
 export class AdagentsManifestRollbackError extends Error {
   constructor() {
-    super('Refreshed adagents.json last_updated is older than the cached manifest');
+    super('Refreshed adagents.json updated_at is older than the cached manifest');
     this.name = 'AdagentsManifestRollbackError';
   }
 }
@@ -232,7 +233,8 @@ export class AdagentsManifestProvenanceError extends Error {
 }
 
 function manifestUpdatedAt(manifest: AdagentsManifest | null): number | null {
-  const value = manifest?.last_updated;
+  // 4.0 names it updated_at; 3.x documents carry last_updated (#8902).
+  const value = manifest?.updated_at ?? manifest?.last_updated;
   if (typeof value !== 'string') return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;

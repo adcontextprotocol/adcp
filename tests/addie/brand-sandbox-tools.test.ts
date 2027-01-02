@@ -390,9 +390,9 @@ describe('brand protocol tools (training agent)', () => {
           end_date: endDate,
         },
       });
-      const constraint = result.rights_constraint as { valid_from: string; valid_until: string };
+      const constraint = result.rights_constraint as { valid_from: string; expires_at: string };
       expect(constraint.valid_from).toBe(`${startDate}T00:00:00Z`);
-      expect(constraint.valid_until).toBe(`${endDate}T23:59:59Z`);
+      expect(constraint.expires_at).toBe(`${endDate}T23:59:59Z`);
     });
 
     it('returns error for unknown rights_id', async () => {
@@ -494,7 +494,7 @@ describe('brand protocol tools (training agent)', () => {
         impression_cap: 200000,
       });
       const constraint = result.rights_constraint as {
-        valid_until: string;
+        expires_at: string;
         impression_cap: number;
         rights_id: string;
         content_digest: string;
@@ -502,7 +502,7 @@ describe('brand protocol tools (training agent)', () => {
         disclosure: { required: boolean; text: string };
         creative_approval_required: boolean;
       } & Record<string, unknown>;
-      expect(constraint.valid_until).toBe(`${extensionEndDate}T23:59:59Z`);
+      expect(constraint.expires_at).toBe(`${extensionEndDate}T23:59:59Z`);
       expect(constraint.impression_cap).toBe(200000);
       expect(constraint.rights_id).toBe('janssen_likeness_voice');
       expect(constraint.content_digest).toBe(rightsConstraintDigest(constraint));

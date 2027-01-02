@@ -26,7 +26,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering becomes available. If not specified, offering is immediately available."
     },
-    "valid_to": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the offering expires. If not specified, offering has no expiration."
     },
@@ -131,7 +131,7 @@
       "description": "Try our carbon measurement platform free for 30 days",
       "tagline": "Start measuring your digital carbon footprint today",
       "valid_from": "2025-01-01T00:00:00Z",
-      "valid_to": "2025-03-31T23:59:59Z",
+      "expires_at": "2025-03-31T23:59:59Z",
       "checkout_url": "https://vendor.example.com/signup",
       "keywords": ["carbon", "sustainability", "measurement", "emissions"],
       "categories": ["measurement", "sustainability"]

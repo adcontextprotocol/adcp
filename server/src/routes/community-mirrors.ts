@@ -122,7 +122,7 @@ async function callerOrganizationId(req: Request, res: Response): Promise<string
 }
 
 function reviewedContentDigest(document: Record<string, unknown>): string {
-  const { last_updated: _lastUpdated, ...reviewedContent } = document;
+  const { updated_at: _updatedAt, last_updated: _lastUpdated, ...reviewedContent } = document;
   return createHash('sha256').update(JSON.stringify(reviewedContent)).digest('hex');
 }
 
@@ -306,12 +306,20 @@ export function createCommunityMirrorRouter(config: CommunityMirrorRouterConfig)
         });
       }
 
-      const { last_updated: _lastUpdated, authorized_agents: _authorizedAgents, ...proposalBody } =
-        proposal.adagents_json;
+      const {
+        updated_at: _updatedAt,
+        last_updated: _lastUpdated,
+        authorized_agents: _authorizedAgents,
+        ...proposalBody
+      } = proposal.adagents_json;
+      // adagents.json is read without version negotiation: updated_at for
+      // 4.0 readers, last_updated for 3.x readers until 5.0 (#8902).
+      const now = new Date().toISOString();
       const adagentsJson = {
         ...proposalBody,
         authorized_agents: [],
-        last_updated: new Date().toISOString(),
+        updated_at: now,
+        last_updated: now,
       };
       const conformance = await validateAdagentsDocument(adagentsJson);
       if (!conformance.valid) {
@@ -515,14 +523,17 @@ export function createCommunityMirrorRouter(config: CommunityMirrorRouterConfig)
 
     // Assemble the served document: forced authorized_agents:[] + $schema.
     // authorized_agents is dropped so a mirror never asserts sales
-    // authorization; $schema and last_updated are also stripped from the caller
-    // body and regenerated below so both stay server-controlled.
-    const { authorized_agents: _ignored, $schema: _schema, last_updated: _lu, ...rest } = body;
+    // authorization; $schema and the timestamp (updated_at, and its deprecated
+    // 3.x name last_updated, both sent until 5.0: #8902) are also stripped
+    // from the caller body and regenerated below so they stay server-controlled.
+    const { authorized_agents: _ignored, $schema: _schema, updated_at: _ua, last_updated: _lu, ...rest } = body;
+    const now = new Date().toISOString();
     const adagentsJson: Record<string, unknown> = {
       $schema: 'https://adcontextprotocol.org/schemas/v3/adagents.json',
       ...rest,
       authorized_agents: [],
-      last_updated: new Date().toISOString(),
+      updated_at: now,
+      last_updated: now,
     };
 
     // Validate the fully-assembled document against the published adagents.json

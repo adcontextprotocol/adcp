@@ -1,0 +1,22 @@
+[
+  {
+    "creatives": [
+      {
+        "variants": [
+          {
+            "build_variant_id": "example",
+            "creative_manifest": {
+              "assets": {},
+              "format_id": {
+                "agent_url": "https://example.com/a",
+                "id": "example"
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "item_count": 0,
+    "leaf_count": 0
+  }
+]

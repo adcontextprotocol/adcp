@@ -47,7 +47,7 @@
             "close_affordance": false,
             "slot_bindings": ["video_main", "landing_page_url"],
             "breakpoints": [
-              { "breakpoint_id": "mobile", "width_mode": "full_bleed", "viewport_height_percent": 80 }
+              { "breakpoint_id": "mobile", "width_mode": "full_bleed", "viewport_height_percentage": 80 }
             ]
           }
         ],

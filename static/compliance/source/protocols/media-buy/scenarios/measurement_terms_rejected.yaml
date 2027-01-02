@@ -16,7 +16,7 @@ narrative: |
   When those terms are outside the seller's supported envelope, the seller returns
   TERMS_REJECTED with a message explaining what is unacceptable.
 
-  This scenario sends an intentionally aggressive proposal (max_variance_percent: 0 with a
+  This scenario sends an intentionally aggressive proposal (max_variance_percentage: 0 with a
   window the seller does not guarantee) and verifies the rejection contract. It does not
   require the seller to accept a relaxed configuration; that behavior is covered separately
   for sellers declaring `media_buy.measurement_terms_acceptance: true`.
@@ -109,7 +109,7 @@ phases:
   - id: reject_terms
     title: "Seller rejects unworkable terms"
     narrative: |
-      The buyer proposes max_variance_percent: 0 — a tolerance almost no seller can
+      The buyer proposes max_variance_percentage: 0 — a tolerance almost no seller can
       honor against third-party measurement. The seller must reject with TERMS_REJECTED
       and indicate what would be acceptable.
 
@@ -154,7 +154,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c28"
-                  max_variance_percent: 0
+                  max_variance_percentage: 0
                 makegood_policy:
                   available_remedies: ["credit"]
 

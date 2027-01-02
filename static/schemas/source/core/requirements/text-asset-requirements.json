@@ -10,7 +10,7 @@
       "minimum": 0,
       "description": "Minimum character length"
     },
-    "max_length": {
+    "max_chars": {
       "type": "integer",
       "minimum": 1,
       "description": "Maximum character length"

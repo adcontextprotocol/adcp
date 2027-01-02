@@ -206,7 +206,7 @@
       "confidence": 0.98,
       "evaluated_at": "2026-08-04T12:00:00Z",
       "evaluated_by": "https://governance.example/adcp",
-      "valid_until": "2026-08-04T13:00:00Z",
+      "expires_at": "2026-08-04T13:00:00Z",
       "action_binding": {
         "action_type": "https://adcontextprotocol.org/actions/governance-check",
         "action_id": "check_signal_001"
@@ -228,8 +228,8 @@
         "attestation_reference_digest": "sha256:1615872aea756cbeba3ced4a17111d72d2ed8e1c69aad8ac165e3a01a23af1a5"
       }
     ],
-    "expected_jcs": "{\"evaluations\":[{\"action_binding\":{\"action_id\":\"check_signal_001\",\"action_type\":\"https://adcontextprotocol.org/actions/governance-check\"},\"confidence\":0.98,\"credential_digest\":\"sha256:cee39fac0bff75b76b0dd193c19e259d7bfed089dd9ae4a528a132d32ec7449a\",\"evaluated_at\":\"2026-08-04T12:00:00Z\",\"evaluated_by\":\"https://governance.example/adcp\",\"outcome\":\"verified\",\"proof_format\":\"https://formats.example/jcs-signed-json\",\"reference_digest\":\"sha256:1615872aea756cbeba3ced4a17111d72d2ed8e1c69aad8ac165e3a01a23af1a5\",\"valid_until\":\"2026-08-04T13:00:00Z\"}],\"findings\":[{\"attestation_reference_digest\":\"sha256:1615872aea756cbeba3ced4a17111d72d2ed8e1c69aad8ac165e3a01a23af1a5\",\"category_id\":\"signal_quality\",\"confidence\":0.87,\"details\":{\"campaign_end\":\"2026-08-10T00:00:00Z\",\"remaining_validity_seconds\":3600},\"explanation\":\"Credential verified, but its remaining validity is shorter than the campaign flight.\",\"policy_id\":\"runtime_population_stability\",\"severity\":\"warning\",\"source_plan_id\":\"plan_nova_signal_launch\",\"uncertainty_reason\":\"The issuer may publish a replacement credential before expiry.\"}]}" ,
-    "expected_binding_digest": "sha256:c3e8d6bb6dd30a277ae67c8c87ebf25b49f0d9fe708c2cf5f39a072492f816ae"
+    "expected_jcs": "{\"evaluations\":[{\"action_binding\":{\"action_id\":\"check_signal_001\",\"action_type\":\"https://adcontextprotocol.org/actions/governance-check\"},\"confidence\":0.98,\"credential_digest\":\"sha256:cee39fac0bff75b76b0dd193c19e259d7bfed089dd9ae4a528a132d32ec7449a\",\"evaluated_at\":\"2026-08-04T12:00:00Z\",\"evaluated_by\":\"https://governance.example/adcp\",\"expires_at\":\"2026-08-04T13:00:00Z\",\"outcome\":\"verified\",\"proof_format\":\"https://formats.example/jcs-signed-json\",\"reference_digest\":\"sha256:1615872aea756cbeba3ced4a17111d72d2ed8e1c69aad8ac165e3a01a23af1a5\"}],\"findings\":[{\"attestation_reference_digest\":\"sha256:1615872aea756cbeba3ced4a17111d72d2ed8e1c69aad8ac165e3a01a23af1a5\",\"category_id\":\"signal_quality\",\"confidence\":0.87,\"details\":{\"campaign_end\":\"2026-08-10T00:00:00Z\",\"remaining_validity_seconds\":3600},\"explanation\":\"Credential verified, but its remaining validity is shorter than the campaign flight.\",\"policy_id\":\"runtime_population_stability\",\"severity\":\"warning\",\"source_plan_id\":\"plan_nova_signal_launch\",\"uncertainty_reason\":\"The issuer may publish a replacement credential before expiry.\"}]}" ,
+    "expected_binding_digest": "sha256:a155d7c5cefd9df3977b03b14c49b4c80b6d879df81c380eab4197c85686f864"
   },
   "cache_reuse_vectors": [
     {

@@ -1,0 +1,12 @@
+[
+  {
+    "agents": [
+      {
+        "type": "brand",
+        "url": "https://example.com/a",
+        "id": "example"
+      }
+    ],
+    "last_updated": "2026-03-01T00:00:00Z"
+  }
+]

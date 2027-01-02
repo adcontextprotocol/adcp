@@ -173,7 +173,7 @@ nothing wrong: it consumed exactly what the seller required at the time, and it
 has not yet had a chance to re-read. That single case is therefore `delayed`,
 not `action_required`, until the grace deadline — the `created_at` of the
 **first** revision that superseded the one the buyer named, plus the
-configuration generation's `schedule.delivery_sla`, as exact elapsed time in
+configuration generation's `schedule.delivery_sla_duration`, as exact elapsed time in
 UTC. When that SLA resolves to a zero duration,
 `automated_recovery_window_seconds` is used instead. At or after the deadline it
 becomes `action_required`.

@@ -340,7 +340,7 @@ Carlos's agent gets everything it needs to start creating: keys for Midjourney (
     },
     "rights_holder": { "domain": "lotientertainment.com", "brand_id": "daan_janssen" },
     "valid_from": "2026-06-01T00:00:00Z",
-    "valid_until": "2026-09-01T00:00:00Z",
+    "expires_at": "2026-09-01T00:00:00Z",
     "uses": ["likeness", "voice"],
     "countries": ["NL"],
     "impression_cap": 300000,
@@ -510,7 +510,7 @@ If the campaign needs to pause (talent injury, brand issue, seasonal break), the
 
 ### Natural expiration
 
-When the campaign ends and `valid_until` is reached, credentials expire automatically. Generation requests stop working. No action is required from either party.
+When the campaign ends and `expires_at` is reached, credentials expire automatically. Generation requests stop working. No action is required from either party.
 
 ### Revocation
 
@@ -542,7 +542,7 @@ stateDiagram-v2
     PartialRevocation --> Active: Remaining uses continue
     Active --> Revoked: Revocation (full)
     Paused --> Revoked: Revocation (full)
-    Active --> Expired: valid_until reached
+    Active --> Expired: expires_at reached
     Revoked --> [*]
     Expired --> [*]
 ```

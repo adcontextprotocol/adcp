@@ -13,19 +13,32 @@ import { createHash, randomBytes } from 'node:crypto';
 import type {
   GetReportingStatusRequest,
   GetReportingStatusResponse,
-  ReportingObligation,
+  ReportingObligation as ReportingObligation3x,
   ReportingRevision,
 } from '@adcp/sdk';
 import { canonicalize } from '@adcp/sdk';
 import { getPool, isDatabaseInitialized } from '../db/client.js';
 import { accountScopeFromRef } from './account-scope.js';
 import { validateSourceSchema } from './source-schema.js';
+import {
+  namesBefore4_0,
+  namesForServedRelease,
+  namesIn4_0,
+  REPORTING_DELIVERY_CONFIG_FIELDS_RENAMED_IN_4_0,
+  REPORTING_DELIVERY_CONFIG_STATE_FIELDS_RENAMED_IN_4_0,
+} from './served-field-renames.js';
 import type { AccountRef } from './types.js';
 
 // Keep the training aliases explicit at the handler boundary: the runtime
 // serves the published RC.1 schema while retaining the frozen RC.0 projection.
 export type TrainingGetReportingStatusRequest = GetReportingStatusRequest & {
   changes_after?: string;
+};
+
+/** The SDK types the 3.x obligation; 4.0 names its schedule SLA
+ * delivery_sla_duration (#8902), and the ledger holds the 4.0 names. */
+type ReportingObligation = Omit<ReportingObligation3x, 'schedule'> & {
+  schedule: Omit<ReportingObligation3x['schedule'], 'delivery_sla'> & { delivery_sla_duration: string };
 };
 
 export type TrainingGetReportingStatusResponse = GetReportingStatusResponse & {
@@ -381,7 +394,7 @@ export const TRAINING_REPORTING_DEFINITION_BYTES = JSON.stringify({
   metrics: [{ name: 'impressions', source_expression: 'sum(impressions)', aggregation: 'sum', unit: 'impressions' }],
   dimensions: [],
   restatement_policy: { source_requery_duration: 'PT0S', emit_only_on_content_change: true, official_correction_mode: 'adjustments_only' },
-  finality_policies: [{ finality_policy_id: 'training_snapshot', basis: 'contractual_cutoff', duration_after_period_end: 'PT0S' }],
+  finality_policies: [{ finality_policy_id: 'training_snapshot', basis: 'contractual_cutoff', after_period_end_duration: 'PT0S' }],
 });
 export const TRAINING_SOURCE_CALENDAR_DEFINITION_BYTES = JSON.stringify({
   contract_version: '1.1',
@@ -399,7 +412,7 @@ export const TRAINING_SOURCE_CALENDAR_DEFINITION_BYTES = JSON.stringify({
   metrics: [{ name: 'impressions', source_expression: 'sum(impressions)', aggregation: 'sum', unit: 'impressions' }],
   dimensions: [],
   restatement_policy: { source_requery_duration: 'P31D', emit_only_on_content_change: true, official_correction_mode: 'adjustments_only' },
-  finality_policies: [{ finality_policy_id: 'training_source_cutoff', basis: 'contractual_cutoff', duration_after_period_end: 'PT4H' }],
+  finality_policies: [{ finality_policy_id: 'training_source_cutoff', basis: 'contractual_cutoff', after_period_end_duration: 'PT4H' }],
 });
 const TRAINING_DEFINITION_SHA256 = createHash('sha256').update(TRAINING_REPORTING_DEFINITION_BYTES).digest('hex');
 const TRAINING_SOURCE_CALENDAR_DEFINITION_SHA256 = createHash('sha256')
@@ -429,7 +442,7 @@ type CoreConfig = {
     period_duration: 'PT1H' | 'P1D';
     alignment: 'utc' | 'source_timezone';
     period_timezone?: string;
-    delivery_sla: 'PT1H' | 'PT4H';
+    delivery_sla_duration: 'PT1H' | 'PT4H';
   };
 };
 
@@ -671,7 +684,11 @@ function serializeLedger(ledger: ReportingLedger): SerializedReportingLedger {
 }
 
 function deserializeLedger(value: SerializedReportingLedger): ReportingLedger {
-  const history = structuredClone(value.history ?? []);
+  // A ledger stored before #8902 holds schedules that name the SLA delivery_sla.
+  const history = structuredClone(value.history ?? []).map(entry => ({
+    ...entry,
+    config: namesIn4_0(entry.config, REPORTING_DELIVERY_CONFIG_FIELDS_RENAMED_IN_4_0),
+  }));
   const byGeneration = new Map(history.map(entry => [generationKey(entry.config), entry]));
   return {
     version: value.version ?? 0,
@@ -983,7 +1000,9 @@ function floorHour(ms: number): number {
   return Math.floor(ms / HOUR_MS) * HOUR_MS;
 }
 
-function canonicalCoreConfig(value: unknown): CoreConfig {
+function canonicalCoreConfig(raw: unknown): CoreConfig {
+  // A 3.x configuration names the schedule SLA delivery_sla (#8902).
+  const value = namesIn4_0(raw, REPORTING_DELIVERY_CONFIG_FIELDS_RENAMED_IN_4_0);
   const validation = validateSourceSchema('core/reporting-delivery-config.json', value);
   if (!validation.valid) {
     throw new Error(`Invalid reporting_delivery_configs entry: ${validation.errors[0]?.message ?? 'schema validation failed'}`);
@@ -1029,7 +1048,7 @@ function canonicalCoreConfig(value: unknown): CoreConfig {
     && methodMatches
     && schedule?.period_duration === offering.schedule.period_duration
     && schedule?.alignment === offering.schedule.alignment
-    && schedule?.delivery_sla === offering.schedule.delivery_sla
+    && schedule?.delivery_sla_duration === offering.schedule.delivery_sla_duration
     && (offeringTimezone === undefined || schedule?.period_timezone === offeringTimezone);
   if (!supported) {
     throw new Error('The reporting configuration must exactly select one advertised Reliable Reporting offering.');
@@ -1431,7 +1450,7 @@ export function restateReportingCoreLifecycleProbeSnapshot(
  * `received`, so the stale-received grace projection is gradable without a
  * wall-clock wait. The fixture binds the restatement to a named prior read and
  * returns the grace boundary derived from the installed schedule's
- * `delivery_sla`; `advanceTo` parks the virtual clock on either side of it.
+ * `delivery_sla_duration`; `advanceTo` parks the virtual clock on either side of it.
  */
 export function restateAfterReceivedReportingCoreLifecycleProbe(
   principal: string | undefined,
@@ -1693,7 +1712,7 @@ export function prepareReliableReportingCoreIntegrityProbe(
       period_duration: 'P1D',
       alignment: 'source_timezone',
       period_timezone: 'America/New_York',
-      delivery_sla: 'PT4H',
+      delivery_sla_duration: 'PT4H',
     },
   };
   const period = {
@@ -1903,7 +1922,7 @@ function prepareReliableReportingOptionalTierProbe(
     coverage_requirement: 'full',
     required_finality: 'official',
     reconciliation_mode: reconciled ? 'consumer_receipt' : 'delivery_only',
-    schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+    schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
     method: {
       pattern: TRAINING_REPORTING_MANAGED_OFFERING.method.pattern,
       transport: TRAINING_REPORTING_MANAGED_OFFERING.method.transport,
@@ -2436,7 +2455,7 @@ function healthFor(expectedAtMs: number, nowMs: number): 'waiting' | 'delayed' |
 function scheduleTiming(schedule: CoreConfig['schedule']): { periodMs: number; slaMs: number } {
   return {
     periodMs: schedule.period_duration === 'P1D' ? DAY_MS : HOUR_MS,
-    slaMs: schedule.delivery_sla === 'PT4H' ? 4 * HOUR_MS : HOUR_MS,
+    slaMs: schedule.delivery_sla_duration === 'PT4H' ? 4 * HOUR_MS : HOUR_MS,
   };
 }
 
@@ -2592,7 +2611,7 @@ function firstCivilDayStartAtOrAfter(ms: number, timeZone: string): number {
 function dailyDeadline(periodEndMs: number, schedule: CoreConfig['schedule']): number {
   const timeZone = schedule.alignment === 'source_timezone' ? schedule.period_timezone ?? 'UTC' : 'UTC';
   const local = zonedParts(periodEndMs, timeZone);
-  const slaHours = schedule.delivery_sla === 'PT4H' ? 4 : 1;
+  const slaHours = schedule.delivery_sla_duration === 'PT4H' ? 4 : 1;
   return zonedToUtc({ ...local, hour: slaHours, minute: 0, second: 0 }, timeZone);
 }
 
@@ -2774,10 +2793,10 @@ function withTrainingFinality<T extends PendingReportingRevision>(revision: T): 
     || revision.report_definition_id !== 'training_delivery_summary_v1'
     || revision.finality_basis !== undefined || revision.finality_policy_id !== undefined || revision.finalized_at !== undefined) return copy;
   const definition = JSON.parse(TRAINING_REPORTING_DEFINITION_BYTES) as {
-    finality_policies: Array<{ finality_policy_id: string; basis: string; duration_after_period_end?: string }>;
+    finality_policies: Array<{ finality_policy_id: string; basis: string; after_period_end_duration?: string }>;
   };
   if (!definition.finality_policies.some(policy => policy.finality_policy_id === 'training_snapshot'
-    && policy.basis === 'contractual_cutoff' && policy.duration_after_period_end === 'PT0S')) return copy;
+    && policy.basis === 'contractual_cutoff' && policy.after_period_end_duration === 'PT0S')) return copy;
   const start = Date.parse(revision.period.start);
   const end = Date.parse(revision.period.end);
   const published = Date.parse(revision.created_at);
@@ -2826,7 +2845,7 @@ function commitRevisionContent(
 /**
  * Escalation commitment published alongside `operations_contact`. Fifteen
  * minutes is deliberately shorter than the Core offering's `PT1H`
- * `delivery_sla`, so the fixture can prove the escalation boundary *takes
+ * `delivery_sla_duration`, so the fixture can prove the escalation boundary *takes
  * precedence over* the stale-received grace window instead of merely
  * coinciding with it.
  */
@@ -4083,7 +4102,9 @@ export function getReportingStatusForAccount(
     ...responseCommon,
     status: 'completed',
     view: 'periods',
-    periods: page.filter(item => item.kind === 'period').map(item => item.record.obligation),
+    // The SDK response type names the schedule SLA the 3.x way; the ledger's
+    // obligations carry the 4.0 name the source schema validates (#8902).
+    periods: page.filter(item => item.kind === 'period').map(item => item.record.obligation) as unknown as ReportingObligation3x[],
     revisions: page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision ? [withTrainingFinality(item.record.revision)] : []),
     adjustments: page.filter((item): item is Extract<PageResource, { kind: 'adjustment' }> => item.kind === 'adjustment')
       .map(item => item.adjustment),
@@ -4523,6 +4544,16 @@ export function reportingConfigurationStatesForAccount(
   return [...ledger.configs.values()].map(stored => configurationState(stored, evaluatedAt, ledger));
 }
 
+/** Account reporting_delivery_configs as the served release names them: 3.x
+ * echoes the configuration as `configuration` and its SLA as `delivery_sla`
+ * (#8902). */
+export function reportingConfigurationStatesForServedRelease(
+  states: Array<Record<string, unknown>>,
+  servedVersion: string | undefined,
+): Array<Record<string, unknown>> {
+  return states.map(state => namesForServedRelease(state, REPORTING_DELIVERY_CONFIG_STATE_FIELDS_RENAMED_IN_4_0, servedVersion));
+}
+
 /** Resolve a dry-run echo without creating a ledger or materializing obligations. */
 export function projectedReportingConfigurationStates(
   configurations: unknown[],
@@ -4553,7 +4584,7 @@ function configurationState(
     const coverage = currentCoverage(ledger, config, evaluatedAt);
     if (config.coverage_requirement === 'full' && coverage.status !== 'full') {
       return {
-        configuration: structuredClone(config),
+        config: structuredClone(config),
         state: 'action_required',
         validated_at: evaluatedAt,
         activated_at: activeWindow.start,
@@ -4573,7 +4604,7 @@ function configurationState(
       };
     }
     return {
-      configuration: structuredClone(config),
+      config: structuredClone(config),
       state: 'ready',
       validated_at: evaluatedAt,
       activated_at: activeWindow.start,
@@ -4586,7 +4617,7 @@ function configurationState(
     ?? deactivatedAt
     ?? activatedAt;
   return {
-    configuration: structuredClone(config),
+    config: structuredClone(config),
     state: 'inactive',
     deactivated_at: stoppedAt,
     publication_stopped_at: iso(floorHour(parseInstant(stoppedAt) + HOUR_MS - 1)),
@@ -4609,16 +4640,27 @@ export const TRAINING_REPORTING_CORE_OFFERING = {
     grain: 'one aggregate delivery summary per reporting period',
     primary_keys: ['period_start'] as [string],
   },
-  schedule: { period_duration: 'PT1H', alignment: 'utc' as const, delivery_sla: 'PT1H' },
+  schedule: { period_duration: 'PT1H', alignment: 'utc' as const, delivery_sla_duration: 'PT1H' },
   supported_finality: ['snapshot'] as ['snapshot'],
   reconciliation_mode: 'delivery_only' as const,
 };
+
+/**
+ * An advertised offering as the SDK's 3.x capability types name it: the
+ * schedule SLA is `delivery_sla` there, `delivery_sla_duration` in 4.0 (#8902).
+ * A schedule offering has the same SLA member as a configuration schedule.
+ */
+export function reportingOfferingBefore4_0<T extends { schedule: { delivery_sla_duration: string } }>(offering: T): Omit<T, 'schedule'> & {
+  schedule: Omit<T['schedule'], 'delivery_sla_duration'> & { delivery_sla: T['schedule']['delivery_sla_duration'] };
+} {
+  return namesBefore4_0(offering, REPORTING_DELIVERY_CONFIG_FIELDS_RENAMED_IN_4_0) as never;
+}
 
 export const TRAINING_REPORTING_MANAGED_OFFERING = {
   ...TRAINING_REPORTING_CORE_OFFERING,
   offering_id: 'analytics-daily-managed',
   feed_purpose: 'analytics' as const,
-  schedule: { period_duration: 'P1D', alignment: 'utc' as const, delivery_sla: 'PT4H' },
+  schedule: { period_duration: 'P1D', alignment: 'utc' as const, delivery_sla_duration: 'PT4H' },
   supported_finality: ['official'] as ['official'],
   method: {
     pattern: 'dataset_share' as const,
@@ -4638,7 +4680,7 @@ export const TRAINING_REPORTING_SOURCE_CALENDAR_OFFERING = {
     period_duration: 'P1D' as const,
     alignment: 'source_timezone' as const,
     period_timezone: 'America/New_York',
-    delivery_sla: 'PT4H' as const,
+    delivery_sla_duration: 'PT4H' as const,
   },
 };
 
@@ -4652,7 +4694,7 @@ export const TRAINING_REPORTING_ACCOUNT_TIMEZONE_OFFERING = {
   ...TRAINING_REPORTING_CORE_OFFERING,
   offering_id: 'analytics-daily-account-tz',
   feed_purpose: 'analytics' as const,
-  schedule: { period_duration: 'P1D', alignment: 'account_timezone' as const, delivery_sla: 'PT4H' },
+  schedule: { period_duration: 'P1D', alignment: 'account_timezone' as const, delivery_sla_duration: 'PT4H' },
   supported_finality: ['official'] as ['official'],
 };
 
@@ -4683,5 +4725,5 @@ export const TRAINING_REPORTING_CORE_CONFIGURATION: CoreConfig = {
   coverage_requirement: 'full',
   required_finality: 'snapshot',
   reconciliation_mode: 'delivery_only',
-  schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla: 'PT1H' },
+  schedule: { period_duration: 'PT1H', alignment: 'utc', delivery_sla_duration: 'PT1H' },
 };

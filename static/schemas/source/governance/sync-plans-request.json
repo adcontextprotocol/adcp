@@ -64,7 +64,7 @@
                 "default": "gross_commitment",
                 "description": "Controls which verified adjustments restore reusable plan headroom. gross_commitment allows verified decommitments only; verified_net_cost also allows buyer-accepted refunds and credits. Both modes retain the original commitment in anti-fragmentation history and expose economic net cost separately."
               },
-              "per_seller_max_pct": {
+              "per_seller_max_percentage": {
                 "type": "number",
                 "description": "Maximum percentage of budget that can go to a single seller."
               },
@@ -91,7 +91,7 @@
                       "minimum": 0,
                       "description": "Maximum budget for this purchase type."
                     },
-                    "max_pct": {
+                    "max_percentage": {
                       "type": "number",
                       "minimum": 0,
                       "maximum": 100,
@@ -201,10 +201,10 @@
                 "additionalProperties": {
                   "type": "object",
                   "properties": {
-                    "min_pct": {
+                    "min_percentage": {
                       "type": "number"
                     },
-                    "max_pct": {
+                    "max_percentage": {
                       "type": "number"
                     }
                   },

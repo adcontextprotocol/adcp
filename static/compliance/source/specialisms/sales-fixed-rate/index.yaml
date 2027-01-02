@@ -129,7 +129,7 @@ fixtures:
       pricing_model: "cpp"
       currency: "USD"
       fixed_price: 350.0
-      parameters:
+      params:
         demographic: "A25-54"
 
 phases:

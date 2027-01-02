@@ -67,7 +67,7 @@ Beyond declaring a provider, sellers can publish structured terms on products �
   "measurement_terms": {
     "billing_measurement": {
       "vendor": { "domain": "admanager.google.com" },
-      "max_variance_percent": 10
+      "max_variance_percentage": 10
     },
     "makegood_policy": {
       "available_remedies": ["additional_delivery", "credit", "invoice_adjustment"]
@@ -96,7 +96,7 @@ Beyond declaring a provider, sellers can publish structured terms on products �
 
 **Measurement terms fields:**
 
-- **`billing_measurement`** — Which vendor's count of the billing metric (determined by `pricing_model`) governs invoicing. `max_variance_percent` defines the threshold at which the non-billing party's count divergence triggers resolution.
+- **`billing_measurement`** — Which vendor's count of the billing metric (determined by `pricing_model`) governs invoicing. `max_variance_percentage` defines the threshold at which the non-billing party's count divergence triggers resolution.
 - **`makegood_policy`** — Closed menu of remedies available when any performance standard or billing variance is breached. Three remedy types: `additional_delivery` (extend/add impressions, like-for-like), `credit` (toward future buys), `invoice_adjustment` (reduce current invoice). Seller proposes from this menu; buyer accepts or disputes.
 
 **Performance standards fields:**
@@ -238,7 +238,7 @@ From 4.0, a policy can also limit how much of the commitment may be cancelled, o
   "pricing_model": "cpv",
   "fixed_price": 0.08,
   "currency": "USD",
-  "parameters": {
+  "params": {
     "view_threshold": 0.5
   }
 }
@@ -264,7 +264,7 @@ From 4.0, a policy can also limit how much of the commitment may be cancelled, o
   "pricing_model": "cpp",
   "fixed_price": 250.00,
   "currency": "USD",
-  "parameters": {
+  "params": {
     "demographic": "A18-49",
     "min_points": 50
   },
@@ -453,7 +453,7 @@ Revenue share is channel-independent. Affiliate is the immediate use case, but s
   "pricing_model": "flat_rate",
   "fixed_price": 5000.00,
   "currency": "USD",
-  "parameters": {
+  "params": {
     "type": "dooh",
     "daypart": "morning_commute",
     "duration_hours": 4,
@@ -467,7 +467,7 @@ Revenue share is channel-independent. Affiliate is the immediate use case, but s
 
 **Billing**: Fixed cost for the entire campaign period regardless of delivery volume.
 
-**DOOH parameters** (`parameters.type: "dooh"`):
+**DOOH parameters** (`params.type: "dooh"`):
 - `sov_percentage`: Guaranteed time share as a percentage (0-100). Compare it with reported `dooh_metrics.sov_achieved` by dividing `sov_percentage` by 100.
 - `slot_span`: Number of consecutive loop slots in this seller-packaged offer. It guarantees contiguity, but not position unless `loop_position` is present.
 - `loop_position`: Seller-defined loop-position label, such as `any`, `first`, `last`, or `adjacent_to_content_break`. The vocabulary is open; buyers accept unknown values as opaque, with no position guarantee they understand.
@@ -478,7 +478,7 @@ Revenue share is channel-independent. Affiliate is the immediate use case, but s
 - `daypart`: Named daypart (e.g., `morning_commute`, `evening_rush`)
 - `estimated_impressions`: Audience impression estimate (informational, not a delivery guarantee)
 
-Sponsorship flat_rate options omit `parameters` — the fixed price covers the placement without DOOH-specific constraints.
+Sponsorship flat_rate options omit `params` — the fixed price covers the placement without DOOH-specific constraints.
 
 Share of voice is always duration-weighted. For a loop with segment durations
 of 10, 10, 20, and 40 seconds, reserving the first two consecutive segments is
@@ -502,7 +502,7 @@ slot-count share produce the same result. Delivery reports use the corresponding
   "pricing_model": "time",
   "fixed_price": 50000.00,
   "currency": "USD",
-  "parameters": {
+  "params": {
     "time_unit": "day",
     "min_duration": 1,
     "max_duration": 30
@@ -566,7 +566,7 @@ DOOH advertising uses existing pricing models—typically **CPM** or **flat_rate
 
 ### DOOH parameters (optional)
 
-For flat_rate DOOH inventory, publishers may include a `parameters` object with `"type": "dooh"`. See the [flat_rate pricing model](#flat-rate) section above for a complete example and full field list.
+For flat_rate DOOH inventory, publishers may include a `params` object with `"type": "dooh"`. See the [flat_rate pricing model](#flat-rate) section above for a complete example and full field list.
 
 **Note**: DOOH measurement and buying practices vary by market. Publishers should clearly explain their measurement methodology and inventory allocation in the product description and `delivery_measurement` field.
 
@@ -941,7 +941,7 @@ A publisher offering Connected TV inventory with multiple pricing options:
       "pricing_model": "cpp",
       "fixed_price": 300.00,
       "currency": "USD",
-      "parameters": {
+      "params": {
         "demographic": "M18-49",
         "min_points": 50
       },

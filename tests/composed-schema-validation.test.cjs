@@ -2180,7 +2180,7 @@ async function runTests() {
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
         capability_changes: {
           capabilities_version: 'rev_20260702_091455',
-          last_modified: '2026-07-02T09:14:55Z',
+          updated_at: '2026-07-02T09:14:55Z',
           cache_ttl_seconds: 3600,
           notifications: {
             supported: true,
@@ -2276,7 +2276,7 @@ async function runTests() {
         ...capabilitiesBase.adcp,
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
         capability_changes: {
-          last_modified: '2026-07-02T09:14:55Z',
+          updated_at: '2026-07-02T09:14:55Z',
           cache_ttl_seconds: 3600,
           notifications: {
             supported: true,
@@ -2286,7 +2286,7 @@ async function runTests() {
         }
       }
     },
-    'Rejects capability-change notifications supported branch with last_modified but no capabilities_version'
+    'Rejects capability-change notifications supported branch with updated_at but no capabilities_version'
   );
 
   await testSchemaRejection(
@@ -3177,7 +3177,7 @@ async function runTests() {
   const creativeBuildTaskList = {
     status: 'completed',
     query_summary: {
-      total_matching: 1,
+      total_count: 1,
       returned: 1,
       domain_breakdown: {
         creative: 1
@@ -5993,11 +5993,11 @@ async function runTests() {
             headline: 'media_buy track failing: 2 scenarios down',
             tracks: { core: 'pass', media_buy: 'partial', creative: 'skip', governance: 'silent' },
             storyboards_passing: 24,
-            storyboards_total: 27,
+            storyboard_count: 27,
             storyboards: [
-              { storyboard_id: 'media_buy_seller', status: 'failing', steps_passed: 4, steps_total: 7 },
+              { storyboard_id: 'media_buy_seller', status: 'failing', steps_passed: 4, step_count: 7 },
               { storyboard_id: 'optional_controller', status: 'untested' },
-              { storyboard_id: 'mixed_flow', status: 'partial', steps_passed: 3, steps_total: 5 }
+              { storyboard_id: 'mixed_flow', status: 'partial', steps_passed: 3, step_count: 5 }
             ]
           },
           actor: 'pipeline:compliance-heartbeat',
@@ -6182,7 +6182,7 @@ async function runTests() {
         current_status: 'degraded',
         tracks: { core: 'pass' },
         storyboards_passing: 1,
-        storyboards_total: 2
+        storyboard_count: 2
       },
       actor: 'pipeline:compliance-heartbeat',
       created_at: '2026-03-31T10:04:00.000Z'
@@ -6328,7 +6328,7 @@ async function runTests() {
       percentage: 40,
       current_step: 'querying_providers',
       step_number: 2,
-      total_steps: 5
+      step_count: 5
     },
     'get_signals working async progress validates'
   );
@@ -7886,7 +7886,7 @@ async function runTests() {
     '/schemas/creative/list-creatives-response.json',
     {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [localizedListItem]
     },
@@ -7903,7 +7903,7 @@ async function runTests() {
     '/schemas/creative/list-creatives-response.json',
     {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [unavailableLocalizedListItem]
     },
@@ -7916,7 +7916,7 @@ async function runTests() {
     '/schemas/creative/list-creatives-response.json',
     {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [ambiguousLocalizedListItem]
     },
@@ -7948,7 +7948,7 @@ async function runTests() {
     '/schemas/creative/list-creatives-response.json',
     {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [localizedCanonicalListItem]
     },

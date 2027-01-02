@@ -42,13 +42,13 @@
               "x-deprecated-in": "3.3.0",
               "description": "Deprecated in 3.3. Seller-resolved party kind of the authenticated principal: a buyer-agent workload, or an operator-side identity such as a person at the operator. Resolved solely from the seller's authorization system, never from request content, so per-party policy such as billing gates can rely on it."
             },
-            "configuration_version": {
+            "config_version": {
               "type": "string",
               "minLength": 1,
               "maxLength": 255,
-              "description": "Opaque version of the persisted configuration. Compare only for equality and return it as expected_configuration_version on a later guarded replacement."
+              "description": "Opaque version of the persisted configuration. Compare only for equality and return it as expected_config_version on a later guarded replacement."
             },
-            "configuration": {
+            "config": {
               "$ref": "/schemas/core/principal-state.json"
             },
             "warnings": {
@@ -59,11 +59,11 @@
               "maxItems": 16
             }
           },
-          "required": ["kind", "action", "dry_run", "principal_id", "principal_kind", "configuration_version", "configuration"],
+          "required": ["kind", "action", "dry_run", "principal_id", "principal_kind", "config_version", "config"],
           "additionalProperties": true
         },
         {
-          "description": "Rejects `destination_ref` and `configuration_version`: a dry run issues no durable identifier.",
+          "description": "Rejects `destination_ref` and `config_version`: a dry run issues no durable identifier.",
           "title": "Validated principal dry run",
           "type": "object",
           "properties": {
@@ -88,7 +88,7 @@
             }
           },
           "required": ["kind", "action", "dry_run"],
-          "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["configuration_version"] }] },
+          "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["config_version"] }] },
           "additionalProperties": true
         },
         {
@@ -149,15 +149,15 @@
         "dry_run": false,
         "principal_id": "prin_01K4C6RGT5Q18VCPGXE7DDWQ5F",
         "principal_kind": "buyer_agent",
-        "configuration_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
-        "configuration": {
+        "config_version": "cfg_01K4C6V2N5PC1TQAH9WTT8D2HP",
+        "config": {
           "notification_configs": [],
           "reporting_destinations": [
             {
               "destination_id": "analytics-warehouse",
               "destination_ref": "dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV",
               "state": "ready",
-              "configuration": {
+              "config": {
                 "pattern": "warehouse_materialization",
                 "destination_id": "analytics-warehouse",
                 "active": true,

@@ -1,0 +1,8 @@
+[
+  {
+    "total": 1,
+    "currency": "example",
+    "reallocation_threshold": 0,
+    "per_seller_max_percentage": 1
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "publisher_domain": "example",
+    "discovery_method": "direct",
+    "properties_authorized": 0,
+    "property_count": 0,
+    "status": "authorized",
+    "last_verified_at": "2026-03-01T00:00:00Z"
+  }
+]

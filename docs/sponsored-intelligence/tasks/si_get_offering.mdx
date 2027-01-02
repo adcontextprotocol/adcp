@@ -69,7 +69,7 @@ This request must not include any personally identifiable information. The `inte
 | `offering` | object | Offering details |
 | `matching_products` | array | Products matching the intent (if requested) |
 | `sponsored_context` | object | Sponsored-context declaration for the returned offering and matching-products package |
-| `total_matching` | integer | Total products matching (may exceed returned count) |
+| `total_count` | integer | Total products matching (may exceed returned count) |
 | `unavailable_reason` | string | Why offering is unavailable (if not available) |
 | `alternative_offering_ids` | array | Alternative offerings to check |
 
@@ -197,7 +197,7 @@ Use `context_use: "comparison_set"` when `matching_products` are a sponsored can
       "availability_summary": "Size 14 in stock"
     }
   ],
-  "total_matching": 12
+  "total_count": 12
 }
 ```
 
@@ -239,7 +239,7 @@ This enables the host to show:
     },
     "declared_at": "2025-01-19T10:00:00Z"
   },
-  "total_matching": 1
+  "total_count": 1
 }
 ```
 

@@ -14,7 +14,7 @@
       "type": "object",
       "description": "Summary of the query that was executed",
       "properties": {
-        "total_matching": {
+        "total_count": {
           "type": "integer",
           "description": "Total number of creatives matching filters (across all pages)",
           "minimum": 0
@@ -45,7 +45,7 @@
         }
       },
       "required": [
-        "total_matching",
+        "total_count",
         "returned"
       ],
       "additionalProperties": true
@@ -718,7 +718,7 @@
     {
       "status": "completed",
       "query_summary": {
-        "total_matching": 2,
+        "total_count": 2,
         "returned": 2,
         "filters_applied": [
           "concept_ids=concept_holiday_2026",
@@ -816,7 +816,7 @@
     {
       "status": "completed",
       "query_summary": {
-        "total_matching": 2,
+        "total_count": 2,
         "returned": 2,
         "filters_applied": [
           "include_purged=true",

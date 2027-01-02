@@ -2324,7 +2324,7 @@
 #   obligations for that subscription in the response. Before grading it reads,
 #   as the same authenticated caller:
 #     - get_principal: the subscription's current version (accepted_at,
-#       configuration), prior_versions (paging reporting_subscription_page
+#       config), prior_versions (paging reporting_subscription_page
 #       when prior_versions_count exceeds the inline list), deactivated_at, and
 #       inactive_intervals;
 #     - list_accounts for the account: authorization.authorized_at and

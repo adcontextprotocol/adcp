@@ -194,7 +194,7 @@ fixtures:
                 breakpoints:
                   - breakpoint_id: "mobile"
                     width_mode: "full_bleed"
-                    viewport_height_percent: 80
+                    viewport_height_percentage: 80
             user_controls:
               dismissible: true
               user_collapsible: false
@@ -387,7 +387,7 @@ fixtures:
                 breakpoints:
                   - breakpoint_id: "mobile"
                     width_mode: "full_bleed"
-                    viewport_height_percent: 80
+                    viewport_height_percentage: 80
             user_controls:
               dismissible: true
               user_collapsible: false
@@ -841,7 +841,7 @@ phases:
         validations:
           - { check: field_value, path: "results[0].result_kind", value: "validated_fail" }
           - { check: field_value, path: "results[0].violations[0].rule", value: "fluid_breakpoint_supply" }
-            # fluid_breakpoint_supply: "breakpoints using width_mode or viewport_height_percent cannot be targeted by rendered_canvases supply" — MUST reject.
+            # fluid_breakpoint_supply: "breakpoints using width_mode or viewport_height_percentage cannot be targeted by rendered_canvases supply" — MUST reject.
 
   - id: single_state_and_policy_floors
     title: "Single-state reveal shape and hard policy floors"

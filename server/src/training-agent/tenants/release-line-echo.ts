@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CreateAdcpServerFromPlatformOptions } from '@adcp/sdk/server';
 import { resolveServedAdcpVersionForTool } from '../task-handlers.js';
+import { namesAtServedRelease, SDK_RESPONSE_FIELDS_RENAMED_IN_4_0 } from '../served-field-renames.js';
 import {
   supportsAccountSurfaces33,
   TRAINING_AGENT_CURRENT_ADCP_RELEASE,
@@ -41,6 +42,7 @@ export function runWithReleaseLineEcho<T>(body: unknown, fn: () => T): T {
  * release. Inert once the current bundle is the release line itself.
  */
 export const releaseLineEchoEnhancer: ResponseEnhancer = (response, context) => {
+  serveReleaseFieldNames(response, context);
   echoServedRelease(response, context);
   if (servingReleaseLine.getStore() !== true) return;
   const structured = (response as { structuredContent?: unknown }).structuredContent;
@@ -52,6 +54,28 @@ export const releaseLineEchoEnhancer: ResponseEnhancer = (response, context) => 
   record.adcp_version = TRAINING_AGENT_CURRENT_ADCP_RELEASE;
   if (textMirrorsStructured && first) first.text = JSON.stringify(record);
 };
+
+/**
+ * The SDK builds some responses itself (its task registry's list_tasks and
+ * task status) or amends ours (the seeded list_creatives merge) with its 3.3
+ * field names. Serve them under the served release's names (#8902).
+ */
+function serveReleaseFieldNames(
+  response: Parameters<ResponseEnhancer>[0],
+  context: Parameters<ResponseEnhancer>[1],
+): void {
+  const shape = context?.toolName ? SDK_RESPONSE_FIELDS_RENAMED_IN_4_0[context.toolName] : undefined;
+  if (!shape) return;
+  const holder = response as { structuredContent?: unknown };
+  const structured = holder.structuredContent;
+  if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
+  const served = namesAtServedRelease(structured as Record<string, unknown>, shape, context?.servedAdcpVersion);
+  if (served === structured) return;
+  const first = Array.isArray(response.content) ? response.content[0] as { type?: unknown; text?: unknown } | undefined : undefined;
+  const textMirrorsStructured = first?.type === 'text' && first.text === JSON.stringify(structured);
+  holder.structuredContent = served;
+  if (textMirrorsStructured && first) first.text = JSON.stringify(served);
+}
 
 /**
  * A response served at 3.3 or later echoes the release it was served at

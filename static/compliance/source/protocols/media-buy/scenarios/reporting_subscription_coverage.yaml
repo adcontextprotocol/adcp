@@ -119,7 +119,7 @@ phases:
             value: "reporting_subscriptions"
             description: "sync_principal accepts the reporting_subscriptions section"
           - check: field_contains
-            path: "media_buy.reporting_delivery.configuration_tasks[*]"
+            path: "media_buy.reporting_delivery.config_tasks[*]"
             value: "sync_principal"
             description: "Reporting registrations are accepted through sync_principal"
           - check: field_present
@@ -236,7 +236,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#reporting_subscription_coverage_subscribe_hourly"
-          configuration:
+          config:
             reporting_subscriptions:
               - subscription_id: "coverage-feed"
                 subscription_version: 1
@@ -252,7 +252,7 @@ phases:
           - check: response_schema
             description: "The applied response matches sync-principal-response.json"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accepted_at"
+            path: "result.config.reporting_subscriptions[0].accepted_at"
             value: "2030-06-01T00:00:00.000Z"
             description: "Version 1 is accepted on the sandbox clock"
 
@@ -312,7 +312,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#reporting_subscription_coverage_cut_over"
-          configuration:
+          config:
             reporting_subscriptions:
               - subscription_id: "coverage-feed"
                 subscription_version: 2
@@ -329,14 +329,14 @@ phases:
           - check: response_schema
             description: "The applied response matches sync-principal-response.json"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].prior_versions[0].superseded_at"
+            path: "result.config.reporting_subscriptions[0].prior_versions[0].superseded_at"
             value: "2030-06-02T15:30:00.000Z"
             description: "Version 1 is superseded at the cutover"
           - check: field_present
-            path: "result.configuration.reporting_subscriptions[0].prior_versions[0].configuration.selector"
+            path: "result.config.reporting_subscriptions[0].prior_versions[0].config.selector"
             description: "The prior version keeps its configuration, so a buyer can recompute it"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].prior_versions_count"
+            path: "result.config.reporting_subscriptions[0].prior_versions_count"
             value: 1
             description: "The prior version is counted"
 
@@ -412,17 +412,17 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#reporting_subscription_coverage_deactivate"
-          configuration:
+          config:
             reporting_subscriptions: []
         validations:
           - check: response_schema
             description: "The applied response matches sync-principal-response.json"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].state"
+            path: "result.config.reporting_subscriptions[0].state"
             value: "inactive"
             description: "The omitted subscription stays readable as inactive"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].deactivated_at"
+            path: "result.config.reporting_subscriptions[0].deactivated_at"
             value: "2030-06-06T12:00:00.000Z"
             description: "Deactivation is a cutover at this instant"
 
@@ -455,7 +455,7 @@ phases:
         stateful: true
         sample_request:
           idempotency_key: "$generate:uuid_v4#reporting_subscription_coverage_reactivate"
-          configuration:
+          config:
             reporting_subscriptions:
               - subscription_id: "coverage-feed"
                 subscription_version: 2
@@ -472,7 +472,7 @@ phases:
           - check: response_schema
             description: "The applied response matches sync-principal-response.json"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].inactive_intervals[0].reactivated_at"
+            path: "result.config.reporting_subscriptions[0].inactive_intervals[0].reactivated_at"
             value: "2030-06-08T12:00:00.000Z"
             description: "The readback lists the inactive interval"
 
@@ -588,7 +588,7 @@ phases:
           - check: response_schema
             description: "The readback matches get-principal-response.json"
           - check: field_value_or_absent
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized_count"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized_count"
             value: 0
             description: "A reduced grant that still lists get_reporting_status leaves the account out of accounts_unauthorized"
 
@@ -676,15 +676,15 @@ phases:
           - check: response_schema
             description: "The readback matches get-principal-response.json"
           - check: field_equals_context
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
             context_key: "coverage_account_id"
             description: "A revoked grant reads differently from a seller that stopped publishing"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized[0].unauthorized_at"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized[0].unauthorized_at"
             value: "2030-06-10T12:00:00.000Z"
             description: "The entry says when authority ended"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized_count"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized_count"
             value: 1
             description: "The total is present with the list"
 
@@ -1146,15 +1146,15 @@ phases:
           - check: response_schema
             description: "The readback matches get-principal-response.json"
           - check: field_equals_context
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized[0].account_id"
             context_key: "coverage_account_id"
             description: "Dropping get_reporting_status is a loss of authority, listed like a revocation"
           - check: field_equals_context
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized[0].unauthorized_at"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized[0].unauthorized_at"
             context_key: "grant_reduced_at"
             description: "Authority ends at the reduction"
           - check: field_value
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized_count"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized_count"
             value: 1
             description: "The total is present with the list"
 
@@ -1250,7 +1250,7 @@ phases:
           - check: response_schema
             description: "The readback matches get-principal-response.json"
           - check: field_value_or_absent
-            path: "result.configuration.reporting_subscriptions[0].accounts_unauthorized_count"
+            path: "result.config.reporting_subscriptions[0].accounts_unauthorized_count"
             value: 0
             description: "A re-grant removes the entry"
 

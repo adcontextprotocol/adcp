@@ -145,7 +145,7 @@ The file must be valid JSON with UTF-8 encoding and return HTTP 200 status.
       "exclusive": true
     }
   ],
-  "last_updated": "2025-01-10T12:00:00Z"
+  "updated_at": "2025-01-10T12:00:00Z"
 }
 ```
 
@@ -305,12 +305,12 @@ These internal mappings can produce public `placements[]` entries, but the mappi
   - **`effective_from` / `effective_until`** *(optional)*: Time window for the authorization
   - **`exclusive`** *(optional)*: Whether this is the publisher's sole authorized path for the scoped inventory slice
   - **`signing_keys`** *(optional)*: Publisher-attested public keys that narrow which keys the agent may sign with for this publisher's inventory. When several entries match one agent and authorize a message's scope, see [`signing_keys`](#signing_keys) for how their pins combine
-  - **`last_updated`** *(optional)*: ISO 8601 timestamp when this `authorized_agents[]` entry last changed. Independent of the file-level `last_updated`. Advisory — enables validators to skip unchanged entries on partial walks. See [managed-networks security](/docs/governance/property/managed-networks#security-considerations) for the conditional-refresh protocol it enables.
+  - **`updated_at`** *(optional)*: ISO 8601 timestamp when this `authorized_agents[]` entry last changed. Independent of the file-level `updated_at`. Advisory — enables validators to skip unchanged entries on partial walks. See [managed-networks security](/docs/governance/property/managed-networks#security-considerations) for the conditional-refresh protocol it enables. The old name `last_updated` stays, deprecated, until 5.0 for readers on 3.x, because the file is read without version negotiation.
   - **Additional fields**: Depends on authorization_type (see patterns below)
 
 **`revoked_publisher_domains`** *(optional, managed-network use)*: Top-level array of publisher domains explicitly removed from a managed network's authoritative file. Each entry has `publisher_domain`, `revoked_at` (ISO 8601), and optional `reason`. Validators MUST treat any listed domain as no-longer-authorized regardless of where else it appears in the file. See [Publisher revocation](/docs/governance/property/managed-networks#publisher-revocation-the-exit-lifecycle) for the operational lifecycle and validator-side durability rule.
 
-**`last_updated`** *(optional)*: ISO 8601 timestamp of last modification
+**`updated_at`** *(optional)*: ISO 8601 timestamp of last modification. The old name `last_updated` stays, deprecated, until 5.0 for readers on 3.x, because the file is read without version negotiation.
 
 **`property_features`** *(optional)*: Array of governance agents that provide data about properties in this file
   - **`url`** *(required)*: Agent's API endpoint URL (governance agent implementing property governance tasks)
@@ -362,7 +362,7 @@ For publishers with complex infrastructure or CDN distribution, `adagents.json` 
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "authoritative_location": "https://cdn.example.com/adagents/v2/adagents.json",
-  "last_updated": "2025-01-15T10:00:00Z"
+  "updated_at": "2025-01-15T10:00:00Z"
 }
 ```
 
@@ -420,7 +420,7 @@ A publisher with multiple domains can maintain one authoritative file:
 {
   "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "authoritative_location": "https://cdn.publisher.com/adagents/v2/adagents.json",
-  "last_updated": "2025-01-15T10:00:00Z"
+  "updated_at": "2025-01-15T10:00:00Z"
 }
 ```
 
@@ -456,7 +456,7 @@ A publisher with multiple domains can maintain one authoritative file:
       "property_ids": ["domain1_site", "domain2_site"]
     }
   ],
-  "last_updated": "2025-01-15T09:00:00Z"
+  "updated_at": "2025-01-15T09:00:00Z"
 }
 ```
 
@@ -517,7 +517,7 @@ If the crawler exposes a diagnostic endpoint, run your URL through it for struct
 
 - Cache reference files for 24 hours minimum
 - Cache authoritative files separately with their own TTL
-- Use `last_updated` timestamp to detect when cache should be invalidated
+- Use `updated_at` timestamp to detect when cache should be invalidated
 - Implement exponential backoff for failed fetches
 
 Absolute cache caps and refresh floors for authoritative files live in [Managed network security considerations](/docs/governance/property/managed-networks#security-considerations) — the requirements there take precedence over any `Cache-Control` on the origin.
@@ -1248,7 +1248,7 @@ Publishers can declare which governance agents have data about their properties 
       "publisher_id": "suit_news_67890"
     }
   ],
-  "last_updated": "2025-01-10T18:00:00Z"
+  "updated_at": "2025-01-10T18:00:00Z"
 }
 ```
 
@@ -1443,7 +1443,7 @@ The Python library handles validation automatically when fetching - if the adage
 ### 2. Cache Files Appropriately
 
 - Cache for 24 hours minimum
-- Use `last_updated` timestamp to detect staleness
+- Use `updated_at` timestamp to detect staleness
 - Handle 404 as "no file" (not an error - proceed without validation)
 - Implement retry logic with exponential backoff for network errors
 

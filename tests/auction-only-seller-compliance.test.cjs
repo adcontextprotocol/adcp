@@ -252,7 +252,7 @@ for (const name of ['invalid_transitions', 'measurement_terms_rejected', 'measur
               pricing_options: [{ pricing_option_id: 'seller-cpm', pricing_model: 'cpm', currency: 'USD', ...pricing }],
               format_ids: [{ agent_url: 'https://creative.example', id: 'display_300x250' }],
               format_options: [{ format_option_id: 'seller-image', format_kind: 'image', params: { width: 300, height: 250 } }],
-              measurement_terms: { billing_measurement: { max_variance_percent: 5 } },
+              measurement_terms: { billing_measurement: { max_variance_percentage: 5 } },
             }], context: request.context } };
           },
           async listCreativeFormats(request) {
@@ -270,7 +270,7 @@ for (const name of ['invalid_transitions', 'measurement_terms_rejected', 'measur
               else assert.equal(pkg.bid_price, undefined, 'fixed-price packages do not bid');
             }
             if (['measurement_terms_rejected', 'inventory_list_no_match'].includes(name)) {
-              if (name === 'measurement_terms_rejected') assert.equal(request.packages[0].measurement_terms.billing_measurement.max_variance_percent, 0);
+              if (name === 'measurement_terms_rejected') assert.equal(request.packages[0].measurement_terms.billing_measurement.max_variance_percentage, 0);
               return { success: false, data: { errors: [{
                 code: name === 'measurement_terms_rejected' ? 'TERMS_REJECTED' : 'PRODUCT_UNAVAILABLE',
                 message: 'Unsupported measurement terms or inventory list',

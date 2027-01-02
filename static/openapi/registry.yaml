@@ -1968,9 +1968,14 @@ components:
           type: string
           pattern: ^https:\/\/
           description: HTTPS URL for the canonical successor adagents.json document. Clients should re-fetch the successor and update cached mirror references before retiring use of this mirror.
+        updated_at:
+          type: string
+          format: date-time
         last_updated:
           type: string
           format: date-time
+          deprecated: true
+          description: "Deprecated in 4.0: use `updated_at`, which carries the same value. Removed in 5.0."
       required:
         - authorized_agents
       additionalProperties: {}
@@ -3956,9 +3961,13 @@ components:
         storyboards_passing:
           type: integer
           minimum: 0
+        storyboard_count:
+          type: integer
+          minimum: 0
         storyboards_total:
           type: integer
           minimum: 0
+          description: "Deprecated: use storyboard_count, which carries the same value. Removed in 5.0."
         storyboards:
           type: array
           items:
@@ -3971,9 +3980,13 @@ components:
               steps_passed:
                 type: integer
                 minimum: 0
+              step_count:
+                type: integer
+                minimum: 0
               steps_total:
                 type: integer
                 minimum: 0
+                description: "Deprecated: use step_count, which carries the same value. Removed in 5.0."
             required:
               - storyboard_id
               - status
@@ -8776,7 +8789,7 @@ paths:
       operationId: getPublishersForAgentLegacyApiPrefix
       summary: AAO directory inverse-lookup
       description: |-
-        Given a percent-encoded `agent_url`, returns the publishers whose adagents.json authorizes that agent, with provenance (`discovery_method`, `manager_domain`), per-publisher property counts (`properties_authorized`, `properties_total`, scoped to this publisher only — never network-wide), signing-key pin status, and lifecycle state (`authorized` / `revoked`).
+        Given a percent-encoded `agent_url`, returns the publishers whose adagents.json authorizes that agent, with provenance (`discovery_method`, `manager_domain`), per-publisher property counts (`properties_authorized`, `property_count`, scoped to this publisher only — never network-wide; `properties_total` repeats `property_count` for 3.x readers until 5.0), signing-key pin status, and lifecycle state (`authorized` / `revoked`).
 
         Spec: [docs/aao/directory-api.mdx](/docs/aao/directory-api) (adcp#4823). This endpoint is the spec-compliant richer-shape replacement for the legacy `/api/registry/lookup/agent/{agentUrl}/domains`, which returns domain strings only.
 
@@ -8876,9 +8889,15 @@ paths:
                         properties_authorized:
                           type: integer
                           minimum: 0
+                        property_count:
+                          type: integer
+                          minimum: 0
+                          description: Count of all properties under this publisher_domain. Scoped to this publisher only, never network-wide.
                         properties_total:
                           type: integer
                           minimum: 0
+                          deprecated: true
+                          description: "Deprecated in 4.0: use `property_count`, which carries the same value. Removed in 5.0."
                         property_ids:
                           type: array
                           items:
@@ -8900,6 +8919,7 @@ paths:
                         - discovery_method
                         - manager_domain
                         - properties_authorized
+                        - property_count
                         - properties_total
                         - signing_keys_pinned
                         - status
@@ -8932,7 +8952,7 @@ paths:
       operationId: getPublishersForAgent
       summary: AAO directory inverse-lookup
       description: |-
-        Given a percent-encoded `agent_url`, returns the publishers whose adagents.json authorizes that agent, with provenance (`discovery_method`, `manager_domain`), per-publisher property counts (`properties_authorized`, `properties_total`, scoped to this publisher only — never network-wide), signing-key pin status, and lifecycle state (`authorized` / `revoked`).
+        Given a percent-encoded `agent_url`, returns the publishers whose adagents.json authorizes that agent, with provenance (`discovery_method`, `manager_domain`), per-publisher property counts (`properties_authorized`, `property_count`, scoped to this publisher only — never network-wide; `properties_total` repeats `property_count` for 3.x readers until 5.0), signing-key pin status, and lifecycle state (`authorized` / `revoked`).
 
         Spec: [docs/aao/directory-api.mdx](/docs/aao/directory-api) (adcp#4823). This endpoint is the spec-compliant richer-shape replacement for the legacy `/api/registry/lookup/agent/{agentUrl}/domains`, which returns domain strings only.
 
@@ -9032,9 +9052,15 @@ paths:
                         properties_authorized:
                           type: integer
                           minimum: 0
+                        property_count:
+                          type: integer
+                          minimum: 0
+                          description: Count of all properties under this publisher_domain. Scoped to this publisher only, never network-wide.
                         properties_total:
                           type: integer
                           minimum: 0
+                          deprecated: true
+                          description: "Deprecated in 4.0: use `property_count`, which carries the same value. Removed in 5.0."
                         property_ids:
                           type: array
                           items:
@@ -9056,6 +9082,7 @@ paths:
                         - discovery_method
                         - manager_domain
                         - properties_authorized
+                        - property_count
                         - properties_total
                         - signing_keys_pinned
                         - status

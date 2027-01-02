@@ -38,7 +38,7 @@
           "type": "integer",
           "description": "Number of collections removed since last resolution"
         },
-        "total_collections": {
+        "collection_count": {
           "type": "integer",
           "description": "Total collections in the resolved list"
         }

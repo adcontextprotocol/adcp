@@ -1305,7 +1305,7 @@
                                     <div style="flex: 1;">
                                         <div class="publisher-domain">${escapeHtml(p.publisher_domain || 'Unknown')}</div>
                                         <div class="property-section-small" style="margin-top: var(--space-1);">
-                                            <strong>Authorized properties:</strong> ${escapeHtml(String(p.properties_authorized ?? 0))} of ${escapeHtml(String(p.properties_total ?? 0))}
+                                            <strong>Authorized properties:</strong> ${escapeHtml(String(p.properties_authorized ?? 0))} of ${escapeHtml(String(p.property_count ?? p.properties_total ?? 0))}
                                         </div>
                                     </div>
                                     <span class="publisher-verify-link">Authorized</span>

@@ -29,7 +29,7 @@ const result = await testAgent.logEvent({
     {
       event_id: "evt_purchase_12345",
       event_type: "purchase",
-      event_time: "2026-01-15T14:30:00Z",
+      occurred_at: "2026-01-15T14:30:00Z",
       action_source: "website",
       event_source_url: "https://www.example.com/checkout/confirm",
       user_match: {
@@ -40,7 +40,7 @@ const result = await testAgent.logEvent({
         value: 149.99,
         currency: "USD",
         order_id: "order_98765",
-        num_items: 3,
+        item_count: 3,
       },
     },
   ],
@@ -76,7 +76,7 @@ async def main():
         events=[{
             'event_id': 'evt_purchase_12345',
             'event_type': 'purchase',
-            'event_time': '2026-01-15T14:30:00Z',
+            'occurred_at': '2026-01-15T14:30:00Z',
             'action_source': 'website',
             'event_source_url': 'https://www.example.com/checkout/confirm',
             'user_match': {
@@ -87,7 +87,7 @@ async def main():
                 'value': 149.99,
                 'currency': 'USD',
                 'order_id': 'order_98765',
-                'num_items': 3
+                'item_count': 3
             }
         }]
     )
@@ -119,7 +119,7 @@ asyncio.run(main())
 |-------|------|----------|-------------|
 | `event_id` | string | Yes | Unique identifier for deduplication (scoped to event_type + event_source_id). Max 256 chars. |
 | `event_type` | [EventType](/docs/media-buy/conversion-tracking/#event-types) | Yes | Standard event type (e.g. `purchase`, `lead`, `add_to_cart`) |
-| `event_time` | date-time | Yes | ISO 8601 timestamp when the event occurred |
+| `occurred_at` | date-time | Yes | ISO 8601 timestamp when the event occurred |
 | `user_match` | [UserMatch](/docs/media-buy/conversion-tracking/#user-match) | No | User identifiers for attribution matching |
 | `custom_data` | [CustomData](/docs/media-buy/conversion-tracking/#custom-data) | No | Event-specific data (value, currency, items) |
 | `action_source` | [ActionSource](/docs/media-buy/conversion-tracking/#action-sources) | No | Where the event occurred (`website`, `app`, `in_store`, etc.) |
@@ -158,8 +158,8 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 | `order_id` | string | Unique order or transaction identifier |
 | `content_ids` | string[] | Product or content identifiers. For catalog-driven campaigns, these match the catalog's `content_id_type` (e.g., SKUs, GTINs, job IDs). See [catalog-item attribution](/docs/media-buy/conversion-tracking#catalog-item-attribution). |
 | `content_type` | string | Category of content (product, service, etc.) |
-| `num_items` | integer | Number of items in the event |
-| `progress_percent` | number | Content progress percentage reached, primarily for `watch_milestone` events |
+| `item_count` | integer | Number of items in the event |
+| `progress_percentage` | number | Content progress percentage reached, primarily for `watch_milestone` events |
 | `progress_seconds` | number | Content progress duration reached in seconds, primarily for time-based `watch_milestone` events |
 | `contents` | Content[] | Per-item details (id, quantity, price, brand) |
 
@@ -183,7 +183,7 @@ At least one of `uids`, `hashed_email`, `hashed_phone`, `click_id`, or `client_i
 
 ### Creator Engagement Events
 
-Log creator or content engagement events against the configured owned-property source. Use `surface` to identify the property and put watch thresholds in `custom_data.progress_percent` or `custom_data.progress_seconds`.
+Log creator or content engagement events against the configured owned-property source. Use `surface` to identify the property and put watch thresholds in `custom_data.progress_percentage` or `custom_data.progress_seconds`.
 
 ```json test=false
 {
@@ -192,7 +192,7 @@ Log creator or content engagement events against the configured owned-property s
     {
       "event_id": "evt_watch_001",
       "event_type": "watch_milestone",
-      "event_time": "2026-01-16T11:05:00Z",
+      "occurred_at": "2026-01-16T11:05:00Z",
       "action_source": "system_generated",
       "surface": {
         "category": "owned_property",
@@ -205,7 +205,7 @@ Log creator or content engagement events against the configured owned-property s
       },
       "custom_data": {
         "content_ids": ["episode_001"],
-        "progress_percent": 75
+        "progress_percentage": 75
       }
     }
   ]
@@ -230,7 +230,7 @@ const result = await testAgent.logEvent({
     {
       event_id: "evt_purchase_001",
       event_type: "purchase",
-      event_time: "2026-01-15T10:00:00Z",
+      occurred_at: "2026-01-15T10:00:00Z",
       action_source: "website",
       user_match: {
         hashed_email: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2",
@@ -245,7 +245,7 @@ const result = await testAgent.logEvent({
     {
       event_id: "evt_lead_002",
       event_type: "lead",
-      event_time: "2026-01-15T11:30:00Z",
+      occurred_at: "2026-01-15T11:30:00Z",
       action_source: "website",
       user_match: {
         hashed_email: "f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5d4c3b2a1f6e5",
@@ -256,14 +256,14 @@ const result = await testAgent.logEvent({
     {
       event_id: "evt_cart_003",
       event_type: "add_to_cart",
-      event_time: "2026-01-15T12:15:00Z",
+      occurred_at: "2026-01-15T12:15:00Z",
       action_source: "app",
       user_match: {
         uids: [{ type: "rampid", value: "Def456Ghi..." }],
       },
       custom_data: {
         content_ids: ["SKU-1234", "SKU-5678"],
-        num_items: 2,
+        item_count: 2,
         value: 45.00,
         currency: "USD",
       },
@@ -302,7 +302,7 @@ async def main():
             {
                 'event_id': 'evt_purchase_001',
                 'event_type': 'purchase',
-                'event_time': '2026-01-15T10:00:00Z',
+                'occurred_at': '2026-01-15T10:00:00Z',
                 'action_source': 'website',
                 'user_match': {
                     'uids': [{'type': 'uid2', 'value': 'AbC123XyZ...'}]
@@ -316,7 +316,7 @@ async def main():
             {
                 'event_id': 'evt_lead_002',
                 'event_type': 'lead',
-                'event_time': '2026-01-15T11:30:00Z',
+                'occurred_at': '2026-01-15T11:30:00Z',
                 'action_source': 'website',
                 'user_match': {
                     'click_id': 'abc123def456',
@@ -326,14 +326,14 @@ async def main():
             {
                 'event_id': 'evt_cart_003',
                 'event_type': 'add_to_cart',
-                'event_time': '2026-01-15T12:15:00Z',
+                'occurred_at': '2026-01-15T12:15:00Z',
                 'action_source': 'app',
                 'user_match': {
                     'uids': [{'type': 'rampid', 'value': 'Def456Ghi...'}]
                 },
                 'custom_data': {
                     'content_ids': ['SKU-1234', 'SKU-5678'],
-                    'num_items': 2,
+                    'item_count': 2,
                     'value': 45.00,
                     'currency': 'USD'
                 }
@@ -371,7 +371,7 @@ const result = await testAgent.logEvent({
     {
       event_id: "test_evt_001",
       event_type: "purchase",
-      event_time: new Date().toISOString(),
+      occurred_at: new Date().toISOString(),
       action_source: "website",
       event_source_url: "https://www.example.com/checkout",
       user_match: {
@@ -416,7 +416,7 @@ async def main():
         events=[{
             'event_id': 'test_evt_001',
             'event_type': 'purchase',
-            'event_time': datetime.now(timezone.utc).isoformat(),
+            'occurred_at': datetime.now(timezone.utc).isoformat(),
             'action_source': 'website',
             'event_source_url': 'https://www.example.com/checkout',
             'user_match': {
@@ -460,7 +460,7 @@ const result = await testAgent.logEvent({
     {
       event_id: "store_txn_20260115_001",
       event_type: "purchase",
-      event_time: "2026-01-15T16:45:00Z",
+      occurred_at: "2026-01-15T16:45:00Z",
       action_source: "in_store",
       user_match: {
         uids: [{ type: "rampid", value: "XyZ789AbC..." }],
@@ -503,7 +503,7 @@ async def main():
         events=[{
             'event_id': 'store_txn_20260115_001',
             'event_type': 'purchase',
-            'event_time': '2026-01-15T16:45:00Z',
+            'occurred_at': '2026-01-15T16:45:00Z',
             'action_source': 'in_store',
             'user_match': {
                 'uids': [{'type': 'rampid', 'value': 'XyZ789AbC...'}]

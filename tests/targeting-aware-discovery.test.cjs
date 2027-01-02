@@ -94,7 +94,7 @@ test("frequency cap detail preserves the legacy boolean and separates aggregate 
     mutable_fields: ["max_impressions"],
     supported_control_modes: ["max_impressions"],
     supported_per_units: ["individuals"],
-    max_impressions_constraints: { minimum: 1, maximum: 10 },
+    max_impressions_constraints: { min: 1, max: 10 },
     window_constraints: [
       { unit: "days", allowed_intervals: [1, 7, 30] },
     ],
@@ -194,7 +194,7 @@ test("frequency cap detail preserves the legacy boolean and separates aggregate 
     validateMediaBuyCapability({
       supported_control_modes: ["max_impressions"],
       supported_per_units: ["individuals"],
-      max_impressions_constraints: { minimum: 1, maximum: 10 },
+      max_impressions_constraints: { min: 1, max: 10 },
       window_constraints: [{ unit: "campaign", allowed_intervals: [1] }],
     }),
     true,
@@ -269,7 +269,7 @@ test("frequency cap detail preserves the legacy boolean and separates aggregate 
   );
   assert.equal(
     validateConstraints({
-      max_impressions_constraints: { minimum: 1, maximum: 10, step: 2 },
+      max_impressions_constraints: { min: 1, max: 10, step: 2 },
     }),
     // Open by default (DR-0036): `step` is defined nowhere, so it is an unknown key and validates.
     true,

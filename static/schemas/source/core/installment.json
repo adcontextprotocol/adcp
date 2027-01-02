@@ -49,7 +49,7 @@
       "type": "boolean",
       "description": "Whether the end time is approximate (live events, sports)"
     },
-    "valid_until": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When this installment data expires and should be re-queried. Agents should re-query before committing budget to products with tentative installments."
     },

@@ -302,7 +302,7 @@ phases:
           - check: response_schema
             description: "Response matches list-tasks-response.json"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 1
             description: "Task-id filter matches exactly one task in this account"
           - check: field_value
@@ -360,7 +360,7 @@ phases:
           - check: response_schema
             description: "Response matches list-tasks-response.json"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 0
             description: "Cross-account task-id filter matches no tasks"
           - check: field_value

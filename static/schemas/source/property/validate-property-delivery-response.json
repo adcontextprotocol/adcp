@@ -23,11 +23,11 @@
       "type": "object",
       "description": "Aggregate validation statistics",
       "properties": {
-        "total_records": {
+        "record_count": {
           "type": "integer",
           "description": "Total number of records validated"
         },
-        "total_impressions": {
+        "impression_count": {
           "type": "integer",
           "description": "Total impressions across all records"
         },
@@ -65,8 +65,8 @@
         }
       },
       "required": [
-        "total_records",
-        "total_impressions",
+        "record_count",
+        "impression_count",
         "compliant_records",
         "compliant_impressions",
         "non_compliant_records",

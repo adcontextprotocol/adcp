@@ -205,18 +205,21 @@ export class TrustLookupService {
 
   private summarizeGrant(grant: TrustGrant): PublishedGrant {
     let status: PublishedGrant['status'] = 'active';
+    // 4.0 names the end of a grant expires_at; valid_until is its deprecated
+    // 3.x name, still read until 5.0 (#8902).
+    const expiresAt = (grant as TrustGrant & { expires_at?: string }).expires_at ?? grant.valid_until;
     try {
       assertPublishableTrustRecord({ grants: [grant] });
-      if (grant.valid_from && grant.valid_until && Date.parse(grant.valid_from) >= Date.parse(grant.valid_until)) {
+      if (grant.valid_from && expiresAt && Date.parse(grant.valid_from) >= Date.parse(expiresAt)) {
         status = 'invalid';
-      } else if (grant.valid_until && Date.parse(grant.valid_until) <= this.now()) status = 'expired';
+      } else if (expiresAt && Date.parse(expiresAt) <= this.now()) status = 'expired';
       else if (grant.valid_from && Date.parse(grant.valid_from) > this.now()) status = 'scheduled';
     } catch { status = 'invalid'; }
     return {
       grantee: grant.grantee, scopes: grant.scopes,
       agents: grant.agents?.map(agent => displayOrigin(agent.url)) ?? null,
       brands: grant.profiles?.adcp?.brands ?? null, countries: grant.countries ?? null,
-      valid_from: grant.valid_from ?? null, valid_until: grant.valid_until ?? null, status,
+      valid_from: grant.valid_from ?? null, valid_until: expiresAt ?? null, status,
     };
   }
 }

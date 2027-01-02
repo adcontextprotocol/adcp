@@ -38,7 +38,7 @@ function seller(selectedRelease: string) {
           schema_sha256: 'b'.repeat(64), schema_dialect: 'https://json-schema.org/draft/2020-12/schema',
           schema_ref_policy: 'local_fragment_only', grain: 'media buy per day', primary_keys: ['media_buy_id', 'date'],
         },
-        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
+        schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla_duration: 'PT4H' },
         supported_finality: ['official'], reconciliation_mode: 'delivery_only',
       }],
     } },

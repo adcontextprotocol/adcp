@@ -1,0 +1,34 @@
+[
+  {
+    "evidence_id": "example",
+    "snapshot_id": "example",
+    "version": "example",
+    "content_digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "audience": {
+      "dimension": "age",
+      "range": {
+        "min": 25,
+        "max": 54
+      }
+    },
+    "relationship": "composition",
+    "value": 0,
+    "unit": "fraction",
+    "baseline": {
+      "system": "https://example.com/a",
+      "population_id": "example",
+      "version": "example"
+    },
+    "evidence_type": "measured",
+    "methodology": "observed",
+    "subject_type": "individual",
+    "provider": {
+      "domain": "example.com"
+    },
+    "measurement_window": {
+      "start": "2026-03-01",
+      "end": "2026-03-01"
+    },
+    "updated_at": "2026-03-01T00:00:00Z"
+  }
+]

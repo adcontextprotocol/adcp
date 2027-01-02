@@ -31,7 +31,7 @@
     "evidence_id": "evidence_northstar_age_affinity",
     "snapshot_id": "evidence_snapshot_2026_q2",
     "version": "2026-q2",
-    "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db",
+    "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5",
     "audience": {
       "dimension": "age",
       "range": { "min": 25, "max": 34 },
@@ -54,7 +54,7 @@
     "measurement_window": { "start": "2026-04-01", "end": "2026-06-30" },
     "sample_size": 12000,
     "confidence": 0.92,
-    "last_updated": "2026-07-15T00:00:00Z",
+    "updated_at": "2026-07-15T00:00:00Z",
     "methodology_url": "https://measurement.example/methodology/audience-projection",
     "attestation_refs": [
       {
@@ -65,7 +65,7 @@
           "resource_type": "https://adcontextprotocol.org/claims/subjects/audience-evidence",
           "namespace": "https://sales.northstar.example/adcp",
           "id": "evidence_snapshot_2026_q2",
-          "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db"
+          "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5"
         },
         "locator": {
           "type": "credential_uri",
@@ -80,7 +80,7 @@
           "resource_type": "https://adcontextprotocol.org/claims/subjects/audience-evidence",
           "namespace": "https://sales.northstar.example/adcp",
           "id": "evidence_snapshot_2026_q2",
-          "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db"
+          "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5"
         },
         "locator": {
           "type": "credential_uri",
@@ -122,8 +122,8 @@
         "excluded_methodologies": ["inferred", "modeled"],
         "accepted_evidence_types": ["measured"],
         "accepted_subject_types": ["individual", "household"],
-        "minimum_confidence": 0.8,
-        "maximum_age": { "interval": 90, "unit": "days" },
+        "min_confidence": 0.8,
+        "max_age": { "interval": 90, "unit": "days" },
         "methodology_documentation_required": true
       },
       "evidence_state": "fixture",
@@ -195,7 +195,7 @@
       "requirements": {
         "requirement_mode": "required",
         "evidence_presence": "required",
-        "maximum_age": { "interval": 10, "unit": "days" }
+        "max_age": { "interval": 10, "unit": "days" }
       },
       "evidence_state": "fixture",
       "expected_eligible": false,
@@ -223,7 +223,7 @@
         "evidence_id": "evidence_northstar_age_affinity",
         "snapshot_id": "evidence_snapshot_2026_q2",
         "version": "2026-q2",
-        "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db"
+        "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5"
       }
     ]
   },
@@ -235,7 +235,7 @@
         "evidence_id": "evidence_northstar_age_affinity",
         "snapshot_id": "evidence_snapshot_2026_q2",
         "version": "2026-q2",
-        "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db",
+        "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5",
         "decision_use": "package_construction",
         "attestation_evaluations": [
           {
@@ -247,7 +247,7 @@
                 "resource_type": "https://adcontextprotocol.org/claims/subjects/audience-evidence",
                 "namespace": "https://sales.northstar.example/adcp",
                 "id": "evidence_snapshot_2026_q2",
-                "content_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db"
+                "content_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5"
               },
               "locator": {
                 "type": "credential_uri",
@@ -255,18 +255,18 @@
               }
             },
             "evaluation": {
-              "reference_digest": "sha256:d52b2df7b5e8ed71dbc1ea8c94c39f788934ab325b03f6f84a20bc2cfc7d1afe",
+              "reference_digest": "sha256:5e54316829c21a007d76be382930172ec674cbc4ccffcf479225b94d7f173b2c",
               "credential_digest": "sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
               "proof_format": "https://formats.example/jcs-signed-json",
               "outcome": "verified",
               "confidence": 0.98,
               "evaluated_at": "2026-08-04T12:00:00Z",
               "evaluated_by": "https://sales.northstar.example/adcp",
-              "valid_until": "2026-08-04T13:00:00Z",
+              "expires_at": "2026-08-04T13:00:00Z",
               "action_binding": {
                 "action_type": "https://adcontextprotocol.org/actions/audience-evidence-evaluation",
                 "action_id": "evidence_snapshot_2026_q2",
-                "action_digest": "sha256:0d65098cb9cf74844983aa6acb9e983cc39d2adf3a39b7496840911b454937db"
+                "action_digest": "sha256:593f61ca27939dc2e8291ca7a943dfdc8005505fcf992a87d6af26aaf6b8f7e5"
               }
             }
           }

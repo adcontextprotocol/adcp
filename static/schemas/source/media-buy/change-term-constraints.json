@@ -16,7 +16,7 @@
           "$ref": "#/definitions/money",
           "description": "Maximum absolute amount by which the affected budget may change in the direction named by the action."
         },
-        "max_delta_percent": {
+        "max_delta_percentage": {
           "type": "number",
           "minimum": 0,
           "description": "Maximum percentage change relative to the current committed value. Values above 100 are valid for increases greater than the current value."
@@ -33,7 +33,7 @@
       "required": ["kind"],
       "anyOf": [
         { "required": ["max_delta_amount"] },
-        { "required": ["max_delta_percent"] },
+        { "required": ["max_delta_percentage"] },
         { "required": ["min_result_amount"] },
         { "required": ["max_result_amount"] }
       ],
@@ -56,7 +56,7 @@
           "$ref": "/schemas/core/timestamp.json",
           "description": "Latest resulting start or end timestamp accepted for this action."
         },
-        "minimum_notice": {
+        "min_notice": {
           "$ref": "/schemas/core/duration.json",
           "description": "Minimum elapsed notice before the requested flight change may take effect."
         }
@@ -66,7 +66,7 @@
         { "required": ["max_change"] },
         { "required": ["earliest_result"] },
         { "required": ["latest_result"] },
-        { "required": ["minimum_notice"] }
+        { "required": ["min_notice"] }
       ],
       "additionalProperties": false
     },
@@ -104,7 +104,7 @@
       "type": "object",
       "properties": {
         "kind": { "type": "string", "const": "effective_timing" },
-        "minimum_notice": {
+        "min_notice": {
           "$ref": "/schemas/core/duration.json",
           "description": "Minimum elapsed notice before pause, resume, cancellation, or another operational action may take effect."
         },
@@ -117,7 +117,7 @@
       },
       "required": ["kind"],
       "anyOf": [
-        { "required": ["minimum_notice"] },
+        { "required": ["min_notice"] },
         { "required": ["earliest_effective_at"] },
         { "required": ["latest_effective_at"] }
       ],

@@ -72,7 +72,7 @@ type Offering = Json & {
   feed_purpose: string;
   report_definition_id: string;
   reporting_profile: { id: string };
-  schedule: { period_duration: string; alignment: string; delivery_sla: string; period_timezone?: string };
+  schedule: { period_duration: string; alignment: string; delivery_sla_duration: string; period_timezone?: string };
   supported_finality: string[];
   reconciliation_mode: string;
   method?: { pattern: string; transport: string };
@@ -125,7 +125,7 @@ export interface SubscriptionRecord extends Json {
 }
 
 export class SubscriptionRejection extends Error {
-  constructor(readonly code: string, message: string, readonly field = 'configuration.reporting_subscriptions') {
+  constructor(readonly code: string, message: string, readonly field = 'config.reporting_subscriptions') {
     super(message);
   }
 }
@@ -918,7 +918,7 @@ export function subscriptionObligationRecords(
   return coverage.obligations.map(obligation => {
     const offering = byId.get(obligation.offering_id) ?? offeringById(obligation.offering_id)!;
     const periodEndMs = Date.parse(obligation.period_end);
-    const sla = slaMs(offering.schedule.delivery_sla);
+    const sla = slaMs(offering.schedule.delivery_sla_duration);
     // This seller delivers no report content, so every owed period that ended
     // by a loss of authority was withheld; after a re-grant that continued the
     // chain it is due at the re-grant plus the offering's SLA.
@@ -1026,7 +1026,7 @@ export function subscriptionState(
     ...(!record.active && lastInactive && { deactivated_at: lastInactive.deactivated_at }),
     ...(record.inactive_intervals.length > 0 && { inactive_intervals: structuredClone(record.inactive_intervals.slice(-64)) }),
     ...(destinationRef && { destination_ref: destinationRef }),
-    configuration: structuredClone(record.configuration),
+    config: structuredClone(record.configuration),
     accounts_with_exceptions: withExceptions.slice(0, INLINE_ACCOUNTS),
     accounts_with_exceptions_count: withExceptions.length,
     ...(overrides.length > 0 && {
@@ -1047,7 +1047,7 @@ function priorVersion(version: SubscriptionVersion): Json {
     subscription_version: version.subscription_version,
     accepted_at: version.accepted_at,
     superseded_at: version.superseded_at!,
-    configuration: structuredClone(version.configuration),
+    config: structuredClone(version.configuration),
   };
 }
 

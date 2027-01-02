@@ -1,0 +1,10 @@
+[
+  {
+    "agent_url": "https://example.com/a",
+    "previous_status": "passing",
+    "current_status": "passing",
+    "tracks": {},
+    "storyboards_passing": 0,
+    "storyboard_count": 0
+  }
+]

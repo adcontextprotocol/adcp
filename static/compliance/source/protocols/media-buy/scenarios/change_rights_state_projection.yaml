@@ -109,11 +109,11 @@ fixtures:
               service_mode: "seller_managed"
               allowed_statuses: ["active"]
               processing_sla:
-                response_max: "PT30M"
-                completion_max: "PT24H"
+                max_response_duration: "PT30M"
+                max_completion_duration: "PT24H"
               constraints:
                 kind: "budget"
-                max_delta_percent: 20
+                max_delta_percentage: 20
               conditions: ["account_in_good_standing"]
               terms_ref: "https://seller.example/terms/budget-increase"
             - term_id: "right_decrease_paused"
@@ -122,7 +122,7 @@ fixtures:
               allowed_statuses: ["paused"]
               constraints:
                 kind: "budget"
-                max_delta_percent: 50
+                max_delta_percentage: 50
             - term_id: "right_extend_active"
               action: "extend_flight"
               service_mode: "self_serve"
@@ -384,5 +384,5 @@ phases:
             description: "The rejection links to the accepted right that was exceeded"
           - check: field_value
             path: "errors[0].details.constraint"
-            value: "max_delta_percent"
+            value: "max_delta_percentage"
             description: "The buyer SDK can explain which portable bound failed"

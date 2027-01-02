@@ -14,6 +14,7 @@
 import { randomUUID } from 'node:crypto';
 import { atLeastAdcpVersion, TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArgs } from './types.js';
 import { omitFieldsAddedAfterRelease } from './served-release-fields.js';
+import { namesForServedRelease, SYNC_AUDIENCES_FIELDS_RENAMED_IN_4_0 } from './served-field-renames.js';
 import { sessionKeyFromArgs } from './state.js';
 import { MAX_AUDIENCES_PER_SESSION, sessionLimitError, sessionMap } from './session-maps.js';
 import { TRAINING_AUDIENCE_ACTIVATION_METHODS } from './product-factory.js';
@@ -471,11 +472,13 @@ function sourceResponse(
 /** sync_audiences shaped to the served release: the 3.3 `platform_id` (and
  * any other field added after it) stays off a response served below 3.3. */
 export async function handleSyncAudiences(args: ToolArgs, ctx: TrainingContext) {
-  return omitFieldsAddedAfterRelease(
+  const response = omitFieldsAddedAfterRelease(
     await syncAudiences(args, ctx),
     'media-buy/sync-audiences-response.json',
     ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION,
   );
+  // 3.x names the audience size floor minimum_size (#8902).
+  return namesForServedRelease(response, SYNC_AUDIENCES_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion);
 }
 
 async function syncAudiences(args: ToolArgs, ctx: TrainingContext) {
@@ -629,7 +632,7 @@ async function syncAudiences(args: ToolArgs, ctx: TrainingContext) {
     const totalMatched = source
       ? matchedThisCall
       : preservesSourcedCounts ? existing.matchedCount : (existing?.matchedCount ?? 0) + matchedThisCall;
-    // Mirror sales-platform capabilities.audience_targeting.minimum_audience_size.
+    // Mirror sales-platform capabilities.audience_targeting.min_audience_size.
     const minimumSize = 100;
     const status: AudienceState['status'] = totalMatched === 0
       ? 'processing'
@@ -669,7 +672,7 @@ async function syncAudiences(args: ToolArgs, ctx: TrainingContext) {
       result.effective_match_rate = state.matchedCount / state.uploadedCount;
     }
     if (state.status === 'too_small') {
-      result.minimum_size = minimumSize;
+      result.min_size = minimumSize;
     }
 
     results.push(result);

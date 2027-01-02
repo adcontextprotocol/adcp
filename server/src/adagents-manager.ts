@@ -260,12 +260,16 @@ export interface AdAgentsJsonInline {
   };
   catalog_etag?: string;
   catalog_role?: 'community_format_registry';
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
 export interface AdAgentsJsonReference {
   $schema?: string;
   authoritative_location: string;
+  updated_at?: string;
+  /** Deprecated in 4.0: use `updated_at`. Emitted beside it until 5.0. */
   last_updated?: string;
 }
 
@@ -982,20 +986,24 @@ export class AdAgentsManager {
       });
     }
 
-    if (data.last_updated) {
-      if (typeof data.last_updated !== 'string') {
+    // 4.0 names the timestamp updated_at; last_updated is its deprecated
+    // 3.x name, still read until 5.0 (#8902).
+    for (const field of ['updated_at', 'last_updated'] as const) {
+      const value = data[field];
+      if (!value) continue;
+      if (typeof value !== 'string') {
         result.errors.push({
-          field: 'last_updated',
-          message: 'last_updated must be an ISO 8601 timestamp string',
+          field,
+          message: `${field} must be an ISO 8601 timestamp string`,
           severity: 'error'
         });
       } else {
         // Validate ISO 8601 format
         const isoRegex = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
-        if (!isoRegex.test(data.last_updated)) {
+        if (!isoRegex.test(value)) {
           result.warnings.push({
-            field: 'last_updated',
-            message: 'last_updated should be in ISO 8601 format (YYYY-MM-DDTHH:mm:ssZ)',
+            field,
+            message: `${field} should be in ISO 8601 format (YYYY-MM-DDTHH:mm:ssZ)`,
             suggestion: 'Use new Date().toISOString() format'
           });
         }
@@ -1011,11 +1019,11 @@ export class AdAgentsManager {
       });
     }
 
-    if (!data.last_updated) {
+    if (!data.updated_at && !data.last_updated) {
       result.warnings.push({
-        field: 'last_updated',
-        message: 'Consider adding last_updated timestamp',
-        suggestion: 'Add "last_updated": "' + new Date().toISOString() + '"'
+        field: 'updated_at',
+        message: 'Consider adding updated_at timestamp',
+        suggestion: 'Add "updated_at": "' + new Date().toISOString() + '"'
       });
     }
   }
@@ -2038,7 +2046,11 @@ export class AdAgentsManager {
     }
 
     if (opts.includeTimestamp !== false) {
-      adagents.last_updated = new Date().toISOString();
+      // adagents.json is read without version negotiation: 4.0 readers take
+      // updated_at, 3.x readers last_updated until 5.0 (#8902).
+      const now = new Date().toISOString();
+      adagents.updated_at = now;
+      adagents.last_updated = now;
     }
 
     return JSON.stringify(adagents, null, 2);
@@ -2063,6 +2075,7 @@ export class AdAgentsManager {
       ...(opts.placementTags && Object.keys(opts.placementTags).length > 0 ? { placement_tags: opts.placementTags } : {}),
       ...(opts.signals && opts.signals.length > 0 ? { signals: opts.signals } : {}),
       ...(opts.signalTags && Object.keys(opts.signalTags).length > 0 ? { signal_tags: opts.signalTags } : {}),
+      updated_at: new Date().toISOString(),
       last_updated: new Date().toISOString()
     };
 

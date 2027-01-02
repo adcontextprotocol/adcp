@@ -235,7 +235,7 @@
       "verdict": "owed",
       "rule": null,
       "side": "both",
-      "definition": "Owed because backfill_on_regrant is true: without it the period would take gap:unauthorized (it ends after an unauthorized_at and starts before the re-grant that continued the chain). Due at the re-grant time plus the offering's delivery_sla.",
+      "definition": "Owed because backfill_on_regrant is true: without it the period would take gap:unauthorized (it ends after an unauthorized_at and starts before the re-grant that continued the chain). Due at the re-grant time plus the offering's delivery_sla_duration.",
       "spec_refs": [
         "static/schemas/source/core/reporting-delivery-capabilities.json#/properties/subscriptions",
         "docs/media-buy/task-reference/get_reporting_status.mdx#when-authorization-ends"

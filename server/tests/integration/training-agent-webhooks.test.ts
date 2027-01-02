@@ -810,7 +810,7 @@ describe('Training Agent webhook emission', () => {
       expect(body).toMatchObject({
         event: 'property_list_changed',
         list_id: listId,
-        change_summary: { properties_added: 1, properties_removed: 0, total_properties: 2 },
+        change_summary: { properties_added: 1, properties_removed: 0, property_count: 2 },
         signature: 'rfc9421',
       });
       expect(body.idempotency_key).toMatch(/^[A-Za-z0-9_.:-]{16,255}$/);

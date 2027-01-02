@@ -34,7 +34,7 @@ const cases = [
   },
   {
     schema: 'creative/list-creatives-response.json', write: false,
-    data: { status: 'completed', query_summary: { total_matching: 1, returned: 1 }, pagination: { has_more: false },
+    data: { status: 'completed', query_summary: { total_count: 1, returned: 1 }, pagination: { has_more: false },
       creatives: [{ creative_id: 'hero', name: 'Hero', format_kind: 'image', status: 'approved',
         created_at: '2026-10-15T12:00:00Z', updated_at: '2026-10-15T12:00:00Z',
         assignments: { assignment_count: 1, returned_assignment_count: 1, assignments_truncated: false,

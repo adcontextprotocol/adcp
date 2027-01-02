@@ -82,7 +82,7 @@
           "type": "object",
           "description": "Information about artifact collection for this media buy. Sampling is configured at buy creation time — this reports what was actually collected.",
           "properties": {
-            "total_deliveries": {
+            "delivery_count": {
               "type": "integer",
               "description": "Total deliveries in the requested time range"
             },
@@ -96,7 +96,7 @@
             },
             "effective_rate": {
               "type": "number",
-              "description": "Actual collection rate achieved (total_collected / total_deliveries)"
+              "description": "Actual collection rate achieved (total_collected / delivery_count)"
             }
           }
         },

@@ -82,7 +82,7 @@ https://streamhaus.tv/.well-known/adagents.json
       "property_ids": ["streamhaus_ctv"]
     }
   ],
-  "last_updated": "2026-03-01T00:00:00Z"
+  "updated_at": "2026-03-01T00:00:00Z"
 }
 ```
 
@@ -456,7 +456,7 @@ After the campaign runs, `get_plan_audit_logs` provides the complete decision tr
       "plan_id": "acme_outdoor_q2_plan",
       "plan_version": 1,
       "status": "active",
-      "budget": { "authorized": 50000, "committed": 35000, "remaining": 15000, "utilization_pct": 70 },
+      "budget": { "authorized": 50000, "committed": 35000, "remaining": 15000, "utilization_percentage": 70 },
       "governed_actions": [
         {
           "governance_context": "6f1d2c3b-8a4e-4f7b-9c1d-2e3f4a5b6c7d",
@@ -467,7 +467,7 @@ After the campaign runs, `get_plan_audit_logs` provides the complete decision tr
         }
       ],
       "summary": {
-        "checks_performed": 1,
+        "check_count": 1,
         "outcomes_reported": 1,
         "statuses": { "approved": 0, "denied": 0, "conditions": 1 },
         "findings_count": 0
@@ -563,7 +563,7 @@ For deeper performance tracking, AdCP provides two more tools:
     {
       "event_id": "evt_abc123",
       "event_type": "purchase",
-      "event_time": "2026-05-15T10:30:00Z",
+      "occurred_at": "2026-05-15T10:30:00Z",
       "action_source": "website",
       "custom_data": { "value": 149.99, "currency": "USD" }
     }

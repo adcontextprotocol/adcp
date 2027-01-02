@@ -968,12 +968,12 @@ describe('buildFormats', () => {
     }
   });
 
-  it('renders have either dimensions or parameters_from_format_id', () => {
+  it('renders have either dimensions or params_from_format_id', () => {
     for (const fmt of formats) {
       const renders = fmt.renders as Array<Record<string, unknown>>;
       for (const render of renders) {
         const hasDimensions = render.dimensions !== undefined;
-        const hasParamsFromFid = render.parameters_from_format_id === true;
+        const hasParamsFromFid = render.params_from_format_id === true;
         expect(hasDimensions || hasParamsFromFid).toBe(true);
       }
     }
@@ -984,10 +984,10 @@ describe('buildFormats', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('accepts_parameters uses valid FormatIDParameter enum values', () => {
+  it('accepts_params uses valid FormatIDParameter enum values', () => {
     const validValues = new Set(['dimensions', 'duration', 'pixel_ratio']);
     for (const fmt of formats) {
-      const params = (fmt as Record<string, unknown>).accepts_parameters as string[] | undefined;
+      const params = (fmt as Record<string, unknown>).accepts_params as string[] | undefined;
       if (!params) continue;
       for (const p of params) {
         expect(validValues.has(p)).toBe(true);
@@ -1052,12 +1052,12 @@ describe('ai_sponsored_agent format', () => {
     expect(kb!.asset_type).toBe('url');
   });
 
-  it('system_prompt has min_length and max_length requirements', () => {
+  it('system_prompt has min_length and max_chars requirements', () => {
     const assets = agentFormat.assets as Array<Record<string, unknown>>;
     const sp = assets.find(a => a.asset_id === 'system_prompt');
     const reqs = sp!.requirements as Record<string, unknown>;
     expect(reqs.min_length).toBe(50);
-    expect(reqs.max_length).toBe(4000);
+    expect(reqs.max_chars).toBe(4000);
   });
 });
 
@@ -19501,7 +19501,7 @@ describe('proposal lifecycle', () => {
             frequency_cap: true,
             frequency_cap_constraints: {
               supported_per_units: ['individuals'],
-              max_impressions_constraints: { minimum: 1, maximum: 10 },
+              max_impressions_constraints: { min: 1, max: 10 },
               window_constraints: [{ unit: 'campaign', allowed_intervals: [1] }],
             },
           },
@@ -23052,7 +23052,7 @@ describe('governance purchase_type and allocations', () => {
       allocations: {
         media_buy: { amount: 150000 },
         rights_license: { amount: 30000 },
-        signal_activation: { max_pct: 15 },
+        signal_activation: { max_percentage: 15 },
       },
     },
     flight: { start: '2027-01-01T00:00:00Z', end: '2027-12-31T23:59:59Z' },

@@ -145,7 +145,7 @@ Every member requires an `external_id` (buyer-assigned stable identifier) plus a
 
 Providing multiple identifiers for the same person improves match rates. Composite identifiers (e.g. hashed first name + last name + zip) are not yet standardized — use `ext` for platform-specific extensions.
 
-**Identifier support varies by seller**: Check [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) → `media_buy.audience_targeting.supported_identifier_types` and `media_buy.audience_targeting.supported_uid_types` before sending. MAID support is not universal (LinkedIn does not accept MAIDs; iOS IDFA requires App Tracking Transparency consent). The `media_buy.audience_targeting.matching_latency_hours` range and `media_buy.audience_targeting.minimum_audience_size` in capabilities are also seller-specific. A seller without inline member push may omit `supported_identifier_types` and `minimum_audience_size`.
+**Identifier support varies by seller**: Check [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) → `media_buy.audience_targeting.supported_identifier_types` and `media_buy.audience_targeting.supported_uid_types` before sending. MAID support is not universal (LinkedIn does not accept MAIDs; iOS IDFA requires App Tracking Transparency consent). The `media_buy.audience_targeting.matching_latency_hours` range and `media_buy.audience_targeting.min_audience_size` in capabilities are also seller-specific. A seller without inline member push may omit `supported_identifier_types` and `min_audience_size`.
 
 **Activation paths beyond inline push**: Inline members are one activation method. Sellers declare which paths they support — AdCP push, dataset sharing, clean rooms, platform distribution — via [`audience_activation`](/docs/media-buy/product-discovery/media-products#audience-activation) on products and `media_buy.audience_targeting.supported_activation_methods` in [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities). Filter discovery with `filters.audience_activation_methods` on [`get_products`](/docs/media-buy/task-reference/get_products) to find inventory compatible with your data pipeline. [External source references](#external-audience-sources-experimental) — pointing this task at a shared dataset or vendor-distributed segment instead of pushing members — are available experimentally on sellers that declare the corresponding activation patterns.
 
@@ -202,7 +202,7 @@ The final per-audience `audiences` array lands on the task completion artifact, 
 | `targetable_size` | People the platform can serve to now, in the same range shape as `audience_size`. See [Audience size](#audience-size). |
 | `match_breakdown` | Per-identifier-type match results. Shows which ID types resolve and at what rate. See [match breakdown](#match-breakdown). |
 | `last_synced_at` | ISO 8601 timestamp of the most recent sync. Omitted if the seller does not track this. |
-| `minimum_size` | Minimum matched audience size for targeting on this platform. Populated when `status: "too_small"`. |
+| `min_size` | Minimum matched audience size for targeting on this platform. Populated when `status: "too_small"`. |
 | `errors` | Per-audience errors (only when `action: "failed"`) |
 
 ## Platform identifier migration (AdCP 3.3)
@@ -253,7 +253,7 @@ Key semantics:
 - **Matched is not targetable.** `targetable_size` can be smaller than `audience_size`. Plan reach against `targetable_size` when a seller reports it.
 - **`matched_count` and `effective_match_rate` can be absent.** A seller whose platform reports a size but no matched count, as with some social platforms, omits `matched_count` and `effective_match_rate`, and reports `audience_size`. Buyers MUST NOT read an absent count or rate as zero.
 - **`match_rate_basis` qualifies the rate.** `platform_reported` means the platform supplied `effective_match_rate`. `derived` means the seller computed it, for example from approximate counts, so it is itself approximate.
-- **Nothing below the seller's minimum is disclosed.** A size below the seller's minimum stays governed by the `too_small` status and `minimum_size`. A seller MUST omit `audience_size` and `targetable_size` when `status` is `too_small`.
+- **Nothing below the seller's minimum is disclosed.** A size below the seller's minimum stays governed by the `too_small` status and `min_size`. A seller MUST omit `audience_size` and `targetable_size` when `status` is `too_small`.
 - **All fields are optional.** Sellers that do not report a range keep returning `matched_count` and `effective_match_rate` exactly as before.
 
 ## Match breakdown
@@ -646,11 +646,11 @@ Platform matching is asynchronous. The `status` field reflects the current state
 |--------|---------|
 | `processing` | Platform is matching uploaded members against its user base. Poll again later — do not create campaigns yet. |
 | `ready` | Audience is available for targeting. `matched_count` and `audience_size` are populated when the seller can report them. |
-| `too_small` | Matched audience is below the platform's minimum size. `minimum_size` in the response tells you the threshold. Add more members and re-sync. |
+| `too_small` | Matched audience is below the platform's minimum size. `min_size` in the response tells you the threshold. Add more members and re-sync. |
 
 `status` is present when `action` is `created`, `updated`, or `unchanged`. It is absent when `action` is `deleted` or `failed`.
 
-Sellers MUST emit `too_small` whenever `matched_count < minimum_size`. Returning `ready` with a `matched_count` below the platform minimum is non-compliant — buyers rely on the status value as a programmatic signal that targeting will fail, not on post-hoc interpretation of the count.
+Sellers MUST emit `too_small` whenever `matched_count < min_size`. Returning `ready` with a `matched_count` below the platform minimum is non-compliant — buyers rely on the status value as a programmatic signal that targeting will fail, not on post-hoc interpretation of the count.
 
 **Webhook (recommended)**: Configure `push_notification_config` at the protocol level before uploading. The task stays active while the seller's platform matches members. When matching completes, the task completes and the webhook fires with the final result — `status: "ready"` or `status: "too_small"`. Check [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) → `audience_targeting.matching_latency_hours` to set realistic expectations (typically 1–48 hours).
 

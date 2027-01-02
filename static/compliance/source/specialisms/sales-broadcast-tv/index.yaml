@@ -553,7 +553,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c28"
-                  max_variance_percent: 0
+                  max_variance_percentage: 0
 
           idempotency_key: "$generate:uuid_v4#sales_broadcast_tv_agreed_terms_propose_unworkable_terms"
           context:
@@ -651,7 +651,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c7"
-                  max_variance_percent: 10
+                  max_variance_percentage: 10
             - product_id: "late_fringe_15s_mf"
               budget: 120000
               pricing_option_id: "cpm_fringe_15"
@@ -660,7 +660,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c7"
-                  max_variance_percent: 10
+                  max_variance_percentage: 10
           push_notification_config:
             url: "{{runner.webhook_url:create_media_buy}}"
             operation_id: "op_broadcast_delivery_window_update"
@@ -1000,7 +1000,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c7"
-                  max_variance_percent: 10
+                  max_variance_percentage: 10
           idempotency_key: "$generate:uuid_v4#sales_broadcast_tv_spot_as_run_create_spot_buy"
         context_outputs:
           - name: spot_media_buy_id
@@ -1541,7 +1541,7 @@ phases:
                   vendor:
                     domain: "summit-measurement.example"
                   measurement_window: "c7"
-                  max_variance_percent: 10
+                  max_variance_percentage: 10
           idempotency_key: "$generate:uuid_v4#sales_broadcast_tv_fixed_price_buy_create_fixed_price_buy"
           context:
             correlation_id: "sales_broadcast_tv--create_fixed_price_buy"

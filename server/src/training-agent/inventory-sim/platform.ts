@@ -57,7 +57,7 @@ import {
 import { TargetingError, parseOverlay, type ParsedOverlay, productTargetingFields, supportsOverlayRequirements, validateOverlayGlobally } from './targeting.js';
 import { engineProducts, fixedPrice, floorPrice, seededPricing, wireOverrides, wirePricing, type SeededCatalog, type SeededPricingRecord, type SeededProductRecord } from './seeded-products.js';
 import type { TrainingContext } from '../types.js';
-import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES } from '../types.js';
+import { TRAINING_AGENT_CROSS_MAJOR_CANDIDATE_CAPABILITIES, TRAINING_AGENT_CURRENT_ADCP_VERSION } from '../types.js';
 
 export interface InventoryTenantProfile {
   tenantId: string;
@@ -1344,7 +1344,15 @@ export class InventoryPlatform implements DecisioningPlatform<{ strict: boolean 
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       listCreativeFormats: async (req: any, ctx: Ctx) => {
         const principal = principalOf(ctx);
-        const training: TrainingContext = { mode: 'open', principal: principal ?? 'anonymous', ...(storyboardCompat && { storyboardCompat }) };
+        // The catalogue is built at 3.3; the tenant response enhancer gives it
+        // the served release's field names (accepts_params, max_chars at
+        // 4.0; #8902).
+        const training: TrainingContext = {
+          mode: 'open',
+          principal: principal ?? 'anonymous',
+          servedAdcpVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION,
+          ...(storyboardCompat && { storyboardCompat }),
+        };
         const seed = await effectiveSeed(this.profile.tenantId, principal, this.profile.seed);
         return await listSeedCreativeFormats(this.catalogEntry(seed).declarations, req ?? {}, training) as never;
       },

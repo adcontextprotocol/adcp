@@ -111,7 +111,7 @@ Unsupported sections are rejected, not ignored. `reporting_destination_offerings
 
 ## Synchronization semantics
 
-`configuration` contains one or more independently replaceable sections:
+`config` contains one or more independently replaceable sections:
 
 | Section | Meaning |
 |---|---|
@@ -129,9 +129,9 @@ For each submitted section:
 - All submitted sections apply atomically, or none do. Sections are validated and authorized in full before any proof challenge or grant is issued, so a failed request leaves no external side effects.
 - `dry_run: true` returns `result.kind: validated` with the would-be action, without persistence, grants, endpoint challenges, principal IDs, destination references, or configuration versions. Dry-run outcomes and warnings are computed solely against the caller's own state and never reveal what other principals have registered.
 
-When `expected_configuration_version` is present, the seller applies a new operation only if it equals the current opaque version. A stale version returns [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) without mutation. This prevents two services using the same principal from silently overwriting each other. Read the current version with [`get_principal`](/docs/protocol/get_principal) before a guarded replacement — never write blind to discover it. Retries of one logical request reuse both its `idempotency_key` and body. The seller resolves an exact idempotent replay before evaluating the version fence, so a lost successful response remains replayable after the persisted version advances. Idempotency records are scoped to the stable principal; a key first seen under a different principal starts a new operation, never a replay.
+When `expected_config_version` is present, the seller applies a new operation only if it equals the current opaque version. A stale version returns [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) without mutation. This prevents two services using the same principal from silently overwriting each other. Read the current version with [`get_principal`](/docs/protocol/get_principal) before a guarded replacement — never write blind to discover it. Retries of one logical request reuse both its `idempotency_key` and body. The seller resolves an exact idempotent replay before evaluating the version fence, so a lost successful response remains replayable after the persisted version advances. Idempotency records are scoped to the stable principal; a key first seen under a different principal starts a new operation, never a replay.
 
-`configuration_version` advances on every successful mutation of the shared underlying state — through this task or through [`sync_agent_notification_configs`](/docs/protocol/sync_agent_notification_configs) — and never on seller-driven setup-state transitions such as a destination becoming `ready`.
+`config_version` advances on every successful mutation of the shared underlying state — through this task or through [`sync_agent_notification_configs`](/docs/protocol/sync_agent_notification_configs) — and never on seller-driven setup-state transitions such as a destination becoming `ready`.
 
 ## principal-level webhooks
 
@@ -153,7 +153,7 @@ Synchronous calls negotiate versions per request, but a webhook fired weeks afte
 ```json
 {
   "idempotency_key": "8b54cf59-77f4-41ce-9f2a-6d1f0c8b1a77",
-  "configuration": {
+  "config": {
     "declarations": {
       "async_adcp_versions": ["3.2"],
       "webhook_signing_algorithms": ["ed25519"],
@@ -168,7 +168,7 @@ Rules:
 - Declarations are facts about consumption ability — never preferences or policy. [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities) stays objective seller facts; the intersection is the negotiated contract.
 - Unknown `experimental_features` identifiers are accepted and simply excluded from the intersection, so one declaration works across sellers with different surfaces.
 - An empty `webhook_signing_algorithms` intersection while any webhook subscriber is active fails the request with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) — fires would be unverifiable.
-- A later seller-side change to the accepted intersection fires `principal.changed` with reason `declarations_intersection_changed` and does not advance `configuration_version`.
+- A later seller-side change to the accepted intersection fires `principal.changed` with reason `declarations_intersection_changed` and does not advance `config_version`.
 - The readback persists the full negotiation record: the declared set, the accepted intersection, the `selected_async_adcp_version` the seller will actually use for pushes, and an `exclusions` entry with a reason for every declared value not accepted — so "what can this buyer implementation consume, and what did the seller decide?" always has one durable answer.
 - Submitting `{}` clears the declared set.
 
@@ -179,7 +179,7 @@ A destination is registered once on the caller's principal record and can later 
 ```json
 {
   "idempotency_key": "528f1f06-e2a7-49b9-bd13-c953f35a1c49",
-  "configuration": {
+  "config": {
     "reporting_destinations": [
       {
         "pattern": "file_transfer",
@@ -270,7 +270,7 @@ An agent principal serving many operators may set the optional `operator_id` lab
 ## Reporting subscriptions
 
 <Note>
-Experimental in 3.3 under `media_buy.reporting_subscriptions` ([RFC #8543](https://github.com/adcontextprotocol/adcp/issues/8543)). Use this section only when `supported_sections` includes `reporting_subscriptions` and `media_buy.reporting_delivery.configuration_tasks` includes `sync_principal`.
+Experimental in 3.3 under `media_buy.reporting_subscriptions` ([RFC #8543](https://github.com/adcontextprotocol/adcp/issues/8543)). Use this section only when `supported_sections` includes `reporting_subscriptions` and `media_buy.reporting_delivery.config_tasks` includes `sync_principal`.
 </Note>
 
 Account-level `reporting_delivery_configs` on [`sync_accounts`](/docs/accounts/tasks/sync_accounts) report nothing for a new account until someone configures it. A reporting subscription is registered once on the principal and follows the caller's account authority, the way a caller-level webhook with `all_authorized_accounts: true` does. The seller turns each subscription into per-account obligations, and buyers read them through [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status#subscription-coverage) as before.
@@ -278,7 +278,7 @@ Account-level `reporting_delivery_configs` on [`sync_accounts`](/docs/accounts/t
 ```json
 {
   "idempotency_key": "0f4c1d2e-7b9a-4c3e-8f61-2d5a9b7e3c40",
-  "configuration": {
+  "config": {
     "reporting_subscriptions": [
       {
         "subscription_id": "analytics-daily",
@@ -354,7 +354,7 @@ To end its own account-level overrides without calling `sync_accounts`, a princi
 
 **Exceptions without polling.** [`get_principal`](/docs/protocol/get_principal) lists, per subscription, `accounts_with_exceptions[]`: each account with an open exception and its reasons. An agency doesn't have to poll `get_reporting_status` account by account. The inline lists hold up to 1,000 accounts, in `account_id` byte order, and `prior_versions` the 16 newest versions. Each comes with a total (`accounts_with_exceptions_count`, `accounts_unauthorized_count`, `prior_versions_count`). When a total is larger, page the rest with `get_principal` `reporting_subscription_page`. `principal.changed` with reason `reporting_subscription_changed` fires whenever an account's exception opens or closes.
 
-**Lost authority.** When the principal loses authority for an account the subscription covered, `get_principal` lists it under that subscription's `accounts_unauthorized[]` with `unauthorized_at`, `last_owed_period_end`, and the count of withheld periods. The entry stays until re-grant or for `status_retention_days`. A re-grant before that continues the earlier grant: `authorized_at` stays at the first grant, `authorization.regranted_at` records the re-grant, and withheld periods are owed again, due at `regranted_at` plus the offering's `delivery_sla`. After that the entry drops, and a later re-grant is a fresh coverage start from the new `authorized_at`, with no gap claimed. Each addition or removal fires `principal.changed` with reason `reporting_subscription_changed`, as does a subscription moving to `action_required`. A grant reduced to `allowed_tasks` without `get_reporting_status` is such a loss, listed from the reduction, and adding `get_reporting_status` back is a re-grant. After a revocation, [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) treats the account as unknown, as for any unauthorized caller; after such a reduction, it refuses the account with [`SCOPE_INSUFFICIENT`](/docs/building/verification/compliance-catalog#error-code-scope-insufficient).
+**Lost authority.** When the principal loses authority for an account the subscription covered, `get_principal` lists it under that subscription's `accounts_unauthorized[]` with `unauthorized_at`, `last_owed_period_end`, and the count of withheld periods. The entry stays until re-grant or for `status_retention_days`. A re-grant before that continues the earlier grant: `authorized_at` stays at the first grant, `authorization.regranted_at` records the re-grant, and withheld periods are owed again, due at `regranted_at` plus the offering's `delivery_sla_duration`. After that the entry drops, and a later re-grant is a fresh coverage start from the new `authorized_at`, with no gap claimed. Each addition or removal fires `principal.changed` with reason `reporting_subscription_changed`, as does a subscription moving to `action_required`. A grant reduced to `allowed_tasks` without `get_reporting_status` is such a loss, listed from the reduction, and adding `get_reporting_status` back is a re-grant. After a revocation, [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) treats the account as unknown, as for any unauthorized caller; after such a reduction, it refuses the account with [`SCOPE_INSUFFICIENT`](/docs/building/verification/compliance-catalog#error-code-scope-insufficient).
 
 How coverage starts and ends, and what happens on revocation and re-grant, is in [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status#subscription-coverage).
 
@@ -386,8 +386,8 @@ Failed responses carry `result.kind: "failed"` with structured errors and delibe
 |---|---|---|
 | [`AUTH_REQUIRED`](/docs/building/verification/compliance-catalog#error-code-auth-required) | Anonymous or unstable caller identity. | Authenticate as a stable principal, then retry. |
 | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) | Schema violation, duplicate `destination_id` or `subscription_id`, credential-shaped `location` or recipient, oversize section, a subscription naming a missing destination or reusing a `delivery_config_id`, or two active subscriptions at one scope level for the same account and feed purpose. | Fix the request; do not retry unchanged. |
-| [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Section not in `supported_sections`, destination outside `reporting_destination_offerings`, subscriber event type outside `caller_event_types`, empty signing-algorithm intersection with an active subscriber, or `expected_configuration_version` sent to a seller advertising `optimistic_concurrency: false`. | Re-read capabilities and select from the advertised offering. |
-| [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) | `expected_configuration_version` is stale. Nothing was mutated. | Read the current version with [`get_principal`](/docs/protocol/get_principal), reconcile, and resubmit under a new `idempotency_key`. |
+| [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Section not in `supported_sections`, destination outside `reporting_destination_offerings`, subscriber event type outside `caller_event_types`, empty signing-algorithm intersection with an active subscriber, or `expected_config_version` sent to a seller advertising `optimistic_concurrency: false`. | Re-read capabilities and select from the advertised offering. |
+| [`CONFLICT`](/docs/building/verification/compliance-catalog#error-code-conflict) | `expected_config_version` is stale. Nothing was mutated. | Read the current version with [`get_principal`](/docs/protocol/get_principal), reconcile, and resubmit under a new `idempotency_key`. |
 | [`IDEMPOTENCY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-idempotency-conflict) | An `idempotency_key` was reused with a different body. | Use a fresh key for the new logical operation. |
 | [`IDEMPOTENCY_IN_FLIGHT`](/docs/building/verification/compliance-catalog#error-code-idempotency-in-flight) | The original operation for this key is still executing. | Retry the identical request after a short delay. |
 | [`IDEMPOTENCY_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-idempotency-expired) | The retention window for this key elapsed. | Read current state, then resubmit as a new operation if still needed. |

@@ -185,11 +185,12 @@ export class PublisherTracker {
       isValid = false;
     }
 
-    if (!content.last_updated) {
+    // 4.0 names the timestamp updated_at; last_updated is its deprecated 3.x name (#8902).
+    if (!content.updated_at && !content.last_updated) {
       issues.push({
         severity: "warning",
-        message: "Missing 'last_updated' field",
-        fix: 'Add "last_updated": "2025-01-22T12:00:00Z" with current ISO 8601 timestamp',
+        message: "Missing 'updated_at' field",
+        fix: 'Add "updated_at": "2025-01-22T12:00:00Z" with current ISO 8601 timestamp',
       });
     }
 

@@ -1,0 +1,11 @@
+[
+  {
+    "currency": "USD",
+    "cost_low": 0,
+    "cost_high": 0,
+    "basis": "fixed",
+    "items_total": 0,
+    "conditions_total": 1,
+    "leaves_total": 0
+  }
+]

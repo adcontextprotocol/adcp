@@ -24,7 +24,7 @@
   },
   "period": { "start": "2026-08-26T00:00:00Z", "end": "2026-08-27T00:00:00Z", "source_timezone": "UTC" },
   "expected_at": "2026-08-27T04:00:00Z",
-  "schedule": { "period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT4H" },
+  "schedule": { "period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT4H" },
   "destination_ref": "fixture-destination",
   "required_finality": "official",
   "reconciliation_mode": "consumer_receipt",

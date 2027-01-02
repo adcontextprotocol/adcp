@@ -104,6 +104,21 @@
 # bundle named by `removal_baseline` (`dist/schemas/<removal_baseline>/`), and
 # must no longer be marked in the source schemas.
 #
+# Renames
+# -------
+# A rename gives a 3.3 name its 4.0 spelling, with no 3.x alias. Each entry
+# in `renames` names the 3.3 site (`site_3_3`, resolved in the
+# `rename_baseline` bundle) and the 4.0 site (`site_4_0`, resolved in the
+# source schemas), the names it maps (`properties` or `values`, old: new), and
+# a vector: `test-vectors/<vector>.3.3.json` and `.4.0.json` hold the same
+# payload in each form, and each validates against its own release
+# (tests/v4-rename-vectors.test.cjs). The list is the mechanical 3.3-to-4.0
+# mapping (#9764): applying it to a 3.3 payload gives the 4.0 payload.
+# Documents read without version negotiation (brand.json, adagents.json,
+# trust.json, the registry change feed, the AAO directory and registry
+# mappings, and the schemas they reach) keep the old name in 4.x, marked
+# deprecated with `x-removed-in: "5.0.0"`, beside the new one.
+#
 # Each id has an anchor of the same name on the migration guide
 # (`migration_guide` below). `scripts/lint-v4-compatibility-registry.cjs`
 # checks the ids, the observing validations and notices, and the anchors.
@@ -116,6 +131,8 @@ migration_guide: "docs/reference/migration/v4-compatibility.mdx"
 # The last released bundle that still carries every node marked for 4.0
 # removal. Removed sites are checked against it.
 removal_baseline: "4.0.0-beta.0"
+# The released 3.3 bundle that rename sites (`site_3_3`) resolve in.
+rename_baseline: "3.3.7"
 
 checks:
   - id: format_ids_removed_in_4_0
@@ -716,3 +733,917 @@ schema_removals_not_checked:
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
     removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"
+
+# 4.0 renames with no 3.x alias. See "Renames" above.
+renames:
+  - issue: 8902
+    change: rename
+    site_3_3: "aao/agent-publishers.json#/definitions/PublisherEntry"
+    site_4_0: "aao/agent-publishers.json#/definitions/PublisherEntry"
+    properties:
+      properties_total: property_count
+    vector: v4-renames/8902/aao-agent-publishers-publisherentry
+  - issue: 8902
+    change: rename
+    site_3_3: "account/get-account-financials-response.json#/oneOf/0/properties/credit"
+    site_4_0: "account/get-account-financials-response.json#/oneOf/0/properties/credit"
+    properties:
+      utilization_percent: utilization_percentage
+    vector: v4-renames/8902/account-get-account-financials-response-oneof0-credit
+  - issue: 8902
+    change: rename
+    site_3_3: "adagents.json#/oneOf/0"
+    site_4_0: "adagents.json#/oneOf/0"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/adagents-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "adagents.json#/oneOf/1"
+    site_4_0: "adagents.json#/oneOf/1"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/adagents-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/definitions/product_catalog"
+    site_4_0: "brand.json#/definitions/product_catalog"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-product-catalog
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/definitions/authorized_operator"
+    site_4_0: "brand.json#/definitions/authorized_operator"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/brand-authorized-operator
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/definitions/logo_usage_rule"
+    site_4_0: "brand.json#/definitions/logo_usage_rule"
+    properties:
+      minimum_size: min_size
+    vector: v4-renames/8902/brand-logo-usage-rule
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/oneOf/0"
+    site_4_0: "brand.json#/oneOf/0"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/oneOf/1"
+    site_4_0: "brand.json#/oneOf/1"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/oneOf/2"
+    site_4_0: "brand.json#/oneOf/2"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-oneof2
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/oneOf/3"
+    site_4_0: "brand.json#/oneOf/3"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-oneof3
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/oneOf/4/allOf/0"
+    site_4_0: "brand.json#/oneOf/4/allOf/0"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/brand-oneof4-allof0
+  - issue: 8902
+    change: rename
+    site_3_3: "collection/collection-list-changed-webhook.json#/properties/change_summary"
+    site_4_0: "collection/collection-list-changed-webhook.json#/properties/change_summary"
+    properties:
+      total_collections: collection_count
+    vector: v4-renames/8902/collection-collection-list-changed-webhook-change-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "content-standards/artifact-webhook-payload.json#/properties/pagination"
+    site_4_0: "content-standards/artifact-webhook-payload.json#/properties/pagination"
+    properties:
+      total_artifacts: artifact_count
+      total_batches: batch_count
+    vector: v4-renames/8902/content-standards-artifact-webhook-payload-pagination
+  - issue: 8902
+    change: rename
+    site_3_3: "content-standards/artifact.json#"
+    site_4_0: "content-standards/artifact.json#"
+    properties:
+      last_update_time: updated_at
+    vector: v4-renames/8902/content-standards-artifact
+  - issue: 8902
+    change: rename
+    site_3_3: "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/collection_info"
+    site_4_0: "content-standards/get-media-buy-artifacts-response.json#/oneOf/0/properties/collection_info"
+    properties:
+      total_deliveries: delivery_count
+    vector: v4-renames/8902/content-standards-get-media-buy-artifacts-response-oneof0-collection-info
+  - issue: 8902
+    change: rename
+    site_3_3: "content-standards/validate-content-delivery-response.json#/oneOf/0/properties/summary"
+    site_4_0: "content-standards/validate-content-delivery-response.json#/oneOf/0/properties/summary"
+    properties:
+      total_records: record_count
+    vector: v4-renames/8902/content-standards-validate-content-delivery-response-oneof0-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "core/agent-reporting-destination-state.json#"
+    site_4_0: "core/agent-reporting-destination-state.json#"
+    properties:
+      configuration: config
+    vector: v4-renames/8902/core-agent-reporting-destination-state
+  - issue: 8902
+    change: rename
+    site_3_3: "core/attestation-evaluation.json#"
+    site_4_0: "core/attestation-evaluation.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-attestation-evaluation
+  - issue: 8902
+    change: rename
+    site_3_3: "core/audience-evidence-requirements.json#"
+    site_4_0: "core/audience-evidence-requirements.json#"
+    properties:
+      minimum_confidence: min_confidence
+      maximum_age: max_age
+    vector: v4-renames/8902/core-audience-evidence-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/audience-evidence.json#"
+    site_4_0: "core/audience-evidence.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-audience-evidence
+  - issue: 8902
+    change: rename
+    site_3_3: "core/authorized-agent-base.json#"
+    site_4_0: "core/authorized-agent-base.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-authorized-agent-base
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-audience-evidence.json#"
+    site_4_0: "core/canonical-audience-evidence.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-canonical-audience-evidence
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-delivery-forecast.json#"
+    site_4_0: "core/canonical-delivery-forecast.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-canonical-delivery-forecast
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-installment.json#"
+    site_4_0: "core/canonical-installment.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-canonical-installment
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-measurement-terms.json#/properties/billing_measurement"
+    site_4_0: "core/canonical-measurement-terms.json#/properties/billing_measurement"
+    properties:
+      max_variance_percent: max_variance_percentage
+    vector: v4-renames/8902/core-canonical-measurement-terms-billing-measurement
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-placement.json#/definitions/CanonicalDoohAddress"
+    site_4_0: "core/canonical-placement.json#/definitions/CanonicalDoohAddress"
+    properties:
+      line1: street
+    vector: v4-renames/8902/core-canonical-placement-canonicaldoohaddress
+  - issue: 8902
+    change: rename
+    site_3_3: "core/canonical-pricing-option.json#"
+    site_4_0: "core/canonical-pricing-option.json#"
+    properties:
+      parameters: params
+    vector: v4-renames/8902/core-canonical-pricing-option
+  - issue: 8902
+    change: rename
+    site_3_3: "core/compact-task-working.json#"
+    site_4_0: "core/compact-task-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/core-compact-task-working
+  - issue: 8902
+    change: rename
+    site_3_3: "core/delivery-forecast.json#"
+    site_4_0: "core/delivery-forecast.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-delivery-forecast
+  - issue: 8902
+    change: rename
+    site_3_3: "core/event-custom-data.json#"
+    site_4_0: "core/event-custom-data.json#"
+    properties:
+      num_items: item_count
+      progress_percent: progress_percentage
+    vector: v4-renames/8902/core-event-custom-data
+  - issue: 8902
+    change: rename
+    site_3_3: "core/event.json#"
+    site_4_0: "core/event.json#"
+    properties:
+      event_time: occurred_at
+    vector: v4-renames/8902/core-event
+  - issue: 8902
+    change: rename
+    site_3_3: "core/format.json#"
+    site_4_0: "core/format.json#"
+    properties:
+      accepts_parameters: accepts_params
+    vector: v4-renames/8902/core-format
+  - issue: 8902
+    change: rename
+    site_3_3: "core/format.json#/properties/renders/items"
+    site_4_0: "core/format.json#/properties/renders/items"
+    properties:
+      parameters_from_format_id: params_from_format_id
+    vector: v4-renames/8902/core-format-renders
+  - issue: 8902
+    change: rename
+    site_3_3: "core/format.json#/properties/renders/items/oneOf/1"
+    site_4_0: "core/format.json#/properties/renders/items/oneOf/1"
+    properties:
+      parameters_from_format_id: params_from_format_id
+    vector: v4-renames/8902/core-format-renders-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "core/frequency-cap-impression-constraints.json#"
+    site_4_0: "core/frequency-cap-impression-constraints.json#"
+    properties:
+      minimum: min
+      maximum: max
+    vector: v4-renames/8902/core-frequency-cap-impression-constraints
+  - issue: 8902
+    change: rename
+    site_3_3: "core/geo-place-catalog-entry.json#"
+    site_4_0: "core/geo-place-catalog-entry.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-geo-place-catalog-entry
+  - issue: 8902
+    change: rename
+    site_3_3: "core/installment.json#"
+    site_4_0: "core/installment.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-installment
+  - issue: 8902
+    change: rename
+    site_3_3: "core/limited-series.json#"
+    site_4_0: "core/limited-series.json#"
+    properties:
+      total_installments: installment_count
+      starts: start_time
+      ends: end_time
+    vector: v4-renames/8902/core-limited-series
+  - issue: 8902
+    change: rename
+    site_3_3: "core/measurement-terms.json#/properties/billing_measurement"
+    site_4_0: "core/measurement-terms.json#/properties/billing_measurement"
+    properties:
+      max_variance_percent: max_variance_percentage
+    vector: v4-renames/8902/core-measurement-terms-billing-measurement
+  - issue: 8902
+    change: rename
+    site_3_3: "core/media-buy.json#/properties/flight_history/items"
+    site_4_0: "core/media-buy.json#/properties/flight_history/items"
+    properties:
+      stop_time: end_time
+    vector: v4-renames/8902/core-media-buy-flight-history
+  - issue: 8902
+    change: rename
+    site_3_3: "core/offering.json#"
+    site_4_0: "core/offering.json#"
+    properties:
+      valid_to: expires_at
+    vector: v4-renames/8902/core-offering
+  - issue: 8902
+    change: rename
+    site_3_3: "core/placement-definition.json#/definitions/PublisherDoohAddress"
+    site_4_0: "core/placement-definition.json#/definitions/PublisherDoohAddress"
+    properties:
+      line1: street
+    vector: v4-renames/8902/core-placement-definition-publisherdoohaddress
+  - issue: 8902
+    change: rename
+    site_3_3: "core/placement.json#/definitions/ProductDoohAddress"
+    site_4_0: "core/placement.json#/definitions/ProductDoohAddress"
+    properties:
+      line1: street
+    vector: v4-renames/8902/core-placement-productdoohaddress
+  - issue: 8902
+    change: rename
+    site_3_3: "core/product-audience-evidence-requirements.json#"
+    site_4_0: "core/product-audience-evidence-requirements.json#"
+    properties:
+      minimum_confidence: min_confidence
+      maximum_age: max_age
+    vector: v4-renames/8902/core-product-audience-evidence-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/provenance.json#"
+    site_4_0: "core/provenance.json#"
+    properties:
+      created_time: created_at
+    vector: v4-renames/8902/core-provenance
+  - issue: 8902
+    change: rename
+    site_3_3: "core/registry-event.json#/$defs/compliancePayload"
+    site_4_0: "core/registry-event.json#/$defs/compliancePayload"
+    properties:
+      storyboards_total: storyboard_count
+    vector: v4-renames/8902/core-registry-event-compliancepayload
+  - issue: 8902
+    change: rename
+    site_3_3: "core/registry-event.json#/$defs/compliancePayload/properties/storyboards/items"
+    site_4_0: "core/registry-event.json#/$defs/compliancePayload/properties/storyboards/items"
+    properties:
+      steps_total: step_count
+    vector: v4-renames/8902/core-registry-event-compliancepayload-storyboards
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-delivery-capabilities.json#"
+    site_4_0: "core/reporting-delivery-capabilities.json#"
+    properties:
+      configuration_tasks: config_tasks
+    vector: v4-renames/8902/core-reporting-delivery-capabilities
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-delivery-config-state.json#"
+    site_4_0: "core/reporting-delivery-config-state.json#"
+    properties:
+      configuration: config
+    vector: v4-renames/8902/core-reporting-delivery-config-state
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/2"
+    site_4_0: "core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/2"
+    properties:
+      minimum_age: min_age_duration
+      unchanged_for: unchanged_for_duration
+    vector: v4-renames/8902/core-reporting-report-definition-finality-policies-oneof2
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-subscription-state.json#"
+    site_4_0: "core/reporting-subscription-state.json#"
+    properties:
+      configuration: config
+    vector: v4-renames/8902/core-reporting-subscription-state
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-subscription-state.json#/definitions/ReportingSubscriptionPriorVersion"
+    site_4_0: "core/reporting-subscription-state.json#/definitions/ReportingSubscriptionPriorVersion"
+    properties:
+      configuration: config
+    vector: v4-renames/8902/core-reporting-subscription-state-reportingsubscriptionpriorversion
+  - issue: 8902
+    change: rename
+    site_3_3: "core/requirements/image-asset-requirements.json#"
+    site_4_0: "core/requirements/image-asset-requirements.json#"
+    properties:
+      parameters_from_format_id: params_from_format_id
+    vector: v4-renames/8902/core-requirements-image-asset-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/requirements/markdown-asset-requirements.json#"
+    site_4_0: "core/requirements/markdown-asset-requirements.json#"
+    properties:
+      max_length: max_chars
+    vector: v4-renames/8902/core-requirements-markdown-asset-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/requirements/text-asset-requirements.json#"
+    site_4_0: "core/requirements/text-asset-requirements.json#"
+    properties:
+      max_length: max_chars
+    vector: v4-renames/8902/core-requirements-text-asset-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/requirements/url-asset-requirements.json#"
+    site_4_0: "core/requirements/url-asset-requirements.json#"
+    properties:
+      max_length: max_chars
+    vector: v4-renames/8902/core-requirements-url-asset-requirements
+  - issue: 8902
+    change: rename
+    site_3_3: "core/rights-constraint.json#"
+    site_4_0: "core/rights-constraint.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-rights-constraint
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-coverage-forecast.json#"
+    site_4_0: "core/signal-coverage-forecast.json#"
+    properties:
+      valid_until: expires_at
+    vector: v4-renames/8902/core-signal-coverage-forecast
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-definition-enrichment.json#"
+    site_4_0: "core/signal-definition-enrichment.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-signal-definition-enrichment
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-definition.json#"
+    site_4_0: "core/signal-definition.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-signal-definition
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-filters.json#"
+    site_4_0: "core/signal-filters.json#"
+    properties:
+      max_percent: max_percentage
+    vector: v4-renames/8902/core-signal-filters
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-listing.json#"
+    site_4_0: "core/signal-listing.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/core-signal-listing
+  - issue: 8902
+    change: rename
+    site_3_3: "core/signal-pricing.json#/oneOf/1"
+    site_4_0: "core/signal-pricing.json#/oneOf/1"
+    properties:
+      percent: percentage
+    vector: v4-renames/8902/core-signal-pricing-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "core/special.json#"
+    site_4_0: "core/special.json#"
+    properties:
+      starts: start_time
+      ends: end_time
+    vector: v4-renames/8902/core-special
+  - issue: 8902
+    change: rename
+    site_3_3: "core/tasks-get-response.json#/properties/progress"
+    site_4_0: "core/tasks-get-response.json#/properties/progress"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/core-tasks-get-response-progress
+  - issue: 8902
+    change: rename
+    site_3_3: "core/tasks-list-response.json#/properties/query_summary"
+    site_4_0: "core/tasks-list-response.json#/properties/query_summary"
+    properties:
+      total_matching: total_count
+    vector: v4-renames/8902/core-tasks-list-response-query-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "core/transformer-param.json#"
+    site_4_0: "core/transformer-param.json#"
+    properties:
+      max_length: max_chars
+      minimum: min
+      maximum: max
+    vector: v4-renames/8902/core-transformer-param
+  - issue: 8902
+    change: rename
+    site_3_3: "creative/list-creatives-response.json#/properties/query_summary"
+    site_4_0: "creative/list-creatives-response.json#/properties/query_summary"
+    properties:
+      total_matching: total_count
+    vector: v4-renames/8902/creative-list-creatives-response-query-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "creative/sync-creatives-async-response-working.json#"
+    site_4_0: "creative/sync-creatives-async-response-working.json#"
+    properties:
+      total_steps: step_count
+      creatives_total: creative_count
+    vector: v4-renames/8902/creative-sync-creatives-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "error-details/audience-too-small.json#"
+    site_4_0: "error-details/audience-too-small.json#"
+    properties:
+      minimum_size: min_size
+    vector: v4-renames/8902/error-details-audience-too-small
+  - issue: 8902
+    change: rename
+    site_3_3: "error-details/budget-too-low.json#"
+    site_4_0: "error-details/budget-too-low.json#"
+    properties:
+      minimum_budget: min_budget
+    vector: v4-renames/8902/error-details-budget-too-low
+  - issue: 8902
+    change: rename
+    site_3_3: "formats/canonical/html5.json#"
+    site_4_0: "formats/canonical/html5.json#"
+    properties:
+      max_cpu_load_percent: max_cpu_load_percentage
+    vector: v4-renames/8902/formats-canonical-html5
+  - issue: 8902
+    change: rename
+    site_3_3: "formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items"
+    site_4_0: "formats/canonical/seller_rendered_stateful_display.json#/properties/states/items/properties/breakpoints/items"
+    properties:
+      viewport_height_percent: viewport_height_percentage
+    vector: v4-renames/8902/formats-canonical-seller-rendered-stateful-display-states-breakpoints
+  - issue: 8902
+    change: rename
+    site_3_3: "formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items"
+    site_4_0: "formats/canonical/seller_rendered_stateful_display.json#/properties/transitions/items"
+    properties:
+      scroll_threshold_percent: scroll_threshold_percentage
+      scroll_start_percent: scroll_start_percentage
+      scroll_end_percent: scroll_end_percentage
+    vector: v4-renames/8902/formats-canonical-seller-rendered-stateful-display-transitions
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/budget"
+    site_4_0: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/budget"
+    properties:
+      utilization_pct: utilization_percentage
+    vector: v4-renames/8902/governance-get-plan-audit-logs-response-plans-budget
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/channel_allocation/additionalProperties"
+    site_4_0: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/channel_allocation/additionalProperties"
+    properties:
+      pct: percentage
+    vector: v4-renames/8902/governance-get-plan-audit-logs-response-plans-channel-allocation
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/summary"
+    site_4_0: "governance/get-plan-audit-logs-response.json#/properties/plans/items/properties/summary"
+    properties:
+      checks_performed: check_count
+    vector: v4-renames/8902/governance-get-plan-audit-logs-response-plans-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/sync-plans-request.json#/properties/plans/items/properties/budget"
+    site_4_0: "governance/sync-plans-request.json#/properties/plans/items/properties/budget"
+    properties:
+      per_seller_max_pct: per_seller_max_percentage
+    vector: v4-renames/8902/governance-sync-plans-request-plans-budget
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/sync-plans-request.json#/properties/plans/items/properties/budget/properties/allocations/additionalProperties"
+    site_4_0: "governance/sync-plans-request.json#/properties/plans/items/properties/budget/properties/allocations/additionalProperties"
+    properties:
+      max_pct: max_percentage
+    vector: v4-renames/8902/governance-sync-plans-request-plans-budget-allocations
+  - issue: 8902
+    change: rename
+    site_3_3: "governance/sync-plans-request.json#/properties/plans/items/properties/channels/properties/mix_targets/additionalProperties"
+    site_4_0: "governance/sync-plans-request.json#/properties/plans/items/properties/channels/properties/mix_targets/additionalProperties"
+    properties:
+      min_pct: min_percentage
+      max_pct: max_percentage
+    vector: v4-renames/8902/governance-sync-plans-request-plans-channels-mix-targets
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/acceptance-policy-requirement.json#/oneOf/14"
+    site_4_0: "media-buy/acceptance-policy-requirement.json#/oneOf/14"
+    properties:
+      starts_at: start_time
+      ends_at: end_time
+    vector: v4-renames/8902/media-buy-acceptance-policy-requirement-oneof14
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/build-creative-async-response-working.json#"
+    site_4_0: "media-buy/build-creative-async-response-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/media-buy-build-creative-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/build-creative-response.json#/oneOf/2"
+    site_4_0: "media-buy/build-creative-response.json#/oneOf/2"
+    properties:
+      items_total: item_count
+      leaves_total: leaf_count
+    vector: v4-renames/8902/media-buy-build-creative-response-oneof2
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/build-creative-response.json#/oneOf/3/properties/estimate"
+    site_4_0: "media-buy/build-creative-response.json#/oneOf/3/properties/estimate"
+    properties:
+      items_total: item_count
+      conditions_total: condition_count
+      leaves_total: leaf_count
+    vector: v4-renames/8902/media-buy-build-creative-response-oneof3-estimate
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/change-term-constraints.json#/oneOf/0"
+    site_4_0: "media-buy/change-term-constraints.json#/oneOf/0"
+    properties:
+      max_delta_percent: max_delta_percentage
+    vector: v4-renames/8902/media-buy-change-term-constraints-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/change-term-constraints.json#/oneOf/1"
+    site_4_0: "media-buy/change-term-constraints.json#/oneOf/1"
+    properties:
+      minimum_notice: min_notice
+    vector: v4-renames/8902/media-buy-change-term-constraints-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/change-term-constraints.json#/oneOf/3"
+    site_4_0: "media-buy/change-term-constraints.json#/oneOf/3"
+    properties:
+      minimum_notice: min_notice
+    vector: v4-renames/8902/media-buy-change-term-constraints-oneof3
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/create-media-buy-async-response-working.json#"
+    site_4_0: "media-buy/create-media-buy-async-response-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/media-buy-create-media-buy-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/flight_history/items"
+    site_4_0: "media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/flight_history/items"
+    properties:
+      stop_time: end_time
+    vector: v4-renames/8902/media-buy-get-media-buys-response-media-buys-flight-history
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/get-products-async-response-working.json#"
+    site_4_0: "media-buy/get-products-async-response-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/media-buy-get-products-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/get-products-response.json#/properties/filter_diagnostics"
+    site_4_0: "media-buy/get-products-response.json#/properties/filter_diagnostics"
+    properties:
+      total_candidates: candidate_count
+    vector: v4-renames/8902/media-buy-get-products-response-filter-diagnostics
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/sync-audiences-response.json#/oneOf/0/properties/audiences/items"
+    site_4_0: "media-buy/sync-audiences-response.json#/oneOf/0/properties/audiences/items"
+    properties:
+      minimum_size: min_size
+    vector: v4-renames/8902/media-buy-sync-audiences-response-oneof0-audiences
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/sync-catalogs-async-response-working.json#"
+    site_4_0: "media-buy/sync-catalogs-async-response-working.json#"
+    properties:
+      total_steps: step_count
+      catalogs_total: catalog_count
+      items_total: item_count
+    vector: v4-renames/8902/media-buy-sync-catalogs-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "media-buy/update-media-buy-async-response-working.json#"
+    site_4_0: "media-buy/update-media-buy-async-response-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/media-buy-update-media-buy-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "pricing-options/cpp-option.json#"
+    site_4_0: "pricing-options/cpp-option.json#"
+    properties:
+      parameters: params
+    vector: v4-renames/8902/pricing-options-cpp-option
+  - issue: 8902
+    change: rename
+    site_3_3: "pricing-options/cpv-option.json#"
+    site_4_0: "pricing-options/cpv-option.json#"
+    properties:
+      parameters: params
+    vector: v4-renames/8902/pricing-options-cpv-option
+  - issue: 8902
+    change: rename
+    site_3_3: "pricing-options/flat-rate-option.json#"
+    site_4_0: "pricing-options/flat-rate-option.json#"
+    properties:
+      parameters: params
+    vector: v4-renames/8902/pricing-options-flat-rate-option
+  - issue: 8902
+    change: rename
+    site_3_3: "pricing-options/time-option.json#"
+    site_4_0: "pricing-options/time-option.json#"
+    properties:
+      parameters: params
+    vector: v4-renames/8902/pricing-options-time-option
+  - issue: 8902
+    change: rename
+    site_3_3: "property/property-list-changed-webhook.json#/properties/change_summary"
+    site_4_0: "property/property-list-changed-webhook.json#/properties/change_summary"
+    properties:
+      total_properties: property_count
+    vector: v4-renames/8902/property-property-list-changed-webhook-change-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "property/validate-property-delivery-response.json#/properties/summary"
+    site_4_0: "property/validate-property-delivery-response.json#/properties/summary"
+    properties:
+      total_records: record_count
+      total_impressions: impression_count
+    vector: v4-renames/8902/property-validate-property-delivery-response-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/get-adcp-capabilities-response.json#"
+    site_4_0: "protocol/get-adcp-capabilities-response.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/protocol-get-adcp-capabilities-response
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/capability_changes"
+    site_4_0: "protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/capability_changes"
+    properties:
+      last_modified: updated_at
+    vector: v4-renames/8902/protocol-get-adcp-capabilities-response-adcp-capability-changes
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/audience_targeting"
+    site_4_0: "protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/audience_targeting"
+    properties:
+      minimum_audience_size: min_audience_size
+    vector: v4-renames/8902/protocol-get-adcp-capabilities-response-media-buy-audience-targeting
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/get-principal-response.json#/properties/result/oneOf/0"
+    site_4_0: "protocol/get-principal-response.json#/properties/result/oneOf/0"
+    properties:
+      configuration_version: config_version
+      configuration: config
+    vector: v4-renames/8902/protocol-get-principal-response-result-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/get-task-status-response.json#/properties/progress"
+    site_4_0: "protocol/get-task-status-response.json#/properties/progress"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/protocol-get-task-status-response-progress
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/list-tasks-response.json#/properties/query_summary"
+    site_4_0: "protocol/list-tasks-response.json#/properties/query_summary"
+    properties:
+      total_matching: total_count
+    vector: v4-renames/8902/protocol-list-tasks-response-query-summary
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/sync-principal-request.json#"
+    site_4_0: "protocol/sync-principal-request.json#"
+    properties:
+      expected_configuration_version: expected_config_version
+      configuration: config
+    vector: v4-renames/8902/protocol-sync-principal-request
+  - issue: 8902
+    change: rename
+    site_3_3: "protocol/sync-principal-response.json#/properties/result/oneOf/0"
+    site_4_0: "protocol/sync-principal-response.json#/properties/result/oneOf/0"
+    properties:
+      configuration_version: config_version
+      configuration: config
+    vector: v4-renames/8902/protocol-sync-principal-response-result-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "signals/get-signals-async-response-working.json#"
+    site_4_0: "signals/get-signals-async-response-working.json#"
+    properties:
+      total_steps: step_count
+    vector: v4-renames/8902/signals-get-signals-async-response-working
+  - issue: 8902
+    change: rename
+    site_3_3: "sponsored-intelligence/si-get-offering-response.json#"
+    site_4_0: "sponsored-intelligence/si-get-offering-response.json#"
+    properties:
+      total_matching: total_count
+    vector: v4-renames/8902/sponsored-intelligence-si-get-offering-response
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust-acknowledgements.json#"
+    site_4_0: "trust/v1/trust-acknowledgements.json#"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-acknowledgements
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust.json#/definitions/agent"
+    site_4_0: "trust/v1/trust.json#/definitions/agent"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-agent
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust.json#/definitions/grant"
+    site_4_0: "trust/v1/trust.json#/definitions/grant"
+    properties:
+      valid_until: expires_at
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-grant
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust.json#/definitions/acknowledgement"
+    site_4_0: "trust/v1/trust.json#/definitions/acknowledgement"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-acknowledgement
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust.json#/oneOf/0"
+    site_4_0: "trust/v1/trust.json#/oneOf/0"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-oneof0
+  - issue: 8902
+    change: rename
+    site_3_3: "trust/v1/trust.json#/oneOf/1"
+    site_4_0: "trust/v1/trust.json#/oneOf/1"
+    properties:
+      last_updated: updated_at
+    vector: v4-renames/8902/trust-v1-trust-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "core/creative-review-sla.json#"
+    site_4_0: "core/creative-review-sla.json#"
+    properties:
+      response_max: max_response_duration
+      completion_max: max_completion_duration
+    vector: v4-renames/8902/core-creative-review-sla
+  - issue: 8902
+    change: rename
+    site_3_3: "core/escalation-sla.json#"
+    site_4_0: "core/escalation-sla.json#"
+    properties:
+      response_max: max_response_duration
+      completion_max: max_completion_duration
+    vector: v4-renames/8902/core-escalation-sla
+  - issue: 8902
+    change: rename
+    site_3_3: "core/sla-window.json#"
+    site_4_0: "core/sla-window.json#"
+    properties:
+      response_max: max_response_duration
+      completion_max: max_completion_duration
+    vector: v4-renames/8902/core-sla-window
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-schedule-offering.json#"
+    site_4_0: "core/reporting-schedule-offering.json#"
+    properties:
+      delivery_sla: delivery_sla_duration
+    vector: v4-renames/8902/core-reporting-schedule-offering
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-schedule.json#"
+    site_4_0: "core/reporting-schedule.json#"
+    properties:
+      delivery_sla: delivery_sla_duration
+    vector: v4-renames/8902/core-reporting-schedule
+  - issue: 8902
+    change: rename
+    site_3_3: "core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/1"
+    site_4_0: "core/reporting-report-definition.json#/properties/finality_policies/items/oneOf/1"
+    properties:
+      duration_after_period_end: after_period_end_duration
+    vector: v4-renames/8902/core-reporting-report-definition-finality-policies-oneof1
+  - issue: 8902
+    change: rename
+    site_3_3: "core/error.json#/properties/issues/items"
+    site_4_0: "core/error.json#/properties/issues/items"
+    properties:
+      schemaPath: schema_path
+    vector: v4-renames/8902/core-error-issues
+  - issue: 8902
+    change: rename
+    site_3_3: "brand.json#/definitions/spacing/properties/scale"
+    site_4_0: "brand.json#/definitions/spacing/properties/scale"
+    properties:
+      2xl: xxl
+    vector: v4-renames/8902/brand-spacing-scale
+  - issue: 8902
+    change: rename
+    site_3_3: "signals/get-signals-request.json#/properties/fields/items"
+    site_4_0: "signals/get-signals-request.json#/properties/fields/items"
+    values:
+      last_updated: updated_at
+    vector: v4-renames/8902/signals-get-signals-request-fields

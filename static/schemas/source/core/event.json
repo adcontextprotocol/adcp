@@ -15,7 +15,7 @@
       "$ref": "/schemas/enums/event-type.json",
       "description": "Standard event type"
     },
-    "event_time": {
+    "occurred_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "ISO 8601 timestamp when the event occurred"
     },
@@ -69,7 +69,7 @@
               {
                 "anyOf": [
                   {
-                    "required": ["progress_percent"]
+                    "required": ["progress_percentage"]
                   },
                   {
                     "required": ["progress_seconds"]
@@ -82,6 +82,6 @@
       }
     }
   ],
-  "required": ["event_id", "event_type", "event_time"],
+  "required": ["event_id", "event_type", "occurred_at"],
   "additionalProperties": true
 }

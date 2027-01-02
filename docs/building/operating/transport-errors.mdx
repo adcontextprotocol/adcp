@@ -442,7 +442,7 @@ The `details` field is an open object. To prevent interoperability divergence, s
   "code": "BUDGET_TOO_LOW",
   "recovery": "correctable",
   "details": {
-    "minimum_budget": 500,
+    "min_budget": 500,
     "currency": "USD"
   }
 }
@@ -450,7 +450,7 @@ The `details` field is an open object. To prevent interoperability divergence, s
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `minimum_budget` | number | Seller's minimum budget for this product |
+| `min_budget` | number | Seller's minimum budget for this product |
 | `currency` | string | ISO 4217 currency code |
 
 ### `AUDIENCE_TOO_SMALL`
@@ -460,7 +460,7 @@ The `details` field is an open object. To prevent interoperability divergence, s
   "code": "AUDIENCE_TOO_SMALL",
   "recovery": "correctable",
   "details": {
-    "minimum_size": 10000,
+    "min_size": 10000,
     "current_size": 2500
   }
 }
@@ -468,7 +468,7 @@ The `details` field is an open object. To prevent interoperability divergence, s
 
 | Key | Type | Description |
 |-----|------|-------------|
-| `minimum_size` | number | Minimum audience size required |
+| `min_size` | number | Minimum audience size required |
 | `current_size` | number | Current audience size |
 
 ### `ACCOUNT_SETUP_REQUIRED`

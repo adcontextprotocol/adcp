@@ -62,7 +62,7 @@ export const TRAINING_PACKAGE_FREQUENCY_CAPPING = Object.freeze({
 export const TRAINING_AGGREGATE_FREQUENCY_CAPPING = Object.freeze({
   supported_control_modes: ['max_impressions'],
   supported_per_units: [...TRAINING_FREQUENCY_CAP_PER_UNITS],
-  max_impressions_constraints: { minimum: 1, maximum: 50 },
+  max_impressions_constraints: { min: 1, max: 50 },
   window_constraints: [
     { unit: 'hours', minimum_interval: 1, maximum_interval: 168 },
     { unit: 'days', minimum_interval: 1, maximum_interval: 90 },
@@ -126,11 +126,15 @@ function intervalConstraints(value: unknown): IntervalConstraint[] | undefined {
   }));
 }
 
+/** Reads frequency-cap-impression-constraints.json: `min`/`max` in 4.0,
+ * `minimum`/`maximum` in 3.x (#8902). */
 function countConstraint(value: unknown): CountConstraint | undefined {
   if (!isRecord(value)) return undefined;
+  const minimum = value.min ?? value.minimum;
+  const maximum = value.max ?? value.maximum;
   return {
-    ...(typeof value.minimum === 'number' && { minimum: value.minimum }),
-    ...(typeof value.maximum === 'number' && { maximum: value.maximum }),
+    ...(typeof minimum === 'number' && { minimum }),
+    ...(typeof maximum === 'number' && { maximum }),
     ...(Array.isArray(value.allowed_values) && {
       allowed_values: value.allowed_values.filter((count): count is number => typeof count === 'number'),
     }),
@@ -199,7 +203,7 @@ const AGGREGATE_SELLER_WIDE = {
   perUnits: TRAINING_AGGREGATE_FREQUENCY_CAPPING.supported_per_units,
   windowUnits: TRAINING_AGGREGATE_FREQUENCY_CAPPING.window_constraints.map(entry => entry.unit),
   controlModes: TRAINING_AGGREGATE_FREQUENCY_CAPPING.supported_control_modes,
-  maxImpressions: TRAINING_AGGREGATE_FREQUENCY_CAPPING.max_impressions_constraints,
+  maxImpressions: countConstraint(TRAINING_AGGREGATE_FREQUENCY_CAPPING.max_impressions_constraints),
   windowConstraints: TRAINING_AGGREGATE_FREQUENCY_CAPPING.window_constraints as IntervalConstraint[],
 };
 

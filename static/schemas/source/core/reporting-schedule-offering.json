@@ -12,9 +12,9 @@
     "period_timezone_policy": { "type": "string", "enum": ["fixed", "account_resolved"], "description": "For source_timezone only. fixed advertises one exact upstream IANA timezone; account_resolved requires the seller to resolve and echo the account's upstream reporting timezone during configuration." },
     "period_anchor": { "$ref": "/schemas/core/timestamp.json" },
     "period_timezone": { "type": "string", "minLength": 1, "maxLength": 255 },
-    "delivery_sla": { "type": "string", "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$", "maxLength": 64 }
+    "delivery_sla_duration": { "type": "string", "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$", "maxLength": 64 }
   },
-  "required": ["period_duration", "alignment", "delivery_sla"],
+  "required": ["period_duration", "alignment", "delivery_sla_duration"],
   "allOf": [
     {
       "if": { "properties": { "alignment": { "enum": ["account_timezone", "source_timezone", "billing_cycle"] } }, "required": ["alignment"] },
@@ -51,7 +51,7 @@
     }
   ],
   "x-adcp-validation": {
-    "installed_schedule_match": "period_duration, alignment, and delivery_sla MUST equal the installed configuration. For fixed billing_cycle offerings, period_anchor and period_timezone MUST also equal it. For configurable billing_cycle offerings, the installed configuration supplies both values. A fixed source_timezone offering supplies period_timezone; an account_resolved source_timezone offering requires the seller to resolve and echo period_timezone before the configuration becomes ready. utc and account_timezone use the normative origins in reporting-schedule.json, so even multi-unit durations have one independently derivable phase.",
+    "installed_schedule_match": "period_duration, alignment, and delivery_sla_duration MUST equal the installed configuration. For fixed billing_cycle offerings, period_anchor and period_timezone MUST also equal it. For configurable billing_cycle offerings, the installed configuration supplies both values. A fixed source_timezone offering supplies period_timezone; an account_resolved source_timezone offering requires the seller to resolve and echo period_timezone before the configuration becomes ready. utc and account_timezone use the normative origins in reporting-schedule.json, so even multi-unit durations have one independently derivable phase.",
     "iana_timezone": "Every advertised fixed period_timezone MUST be a recognized IANA Time Zone Database zone name or link, including UTC. Unknown identifiers and numeric UTC offsets are invalid.",
     "source_compatibility": "The resolved schedule MUST be compatible with the pinned report definition calendar. A seller MUST NOT advertise or accept a schedule merely because it can query the source eventually; it must be able to produce the exact promised periods natively or through lossless finer-grained re-bucketing."
   },

@@ -167,14 +167,14 @@ Text content for headlines, descriptions, CTAs, etc.
   "asset_type": "text",
   "required": true,
   "text_type": "headline",
-  "max_length": 90,
+  "max_chars": 90,
   "min_length": 10
 }
 ```
 
 **Properties:**
 - `text_type`: Specific type (title, headline, description, body, cta, advertiser_name, disclaimer)
-- `max_length`: Maximum character count
+- `max_chars`: Maximum character count
 - `min_length`: Minimum character count
 - `default`: Default value if not provided
 - `allowed_characters`: Regex pattern for validation
@@ -254,7 +254,7 @@ In format requirements, `role` declares what the URL slot is for:
 
 - `protocols`: Allowed schemes (`https`, `http`)
 - `allowed_domains`: List of allowed hostnames
-- `max_length`: Maximum URL length
+- `max_chars`: Maximum URL length
 - `macro_support`: Whether macro substitution is permitted
 
 ### Audio Asset

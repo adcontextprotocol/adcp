@@ -67,6 +67,7 @@ import { supportsAccountChangeFeed, supportsAccountSurfaces33, TRAINING_AGENT_RE
 import { TRAINING_AGENT_URL, getAgentUrl, getIdentityBaseUrl } from '../config.js';
 import { complianceScenariosForServedVersion } from '../compliance-scenarios.js';
 import { omitFieldsAddedAfterRelease, servedLifecycleTools, servedReleaseEnum } from '../served-release-fields.js';
+import { CAPABILITIES_FIELDS_RENAMED_IN_4_0, namesAtServedRelease } from '../served-field-renames.js';
 import { legacyHmacFallbackForServedRelease } from '../webhook-signing-capability.js';
 import { toolsForTenant } from './tool-catalog.js';
 import { runWithReleaseLineEcho } from './release-line-echo.js';
@@ -1415,7 +1416,7 @@ function projectTenantCapabilities(
     if (tenantId === 'sales' && storyboardCompat?.version !== '3.0') {
       structured.adcp.capability_changes = {
         capabilities_version: `training-agent-${TRAINING_AGENT_CURRENT_ADCP_VERSION}`,
-        last_modified: '2026-08-24T00:00:00.000Z',
+        updated_at: '2026-08-24T00:00:00.000Z',
         cache_ttl_seconds: 300,
         notifications: {
           supported: true,
@@ -1660,7 +1661,7 @@ function projectTenantCapabilities(
         // Experimental 3.3 principal-level reporting subscriptions: register
         // through sync_principal (or account-level sync_accounts), and every
         // offering publishes its breakdown in the standard vocabulary.
-        reportingDelivery.configuration_tasks = ['sync_principal', 'sync_accounts'];
+        reportingDelivery.config_tasks = ['sync_principal', 'sync_accounts'];
         reportingDelivery.subscriptions = structuredClone(SUBSCRIPTIONS_CAPABILITY);
         reportingDelivery.offerings = subscriptionOfferings();
         if (!experimentalFeatures.includes(REPORTING_SUBSCRIPTIONS_FEATURE)) {
@@ -1794,10 +1795,18 @@ function projectTenantCapabilities(
     // (3.3 account.stable_account_id, governance.supports_budget_periods,
     // the property-breakdown feature flags, ...), whichever projection above
     // or SDK derivation contributed them.
-    parsed.result!.structuredContent = omitFieldsAddedAfterRelease(
+    const capabilitiesVersion = storyboardCompat?.version === '3.0' ? '3.0' : servedVersion;
+    const servedCapabilities = omitFieldsAddedAfterRelease(
       structured,
       'protocol/get-adcp-capabilities-response.json',
-      storyboardCompat?.version === '3.0' ? '3.0' : servedVersion,
+      capabilitiesVersion,
+    );
+    // The SDK derives some capabilities with their 3.x names: read every
+    // renamed field the 4.0 way, then serve the release's own names (#8902).
+    parsed.result!.structuredContent = namesAtServedRelease(
+      servedCapabilities,
+      CAPABILITIES_FIELDS_RENAMED_IN_4_0,
+      capabilitiesVersion,
     );
     const firstText = parsed.result?.content?.[0];
     if (firstText?.type === 'text') {

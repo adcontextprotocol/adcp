@@ -35,7 +35,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -114,7 +114,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -199,7 +199,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -283,7 +283,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -368,7 +368,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -423,7 +423,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -467,7 +467,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -513,7 +513,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -554,7 +554,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -586,7 +586,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"

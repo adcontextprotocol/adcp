@@ -48,7 +48,7 @@ phases:
     narrative: |
       An agent that supports capability-change notifications must publish an
       opaque `capabilities_version` and bounded `cache_ttl_seconds` in the same
-      capability block. `last_modified` may be present for humans, but it is
+      capability block. `updated_at` may be present for humans, but it is
       not sufficient as the webhook revision fence.
 
     steps:

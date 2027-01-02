@@ -174,7 +174,7 @@
         "percentage": 50,
         "current_step": "inventory_validation",
         "step_number": 2,
-        "total_steps": 4
+        "step_count": 4
       }
     },
     {

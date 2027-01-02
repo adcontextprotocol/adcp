@@ -99,6 +99,14 @@ jobs:
           ADCP_ADDITIVE_MINOR_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
         run: npm run test:additive-minor
 
+      - name: Property-name guard (no new naming findings; the baseline only shrinks)
+        # A new property name that breaks the #8902 convention fails. On pull
+        # requests the baseline may only shrink relative to the target
+        # branch's copy; an entry moved by a listed 4.0 rename keeps its place.
+        env:
+          ADCP_PROPERTY_NAMES_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: npm run test:property-names
+
       - name: Schema ownership guard (no new cross-domain $refs)
         run: npm run test:schema-ownership
 

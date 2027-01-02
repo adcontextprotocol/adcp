@@ -43,7 +43,7 @@
           "type": "string",
           "const": "percent_of_media"
         },
-        "percent": {
+        "percentage": {
           "type": "number",
           "description": "Percentage of media spend, e.g. 15 = 15%",
           "minimum": 0,
@@ -63,7 +63,7 @@
           "$ref": "/schemas/core/ext.json"
         }
       },
-      "required": ["model", "percent", "currency"],
+      "required": ["model", "percentage", "currency"],
       "additionalProperties": true
     },
     {

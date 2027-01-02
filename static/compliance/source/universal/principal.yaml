@@ -118,7 +118,7 @@ phases:
             path: "result.principal_id"
         expected: |
           Return kind recognized with principal_kind buyer_agent and the
-          existing principal_id. Return no configuration or configuration_version.
+          existing principal_id. Return no config or config_version.
 
         sample_request:
           context:
@@ -139,10 +139,10 @@ phases:
             path: "result.principal_id"
             description: "The existing durable principal identifier is returned"
           - check: field_absent
-            path: "result.configuration_version"
+            path: "result.config_version"
             description: "The read does not create a configuration version"
           - check: field_absent
-            path: "result.configuration"
+            path: "result.config"
             description: "No standing configuration exists before the first mutation"
 
   - id: unauthenticated_mutation
@@ -169,7 +169,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_no_auth"
-          configuration:
+          config:
             reporting_destinations:
               - pattern: file_transfer
                 destination_id: "compliance-archive"
@@ -213,7 +213,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_dry_run"
-          configuration:
+          config:
             reporting_destinations:
               - pattern: file_transfer
                 destination_id: "compliance-archive"
@@ -269,18 +269,18 @@ phases:
           - name: principal_record_id
             path: "result.principal_id"
           - name: principal_version
-            path: "result.configuration_version"
+            path: "result.config_version"
           - name: principal_destination_ref
-            path: "result.configuration.reporting_destinations[0].destination_ref"
+            path: "result.config.reporting_destinations[0].destination_ref"
         expected: |
           Persist the section and return the applied principal state: a
-          principal_id, an opaque configuration_version, and one suspended
+          principal_id, an opaque config_version, and one suspended
           destination carrying a seller-issued destination_ref with state
           inactive.
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_apply"
-          configuration:
+          config:
             reporting_destinations:
               - pattern: file_transfer
                 destination_id: "compliance-archive"
@@ -316,17 +316,17 @@ phases:
             path: "result.principal_kind"
             description: "Applied responses carry the seller-resolved party kind"
           - check: field_present
-            path: "result.configuration_version"
+            path: "result.config_version"
             description: "Applied responses carry the opaque configuration version"
           - check: field_value
-            path: "result.configuration.reporting_destinations[0].destination_id"
+            path: "result.config.reporting_destinations[0].destination_id"
             value: "compliance-archive"
             description: "Readback echoes the caller's destination_id"
           - check: field_present
-            path: "result.configuration.reporting_destinations[0].destination_ref"
+            path: "result.config.reporting_destinations[0].destination_ref"
             description: "The seller issued an immutable destination generation reference"
           - check: field_value
-            path: "result.configuration.reporting_destinations[0].state"
+            path: "result.config.reporting_destinations[0].state"
             value: "inactive"
             description: "A destination applied with active false reads back suspended, never ready"
 
@@ -340,7 +340,7 @@ phases:
         stateful: true
         expected: |
           Return kind current with the same principal_id,
-          configuration_version, and destination_ref the applied sync
+          config_version, and destination_ref the applied sync
           reported. Reading advances nothing.
 
         sample_request:
@@ -363,11 +363,11 @@ phases:
             context_key: "principal_record_id"
             description: "Read returns the same principal record the sync created"
           - check: field_equals_context
-            path: "result.configuration_version"
+            path: "result.config_version"
             context_key: "principal_version"
             description: "A side-effect-free read does not advance the version"
           - check: field_equals_context
-            path: "result.configuration.reporting_destinations[0].destination_ref"
+            path: "result.config.reporting_destinations[0].destination_ref"
             context_key: "principal_destination_ref"
             description: "Read resolves the same immutable destination generation"
 
@@ -381,13 +381,13 @@ phases:
         stateful: true
         expected: |
           Resolve the idempotent replay: the same applied outcome, the same
-          principal_id and configuration_version, and the same
+          principal_id and config_version, and the same
           destination_ref. The replay must not create a second generation or
           advance the version.
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_apply"
-          configuration:
+          config:
             reporting_destinations:
               - pattern: file_transfer
                 destination_id: "compliance-archive"
@@ -413,11 +413,11 @@ phases:
             context_key: "principal_record_id"
             description: "Replay reports the original principal record"
           - check: field_equals_context
-            path: "result.configuration_version"
+            path: "result.config_version"
             context_key: "principal_version"
             description: "Replay does not advance the configuration version"
           - check: field_equals_context
-            path: "result.configuration.reporting_destinations[0].destination_ref"
+            path: "result.config.reporting_destinations[0].destination_ref"
             context_key: "principal_destination_ref"
             description: "Exact replay preserves the destination generation"
 
@@ -446,7 +446,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_clear"
-          configuration:
+          config:
             reporting_destinations: []
           context:
             correlation_id: "principal--clear"
@@ -463,7 +463,7 @@ phases:
             value: "cleared"
             description: "Every submitted section was [], so the action is cleared"
           - check: array_length
-            path: "result.configuration.reporting_destinations"
+            path: "result.config.reporting_destinations"
             value: 0
             description: "No current destinations remain after revocation"
 
@@ -495,7 +495,7 @@ phases:
             context_key: "principal_record_id"
             description: "Clearing a section does not recreate the principal record"
           - check: array_length
-            path: "result.configuration.reporting_destinations"
+            path: "result.config.reporting_destinations"
             value: 0
             description: "Readback confirms the section is empty"
 
@@ -525,7 +525,7 @@ phases:
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#principal_declarations"
-          configuration:
+          config:
             declarations:
               async_adcp_versions: ["3.2"]
               webhook_signing_algorithms: ["ed25519", "ecdsa-p256-sha256"]
@@ -540,11 +540,11 @@ phases:
             value: "applied"
             description: "Declarations replacement is a persisted mutation"
           - check: field_value
-            path: "result.configuration.declarations.declared.async_adcp_versions[0]"
+            path: "result.config.declarations.declared.async_adcp_versions[0]"
             value: "3.2"
             description: "The declared set echoes verbatim"
           - check: field_present
-            path: "result.configuration.declarations.accepted"
+            path: "result.config.declarations.accepted"
             description: "The seller returns its computed accepted intersection"
 
       - id: read_declarations
@@ -571,9 +571,9 @@ phases:
             value: "current"
             description: "The caller's persisted principal record is readable"
           - check: field_value
-            path: "result.configuration.declarations.declared.async_adcp_versions[0]"
+            path: "result.config.declarations.declared.async_adcp_versions[0]"
             value: "3.2"
             description: "Readback preserves the declared set"
           - check: field_present
-            path: "result.configuration.declarations.accepted"
+            path: "result.config.declarations.accepted"
             description: "The accepted intersection is readable"

@@ -19,7 +19,7 @@
       "type": "string",
       "description": "Current step in the search process (e.g., 'searching_inventory', 'validating_availability')"
     },
-    "total_steps": {
+    "step_count": {
       "type": "integer",
       "description": "Total number of steps in the search process"
     },

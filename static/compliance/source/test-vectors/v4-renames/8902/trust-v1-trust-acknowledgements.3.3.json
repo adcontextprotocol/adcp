@@ -1,0 +1,12 @@
+[
+  {
+    "acknowledgements": [
+      {
+        "grantor": "example.com",
+        "agent_url": "https://example.com/a",
+        "via": "09:00"
+      }
+    ],
+    "last_updated": "2026-03-01T00:00:00Z"
+  }
+]

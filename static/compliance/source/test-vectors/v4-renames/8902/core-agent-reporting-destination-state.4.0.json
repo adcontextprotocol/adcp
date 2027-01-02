@@ -1,0 +1,23 @@
+[
+  {
+    "destination_id": "example",
+    "destination_ref": "example",
+    "state": "validating",
+    "config": {
+      "pattern": "file_transfer",
+      "destination_id": "example",
+      "active": true,
+      "provider": {
+        "domain": "example.com"
+      },
+      "transport": "example",
+      "location": "example",
+      "accepted_formats": [
+        "jsonl"
+      ],
+      "accepted_verification_profiles": [
+        "native_commit"
+      ]
+    }
+  }
+]

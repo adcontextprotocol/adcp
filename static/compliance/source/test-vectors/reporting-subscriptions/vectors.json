@@ -379,7 +379,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -487,7 +487,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -595,7 +595,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -689,7 +689,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -798,7 +798,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -909,7 +909,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1032,7 +1032,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1093,7 +1093,7 @@
             "start_time": "2026-11-03T00:00:00Z",
             "end_time": "2026-11-08T00:00:00Z",
             "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_a_pkg"]}],
-            "flight_history": [{"recorded_at": "2026-11-07T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "stop_time": "2026-11-06T00:00:00Z"}]
+            "flight_history": [{"recorded_at": "2026-11-07T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "end_time": "2026-11-06T00:00:00Z"}]
           }
         ],
         "offerings": [
@@ -1113,7 +1113,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1216,7 +1216,7 @@
             "start_time": "2026-11-03T00:00:00Z",
             "end_time": "2026-11-08T00:00:00Z",
             "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_a_pkg"]}],
-            "flight_history": [{"recorded_at": "2026-11-06T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "stop_time": "2026-11-04T12:00:00Z"}]
+            "flight_history": [{"recorded_at": "2026-11-06T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "end_time": "2026-11-04T12:00:00Z"}]
           }
         ],
         "offerings": [
@@ -1236,7 +1236,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1358,7 +1358,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1452,7 +1452,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1518,7 +1518,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1628,7 +1628,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1772,7 +1772,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1793,7 +1793,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -1949,7 +1949,7 @@
               "canonicalization_uri": "https://seller.example/canonicalization/adcp_jcs_rows_v1.json",
               "canonicalization_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "P1D"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "P1D"},
             "supported_finality": ["official"],
             "reconciliation_mode": "consumer_receipt",
             "standard_dimensions": ["package"],
@@ -1983,7 +1983,7 @@
               "canonicalization_uri": "https://seller.example/canonicalization/adcp_jcs_rows_v1.json",
               "canonicalization_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "P1D"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "P1D"},
             "supported_finality": ["official"],
             "reconciliation_mode": "consumer_receipt",
             "standard_dimensions": ["package"],
@@ -2131,7 +2131,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2227,7 +2227,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2366,7 +2366,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2462,7 +2462,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2533,7 +2533,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2606,7 +2606,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2709,7 +2709,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2827,7 +2827,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -2974,7 +2974,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3089,7 +3089,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3193,7 +3193,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3326,7 +3326,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -3465,7 +3465,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -3629,7 +3629,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "utc",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -3743,7 +3743,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3827,7 +3827,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3939,7 +3939,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -3960,7 +3960,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -3981,7 +3981,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -4002,7 +4002,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -4118,7 +4118,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "metro"],
@@ -4140,7 +4140,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "metro"],
@@ -4250,7 +4250,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "metro"],
@@ -4272,7 +4272,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "metro"],
@@ -4388,7 +4388,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "postal_area"],
@@ -4410,7 +4410,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "postal_area"],
@@ -4521,7 +4521,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -4542,7 +4542,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -4563,7 +4563,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -4584,7 +4584,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -4657,7 +4657,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -4678,7 +4678,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -4699,7 +4699,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -4720,7 +4720,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -4843,7 +4843,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -4864,7 +4864,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -4885,7 +4885,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -4906,7 +4906,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -5023,7 +5023,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5044,7 +5044,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -5065,7 +5065,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -5086,7 +5086,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -5208,7 +5208,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5229,7 +5229,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -5250,7 +5250,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -5271,7 +5271,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -5510,7 +5510,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5531,7 +5531,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -5552,7 +5552,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -5573,7 +5573,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -5684,7 +5684,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5705,7 +5705,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5726,7 +5726,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5747,7 +5747,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5863,7 +5863,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -5884,7 +5884,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"],
@@ -6017,7 +6017,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6038,7 +6038,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"],
@@ -6162,7 +6162,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6285,7 +6285,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6396,7 +6396,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6546,7 +6546,7 @@
               "canonicalization_uri": "https://seller.example/canonicalization/adcp_jcs_rows_v1.json",
               "canonicalization_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "P1D"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "P1D"},
             "supported_finality": ["official"],
             "reconciliation_mode": "consumer_receipt",
             "standard_dimensions": ["package"],
@@ -6718,7 +6718,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6827,7 +6827,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -6961,7 +6961,7 @@
             "schedule": {
               "period_duration": "P1M",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2026-01-01T05:00:00Z",
               "period_timezone": "America/New_York"
@@ -7081,7 +7081,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7203,7 +7203,7 @@
             "schedule": {
               "period_duration": "P1M",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2026-01-01T05:00:00Z",
               "period_timezone": "America/New_York"
@@ -7329,7 +7329,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7350,7 +7350,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -7379,7 +7379,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -7502,7 +7502,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7634,7 +7634,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7655,7 +7655,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7825,7 +7825,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -7846,7 +7846,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -7991,7 +7991,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8012,7 +8012,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -8033,7 +8033,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -8054,7 +8054,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -8178,7 +8178,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "source_timezone", "delivery_sla": "PT6H", "period_timezone_policy": "account_resolved"},
+            "schedule": {"period_duration": "P1D", "alignment": "source_timezone", "delivery_sla_duration": "PT6H", "period_timezone_policy": "account_resolved"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8255,7 +8255,7 @@
             "schedule": {
               "period_duration": "P1D",
               "alignment": "source_timezone",
-              "delivery_sla": "PT6H",
+              "delivery_sla_duration": "PT6H",
               "period_timezone_policy": "fixed",
               "period_timezone": "America/New_York"
             },
@@ -8376,7 +8376,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8441,7 +8441,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8505,7 +8505,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8619,7 +8619,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8801,7 +8801,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -8972,7 +8972,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -8994,7 +8994,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9117,7 +9117,7 @@
             "schedule": {
               "period_duration": "P1M",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2026-01-31T05:00:00Z",
               "period_timezone": "America/New_York"
@@ -9249,7 +9249,7 @@
             "schedule": {
               "period_duration": "P1Y",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2024-02-29T00:00:00Z",
               "period_timezone": "UTC"
@@ -9362,7 +9362,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9507,7 +9507,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9622,7 +9622,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9753,7 +9753,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT24H", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "PT24H", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9862,7 +9862,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT24H", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "PT24H", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -9979,7 +9979,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -10094,7 +10094,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -10523,7 +10523,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -10645,7 +10645,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -10820,7 +10820,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -10942,7 +10942,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11073,7 +11073,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11094,7 +11094,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11262,7 +11262,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11388,7 +11388,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11528,7 +11528,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11672,7 +11672,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11693,7 +11693,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11818,7 +11818,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -11936,7 +11936,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -11957,7 +11957,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -12073,7 +12073,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "placement"]
@@ -12094,7 +12094,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -12216,7 +12216,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -12237,7 +12237,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -12258,7 +12258,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "country"]
@@ -12279,7 +12279,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"],
@@ -12346,7 +12346,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -12409,7 +12409,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -12503,7 +12503,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -12615,7 +12615,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -12727,7 +12727,7 @@
             "schedule": {
               "period_duration": "PT6H",
               "alignment": "account_timezone",
-              "delivery_sla": "PT6H"
+              "delivery_sla_duration": "PT6H"
             },
             "supported_finality": [
               "official"
@@ -12806,7 +12806,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -12873,7 +12873,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only"
           }
@@ -12943,7 +12943,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13013,7 +13013,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13128,7 +13128,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13523,7 +13523,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT24H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT24H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13638,7 +13638,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT2H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT2H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13781,7 +13781,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -13896,7 +13896,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -14319,7 +14319,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -14434,7 +14434,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -14549,7 +14549,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -14944,7 +14944,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -15353,7 +15353,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT30M", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT30M", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -15484,7 +15484,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -15505,7 +15505,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -15670,7 +15670,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT7H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT7H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -15803,7 +15803,7 @@
             "schedule": {
               "period_duration": "P1M",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2026-03-31T00:00:00Z",
               "period_timezone": "UTC"
@@ -15948,7 +15948,7 @@
             "schedule": {
               "period_duration": "P3M",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2025-10-31T04:00:00Z",
               "period_timezone": "America/New_York"
@@ -16084,7 +16084,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P7D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P7D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16199,7 +16199,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P7D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P7D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16292,7 +16292,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P7D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P7D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16362,7 +16362,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1Y", "alignment": "account_timezone", "delivery_sla": "P5D"},
+            "schedule": {"period_duration": "P1Y", "alignment": "account_timezone", "delivery_sla_duration": "P5D"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16452,7 +16452,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT7H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT7H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16511,7 +16511,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1DT12H", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1DT12H", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16581,7 +16581,7 @@
             "schedule": {
               "period_duration": "PT1H",
               "alignment": "billing_cycle",
-              "delivery_sla": "P5D",
+              "delivery_sla_duration": "P5D",
               "period_anchor_policy": "fixed",
               "period_anchor": "2026-01-01T05:00:00Z",
               "period_timezone": "America/New_York"
@@ -16656,7 +16656,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16750,7 +16750,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16858,7 +16858,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "utc", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -16959,7 +16959,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17020,7 +17020,7 @@
             "start_time": "2026-11-03T00:00:00Z",
             "end_time": "2026-11-07T00:00:00Z",
             "packages": [{"package_id": "pkg_1", "reporting_delivery_offering_ids": ["off_a_pkg"]}],
-            "flight_history": [{"recorded_at": "2026-11-04T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "stop_time": "2026-11-03T00:00:00Z"}]
+            "flight_history": [{"recorded_at": "2026-11-04T12:00:00Z", "start_time": "2026-11-03T00:00:00Z", "end_time": "2026-11-03T00:00:00Z"}]
           }
         ],
         "offerings": [
@@ -17040,7 +17040,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17159,7 +17159,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17180,7 +17180,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"]
@@ -17319,7 +17319,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17459,7 +17459,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17575,7 +17575,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17698,7 +17698,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -17877,7 +17877,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18081,7 +18081,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18102,7 +18102,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18299,7 +18299,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "source_timezone", "delivery_sla": "PT6H", "period_timezone_policy": "account_resolved"},
+            "schedule": {"period_duration": "P1D", "alignment": "source_timezone", "delivery_sla_duration": "PT6H", "period_timezone_policy": "account_resolved"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18380,7 +18380,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18401,7 +18401,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18652,7 +18652,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18673,7 +18673,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18840,7 +18840,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -18861,7 +18861,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19029,7 +19029,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19173,7 +19173,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19194,7 +19194,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19391,7 +19391,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19412,7 +19412,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package", "creative"],
@@ -19574,7 +19574,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19619,7 +19619,7 @@
       "id": "get-reporting-status-restored-to-a-reduced-grant-is-a-re-grant",
       "name": "Adding get_reporting_status back to a reduced grant is a re-grant",
       "origin": "adcp",
-      "rule": "The grant was reduced without get_reporting_status at 11-05T06 (unauthorized_at) and get_reporting_status was added back at 11-07T12, within status_retention_days, so the restoration continues the chain: authorization.authorized_at stays 10-01 and regranted_at is 11-07T12. Without backfill_on_regrant the interruption is a gap from the last boundary at or before 11-05T06 (11-05) until the first at or after 11-07T12 (11-08): the 11-05, 11-06, and 11-07 periods are not owed. 11-03 and 11-04 stay owed, due at regranted_at plus delivery_sla; 11-08 and 11-09 are owed.",
+      "rule": "The grant was reduced without get_reporting_status at 11-05T06 (unauthorized_at) and get_reporting_status was added back at 11-07T12, within status_retention_days, so the restoration continues the chain: authorization.authorized_at stays 10-01 and regranted_at is 11-07T12. Without backfill_on_regrant the interruption is a gap from the last boundary at or before 11-05T06 (11-05) until the first at or after 11-07T12 (11-08): the 11-05, 11-06, and 11-07 periods are not owed. 11-03 and 11-04 stay owed, due at regranted_at plus delivery_sla_duration; 11-08 and 11-09 are owed.",
       "spec_refs": [
         "static/schemas/source/core/reporting-subscription.json#/x-adcp-validation/coverage",
         "static/schemas/source/core/account-authorization.json#/properties/regranted_at",
@@ -19683,7 +19683,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19819,7 +19819,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -19993,7 +19993,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -20111,7 +20111,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla": "PT1H"},
+            "schedule": {"period_duration": "PT1H", "alignment": "account_timezone", "delivery_sla_duration": "PT1H"},
             "supported_finality": ["snapshot"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -20257,7 +20257,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -20375,7 +20375,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -20493,7 +20493,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1D", "alignment": "account_timezone", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]
@@ -20610,7 +20610,7 @@
               "grain": "daily",
               "primary_keys": ["account_id", "package_id"]
             },
-            "schedule": {"period_duration": "P1DT12H", "alignment": "utc", "delivery_sla": "PT6H"},
+            "schedule": {"period_duration": "P1DT12H", "alignment": "utc", "delivery_sla_duration": "PT6H"},
             "supported_finality": ["official"],
             "reconciliation_mode": "delivery_only",
             "standard_dimensions": ["package"]

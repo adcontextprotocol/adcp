@@ -1,0 +1,10 @@
+[
+  {
+    "installment_id": "example",
+    "collection_ref": {
+      "publisher_domain": "example",
+      "collection_id": "example"
+    },
+    "expires_at": "2026-03-01T00:00:00Z"
+  }
+]

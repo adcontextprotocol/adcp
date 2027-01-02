@@ -91,9 +91,9 @@
             "properties": {
               "finality_policy_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$" },
               "basis": { "type": "string", "const": "contractual_cutoff" },
-              "duration_after_period_end": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" }
+              "after_period_end_duration": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" }
             },
-            "required": ["finality_policy_id", "basis", "duration_after_period_end"],
+            "required": ["finality_policy_id", "basis", "after_period_end_duration"],
             "additionalProperties": true
           },
           {
@@ -101,10 +101,10 @@
             "properties": {
               "finality_policy_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$" },
               "basis": { "type": "string", "const": "stabilized" },
-              "minimum_age": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" },
-              "unchanged_for": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" }
+              "min_age_duration": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" },
+              "unchanged_for_duration": { "type": "string", "maxLength": 255, "pattern": "^P(?=\\d|T)(?=.*\\d)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$" }
             },
-            "required": ["finality_policy_id", "basis", "minimum_age", "unchanged_for"],
+            "required": ["finality_policy_id", "basis", "min_age_duration", "unchanged_for_duration"],
             "additionalProperties": true
           }
         ]

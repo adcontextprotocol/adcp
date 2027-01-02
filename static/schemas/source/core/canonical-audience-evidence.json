@@ -32,7 +32,7 @@
     "measurement_window": { "$ref": "/schemas/core/date-range.json" },
     "sample_size": { "type": "integer", "minimum": 1 },
     "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-    "last_updated": { "$ref": "/schemas/core/timestamp.json" },
+    "updated_at": { "$ref": "/schemas/core/timestamp.json" },
     "methodology_url": { "type": "string", "format": "uri", "pattern": "^https://" },
     "attestation_digests": {
       "type": "array",
@@ -43,7 +43,7 @@
     },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
-  "required": ["evidence_id", "snapshot_id", "version", "content_digest", "audience", "relationship", "value", "unit", "baseline", "evidence_type", "methodology", "subject_type", "provider", "measurement_window", "last_updated"],
+  "required": ["evidence_id", "snapshot_id", "version", "content_digest", "audience", "relationship", "value", "unit", "baseline", "evidence_type", "methodology", "subject_type", "provider", "measurement_window", "updated_at"],
   "allOf": [
     { "if": { "properties": { "relationship": { "const": "composition" } }, "required": ["relationship"] }, "then": { "properties": { "unit": { "const": "fraction" }, "value": { "maximum": 1 } } } },
     { "if": { "properties": { "relationship": { "const": "index" } }, "required": ["relationship"] }, "then": { "properties": { "unit": { "const": "ratio" } } } },

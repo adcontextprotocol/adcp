@@ -103,8 +103,8 @@ describe('sync_principal contract', () => {
   it('accepts one atomic replacement containing webhooks and reusable destinations', () => {
     const valid = validateRequest({
       idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-      expected_configuration_version: 'cfg_previous',
-      configuration: {
+      expected_config_version: 'cfg_previous',
+      config: {
         notification_configs: [{
           subscriber_id: 'buyer-events',
           url: 'https://buyer.example/webhooks/adcp',
@@ -121,12 +121,12 @@ describe('sync_principal contract', () => {
   it('requires at least one section while allowing empty arrays to clear a section', () => {
     assert.equal(validateRequest({
       idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-      configuration: {},
+      config: {},
     }), false);
 
     assert.equal(validateRequest({
       idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-      configuration: { reporting_destinations: [] },
+      config: { reporting_destinations: [] },
     }), true, JSON.stringify(validateRequest.errors));
   });
 
@@ -139,7 +139,7 @@ describe('sync_principal contract', () => {
     ]) {
       assert.equal(validateRequest({
         idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-        configuration: { reporting_destinations: [] },
+        config: { reporting_destinations: [] },
         ...assertedIdentity,
       }), false);
     }
@@ -272,14 +272,14 @@ describe('sync_principal contract', () => {
         dry_run: false,
         principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
         principal_kind: 'buyer_agent',
-        configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-        configuration: {
+        config_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
+        config: {
           notification_configs: [],
           reporting_destinations: [{
             destination_id: warehouseDestination.destination_id,
             destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
             state: 'ready',
-            configuration: warehouseDestination,
+            config: warehouseDestination,
           }],
         },
       },
@@ -307,14 +307,14 @@ describe('sync_principal contract', () => {
           dry_run: false,
           principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
           principal_kind: 'buyer_agent',
-          configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-          configuration: {
+          config_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
+          config: {
             notification_configs: [],
             reporting_destinations: [{
               destination_id: warehouseDestination.destination_id,
               destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
               state: 'action_required',
-              configuration: warehouseDestination,
+              config: warehouseDestination,
               setup: {
                 action: 'grant_access',
                 setup_url: setupUrl,
@@ -334,14 +334,14 @@ describe('sync_principal contract', () => {
         dry_run: false,
         principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
         principal_kind: 'buyer_agent',
-        configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-        configuration: {
+        config_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
+        config: {
           notification_configs: [],
           reporting_destinations: [{
             destination_id: warehouseDestination.destination_id,
             destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
             state: 'action_required',
-            configuration: warehouseDestination,
+            config: warehouseDestination,
             setup: {
               action: 'grant_access',
               setup_url: 'http://data-warehouse.example/setup',
@@ -367,7 +367,7 @@ describe('sync_principal contract', () => {
         kind: 'failed',
         errors: [{ code: 'AUTH_INVALID', message: 'Authentication failed' }],
         principal_id: 'leaked_principal',
-        configuration_version: 'leaked_version',
+        config_version: 'leaked_version',
       },
     }), false);
   });
@@ -481,15 +481,15 @@ describe('sync_principal contract', () => {
         kind: 'current',
         principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
         principal_kind: 'buyer_agent',
-        configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-        configuration: {
+        config_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
+        config: {
           notification_configs: [],
           reporting_destinations: [{
             destination_id: warehouseDestination.destination_id,
             destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
             prior_destination_refs: ['dest_01K4C5A2M9XPZ0T4B7QCW3JHRD'],
             state: 'ready',
-            configuration: warehouseDestination,
+            config: warehouseDestination,
           }],
           retired_destinations: [{
             destination_id: 'old-archive',
@@ -553,7 +553,7 @@ describe('sync_principal contract', () => {
         kind: 'recognized',
         principal_kind: 'buyer_agent',
         principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
-        configuration_version: 'cfg_must_not_exist',
+        config_version: 'cfg_must_not_exist',
       },
     }), false);
 
@@ -628,13 +628,13 @@ describe('sync_principal contract', () => {
 
     assert.equal(validateRequest({
       idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-      configuration: { declarations },
+      config: { declarations },
     }), true, JSON.stringify(validateRequest.errors));
 
     // {} is the documented clear form for the declarations section.
     assert.equal(validateRequest({
       idempotency_key: '528f1f06-e2a7-49b9-bd13-c953f35a1c49',
-      configuration: { declarations: {} },
+      config: { declarations: {} },
     }), true, JSON.stringify(validateRequest.errors));
 
     assert.equal(validateReadResponse({
@@ -643,8 +643,8 @@ describe('sync_principal contract', () => {
         kind: 'current',
         principal_id: 'prin_01K4C6RGT5Q18VCPGXE7DDWQ5F',
         principal_kind: 'buyer_agent',
-        configuration_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
-        configuration: {
+        config_version: 'cfg_01K4C6V2N5PC1TQAH9WTT8D2HP',
+        config: {
           declarations: {
             declared: declarations,
             accepted: {
@@ -693,14 +693,14 @@ describe('sync_principal contract', () => {
       destination_id: warehouseDestination.destination_id,
       destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
       state: 'ready',
-      configuration: { ...warehouseDestination, active: false },
+      config: { ...warehouseDestination, active: false },
     }), false, 'active:false must not read back as ready');
 
     assert.equal(validateState({
       destination_id: warehouseDestination.destination_id,
       destination_ref: 'dest_01K4C6T6Q0A9E6Y3N1FQ1T8YKV',
       state: 'inactive',
-      configuration: { ...warehouseDestination, active: false },
+      config: { ...warehouseDestination, active: false },
     }), true, JSON.stringify(validateState.errors));
   });
 });

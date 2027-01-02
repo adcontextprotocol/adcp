@@ -49,7 +49,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "When this forecast was computed"
     },
-    "valid_until": {
+    "expires_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When this forecast expires. After this time, the forecast should be refreshed. Forecast expiry does not affect proposal executability."
     },

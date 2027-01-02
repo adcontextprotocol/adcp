@@ -39,7 +39,7 @@
       "brand_id": "nova_talent"
     },
     "valid_from": "2026-08-01T00:00:00Z",
-    "valid_until": "2026-12-31T23:59:59Z",
+    "expires_at": "2026-12-31T23:59:59Z",
     "uses": ["likeness", "voice"],
     "countries": ["US"],
     "impression_cap": 100000,
@@ -56,7 +56,7 @@
     },
     "creative_approval_required": true,
     "verification_url": "https://legacy.novabrands.example/rights/rgt_nova_voice_2026",
-    "content_digest": "sha256:65ba12084ede852cfd407d711321e783afcb1119694a4c4b853083ff4f32db9d",
+    "content_digest": "sha256:edb6f1682560a6730765543ab57244fd837f00c987e35b104393c1b7a847162c",
     "attestation_refs": [
       {
         "issuer": {
@@ -69,7 +69,7 @@
           "resource_type": "https://adcontextprotocol.org/claims/subjects/rights-grant",
           "namespace": "https://rights.novabrands.example/adcp",
           "id": "rgt_nova_voice_2026",
-          "content_digest": "sha256:65ba12084ede852cfd407d711321e783afcb1119694a4c4b853083ff4f32db9d"
+          "content_digest": "sha256:edb6f1682560a6730765543ab57244fd837f00c987e35b104393c1b7a847162c"
         },
         "locator": {
           "type": "issuer_credential_id",
@@ -153,7 +153,7 @@
   "resolver_result": {
     "status": "ok",
     "proof_format": "https://formats.example/jcs-signed-json",
-    "credential_bytes": "{\"claim_type\":\"https://adcontextprotocol.org/claims/rights/grant\",\"constraint_digest\":\"sha256:65ba12084ede852cfd407d711321e783afcb1119694a4c4b853083ff4f32db9d\",\"credential_id\":\"cred_nova_voice_2026_v1\",\"grant_version\":\"1\",\"issuer\":{\"brand\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"type\":\"brand\"},\"rights_agent\":{\"id\":\"nova_rights\",\"url\":\"https://rights.novabrands.example/adcp\"},\"rights_holder\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"subject\":{\"content_digest\":\"sha256:65ba12084ede852cfd407d711321e783afcb1119694a4c4b853083ff4f32db9d\",\"id\":\"rgt_nova_voice_2026\",\"namespace\":\"https://rights.novabrands.example/adcp\",\"resource_type\":\"https://adcontextprotocol.org/claims/subjects/rights-grant\",\"type\":\"resource\"},\"valid_from\":\"2026-08-01T00:00:00Z\",\"valid_until\":\"2026-12-31T23:59:59Z\"}",
+    "credential_bytes": "{\"claim_type\":\"https://adcontextprotocol.org/claims/rights/grant\",\"constraint_digest\":\"sha256:edb6f1682560a6730765543ab57244fd837f00c987e35b104393c1b7a847162c\",\"credential_id\":\"cred_nova_voice_2026_v1\",\"grant_version\":\"1\",\"issuer\":{\"brand\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"type\":\"brand\"},\"rights_agent\":{\"id\":\"nova_rights\",\"url\":\"https://rights.novabrands.example/adcp\"},\"rights_holder\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"subject\":{\"content_digest\":\"sha256:edb6f1682560a6730765543ab57244fd837f00c987e35b104393c1b7a847162c\",\"id\":\"rgt_nova_voice_2026\",\"namespace\":\"https://rights.novabrands.example/adcp\",\"resource_type\":\"https://adcontextprotocol.org/claims/subjects/rights-grant\",\"type\":\"resource\"},\"valid_from\":\"2026-08-01T00:00:00Z\",\"valid_until\":\"2026-12-31T23:59:59Z\"}",
     "credential_signature_valid": true,
     "credential_verified_jwk": {
       "kid": "nova-rights-key",
@@ -164,7 +164,7 @@
       "key_ops": ["verify"],
       "adcp_use": "attestation-signing"
     },
-    "revocation_bytes": "{\"checked_at\":\"2026-08-06T11:55:00Z\",\"constraint_digest\":\"sha256:65ba12084ede852cfd407d711321e783afcb1119694a4c4b853083ff4f32db9d\",\"credential_id\":\"cred_nova_voice_2026_v1\",\"grant_status\":\"active\",\"issuer\":{\"brand\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"type\":\"brand\"},\"rights_id\":\"rgt_nova_voice_2026\",\"valid_until\":\"2026-08-06T12:55:00Z\"}",
+    "revocation_bytes": "{\"checked_at\":\"2026-08-06T11:55:00Z\",\"constraint_digest\":\"sha256:edb6f1682560a6730765543ab57244fd837f00c987e35b104393c1b7a847162c\",\"credential_id\":\"cred_nova_voice_2026_v1\",\"grant_status\":\"active\",\"issuer\":{\"brand\":{\"brand_id\":\"nova_talent\",\"domain\":\"novabrands.example\"},\"type\":\"brand\"},\"rights_id\":\"rgt_nova_voice_2026\",\"valid_until\":\"2026-08-06T12:55:00Z\"}",
     "revocation_signature_valid": true,
     "revocation_verified_jwk": {
       "kid": "nova-status-key",

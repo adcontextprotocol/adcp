@@ -34,7 +34,7 @@
       "description": "Optional pricing guidance for auction-based bidding",
       "$ref": "/schemas/pricing-options/price-guidance.json"
     },
-    "parameters": {
+    "params": {
       "title": "DoohParameters",
       "description": "DOOH inventory allocation parameters. Sponsorship and takeover flat_rate options omit this field entirely — only include for digital out-of-home inventory.",
       "type": "object",

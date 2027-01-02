@@ -161,7 +161,7 @@
       "params": [
         { "field": "voice", "type": "string", "value_source": "enumerable", "default": "sara", "description": "Narration voice, incl. custom voices." },
         { "field": "mastering_preset", "type": "string", "value_source": "inline", "allowed_values": ["broadcast", "podcast", "music"], "default": "broadcast" },
-        { "field": "speaking_rate", "type": "number", "value_source": "range", "minimum": 0.5, "maximum": 2.0, "default": 1.0 }
+        { "field": "speaking_rate", "type": "number", "value_source": "range", "min": 0.5, "max": 2.0, "default": 1.0 }
       ],
       "pricing_options": [
         {

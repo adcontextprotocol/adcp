@@ -13,7 +13,7 @@
           "$ref": "/schemas/core/brand-ref.json",
           "description": "Vendor whose measurement of the billing metric is authoritative for invoicing (e.g., { domain: 'campaignmanager.google.com' } for buyer's DCM, { domain: 'admanager.google.com' } for seller's GAM)."
         },
-        "max_variance_percent": {
+        "max_variance_percentage": {
           "type": "number",
           "minimum": 0,
           "exclusiveMaximum": 100,

@@ -34,7 +34,7 @@
       "description": "Optional pricing guidance for auction-based bidding",
       "$ref": "/schemas/pricing-options/price-guidance.json"
     },
-    "parameters": {
+    "params": {
       "type": "object",
       "description": "CPP-specific parameters for demographic targeting",
       "properties": {
@@ -73,6 +73,6 @@
       "uniqueItems": true
     }
   },
-  "required": ["pricing_option_id", "pricing_model", "currency", "parameters"],
+  "required": ["pricing_option_id", "pricing_model", "currency", "params"],
   "additionalProperties": true
 }

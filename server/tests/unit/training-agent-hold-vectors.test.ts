@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clearSessions, stopSessionCleanup } from '../../src/training-agent/state.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION } from '../../src/training-agent/types.js';
+import { namesIn4_0, PRICING_OPTION_FIELDS_RENAMED_IN_4_0, PRODUCT_FIELDS_RENAMED_IN_4_0 } from '../../src/training-agent/served-field-renames.js';
 
 process.env.PUBLIC_TEST_AGENT_TOKEN = 'hold-vectors-token';
 const TOKEN = 'hold-vectors-token';
@@ -35,9 +36,45 @@ interface Grader {
   gradeExtend(vector: Json): { violations: string[] };
 }
 
-const grader = createRequire(import.meta.url)(
+const referenceGrader = createRequire(import.meta.url)(
   path.resolve(__dirname, '../../../tests/helpers/hold-policy-grader.cjs'),
 ) as Grader;
+const { termsDigest } = createRequire(import.meta.url)(
+  path.resolve(__dirname, '../../../tests/helpers/terms-digest.cjs'),
+) as { termsDigest(terms: unknown): string };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The grader reads the source (4.0) schemas, and these vectors are served at
+ * 3.3, which carries the 3.x names (#8902). Grade each vector under the 4.0
+ * names: products and purchase pricing take them, and a proposal whose
+ * digest matched its 3.x terms gets the digest of its 4.0 terms (a digest
+ * that did not match stays unmatched).
+ */
+function inSourceNames(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(inSourceNames);
+  if (!isRecord(value)) return value;
+  let out: Record<string, unknown> = Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, inSourceNames(entry)]));
+  if (typeof out.product_id === 'string' && Array.isArray(out.pricing_options)) out = namesIn4_0(out, PRODUCT_FIELDS_RENAMED_IN_4_0);
+  if (isRecord(out.pricing) && typeof out.pricing.pricing_model === 'string') {
+    out.pricing = namesIn4_0(out.pricing, PRICING_OPTION_FIELDS_RENAMED_IN_4_0);
+  }
+  if (isRecord(value.commercial_terms) && typeof value.terms_digest === 'string'
+    && termsDigest(value.commercial_terms) === value.terms_digest) {
+    out.terms_digest = termsDigest(out.commercial_terms);
+  }
+  return out;
+}
+
+const grader: Grader = {
+  gradeFinalize: vector => referenceGrader.gradeFinalize(inSourceNames(vector) as Json),
+  gradeReplay: vector => referenceGrader.gradeReplay(inSourceNames(vector) as Json),
+  gradeDraft: vector => referenceGrader.gradeDraft(inSourceNames(vector) as Json),
+  gradeExtend: vector => referenceGrader.gradeExtend(inSourceNames(vector) as Json),
+};
 
 interface Timed {
   structured: Json;

@@ -64,12 +64,12 @@ period completed.
 ledger targets. The hard parts of a seller-side Reliable Reporting
 implementation are reusable and worth taking from a library rather than
 rewriting: half-open period generation over IANA civil days including both DST
-transitions, ISO 8601 duration resolution for `schedule.delivery_sla` and the
+transitions, ISO 8601 duration resolution for `schedule.delivery_sla_duration` and the
 `expected_at` it implies, the fixed RFC 8785/JCS revision-binding digest, the
 flat pagination union with a pinned `ledger_snapshot_id` and a gapless
 `changes_checkpoint`, the five health states and their issue invariants, and
 the coverage aggregation rules. (The reference training agent recognizes only
-the two `delivery_sla` spellings its own offerings advertise; a general
+the two `delivery_sla_duration` spellings its own offerings advertise; a general
 implementation needs a real duration parser.)
 
 What is *not* safely reusable across contract versions is the consumer-status
@@ -139,7 +139,7 @@ alter an open-period obligation or change the evaluated coverage. See
 ### Q: Is the reporting SLA measured from media-buy acceptance?
 
 **A:** No. `expected_at` is always the resolved `period.end` plus the selected
-offering's `delivery_sla`. Buy acceptance can change which buy belongs in the
+offering's `delivery_sla_duration`. Buy acceptance can change which buy belongs in the
 period denominator, but it does not create another reporting clock. A separate
 configuration setup state handles a managed destination that is not ready yet.
 

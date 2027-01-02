@@ -21,7 +21,7 @@
       "items": { "$ref": "/schemas/enums/adjustment-kind.json" },
       "uniqueItems": true
     },
-    "parameters": { "type": "object", "additionalProperties": true },
+    "params": { "type": "object", "additionalProperties": true },
     "event_type": { "$ref": "/schemas/enums/event-type.json" },
     "custom_event_name": { "type": "string", "minLength": 1 },
     "event_source_id": { "type": "string", "minLength": 1, "x-entity": "event_source" },
@@ -41,7 +41,7 @@
     },
     {
       "if": { "properties": { "pricing_model": { "enum": ["cpv", "cpp", "time"] } }, "required": ["pricing_model"] },
-      "then": { "required": ["parameters"] }
+      "then": { "required": ["params"] }
     },
     {
       "if": { "properties": { "event_type": { "const": "custom" } }, "required": ["event_type"] },

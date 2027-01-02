@@ -68,7 +68,7 @@ Failed operations return status `failed` with error details. The error object fo
       "field": "budget.total",
       "suggestion": "Increase budget to at least 500 USD",
       "details": {
-        "minimum_budget": 500,
+        "min_budget": 500,
         "currency": "USD"
       }
     }
@@ -135,7 +135,7 @@ These fields are defined by the [`error.json`](https://adcontextprotocol.org/sch
 | `recovery` | string | 3.2: Yes; ≤3.1: No | Agent recovery classification: `transient`, `correctable`, or `terminal`. AdCP 3.2 producers MUST populate it on every error; 3.1 producers SHOULD. The shared 3.x schema keeps it optional so legacy errors remain valid. It is required whenever `buyer_reason` is present and classifies that reason, not an upstream wrapper. |
 | `retry_after` | number | No | Seconds to wait before retrying. AdCP 3.2 producers emit whole seconds from 1 through 3600; consumers continue accepting legacy fractional values. |
 | `field` | string | No | Field path in JSONPath-lite format (e.g., `packages[0].targeting`). When `issues` is present, sellers MUST set this to `issues[0].pointer` translated from RFC 6901 to JSONPath-lite (e.g., `/packages/0/targeting` → `packages[0].targeting`). Will be deprecated in a future major version. |
-| `issues` | array | No | Structured list of validation failures. Each entry carries `pointer` (RFC 6901), `message`, `keyword` (JSON Schema keyword that rejected — `required` / `type` / `format` / etc.), and optionally `schema_id`, `schemaPath`, `discriminator`. See [Validator-internals fields](#validator-internals-fields-on-issues) for the `schema_id` / `schemaPath` / `discriminator` semantics, the production-emit rules, and the resolution path for `schema_id`. |
+| `issues` | array | No | Structured list of validation failures. Each entry carries `pointer` (RFC 6901), `message`, `keyword` (JSON Schema keyword that rejected — `required` / `type` / `format` / etc.), and optionally `schema_id`, `schema_path`, `discriminator`. See [Validator-internals fields](#validator-internals-fields-on-issues) for the `schema_id` / `schema_path` / `discriminator` semantics, the production-emit rules, and the resolution path for `schema_id`. |
 | `mutation_outcome` | string | No | 3.3, optional. Whether a failed state-changing request changed seller state: `not_applied`, `unknown`, or `applied`. Absent means the seller does not say. Open wire type — receivers treat an unrecognized value as `unknown`. See [Mutation outcome](#mutation-outcome). |
 | `suggestion` | string | No | Suggested fix for the error |
 | `details` | object | No | Additional context-specific information. Sellers MAY mirror `issues[]` here as `details.issues` for backward compatibility with pre-3.1 consumers; new consumers SHOULD prefer the top-level `issues` field. |
@@ -170,7 +170,7 @@ Three optional fields on each `issues[]` entry name the schema element that reje
 | Field | Shape | Purpose |
 |-------|-------|---------|
 | `schema_id` | string — a published `$id` (e.g. `/schemas/3.1.0/core/activation-key.json`) | Canonical name of the rejecting (sub-)schema. 3.1+ consumers' primary handle. |
-| `schemaPath` | string — a JSON Schema tree path (e.g. `#/properties/packages/items/oneOf/1`) | Validator-internal traversal. Retained for 3.0.x backward compatibility; 3.1+ consumers SHOULD prefer `schema_id`. (Renamed to `schema_path` in a future major.) |
+| `schema_path` | string — a JSON Schema tree path (e.g. `#/properties/packages/items/oneOf/1`) | Validator-internal traversal. Retained for 3.0.x backward compatibility; 3.1+ consumers SHOULD prefer `schema_id`. (3.x releases name it `schemaPath`; 4.0 renamed it.) |
 | `discriminator` | array of `{property_name, value}` | Variant the validator selected for const-discriminated `oneOf` / `anyOf`, sourced from values present in the payload. Aligns with OpenAPI 3.x `discriminator.propertyName`. |
 
 **Resolving `schema_id`.** The string is the schema's `$id`. To load the schema:
@@ -187,7 +187,7 @@ When the discriminator property is *missing* from the payload (the validator can
 
 The replay-locally argument has carve-outs sellers MUST honor:
 
-- **Private extensions.** Sellers running schemas with custom `oneOf` branches, server-only sub-schemas, or enum subsets layered via `additionalProperties: true` MUST NOT emit `schema_id`, `schemaPath`, or `discriminator` when the rejecting element is not present in the published spec. Emission would leak seller-internal validation state the adversary cannot replay. *Implementation:* sellers running a mixed public + private validation tree typically (a) compile public-only and private-only validators separately and emit `schema_id` only from the public run, or (b) instrument compiled schemas with a side-table mapping each `$id` to its source bundle.
+- **Private extensions.** Sellers running schemas with custom `oneOf` branches, server-only sub-schemas, or enum subsets layered via `additionalProperties: true` MUST NOT emit `schema_id`, `schema_path`, or `discriminator` when the rejecting element is not present in the published spec. Emission would leak seller-internal validation state the adversary cannot replay. *Implementation:* sellers running a mixed public + private validation tree typically (a) compile public-only and private-only validators separately and emit `schema_id` only from the public run, or (b) instrument compiled schemas with a side-table mapping each `$id` to its source bundle.
 - **Version skew.** Sellers validating against a pre-release or post-release schema MUST NOT emit a `schema_id` whose `$id` is not present in the published bundle for the version named in `get_adcp_capabilities`.
 - **Server-narrowed public elements.** When the seller server-side filters a public enum, pattern, or numeric range to a tenant-specific subset (e.g. accepts `["a","b","c"]` per the public schema, rejects everything except `["a"]` for this caller), sellers MUST NOT return [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) with `keyword: "enum"` (or `pattern` / `minimum` / `maximum`) against the public `schema_id`. The public-spec replay would accept the value; the seller rejects on private state. Use [`POLICY_VIOLATION`](/docs/building/verification/compliance-catalog#error-code-policy-violation) or [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) instead so the rejection isn't mis-attributed to a public schema element. The structural delta between "public-replay accepts, seller rejects" is itself a fingerprint of the seller's private subset.
 - **Custom keywords.** `keyword` MUST be drawn from the JSON Schema Draft 7 / 2020-12 vocabulary — sellers using validator-specific custom keywords (Ajv `addKeyword`, `instanceof`) MUST NOT emit them on the wire.
@@ -557,7 +557,7 @@ form. Details can identify the constrained budget separately:
 
 | Field | Meaning |
 |---|---|
-| `minimum_budget` | The minimum acceptable budget amount in `currency`; not the increment to add or a minimum bid. |
+| `min_budget` | The minimum acceptable budget amount in `currency`; not the increment to add or a minimum bid. |
 | `budget_field` | The constrained budget in the request's target scope, in JSONPath-lite form. May name a retained budget omitted from an update. |
 | `basis` | `daily` or `lifetime`. Omission means the period is undeclared. |
 | `constraint` | `product_minimum` for a product/pricing-option minimum, or `effective_bid_floor` when the effective bid determines the minimum. Other non-empty values may describe seller-specific constraints. |
@@ -569,7 +569,7 @@ Use `budget_field` as the budget locator when present; otherwise use
 the existing package. It never indexes the current-state readback array. Read
 and reconcile a retained budget before choosing a change to it.
 
-For a bid-dependent floor, `minimum_budget` is the computed required budget
+For a bid-dependent floor, `min_budget` is the computed required budget
 after resolving the proposed request's inherited bidding policy and package
 overrides. The buyer can evaluate raising the budget or lowering the contributing
 bid, subject to its existing authorization. `bid` is a cause, not a duration
@@ -586,7 +586,7 @@ For example, a lifetime package budget can be rejected with this error:
   "recovery": "correctable",
   "field": "packages[0].budget",
   "details": {
-    "minimum_budget": 500,
+    "min_budget": 500,
     "currency": "GBP",
     "basis": "lifetime",
     "constraint": "product_minimum"
@@ -624,7 +624,7 @@ pointer while identifying the retained daily cap separately:
     }
   ],
   "details": {
-    "minimum_budget": 30,
+    "min_budget": 30,
     "currency": "GBP",
     "budget_field": "packages[0].daily_budget_cap",
     "basis": "daily",
@@ -648,7 +648,7 @@ the constrained daily field and does not change its spend
 guarantees: `daily_budget_cap` remains a hard ceiling. A buyer must not assume
 that an undeclared budget period is lifetime, or treat a bid-driven floor as a
 reason to increase spending automatically. Earlier details containing only
-`minimum_budget` and `currency` remain valid.
+`min_budget` and `currency` remain valid.
 
 ### System
 

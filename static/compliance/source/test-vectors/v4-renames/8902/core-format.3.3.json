@@ -1,0 +1,12 @@
+[
+  {
+    "format_id": {
+      "agent_url": "https://example.com/a",
+      "id": "example"
+    },
+    "name": "example",
+    "accepts_parameters": [
+      "dimensions"
+    ]
+  }
+]

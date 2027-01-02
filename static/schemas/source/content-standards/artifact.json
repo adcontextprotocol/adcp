@@ -35,7 +35,7 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was published (ISO 8601 format)"
     },
-    "last_update_time": {
+    "updated_at": {
       "$ref": "/schemas/core/timestamp.json",
       "description": "When the artifact was last modified (ISO 8601 format)"
     },

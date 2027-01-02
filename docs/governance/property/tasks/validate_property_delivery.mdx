@@ -61,8 +61,8 @@ Validates delivery records against a property list to determine compliance. Answ
   "status": "completed",
   "list_id": "pl_abc123",
   "summary": {
-    "total_records": 4,
-    "total_impressions": 200,
+    "record_count": 4,
+    "impression_count": 200,
     "compliant_records": 1,
     "compliant_impressions": 103,
     "non_compliant_records": 1,
@@ -124,8 +124,8 @@ The summary provides raw counts - consumers calculate rates as needed:
 
 | Field | Description |
 |-------|-------------|
-| `total_records` | Total records validated |
-| `total_impressions` | Total impressions across all records |
+| `record_count` | Total records validated |
+| `impression_count` | Total impressions across all records |
 | `compliant_records` / `compliant_impressions` | Records/impressions in the property list |
 | `non_compliant_records` / `non_compliant_impressions` | Records/impressions NOT in the property list |
 | `not_covered_records` / `not_covered_impressions` | Identifier recognized but no data available |
@@ -185,7 +185,7 @@ The response always includes raw counts. Calculate rates as needed:
 ```python
 # Compliance rate (exclude unverifiable from denominator)
 unverifiable = summary.not_covered_impressions + summary.unidentified_impressions
-verifiable = summary.total_impressions - unverifiable
+verifiable = summary.impression_count - unverifiable
 compliance_rate = summary.compliant_impressions / verifiable if verifiable > 0 else None
 ```
 
@@ -262,8 +262,8 @@ When authorization is validated, each result includes an `authorization` field:
 {
   "list_id": "pl_abc123",
   "summary": {
-    "total_records": 2,
-    "total_impressions": 153,
+    "record_count": 2,
+    "impression_count": 153,
     "compliant_records": 2,
     "compliant_impressions": 153,
     "non_compliant_records": 0,
@@ -385,11 +385,11 @@ def analyze_validation(response):
     unknown_impressions = summary.not_covered_impressions + summary.unidentified_impressions
 
     # Core compliance metric (exclude unverifiable from denominator)
-    verifiable = summary.total_impressions - unknown_impressions
+    verifiable = summary.impression_count - unknown_impressions
     compliance_rate = summary.compliant_impressions / verifiable if verifiable > 0 else None
 
     # Detection quality metric
-    unknown_rate = unknown_impressions / summary.total_impressions
+    unknown_rate = unknown_impressions / summary.impression_count
 
     if unknown_rate > 0.1:
         print(f"Warning: {unknown_rate:.1%} of impressions unresolvable")

@@ -1,0 +1,42 @@
+[
+  {
+    "supported": true,
+    "status_task": "get_reporting_status",
+    "offerings": [
+      {
+        "offering_id": "example",
+        "feed_purpose": "pacing",
+        "report_definition_id": "example",
+        "report_definition_uri": "https://example.com/a",
+        "report_definition_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "reporting_profile": {
+          "id": "example",
+          "version": "example",
+          "schema_uri": "https://example.com/a",
+          "schema_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+          "schema_dialect": "https://json-schema.org/draft/2020-12/schema",
+          "schema_ref_policy": "local_fragment_only",
+          "grain": "example",
+          "primary_keys": [
+            "example"
+          ]
+        },
+        "schedule": {
+          "period_duration": "PT1H",
+          "alignment": "utc",
+          "delivery_sla": "PT1H"
+        },
+        "supported_finality": [
+          "snapshot"
+        ],
+        "reconciliation_mode": "delivery_only"
+      }
+    ],
+    "automated_recovery_window_seconds": 0,
+    "status_retention_days": 1,
+    "configuration_tasks": [
+      "sync_accounts"
+    ],
+    "configuration_task": "sync_accounts"
+  }
+]

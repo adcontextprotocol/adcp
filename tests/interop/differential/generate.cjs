@@ -208,7 +208,7 @@ function generateScenario(seed) {
   const addOffering = ({ duration, alignment, purpose = 'analytics', dims = ['package'], extra = {} }) => {
     const id = `off_${String.fromCharCode(97 + offeringSeq)}_${alignment.replace(/_.*/, '')}_${duration.toLowerCase()}`;
     offeringSeq += 1;
-    const schedule = { period_duration: duration, alignment, delivery_sla: purpose === 'billing' ? 'P1D' : 'PT6H', ...extra };
+    const schedule = { period_duration: duration, alignment, delivery_sla_duration: purpose === 'billing' ? 'P1D' : 'PT6H', ...extra };
     const offering = {
       offering_id: id,
       feed_purpose: purpose,
@@ -386,7 +386,7 @@ function generateScenario(seed) {
       for (let e = 0; e < r.int(1, 3); e += 1) {
         const prevStart = start + r.int(-2, 1) * DAY;
         const prevStop = prevStart + r.int(1, 12) * DAY + r.pick([0, 0, 1, HOUR]);
-        history.push({ recorded_at: iso(recorded), start_time: iso(prevStart), stop_time: iso(prevStop) });
+        history.push({ recorded_at: iso(recorded), start_time: iso(prevStart), end_time: iso(prevStop) });
         recorded += r.int(1, 96) * HOUR;
       }
       buy.flight_history = history;

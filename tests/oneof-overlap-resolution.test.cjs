@@ -79,7 +79,7 @@ const RESPONSES = [
     name: 'validate_content_delivery',
     file: 'content-standards/validate-content-delivery-response.json',
     success: {
-      summary: { total_records: 1, passed_records: 1, failed_records: 0 },
+      summary: { record_count: 1, passed_records: 1, failed_records: 0 },
       results: [{ record_id: 'r1', verdict: 'passed' }],
     },
   },

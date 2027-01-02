@@ -1,0 +1,8 @@
+[
+  {
+    "pricing_option_id": "example",
+    "pricing_model": "cpm",
+    "currency": "USD",
+    "parameters": {}
+  }
+]

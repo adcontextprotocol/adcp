@@ -36,16 +36,16 @@ The campaign plan is the source of truth for all validation. Plans are pushed to
     "total": 500000,
     "currency": "USD",
     "reallocation_threshold": 25000,
-    "per_seller_max_pct": 40
+    "per_seller_max_percentage": 40
   },
   "channels": {
     "required": ["olv"],
     "allowed": ["olv", "display", "ctv", "streaming_audio"],
     "mix_targets": {
-      "olv": { "min_pct": 40, "max_pct": 70 },
-      "display": { "min_pct": 10, "max_pct": 30 },
-      "ctv": { "min_pct": 0, "max_pct": 20 },
-      "streaming_audio": { "min_pct": 0, "max_pct": 10 }
+      "olv": { "min_percentage": 40, "max_percentage": 70 },
+      "display": { "min_percentage": 10, "max_percentage": 30 },
+      "ctv": { "min_percentage": 0, "max_percentage": 20 },
+      "streaming_audio": { "min_percentage": 0, "max_percentage": 10 }
     }
   },
   "flight": {
@@ -585,7 +585,7 @@ The audit log includes `drift_metrics` that surface aggregate governance trends 
 ```json
 {
   "summary": {
-    "checks_performed": 847,
+    "check_count": 847,
     "drift_metrics": {
       "escalation_rate": 0.03,
       "escalation_rate_trend": "declining",

@@ -1,0 +1,19 @@
+[
+  {
+    "house": {
+      "domain": "example.com",
+      "name": "Example Holdings"
+    },
+    "brands": [
+      {
+        "id": "example_brand",
+        "names": [
+          {
+            "en": "Example"
+          }
+        ]
+      }
+    ],
+    "last_updated": "2026-03-01T00:00:00Z"
+  }
+]

@@ -33,8 +33,15 @@
       "minItems": 1
     },
     "last_updated": {
+      "deprecated": true,
+      "x-deprecated-in": "4.0.0",
+      "x-removed-in": "5.0.0",
       "$ref": "/schemas/core/timestamp.json",
-      "description": "Optional ISO 8601 timestamp indicating when this `authorized_agents[]` entry last changed. Independent of the file-level `last_updated`. Lets validators perform a partial walk by skipping entries whose `last_updated` is older than their indexed value. Advisory — consumers MAY ignore and re-index the full file."
+      "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+    },
+    "updated_at": {
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Optional ISO 8601 timestamp indicating when this `authorized_agents[]` entry last changed. Independent of the file-level `updated_at`. Lets validators perform a partial walk by skipping entries whose `updated_at` is older than their indexed value. Advisory — consumers MAY ignore and re-index the full file."
     }
   },
   "required": ["url", "authorized_for"]

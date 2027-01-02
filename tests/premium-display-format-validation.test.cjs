@@ -185,8 +185,8 @@ test('seller_rendered_stateful_display declares a bounded transition graph', () 
     input: 'scroll',
     scroll_reference: 'document_progress',
     transition_mode: 'animated',
-    scroll_start_percent: 10,
-    scroll_end_percent: 40,
+    scroll_start_percentage: 10,
+    scroll_end_percentage: 40,
   };
   assert.equal(validateStatefulDisplay(invalidScrollProgress), false);
 
@@ -199,8 +199,8 @@ test('seller_rendered_stateful_display declares a bounded transition graph', () 
     input: 'scroll',
     scroll_reference: 'document_progress',
     transition_mode: 'scroll_linked',
-    scroll_start_percent: 10,
-    scroll_end_percent: 40,
+    scroll_start_percentage: 10,
+    scroll_end_percentage: 40,
   };
   assert.equal(validateStatefulDisplay(boundedScrollProgress), true, JSON.stringify(validateStatefulDisplay.errors));
 });

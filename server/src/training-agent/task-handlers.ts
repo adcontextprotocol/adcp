@@ -142,7 +142,29 @@ import { getGovernanceSigningPublicJwk } from './governance-signing.js';
 import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.js';
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
-import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
+import {
+  ASSIGNMENT_FIELDS_RENAMED_IN_4_0,
+  BUILD_CREATIVE_FIELDS_RENAMED_IN_4_0,
+  CAPABILITIES_FIELDS_RENAMED_IN_4_0,
+  CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0,
+  CREATIVE_FIELDS_RENAMED_IN_4_0,
+  fieldNameIn4_0,
+  FORECAST_FIELDS_RENAMED_IN_4_0,
+  FORMAT_FIELDS_RENAMED_IN_4_0,
+  GET_SIGNALS_FIELDS_RENAMED_IN_4_0,
+  namesAtServedRelease,
+  namesForServedRelease,
+  namesIn4_0,
+  AUDIENCE_EVIDENCE_REQUIREMENTS_FIELDS_RENAMED_IN_4_0,
+  MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0,
+  PRICING_OPTION_FIELDS_RENAMED_IN_4_0,
+  PRODUCT_FIELDS_RENAMED_IN_4_0,
+  QUERY_SUMMARY_FIELDS_RENAMED_IN_4_0,
+  renameKeys,
+  servesNamesBefore4_0,
+  slaWindow,
+  TRANSFORMER_PARAM_FIELDS_RENAMED_IN_4_0,
+} from './served-field-renames.js';
 import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation, withVideoDurationStandIns } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
@@ -3326,7 +3348,13 @@ function productFormatOptionsForServedRelease(product: Product, servedAdcpVersio
 }
 
 function productForServedAdcpVersion(product: Product, servedAdcpVersion: string | undefined): Product {
-  const servedFormats = productFormatOptionsForServedRelease(product, servedAdcpVersion);
+  // The catalog is typed with the SDK's 3.x names and seeded products may use
+  // either release's: serve the release's own names (#8902).
+  const servedFormats = namesAtServedRelease(
+    productFormatOptionsForServedRelease(product, servedAdcpVersion),
+    PRODUCT_FIELDS_RENAMED_IN_4_0,
+    servedAdcpVersion,
+  );
   if (supportsGetProductsRejected(servedAdcpVersion)) return servedFormats;
   const {
     audience_activation: _audienceActivation,
@@ -4856,7 +4884,7 @@ interface SignalPricingOption {
   model: string;
   currency: string;
   cpm?: number;
-  percent?: number;
+  percentage?: number;
   max_cpm?: number;
   amount?: number;
   period?: string;
@@ -5068,8 +5096,7 @@ function normalizeProductAllowedActions(product: Product | undefined): MediaBuyP
       }),
       ...(sla && {
         sla: {
-          ...(typeof sla.response_max === 'string' && { response_max: sla.response_max }),
-          ...(typeof sla.completion_max === 'string' && { completion_max: sla.completion_max }),
+          ...slaWindow(sla),
         },
       }),
       ...(isRecord(src.constraints) && { constraints: structuredClone(src.constraints) }),
@@ -5166,8 +5193,7 @@ function deriveAvailableActionsFromAcceptedChangeTerms(
       mode: !useChangeTermId && mode === 'seller_managed' ? 'requires_approval' : mode,
       ...(processingSla && {
         sla: {
-          ...(typeof processingSla.response_max === 'string' && { response_max: processingSla.response_max }),
-          ...(typeof processingSla.completion_max === 'string' && { completion_max: processingSla.completion_max }),
+          ...slaWindow(processingSla),
         },
       }),
       ...(useChangeTermId ? { change_term_id: termId } : { terms_ref: termId }),
@@ -5976,6 +6002,15 @@ function acceptedConstraintRejection(
   };
 }
 
+/**
+ * The constraint a REQUOTE_REQUIRED names, spelled as the accepted term
+ * spelled it: the 4.0 name, or the 3.x one a 3.x seller declared (#8902).
+ */
+function seededConstraintName(constraints: Record<string, unknown>, name: string): string {
+  const previous = CHANGE_TERM_CONSTRAINT_FIELDS_RENAMED_IN_4_0[name];
+  return previous !== undefined && !(name in constraints) && previous in constraints ? previous : name;
+}
+
 function enforceBudgetConstraint(
   mb: MediaBuyState,
   req: MediaBuyMutationRequest,
@@ -6022,14 +6057,15 @@ function enforceBudgetConstraint(
         return acceptedConstraintRejection(term, value.field, 'cannot_preflight');
       }
     }
-    const needsCurrent = constraints.max_delta_amount !== undefined || constraints.max_delta_percent !== undefined;
+    const maxDeltaPercentage = constraints.max_delta_percentage ?? constraints.max_delta_percent;
+    const needsCurrent = constraints.max_delta_amount !== undefined || maxDeltaPercentage !== undefined;
     if (needsCurrent && value.current === undefined) return acceptedConstraintRejection(term, value.field, 'cannot_preflight');
     const delta = value.current === undefined ? 0 : Math.abs(value.requested - value.current);
     const maxDelta = isRecord(constraints.max_delta_amount) ? constraints.max_delta_amount.amount : undefined;
     if (typeof maxDelta === 'number' && delta > maxDelta) return acceptedConstraintRejection(term, value.field, 'max_delta_amount');
-    if (typeof constraints.max_delta_percent === 'number' && value.current !== undefined) {
+    if (typeof maxDeltaPercentage === 'number' && value.current !== undefined) {
       const percent = value.current === 0 ? (delta > 0 ? Number.POSITIVE_INFINITY : 0) : delta / value.current * 100;
-      if (percent > constraints.max_delta_percent) return acceptedConstraintRejection(term, value.field, 'max_delta_percent');
+      if (percent > maxDeltaPercentage) return acceptedConstraintRejection(term, value.field, seededConstraintName(constraints, 'max_delta_percentage'));
     }
     const minResult = isRecord(constraints.min_result_amount) ? constraints.min_result_amount.amount : undefined;
     if (typeof minResult === 'number' && value.requested < minResult) return acceptedConstraintRejection(term, value.field, 'min_result_amount');
@@ -6097,10 +6133,10 @@ function enforceAcceptedChangeConstraint(
     if (changes.length === 0 || changes.some(change => !Number.isFinite(change.current) || !Number.isFinite(change.requested))) {
       return acceptedConstraintRejection(term, attempt.action, 'cannot_preflight');
     }
-    if (constraints.minimum_notice !== undefined) {
+    if ((constraints.min_notice ?? constraints.minimum_notice) !== undefined) {
       // The mutation APIs do not carry a future effective_at, so a positive
       // notice requirement cannot be proven for an immediate mutation.
-      return acceptedConstraintRejection(term, changes[0]!.field, 'minimum_notice');
+      return acceptedConstraintRejection(term, changes[0]!.field, seededConstraintName(constraints, 'min_notice'));
     }
     const maxChange = constraints.max_change === undefined ? undefined : durationMilliseconds(constraints.max_change);
     if (constraints.max_change !== undefined && maxChange === undefined) return acceptedConstraintRejection(term, changes[0]!.field, 'cannot_preflight');
@@ -6116,7 +6152,9 @@ function enforceAcceptedChangeConstraint(
   if (constraints.kind === 'effective_timing') {
     if (!['pause', 'resume', 'cancel'].includes(attempt.action)) return acceptedConstraintRejection(term, attempt.action, 'constraint_kind_mismatch');
     const now = Date.now();
-    if (constraints.minimum_notice !== undefined) return acceptedConstraintRejection(term, attempt.action, 'minimum_notice');
+    if ((constraints.min_notice ?? constraints.minimum_notice) !== undefined) {
+      return acceptedConstraintRejection(term, attempt.action, seededConstraintName(constraints, 'min_notice'));
+    }
     const earliest = typeof constraints.earliest_effective_at === 'string' ? Date.parse(constraints.earliest_effective_at) : undefined;
     const latest = typeof constraints.latest_effective_at === 'string' ? Date.parse(constraints.latest_effective_at) : undefined;
     if (earliest !== undefined && (!Number.isFinite(earliest) || now < earliest)) return acceptedConstraintRejection(term, attempt.action, 'earliest_effective_at');
@@ -8175,11 +8213,17 @@ function supportingProductsForProposals(
 const CANONICAL_PRICING_FIELDS = [
   'pricing_option_id', 'pricing_model', 'currency', 'price_guidance',
   'min_spend_per_package', 'price_breakdown', 'eligible_adjustments',
-  'parameters', 'event_type', 'custom_event_name', 'event_source_id',
+  'parameters', 'params', 'event_type', 'custom_event_name', 'event_source_id',
   'commission_rate', 'commission_basis_description',
 ] as const;
 
-function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string): Record<string, unknown> {
+/**
+ * The canonical pricing snapshot under the served release's names: the
+ * option's `params` is `parameters` in 3.x (#8902). Proposal terms and their
+ * digests are built with the names of the release the proposal is served at,
+ * and buy_products compares a buyer's echo under the buyer's names.
+ */
+function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string, servedAdcpVersion: string | undefined): Record<string, unknown> {
   const source = isRecord(raw) ? raw : {};
   const snapshot: Record<string, unknown> = {};
   for (const field of CANONICAL_PRICING_FIELDS) {
@@ -8195,7 +8239,7 @@ function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string): Record
   // snapshot; the schema intentionally forbids carrying both.
   if (typeof source.fixed_price === 'number') snapshot.fixed_price = source.fixed_price;
   else if (typeof source.floor_price === 'number') snapshot.floor_price = source.floor_price;
-  return snapshot;
+  return namesAtServedRelease(snapshot, PRICING_OPTION_FIELDS_RENAMED_IN_4_0, servedAdcpVersion);
 }
 
 function proposalTermsDigest(commercialTerms: Record<string, unknown>): string {
@@ -8299,7 +8343,11 @@ function buildCanonicalCommercialTerms(
     return {
       product_id: allocation.product_id,
       pricing_option_id: pricingOptionId,
-      pricing: canonicalPricingSnapshot(pricing, pricingOptionId),
+      pricing: canonicalPricingSnapshot(
+        pricing,
+        pricingOptionId,
+        typeof internal.__served_adcp_version === 'string' ? internal.__served_adcp_version : undefined,
+      ),
       start_time: startTime,
       end_time: endTime,
       ...(typeof recommendedBudget === 'number' && {
@@ -8353,13 +8401,15 @@ function withCanonicalProposalEnvelope(
   proposal: Proposal,
   products: Map<string, Product>,
   brand: { domain: string; brand_id?: string; countries?: string[] },
-  options: { rebuild?: boolean } = {},
+  options: { rebuild?: boolean; servedAdcpVersion?: string } = {},
 ): Proposal {
   const internal = { ...proposal } as unknown as Record<string, unknown>;
   if (options.rebuild) {
     delete internal.__canonical_commercial_terms;
     delete internal.__canonical_terms_digest;
   }
+  // The release the proposal is served at names its terms (#8902).
+  if (options.servedAdcpVersion !== undefined) internal.__served_adcp_version = options.servedAdcpVersion;
   internal.__commercial_start_time ??= new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   if (internal.__commercial_end_time === undefined) {
     // A 3.3 hold plan (holds/context.ts) stretches the flight over the
@@ -8419,7 +8469,7 @@ const COMPACT_PRODUCT_FIELDS = new Set([
 // tuple alone.
 const COMPACT_INSTALLMENT_FIELDS = new Set([
   'installment_id', 'collection_ref', 'name', 'season', 'installment_number',
-  'scheduled_at', 'status', 'duration_seconds', 'flexible_end', 'valid_until',
+  'scheduled_at', 'status', 'duration_seconds', 'flexible_end', 'valid_until', 'expires_at',
   'content_rating', 'topics', 'special', 'guest_talent', 'ad_inventory',
   'deadlines', 'ext',
 ]);
@@ -8564,7 +8614,7 @@ export function compactLifecycleProduct(
   if (selectedFields.has('pricing_options') && Array.isArray(product.pricing_options)) {
     projected.pricing_options = product.pricing_options
       .filter(isRecord)
-      .map(option => canonicalPricingSnapshot(option, String(option.pricing_option_id ?? '')));
+      .map(option => canonicalPricingSnapshot(option, String(option.pricing_option_id ?? ''), servedAdcpVersion));
   }
   // pickCompactFields copies installments verbatim, so clear it before the
   // guard: a non-array value must never reach the closed canonical shape.
@@ -8596,9 +8646,13 @@ export function compactLifecycleProduct(
       compactReportingCapabilityFields(),
     );
   }
-  return servedAdcpVersion === undefined
-    ? projected
-    : omitFieldsAddedAfterRelease(projected, CANONICAL_PRODUCT_SCHEMA, servedAdcpVersion);
+  return namesAtServedRelease(
+    servedAdcpVersion === undefined
+      ? projected
+      : omitFieldsAddedAfterRelease(projected, CANONICAL_PRODUCT_SCHEMA, servedAdcpVersion),
+    PRODUCT_FIELDS_RENAMED_IN_4_0,
+    servedAdcpVersion,
+  );
 }
 
 /** Match a buyer's future targeting requirement against a Product's binding
@@ -9917,7 +9971,11 @@ function bindConfiguredTargetingToProposal(proposal: Proposal, session: SessionS
   return proposal;
 }
 
-function outwardProposal(proposal: Record<string, unknown>, products: Map<string, Product>): Record<string, unknown> {
+function outwardProposal(
+  proposal: Record<string, unknown>,
+  products: Map<string, Product>,
+  servedAdcpVersion?: string,
+): Record<string, unknown> {
   const brand = {
     domain: typeof proposal.__brand_domain === 'string' ? proposal.__brand_domain : 'advertiser.example',
     ...(typeof proposal.__brand_id === 'string' && { brand_id: proposal.__brand_id }),
@@ -9925,7 +9983,15 @@ function outwardProposal(proposal: Record<string, unknown>, products: Map<string
   };
   const terms = isRecord(proposal.__canonical_commercial_terms)
     ? structuredClone(proposal.__canonical_commercial_terms)
-    : buildCanonicalCommercialTerms(proposal as unknown as Proposal, products, brand);
+    : buildCanonicalCommercialTerms(
+      // Terms built here take the served release's names unless the
+      // proposal recorded the release it was made at (#8902).
+      (proposal.__served_adcp_version === undefined && servedAdcpVersion !== undefined
+        ? { ...proposal, __served_adcp_version: servedAdcpVersion }
+        : proposal) as unknown as Proposal,
+      products,
+      brand,
+    );
   const status = proposalLifecycle(proposal as unknown as Proposal).proposal_status ?? 'draft';
   return {
     proposal_id: proposal.proposal_id,
@@ -9953,7 +10019,12 @@ function outwardProposal(proposal: Record<string, unknown>, products: Map<string
       total_budget_guidance: structuredClone(proposal.__outcome_target_guidance),
     }),
     ...(isRecord(proposal.__outcome_target_forecast) && {
-      forecast: structuredClone(proposal.__outcome_target_forecast),
+      // 3.x names the forecast's end valid_until (#8902).
+      forecast: namesAtServedRelease(
+        structuredClone(proposal.__outcome_target_forecast),
+        FORECAST_FIELDS_RENAMED_IN_4_0,
+        typeof proposal.__served_adcp_version === 'string' ? proposal.__served_adcp_version : servedAdcpVersion,
+      ),
     }),
   };
 }
@@ -10812,7 +10883,7 @@ export function projectProductDiscoveryResult(
   }
 
   if (toolName === 'request_proposals') {
-    const outwardProposals = proposals.map(proposal => outwardProposal(proposal, proposalProducts));
+    const outwardProposals = proposals.map(proposal => outwardProposal(proposal, proposalProducts, servedAdcpVersion));
     if (outwardProposals.length === 0 && products.length > 0) {
       // Native sellers cannot emit the SDK-only products_available projection,
       // and proposed requires a genuine seller-authored proposal. Fail closed
@@ -10847,12 +10918,12 @@ export function projectProductDiscoveryResult(
       proposal,
     ]));
     const outwardProposals = Array.from(proposalsBySource.values())
-      .map(proposal => outwardProposal(proposal, proposalProducts));
+      .map(proposal => outwardProposal(proposal, proposalProducts, servedAdcpVersion));
     return {
       results: sourceIds.map(sourceProposalId => {
         const request = requestBySource.get(sourceProposalId);
         const internalProposal = proposalsBySource.get(sourceProposalId);
-        const proposal = internalProposal && outwardProposal(internalProposal, proposalProducts);
+        const proposal = internalProposal && outwardProposal(internalProposal, proposalProducts, servedAdcpVersion);
         const isFinalize = request?.action === 'finalize';
         const constraints = isRecord(request?.constraints) ? request.constraints : undefined;
         const hasTypedRevision = constraints !== undefined
@@ -13472,6 +13543,7 @@ async function handleGetProductsUnlocked(
             ...(Array.isArray(requestBrand?.countries)
               && { countries: [...requestBrand.countries].filter(country => typeof country === 'string').sort() }),
           },
+          { servedAdcpVersion: ctx.servedAdcpVersion },
         ), session)];
     });
     if (outcomeTargetCostPer && proposalsBeforeCostPlan > 0 && costPlanCurrencyDrops === proposalsBeforeCostPlan) {
@@ -13574,7 +13646,7 @@ async function handleGetProductsUnlocked(
             ...(typeof brandId === 'string' && { brand_id: brandId }),
             ...(Array.isArray(brandCountries) && { countries: brandCountries }),
           },
-          { rebuild: true },
+          { rebuild: true, servedAdcpVersion: ctx.servedAdcpVersion },
         );
       // A 3.3 hold plan (holds/service.ts) sets the hold deadline it placed.
       const plannedExpiry = refinement?.action === 'finalize' ? plannedHoldExpiry(sourceId) : undefined;
@@ -13678,6 +13750,7 @@ async function handleGetProductsUnlocked(
           proposal: outwardProposal(
             internal,
             canonicalProducts,
+            ctx.servedAdcpVersion,
           ) as unknown as CanonicalProposal,
           version: 1,
           ...(ownerAccountId && { ownerAccountId }),
@@ -13829,10 +13902,10 @@ export async function handleListCreativeFormats(args: ToolArgs, ctx: TrainingCon
     lifecycleSplitVersionForContext(ctx) ?? TRAINING_AGENT_CURRENT_ADCP_VERSION,
   );
   if (servedFormatParameters) {
-    formats = formats.map(format => format.accepts_parameters?.some(parameter => !servedFormatParameters.has(parameter))
+    formats = formats.map(format => format.accepts_params?.some(parameter => !servedFormatParameters.has(parameter))
       ? {
           ...format,
-          accepts_parameters: format.accepts_parameters.filter(parameter => servedFormatParameters.has(parameter)),
+          accepts_params: format.accepts_params.filter(parameter => servedFormatParameters.has(parameter)),
           description: format.format_id.id === 'display_image' && !servedFormatParameters.has('pixel_ratio')
             ? 'Static image display ad. Provide logical width and height in format_id.'
             : format.description,
@@ -13852,7 +13925,8 @@ export async function handleListCreativeFormats(args: ToolArgs, ctx: TrainingCon
   const hasMore = pageEnd < totalMatching;
 
   return {
-    formats: pageFormats,
+    // Seeded formats may use either release's names: serve the release's own (#8902).
+    formats: pageFormats.map(format => namesAtServedRelease(format, FORMAT_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion)),
     pagination: {
       has_more: hasMore,
       total_count: totalMatching,
@@ -13881,9 +13955,9 @@ interface TransformerParam {
   type: 'string' | 'number' | 'integer' | 'boolean';
   value_source: 'inline' | 'range' | 'enumerable' | 'free_text';
   allowed_values?: unknown[];
-  minimum?: number;
-  maximum?: number;
-  max_length?: number;
+  min?: number;
+  max?: number;
+  max_chars?: number;
   default?: unknown;
   required?: boolean;
   description?: string;
@@ -13908,7 +13982,7 @@ interface TrainingTransformer {
 
 // The agent advertises this as multiplicity.max_variants_limit and enforces it
 // on build_creative — a variant request above it is clamped (not rejected),
-// signalling the shortfall via leaves_returned < leaves_total.
+// signalling the shortfall via leaves_returned < leaf_count.
 const TRANSFORMER_MAX_VARIANTS_LIMIT = 10;
 
 function getTransformers(): TrainingTransformer[] {
@@ -13925,8 +13999,8 @@ function getTransformers(): TrainingTransformer[] {
       params: [
         { field: 'voice', type: 'string', value_source: 'enumerable', default: 'sara', description: 'Narration voice, incl. account-specific custom/cloned voices.' },
         { field: 'mastering_preset', type: 'string', value_source: 'inline', allowed_values: ['broadcast', 'podcast', 'music'], default: 'broadcast', description: 'Audio mastering profile applied to the final mix.' },
-        { field: 'speaking_rate', type: 'number', value_source: 'range', minimum: 0.5, maximum: 2.0, default: 1.0, description: 'Narration speed multiplier.' },
-        { field: 'pronunciation_note', type: 'string', value_source: 'free_text', max_length: 280, description: 'Optional free-text pronunciation/style guidance.' },
+        { field: 'speaking_rate', type: 'number', value_source: 'range', min: 0.5, max: 2.0, default: 1.0, description: 'Narration speed multiplier.' },
+        { field: 'pronunciation_note', type: 'string', value_source: 'free_text', max_chars: 280, description: 'Optional free-text pronunciation/style guidance.' },
       ],
       pricing_options: [
         { pricing_option_id: 'vo_per_second_standard', model: 'per_unit', unit: 'second', unit_price: 0.05, currency: 'USD' },
@@ -14021,8 +14095,13 @@ export async function handleListTransformers(args: ToolArgs, ctx: TrainingContex
   }
   const briefNeedle = req.brief?.toLowerCase();
 
+  // 3.x names the param bounds minimum, maximum and max_length (#8902).
+  const paramNamesBefore4_0 = servesNamesBefore4_0(ctx.servedAdcpVersion);
   const shaped = transformers.map(t => {
-    const params = t.params.map(p => {
+    const servedParams = paramNamesBefore4_0
+      ? t.params.map(p => renameKeys(p as unknown as Record<string, unknown>, TRANSFORMER_PARAM_FIELDS_RENAMED_IN_4_0) as unknown as TransformerParam)
+      : t.params;
+    const params = servedParams.map(p => {
       if (p.value_source === 'enumerable' && expand.has(p.field)) {
         let options = t.enumerableOptions?.[p.field] ?? [];
         // Brief-filter enumerable values (e.g. "spanish" narrows a voice catalog).
@@ -14106,8 +14185,8 @@ function validateTransformerConfig(
       }
     } else if (param.value_source === 'range') {
       const n = typeof value === 'number' ? value : Number.NaN;
-      if (Number.isNaN(n) || (typeof param.minimum === 'number' && n < param.minimum) || (typeof param.maximum === 'number' && n > param.maximum)) {
-        return { code: 'INVALID_REQUEST', message: `config.${key} must be a number in [${param.minimum}, ${param.maximum}].`, field: `config.${key}`, recovery: 'correctable' };
+      if (Number.isNaN(n) || (typeof param.min === 'number' && n < param.min) || (typeof param.max === 'number' && n > param.max)) {
+        return { code: 'INVALID_REQUEST', message: `config.${key} must be a number in [${param.min}, ${param.max}].`, field: `config.${key}`, recovery: 'correctable' };
       }
     } else if (param.value_source === 'enumerable') {
       const opts = transformer.enumerableOptions?.[key] ?? [];
@@ -14115,9 +14194,9 @@ function validateTransformerConfig(
         return { code: 'INVALID_REQUEST', message: `config.${key} "${String(value)}" is not an available value for this account.`, field: `config.${key}`, recovery: 'correctable' };
       }
     } else if (param.value_source === 'free_text') {
-      // No closed/enumerable set, but max_length (when declared) is enforced.
-      if (typeof param.max_length === 'number' && typeof value === 'string' && value.length > param.max_length) {
-        return { code: 'INVALID_REQUEST', message: `config.${key} exceeds the maximum length of ${param.max_length} characters.`, field: `config.${key}`, recovery: 'correctable' };
+      // No closed/enumerable set, but max_chars (when declared) is enforced.
+      if (typeof param.max_chars === 'number' && typeof value === 'string' && value.length > param.max_chars) {
+        return { code: 'INVALID_REQUEST', message: `config.${key} exceeds the maximum length of ${param.max_chars} characters.`, field: `config.${key}`, recovery: 'correctable' };
       }
     }
   }
@@ -14471,13 +14550,18 @@ function validateSellerRenderedStatefulDisplayManifest(
         }
       }
 
-      const isFluid = typeof breakpoint.width_mode === 'string' || typeof breakpoint.viewport_height_percent === 'number';
+      // 4.0 names the viewport share viewport_height_percentage; 3.x and the
+      // deprecated 4.0 name say viewport_height_percent (#8902).
+      const viewportHeightPercentage = typeof breakpoint.viewport_height_percentage === 'number'
+        ? breakpoint.viewport_height_percentage
+        : typeof breakpoint.viewport_height_percent === 'number' ? breakpoint.viewport_height_percent : undefined;
+      const isFluid = typeof breakpoint.width_mode === 'string' || viewportHeightPercentage !== undefined;
       if (isFluid && supplyMode === 'rendered_canvases') {
         violations.push({
           rule: 'fluid_breakpoint_supply',
           field: `params.states[${stateIndex}].breakpoints[${breakpointIndex}]`,
           expected: 'fixed or ranged sizing when supply_mode is rendered_canvases',
-          predicted: { width_mode: breakpoint.width_mode, viewport_height_percent: breakpoint.viewport_height_percent },
+          predicted: { width_mode: breakpoint.width_mode, viewport_height_percentage: viewportHeightPercentage },
         });
       }
 
@@ -14487,7 +14571,7 @@ function validateSellerRenderedStatefulDisplayManifest(
         ...(typeof breakpoint.width_mode === 'string' && { widthMode: breakpoint.width_mode }),
         ...(fixedHeight !== undefined && { height: fixedHeight }),
         ...(heightRange && { heightRange }),
-        ...(typeof breakpoint.viewport_height_percent === 'number' && { viewportHeightPercent: breakpoint.viewport_height_percent }),
+        ...(viewportHeightPercentage !== undefined && { viewportHeightPercent: viewportHeightPercentage }),
       });
     }
 
@@ -14582,18 +14666,20 @@ function validateSellerRenderedStatefulDisplayManifest(
     const mediaEvent = typeof rawTransition.media_event === 'string' ? rawTransition.media_event : undefined;
 
     if (trigger === 'scroll_progress') {
-      const scrollStart = typeof rawTransition.scroll_start_percent === 'number'
-        ? rawTransition.scroll_start_percent
-        : undefined;
-      const scrollEnd = typeof rawTransition.scroll_end_percent === 'number'
-        ? rawTransition.scroll_end_percent
-        : undefined;
+      // 4.0 names the bounds *_percentage; 3.x and the deprecated 4.0 names
+      // say *_percent (#8902).
+      const scrollStart = typeof rawTransition.scroll_start_percentage === 'number'
+        ? rawTransition.scroll_start_percentage
+        : typeof rawTransition.scroll_start_percent === 'number' ? rawTransition.scroll_start_percent : undefined;
+      const scrollEnd = typeof rawTransition.scroll_end_percentage === 'number'
+        ? rawTransition.scroll_end_percentage
+        : typeof rawTransition.scroll_end_percent === 'number' ? rawTransition.scroll_end_percent : undefined;
       if (scrollStart === undefined || scrollEnd === undefined || scrollStart >= scrollEnd) {
         violations.push({
           rule: 'scroll_progress_bounds',
           field: `params.transitions[${transitionIndex}]`,
-          expected: 'scroll_start_percent < scroll_end_percent',
-          predicted: { scroll_start_percent: scrollStart, scroll_end_percent: scrollEnd },
+          expected: 'scroll_start_percentage < scroll_end_percentage',
+          predicted: { scroll_start_percentage: scrollStart, scroll_end_percentage: scrollEnd },
         });
       }
     }
@@ -16952,7 +17038,7 @@ async function handleCreateMediaBuyUnlocked(
     // already executed under a different digest falls through to it.
     const suppliedTermsDigest = (req as unknown as { proposal_terms_digest?: unknown }).proposal_terms_digest;
     const termsDigestMismatch = typeof suppliedTermsDigest === 'string'
-      && suppliedTermsDigest !== outwardProposal(internalProposal, productMap).terms_digest;
+      && suppliedTermsDigest !== outwardProposal(internalProposal, productMap, ctx.servedAdcpVersion).terms_digest;
     if (internalProposal.__declined === true) {
       return {
         errors: [{
@@ -17317,15 +17403,22 @@ async function handleCreateMediaBuyUnlocked(
     // rejection first — correcting a one-sided measurement proposal is
     // typically an earlier-round concern than a missing bid_price.
     // Matches the `measurement_terms_rejected` storyboard's aggressive
-    // baseline probe (max_variance_percent: 0, measurement_window: "c30").
-    const terms = (pkg as unknown as { measurement_terms?: { billing_measurement?: { max_variance_percent?: number; measurement_window?: string } } }).measurement_terms;
+    // baseline probe (max_variance_percentage: 0, measurement_window: "c30").
+    // 3.x names the variance max_variance_percent (#8902).
+    const rawTerms = (pkg as unknown as { measurement_terms?: unknown }).measurement_terms;
+    const terms = namesIn4_0(rawTerms, MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0) as
+      { billing_measurement?: { max_variance_percentage?: number; measurement_window?: string } } | undefined;
     const bm = terms?.billing_measurement;
     if (bm) {
-      if (typeof bm.max_variance_percent === 'number' && bm.max_variance_percent < 0.5) {
+      if (typeof bm.max_variance_percentage === 'number' && bm.max_variance_percentage < 0.5) {
+        const varianceField = isRecord(rawTerms) && isRecord(rawTerms.billing_measurement) && 'max_variance_percent' in rawTerms.billing_measurement
+          && !('max_variance_percentage' in rawTerms.billing_measurement)
+          ? 'max_variance_percent'
+          : 'max_variance_percentage';
         errors.push({
           code: 'TERMS_REJECTED',
-          message: `${pkgLabel}: measurement_terms.billing_measurement.max_variance_percent ${bm.max_variance_percent} is below our minimum of 0.5%. Third-party measurement variance can't be guaranteed tighter than 0.5%.`,
-          field: `packages[${i}].measurement_terms.billing_measurement.max_variance_percent`,
+          message: `${pkgLabel}: measurement_terms.billing_measurement.${varianceField} ${bm.max_variance_percentage} is below our minimum of 0.5%. Third-party measurement variance can't be guaranteed tighter than 0.5%.`,
+          field: `packages[${i}].measurement_terms.billing_measurement.${varianceField}`,
           recovery: 'correctable',
         });
         continue;
@@ -18164,9 +18257,18 @@ export async function handleGetMediaBuys(args: ToolArgs, ctx: TrainingContext): 
             ...(pkg.targeting && { targeting_overlay: targetingForWire(pkg.targeting) }),
             ...(pkg.targetingResolution && { targeting_resolution: pkg.targetingResolution }),
             ...(pkg.context && { context: pkg.context }),
-            ...(pkg.measurementTerms && { measurement_terms: pkg.measurementTerms }),
+            // Stored as the buyer sent them; served under the release's names (#8902).
+            ...(pkg.measurementTerms && {
+              measurement_terms: namesAtServedRelease(pkg.measurementTerms, MEASUREMENT_TERMS_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion),
+            }),
             ...(pkg.performanceStandards && { performance_standards: pkg.performanceStandards }),
-            ...(pkg.audienceEvidenceRequirements && { audience_evidence_requirements: pkg.audienceEvidenceRequirements }),
+            ...(pkg.audienceEvidenceRequirements && {
+              audience_evidence_requirements: namesAtServedRelease(
+                pkg.audienceEvidenceRequirements,
+                AUDIENCE_EVIDENCE_REQUIREMENTS_FIELDS_RENAMED_IN_4_0,
+                ctx.servedAdcpVersion,
+              ),
+            }),
             ...(pkg.audienceEvidencePins && { audience_evidence_pins: pkg.audienceEvidencePins }),
             ...(pkg.agencyEstimateNumber && { agency_estimate_number: pkg.agencyEstimateNumber }),
             ...((pkg.ext || pkg.propertyListApplication) && {
@@ -20141,11 +20243,10 @@ async function handleListCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingCo
     }
   };
 
+  const querySummary = { total_count: totalMatching, returned: pageCreatives.length };
   return {
-    query_summary: {
-      total_matching: totalMatching,
-      returned: pageCreatives.length,
-    },
+    // 3.x names the match count total_matching (#8902).
+    query_summary: namesBefore4_0 ? renameKeys(querySummary, QUERY_SUMMARY_FIELDS_RENAMED_IN_4_0) : querySummary,
     pagination: {
       has_more: hasMore,
       total_count: totalMatching,
@@ -21950,7 +22051,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
       },
       audience_targeting: {
         supported_identifier_types: ['hashed_email'],
-        minimum_audience_size: 100,
+        min_audience_size: 100,
         ...(!isThreeZeroResponse && (ctx.tenantId === 'sales' || ctx.tenantId == null) ? {
           supported_activation_methods: structuredClone(TRAINING_AUDIENCE_ACTIVATION_METHODS),
         } : {}),
@@ -22092,11 +22193,13 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
     },
   };
   // Withhold fields added after the served release, such as the 3.3
-  // property-breakdown feature flags on a 3.2 response.
-  return omitFieldsAddedAfterRelease(
-    capabilities,
-    'protocol/get-adcp-capabilities-response.json',
-    isThreeZeroResponse ? '3.0' : servedAdcpVersion,
+  // property-breakdown feature flags on a 3.2 response, and serve the
+  // release's own field names (#8902).
+  const capabilitiesVersion = isThreeZeroResponse ? '3.0' : servedAdcpVersion;
+  return namesForServedRelease(
+    omitFieldsAddedAfterRelease(capabilities, 'protocol/get-adcp-capabilities-response.json', capabilitiesVersion),
+    CAPABILITIES_FIELDS_RENAMED_IN_4_0,
+    capabilitiesVersion,
   );
 }
 
@@ -22357,7 +22460,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
         currency: po.currency,
         ...(po.model === 'cpm' && { cpm: po.cpm }),
         ...(po.model === 'percent_of_media' && {
-          percent: po.percent,
+          percentage: po.percent,
           ...(po.maxCpm !== undefined && { max_cpm: po.maxCpm }),
         }),
         ...(po.model === 'flat_fee' && { amount: po.amount, period: po.period }),
@@ -22402,7 +22505,8 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       ? 'AdCP signals support credit-derived audience segments (credit activity, income tiers) but not raw credit scores, FICO data, or credit risk models. Signals represent targeting segments, not underlying financial data. Credit-derived signals may carry additional regulatory obligations (FCRA).'
       : 'AdCP signals support identity-derived attributes (age, income, life stage) but not identity resolution itself. Identity graphs, match rates, and cross-publisher deduplication are outside the current protocol scope.';
   }
-  return response;
+  // 3.x names the percent_of_media rate percent (#8902).
+  return namesForServedRelease(response, GET_SIGNALS_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion);
 }
 
 /**
@@ -23088,7 +23192,7 @@ async function handleBuildCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       ? axisValues.length
       : (typeof req.max_variants === 'number' && req.max_variants > 1 ? req.max_variants : 1);
     // Clamp to the advertised ceiling (never allocate an unbounded fan-out from
-    // caller input); the shortfall shows as leaves_returned < leaves_total.
+    // caller input); the shortfall shows as leaves_returned < leaf_count.
     const variantCount = Math.min(Math.max(requestedVariantCount, 1), TRANSFORMER_MAX_VARIANTS_LIMIT);
     const isRefine = !!req.refine_from_build_variant_id;
     const keepMode = req.keep_mode;
@@ -23123,16 +23227,17 @@ async function handleBuildCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingCo
       return leaf;
     });
 
-    const variantResponse = buildCreativeCompleted({
+    // 3.x names the counts items_total and leaves_total (#8902).
+    const variantResponse = namesForServedRelease(buildCreativeCompleted({
       creatives: [{ build_creative_id: `bc_${idemSeed}`, variants }],
-      items_total: 1,
+      item_count: 1,
       items_returned: 1,
-      leaves_total: requestedVariantCount,
+      leaf_count: requestedVariantCount,
       leaves_returned: variantCount,
       ...(keepMode && { keep_mode_applied: keepMode }),
       budget_status: 'complete',
       ...(governanceContext && { governance_context: governanceContext }),
-    });
+    }), BUILD_CREATIVE_FIELDS_RENAMED_IN_4_0, ctx.servedAdcpVersion);
     // BuildCreativeVariantSuccess (creatives[].variants[]) is in the wire
     // schema (build-creative-response.json) ahead of the SDK's published
     // BuildCreativeResponse union type. Responses are not framework-validated
@@ -24266,7 +24371,7 @@ function internalProposalFromCanonical(successor: CanonicalProposal, source: Pro
   return internal as unknown as Proposal;
 }
 
-function purchaseForTrainingProduct(productId: string, source: CanonicalProposal): ProposalPurchase | undefined {
+function purchaseForTrainingProduct(productId: string, source: CanonicalProposal, servedAdcpVersion: string | undefined): ProposalPurchase | undefined {
   const product = getCatalog().find(entry => entry.product.product_id === productId)?.product;
   if (!product) return undefined;
   const pricing = product.pricing_options?.[0];
@@ -24275,7 +24380,7 @@ function purchaseForTrainingProduct(productId: string, source: CanonicalProposal
   return {
     product_id: productId,
     pricing_option_id: pricingOptionId,
-    pricing: canonicalPricingSnapshot(pricing, pricingOptionId) as unknown as ProposalPurchase['pricing'],
+    pricing: canonicalPricingSnapshot(pricing, pricingOptionId, servedAdcpVersion) as unknown as ProposalPurchase['pricing'],
     start_time: source.commercial_terms.start_time,
     end_time: source.commercial_terms.end_time,
   };
@@ -24577,7 +24682,7 @@ async function handleTypedProposalRefinement(args: ToolArgs, ctx: TrainingContex
       now,
       activeHoldCount,
       ...(forcedHoldUnavailable.size > 0 && { forcedHoldUnavailable }),
-      purchaseForProduct: purchaseForTrainingProduct,
+      purchaseForProduct: (productId, source) => purchaseForTrainingProduct(productId, source, ctx.servedAdcpVersion),
       productForPurchase: productId => refinementProducts.get(productId),
     };
     const handler = createProposalRefinementHandler<
@@ -24889,7 +24994,7 @@ export async function handleBuyProducts(
         }],
       };
     }
-    const canonicalPricing = canonicalPricingSnapshot(pricing, purchase.pricing_option_id);
+    const canonicalPricing = canonicalPricingSnapshot(pricing, purchase.pricing_option_id, ctx.servedAdcpVersion);
     if (
       purchase.pricing !== undefined
       && canonicalize(purchase.pricing) !== canonicalize(canonicalPricing)

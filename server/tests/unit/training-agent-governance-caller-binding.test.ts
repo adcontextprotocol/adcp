@@ -72,7 +72,7 @@ describe('check_governance authenticated caller binding', () => {
       }, OWNER_CTX) as Record<string, any>;
 
       expect(result.errors?.[0]?.code).toBe('PERMISSION_DENIED');
-      expect(audit.plans[0].summary.checks_performed).toBe(0);
+      expect(audit.plans[0].summary.check_count).toBe(0);
     });
   });
 
@@ -216,7 +216,7 @@ describe('check_governance authenticated caller binding', () => {
         errors: [{ code: 'PLAN_NOT_FOUND', message: expect.any(String), field: 'plan_id' }],
       });
       expect(JSON.stringify(existing)).toBe(JSON.stringify(unknown));
-      expect(audit.plans[0].summary.checks_performed).toBe(0);
+      expect(audit.plans[0].summary.check_count).toBe(0);
       // Neither the owner's session nor the request's own session holds a check.
       for (const key of ['open:caller-binding.example', sessionKeyFromArgs({}, 'open')]) {
         expect((await getSession(key)).governanceChecks.size).toBe(0);

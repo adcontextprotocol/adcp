@@ -100,8 +100,8 @@ describe('principal layer: identity', () => {
   it('reads a recognized identity without creating state, then a stable id after apply', async () => {
     const first = await read();
     expect(first.result).toMatchObject({ kind: 'recognized', principal_kind: 'buyer_agent' });
-    expect(first.result).not.toHaveProperty('configuration_version');
-    expect(first.result).not.toHaveProperty('configuration');
+    expect(first.result).not.toHaveProperty('config_version');
+    expect(first.result).not.toHaveProperty('config');
     expect(await read()).toEqual(first);
 
     const applied = await sync({ reporting_destinations: [destination()] });
@@ -111,7 +111,7 @@ describe('principal layer: identity', () => {
     expect(current.result).toMatchObject({
       kind: 'current',
       principal_id: first.result.principal_id,
-      configuration_version: applied.result.configuration_version,
+      config_version: applied.result.config_version,
     });
   });
 
@@ -133,40 +133,40 @@ describe('principal layer: reporting destinations', () => {
 
   it('applies a suspended destination as inactive and replays to the same generation', async () => {
     const applied = await sync({ reporting_destinations: [destination()] });
-    const [record] = applied.result.configuration.reporting_destinations;
+    const [record] = applied.result.config.reporting_destinations;
     expect(applied.result).toMatchObject({ kind: 'applied', action: 'updated', dry_run: false });
     expect(record).toMatchObject({ destination_id: 'compliance-archive', state: 'inactive' });
     expect(record.destination_ref).toMatch(/^dest_/);
 
     const again = await sync({ reporting_destinations: [destination()] });
     expect(again.result.action).toBe('unchanged');
-    expect(again.result.configuration_version).toBe(applied.result.configuration_version);
-    expect(again.result.configuration.reporting_destinations[0].destination_ref).toBe(record.destination_ref);
+    expect(again.result.config_version).toBe(applied.result.config_version);
+    expect(again.result.config.reporting_destinations[0].destination_ref).toBe(record.destination_ref);
   });
 
   it('moves an active destination from action_required to ready without advancing the version', async () => {
     const applied = await sync({ reporting_destinations: [destination({ active: true })] });
-    const pending = applied.result.configuration.reporting_destinations[0];
+    const pending = applied.result.config.reporting_destinations[0];
     expect(pending).toMatchObject({ state: 'action_required', setup: { action: 'prove_control' } });
 
     const later = await read(caller(), T0 + DESTINATION_PROOF_DELAY_MS);
-    expect(later.result.configuration.reporting_destinations[0]).toMatchObject({
+    expect(later.result.config.reporting_destinations[0]).toMatchObject({
       state: 'ready',
       destination_ref: pending.destination_ref,
     });
-    expect(later.result.configuration.reporting_destinations[0]).not.toHaveProperty('setup');
-    expect(later.result.configuration_version).toBe(applied.result.configuration_version);
+    expect(later.result.config.reporting_destinations[0]).not.toHaveProperty('setup');
+    expect(later.result.config_version).toBe(applied.result.config_version);
   });
 
   it('issues a new generation when delivery coordinates change and keeps the old reference', async () => {
     const first = await sync({ reporting_destinations: [destination()] });
-    const ref = first.result.configuration.reporting_destinations[0].destination_ref;
+    const ref = first.result.config.reporting_destinations[0].destination_ref;
     const suspendedOnly = await sync({ reporting_destinations: [destination({ active: true })] });
-    expect(suspendedOnly.result.configuration.reporting_destinations[0].destination_ref).toBe(ref);
-    expect(suspendedOnly.result.configuration_version).not.toBe(first.result.configuration_version);
+    expect(suspendedOnly.result.config.reporting_destinations[0].destination_ref).toBe(ref);
+    expect(suspendedOnly.result.config_version).not.toBe(first.result.config_version);
 
     const moved = await sync({ reporting_destinations: [destination({ location: 's3://pinnacle-reporting/other/' })] });
-    const next = moved.result.configuration.reporting_destinations[0];
+    const next = moved.result.config.reporting_destinations[0];
     expect(next.destination_ref).not.toBe(ref);
     expect(next.prior_destination_refs).toEqual([ref]);
   });
@@ -175,24 +175,24 @@ describe('principal layer: reporting destinations', () => {
     const first = await sync({ reporting_destinations: [destination({ accepted_formats: ['parquet', 'csv'], accepted_verification_profiles: ['manifest_checksums', 'canonical_digest'] })] });
     const reordered = await sync({ reporting_destinations: [destination({ accepted_formats: ['csv', 'parquet'], accepted_verification_profiles: ['canonical_digest', 'manifest_checksums'] })] });
     expect(reordered.result.action).toBe('unchanged');
-    expect(reordered.result.configuration_version).toBe(first.result.configuration_version);
-    expect(reordered.result.configuration.reporting_destinations[0].destination_ref)
-      .toBe(first.result.configuration.reporting_destinations[0].destination_ref);
+    expect(reordered.result.config_version).toBe(first.result.config_version);
+    expect(reordered.result.config.reporting_destinations[0].destination_ref)
+      .toBe(first.result.config.reporting_destinations[0].destination_ref);
   });
 
   it('issues a fresh generation when a retired destination_id is registered again', async () => {
     const first = await sync({ reporting_destinations: [destination()] });
-    const ref = first.result.configuration.reporting_destinations[0].destination_ref;
+    const ref = first.result.config.reporting_destinations[0].destination_ref;
     await sync({ reporting_destinations: [] });
     const again = await sync({ reporting_destinations: [destination()] });
-    const record = again.result.configuration.reporting_destinations[0];
+    const record = again.result.config.reporting_destinations[0];
     expect(record.destination_ref).not.toBe(ref);
-    expect(again.result.configuration.retired_destinations[0].destination_refs).toEqual([ref]);
+    expect(again.result.config.retired_destinations[0].destination_refs).toEqual([ref]);
   });
 
   it('normalizes location casing so equivalent coordinates keep their generation', async () => {
     const first = await sync({ reporting_destinations: [destination({ location: 'S3://Pinnacle-Reporting//compliance/' })] });
-    expect(first.result.configuration.reporting_destinations[0].configuration.location)
+    expect(first.result.config.reporting_destinations[0].config.location)
       .toBe('s3://pinnacle-reporting/compliance/');
     const again = await sync({ reporting_destinations: [destination()] });
     expect(again.result.action).toBe('unchanged');
@@ -200,17 +200,17 @@ describe('principal layer: reporting destinations', () => {
 
   it('retires omitted destinations and reports cleared when every section is empty', async () => {
     const applied = await sync({ reporting_destinations: [destination(), destination({ destination_id: 'second' })] });
-    const refs = applied.result.configuration.reporting_destinations.map((d: Json) => d.destination_ref);
+    const refs = applied.result.config.reporting_destinations.map((d: Json) => d.destination_ref);
 
     const partial = await sync({ reporting_destinations: [destination()] });
-    expect(partial.result.configuration.retired_destinations).toMatchObject([
+    expect(partial.result.config.retired_destinations).toMatchObject([
       { destination_id: 'second', destination_refs: [refs[1]] },
     ]);
 
     const cleared = await sync({ reporting_destinations: [] });
     expect(cleared.result).toMatchObject({ action: 'cleared' });
-    expect(cleared.result.configuration.reporting_destinations).toEqual([]);
-    expect(cleared.result.configuration.retired_destinations.map((r: Json) => r.destination_id).sort())
+    expect(cleared.result.config.reporting_destinations).toEqual([]);
+    expect(cleared.result.config.retired_destinations.map((r: Json) => r.destination_id).sort())
       .toEqual(['compliance-archive', 'second']);
     expect((await read()).result).toMatchObject({ kind: 'current' });
   });
@@ -251,23 +251,50 @@ describe('principal layer: reporting destinations', () => {
 describe('principal layer: concurrency and fences', () => {
   it('enforces expected_configuration_version and expected_principal_kind', async () => {
     const stale = await sync({ declarations: {} }, caller(), { expected_configuration_version: 'cfg_nothing' });
-    expect(stale.result.errors[0]).toMatchObject({ code: 'CONFLICT', field: 'expected_configuration_version' });
+    expect(stale.result.errors[0]).toMatchObject({ code: 'CONFLICT', field: 'expected_config_version' });
 
     const applied = await sync({ reporting_destinations: [destination()] });
     const guarded = await sync({ reporting_destinations: [] }, caller(), {
-      expected_configuration_version: applied.result.configuration_version,
+      expected_configuration_version: applied.result.config_version,
       expected_principal_kind: 'buyer_agent',
     });
     expect(guarded.result).toMatchObject({ kind: 'applied', action: 'cleared' });
-    expect(guarded.result.configuration_version).not.toBe(applied.result.configuration_version);
+    expect(guarded.result.config_version).not.toBe(applied.result.config_version);
 
     const reused = await sync({ reporting_destinations: [destination()] }, caller(), {
-      expected_configuration_version: applied.result.configuration_version,
+      expected_configuration_version: applied.result.config_version,
     });
     expect(reused.result.errors[0].code).toBe('CONFLICT');
 
     const kind = await sync({ declarations: {} }, caller(), { expected_principal_kind: 'operator' });
     expect(kind.result.errors[0]).toMatchObject({ code: 'CONFLICT', field: 'expected_principal_kind' });
+  });
+});
+
+describe('principal layer: served release names (#8902)', () => {
+  const sync4 = (body: Json, ctx: Ctx = caller()) =>
+    inSession(() => syncPrincipalLegacy({ idempotency_key: key(), ...body } as never, ctx, () => T0)) as Promise<Json>;
+
+  it('reads the 4.0 request names and serves the 3.x names at a 3.x release', async () => {
+    const applied = await sync4({ config: { reporting_destinations: [destination()] } });
+    expect(applied.result).toMatchObject({
+      kind: 'applied',
+      config: { reporting_destinations: [{ config: { destination_id: 'compliance-archive' } }] },
+    });
+    expect(applied.result).not.toHaveProperty('configuration');
+
+    const pinned: Ctx = { ...caller(), servedAdcpVersion: '3.3' };
+    const read33 = await read(pinned);
+    expect(read33.result.configuration_version).toBe(applied.result.config_version);
+    expect(read33.result.configuration.reporting_destinations[0].configuration.destination_id).toBe('compliance-archive');
+    expect(read33.result).not.toHaveProperty('config');
+    expect(read33.result).not.toHaveProperty('config_version');
+
+    const stale = await sync({ declarations: {} }, pinned, { expected_configuration_version: 'cfg_stale' });
+    expect(stale.result.errors[0]).toMatchObject({ code: 'CONFLICT', field: 'expected_configuration_version' });
+
+    const guarded = await sync4({ expected_config_version: applied.result.config_version, config: { reporting_destinations: [] } });
+    expect(guarded.result).toMatchObject({ kind: 'applied', action: 'cleared' });
   });
 });
 
@@ -280,7 +307,7 @@ describe('principal layer: declarations', () => {
         experimental_features: ['protocol.principal', 'future.feature'],
       },
     });
-    const declarations = applied.result.configuration.declarations;
+    const declarations = applied.result.config.declarations;
     expect(declarations.declared.async_adcp_versions).toEqual(['3.2', '9.9']);
     expect(declarations.accepted).toEqual({
       async_adcp_versions: ['3.2'],
@@ -290,14 +317,14 @@ describe('principal layer: declarations', () => {
     expect(declarations.selected_async_adcp_version).toBe('3.2');
     expect(declarations.exclusions.map((e: Json) => e.value).sort())
       .toEqual(['9.9', 'ecdsa-p256-sha256', 'future.feature']);
-    expect((await read()).result.configuration.declarations).toEqual(declarations);
+    expect((await read()).result.config.declarations).toEqual(declarations);
   });
 
   it('clears the declared set with {}', async () => {
     await sync({ declarations: { async_adcp_versions: ['3.2'] } });
     const cleared = await sync({ declarations: {} });
     expect(cleared.result).toMatchObject({ action: 'cleared' });
-    expect(cleared.result.configuration.declarations).toEqual({ declared: {}, accepted: {} });
+    expect(cleared.result.config.declarations).toEqual({ declared: {}, accepted: {} });
   });
 
   it('fails when no declared signing algorithm intersects while a webhook subscriber is active', async () => {

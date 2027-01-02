@@ -17,6 +17,7 @@ import {
 import { clearSessions } from '../../src/training-agent/state.js';
 import { clearIdempotencyCache } from '../../src/training-agent/idempotency.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
+import { namesBefore4_0, PRODUCT_FIELDS_RENAMED_IN_4_0 } from '../../src/training-agent/served-field-renames.js';
 import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 import { type TrainingContext } from '../../src/training-agent/types.js';
 
@@ -267,7 +268,12 @@ describe('list_products canonical product projection', () => {
     expect(threeTwo.filter(product => product.installments !== undefined)).toEqual([]);
     expect([...threeThree.values()].some(product => Array.isArray(product.installments))).toBe(true);
     for (const product of threeTwo) {
-      const { installments: _installments, ...rest } = threeThree.get(product.product_id)!;
+      // The candidate serves the source (4.0) names and the 3.2 listing the
+      // 3.x ones (#8902): compare under the 3.x names.
+      const { installments: _installments, ...rest } = namesBefore4_0(
+        threeThree.get(product.product_id)!,
+        PRODUCT_FIELDS_RENAMED_IN_4_0,
+      );
       // The 3.3 `card_image_sizes` carousel param is withheld from 3.2 too.
       const formatOptions = (rest as { format_options?: unknown[] }).format_options?.map(option => {
         const { params, ...declaration } = option as { params?: Record<string, unknown> };

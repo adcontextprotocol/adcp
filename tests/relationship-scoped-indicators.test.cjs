@@ -118,7 +118,7 @@ describe('relationship-scoped indicators', () => {
   it('places fatigue on a list_creatives package assignment', () => {
     assertValid(validateListCreatives, {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',
@@ -386,7 +386,7 @@ describe('relationship-scoped indicators', () => {
   it('supports a bounded creative assignment projection with the released item envelope', () => {
     assertValid(validateListCreatives, {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',
@@ -556,7 +556,7 @@ describe('relationship-scoped indicators', () => {
     for (const vector of vectors.assignment_projection_count_cases) {
       assertValid(validateListCreatives, {
         status: 'completed',
-        query_summary: { total_matching: 1, returned: 1 },
+        query_summary: { total_count: 1, returned: 1 },
         pagination: { has_more: false },
         creatives: [{
           creative_id: 'cv_test',
@@ -600,7 +600,7 @@ describe('relationship-scoped indicators', () => {
   it('uses omission for unknown and an empty array for evaluated-no-indicator', () => {
     assertValid(validateListCreatives, {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',
@@ -638,7 +638,7 @@ describe('relationship-scoped indicators', () => {
   it('represents partial publisher evaluation without treating unlisted publishers as healthy', () => {
     assertValid(validateListCreatives, {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',
@@ -675,7 +675,7 @@ describe('relationship-scoped indicators', () => {
   it('rejects an unscoped assertion when evaluation covers only part of the assignment', () => {
     const payload = {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',
@@ -1019,7 +1019,7 @@ describe('relationship-scoped indicators', () => {
   it('requires relationship identity and evaluation freshness with indicators', () => {
     const payload = {
       status: 'completed',
-      query_summary: { total_matching: 1, returned: 1 },
+      query_summary: { total_count: 1, returned: 1 },
       pagination: { has_more: false },
       creatives: [{
         creative_id: 'creative_1',

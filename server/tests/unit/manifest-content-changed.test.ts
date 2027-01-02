@@ -25,10 +25,11 @@ describe('manifestContentChanged', () => {
     expect(manifestContentChanged(baseManifest, baseManifest)).toBe(false);
   });
 
-  it('returns false when only $schema or last_updated differ', () => {
+  it('returns false when only $schema or the timestamp (updated_at, last_updated) differ', () => {
     const next: AdagentsManifest = {
       ...baseManifest,
       $schema: 'https://adcontextprotocol.org/schemas/v2/adagents.json',
+      updated_at: '2026-05-07T12:00:00Z',
       last_updated: '2026-05-07T12:00:00Z',
     };
     expect(manifestContentChanged(baseManifest, next)).toBe(false);

@@ -351,10 +351,13 @@ export interface PropertyListChangedWebhookParams {
   operationId: string;
   resolvedAt: string;
   cacheValidUntil: string;
+  /** Spelled the way the release the list was updated at names it:
+   * `property_count` in 4.0, `total_properties` in 3.x (#8902). */
   changeSummary: {
     properties_added?: number;
     properties_removed?: number;
-    total_properties: number;
+    property_count?: number;
+    total_properties?: number;
   };
 }
 

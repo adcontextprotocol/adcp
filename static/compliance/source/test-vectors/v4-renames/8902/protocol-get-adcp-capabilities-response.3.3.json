@@ -1,0 +1,21 @@
+[
+  {
+    "adcp": {
+      "major_versions": [
+        3
+      ],
+      "supported_versions": [
+        "3.0"
+      ],
+      "idempotency": {
+        "supported": true,
+        "replay_ttl_seconds": 3600
+      }
+    },
+    "supported_protocols": [
+      "media_buy"
+    ],
+    "last_updated": "2026-03-01T00:00:00Z",
+    "status": "completed"
+  }
+]

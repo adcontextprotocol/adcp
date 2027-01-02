@@ -74,7 +74,7 @@
             "required": ["outcome"]
           },
           "then": {
-            "required": ["revocation_checked_at", "valid_until"]
+            "required": ["revocation_checked_at", "expires_at"]
           }
         }
       ]

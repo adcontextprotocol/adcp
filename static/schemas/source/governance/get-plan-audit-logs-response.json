@@ -85,7 +85,7 @@
                 "type": "number",
                 "description": "Authorized minus committed."
               },
-              "utilization_pct": {
+              "utilization_percentage": {
                 "type": "number",
                 "description": "Committed as a percentage of authorized."
               }
@@ -102,7 +102,7 @@
                   "type": "number",
                   "description": "Budget committed to this channel."
                 },
-                "pct": {
+                "percentage": {
                   "type": "number",
                   "description": "Channel's share of the authorized total budget."
                 }
@@ -114,7 +114,7 @@
             "type": "object",
             "description": "Aggregate validation and outcome statistics.",
             "properties": {
-              "checks_performed": {
+              "check_count": {
                 "type": "integer",
                 "description": "Total governance checks performed."
               },

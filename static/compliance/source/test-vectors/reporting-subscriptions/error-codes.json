@@ -76,7 +76,7 @@
       "raised_by": "buyer",
       "dispatched": "absent",
       "recovery": "transient",
-      "raised_when": "A guarded sync_principal write kept returning CONFLICT (a stale expected_configuration_version) after the SDK re-read the principal and retried up to its limit.",
+      "raised_when": "A guarded sync_principal write kept returning CONFLICT (a stale expected_config_version) after the SDK re-read the principal and retried up to its limit.",
       "message_fix": "Another writer is updating this principal; retry later.",
       "sdk_classes": { "typescript": "ReportingSubscriptionError", "python": "ReportingSubscriptionError" },
       "spec_refs": ["docs/protocol/sync_principal.mdx#synchronization-semantics"]
@@ -90,7 +90,7 @@
       "message_fix": "The seller altered a submitted field; contact the seller.",
       "context": { "readback": "The readback configuration as returned." },
       "sdk_classes": { "typescript": "ReportingSubscriptionError", "python": "ReportingSubscriptionError" },
-      "spec_refs": ["static/schemas/source/core/reporting-subscription-state.json#/properties/configuration"]
+      "spec_refs": ["static/schemas/source/core/reporting-subscription-state.json#/properties/config"]
     },
     {
       "code": "COVERAGE_INPUT_INCOMPLETE",
@@ -105,7 +105,7 @@
         "missing_previous_timezone": "An account_timezone offering resolves and a timezone_cutovers entry that applies to it has no previous_timezone, which sellers MUST include.",
         "missing_standard_dimensions": "A candidate offering does not publish standard_dimensions, which sellers advertising subscriptions MUST publish.",
         "missing_status_retention_days": "A grant was revoked and re-granted later, and status_retention_days, which decides whether the re-grant continues the chain, is not known.",
-        "missing_version_configuration": "A version whose obligations matter has no configuration (prior_versions[].configuration, which sellers MUST include).",
+        "missing_version_configuration": "A version whose obligations matter has no configuration (prior_versions[].config, which sellers MUST include).",
         "missing_destination_method": "A version names a destination whose pattern and transport are not known."
       },
       "sdk_classes": { "typescript": "CoverageInputError", "python": "CoverageInputError" },

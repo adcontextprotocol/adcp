@@ -321,7 +321,7 @@
       "variants": 3,
       "note": "0:[media_buy_id,revision] | 1:[errors] | 2:[status,task_id]"
     },
-    "pricing-options/cpv-option.json##/properties/parameters/properties/view_threshold/oneOf": {
+    "pricing-options/cpv-option.json##/properties/params/properties/view_threshold/oneOf": {
       "kind": "dangerous",
       "variants": 2,
       "note": "shared-required=[∅]; 0:number | 1:req=[duration_seconds]"

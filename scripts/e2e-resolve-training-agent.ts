@@ -470,7 +470,7 @@ function printPublishers(directoryUrl: string, publishers: DirectoryPublisherEnt
     const mgr = p.manager_domain ? ` via=${p.manager_domain}` : '';
     const pinned = p.signing_keys_pinned ? ' pinned' : '';
     console.log(
-      `  ${p.publisher_domain.padEnd(40)} ${p.discovery_method.padEnd(24)}${mgr.padEnd(24)} props=${p.properties_authorized}/${p.properties_total}${pinned}  verified=${p.last_verified_at}`,
+      `  ${p.publisher_domain.padEnd(40)} ${p.discovery_method.padEnd(24)}${mgr.padEnd(24)} props=${p.properties_authorized}/${(p as { property_count?: number }).property_count ?? p.properties_total}${pinned}  verified=${p.last_verified_at}`,
     );
   }
 }

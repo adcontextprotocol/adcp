@@ -186,7 +186,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json schema"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 2
             description: "OR within asset_types matches both published-post fixtures"
           - check: field_value
@@ -260,7 +260,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json schema"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 1
             description: "asset_types and format_ids compose with AND semantics"
           - check: field_value
@@ -302,7 +302,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json schema"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 1
             description: "The direct zip asset satisfies the filter"
           - check: field_value
@@ -352,7 +352,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json schema"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 0
             description: "No scoped creative carries a direct audio asset"
           - check: field_value
@@ -398,7 +398,7 @@ phases:
           - check: response_schema
             description: "Response matches list-creatives-response.json schema"
           - check: field_value
-            path: "query_summary.total_matching"
+            path: "query_summary.total_count"
             value: 0
             description: "Nested cards[].media does not satisfy a top-level image filter"
           - check: field_value

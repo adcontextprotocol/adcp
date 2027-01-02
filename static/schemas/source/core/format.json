@@ -85,7 +85,7 @@
       "format": "uri",
       "description": "Optional URL to showcase page with examples and interactive demos of this format"
     },
-    "accepts_parameters": {
+    "accepts_params": {
       "type": "array",
       "description": "List of parameters this format accepts in format_id. Template formats define which parameters (dimensions, duration, etc.) can be specified when instantiating the format. Empty or omitted means this is a concrete format with fixed parameters.",
       "items": {
@@ -103,7 +103,7 @@
             "type": "string",
             "description": "Semantic role of this rendered piece (e.g., 'primary', 'companion', 'mobile_variant')"
           },
-          "parameters_from_format_id": {
+          "params_from_format_id": {
             "type": "boolean",
             "description": "When true, parameters for this render (dimensions and/or duration) are specified in the format_id. Used for template formats that accept parameters. Mutually exclusive with specifying dimensions object explicitly."
           },
@@ -179,16 +179,16 @@
             ],
             "not": {
               "required": [
-                "parameters_from_format_id"
+                "params_from_format_id"
               ]
             }
           },
           {
             "required": [
-              "parameters_from_format_id"
+              "params_from_format_id"
             ],
             "properties": {
-              "parameters_from_format_id": {
+              "params_from_format_id": {
                 "const": true
               }
             },

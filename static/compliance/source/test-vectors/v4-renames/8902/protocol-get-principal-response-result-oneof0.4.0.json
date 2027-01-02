@@ -1,0 +1,19 @@
+[
+  {
+    "kind": "current",
+    "principal_id": "example",
+    "principal_kind": "buyer_agent",
+    "config_version": "example",
+    "config": {
+      "notification_configs": [
+        {
+          "subscriber_id": "subscriber_1",
+          "url": "https://example.com/a",
+          "event_types": [
+            "reporting.delivery_ready"
+          ]
+        }
+      ]
+    }
+  }
+]

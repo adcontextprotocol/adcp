@@ -26,7 +26,7 @@
       },
       "description": "List of allowed domains for the URL"
     },
-    "max_length": {
+    "max_chars": {
       "type": "integer",
       "minimum": 1,
       "description": "Maximum URL length in characters"

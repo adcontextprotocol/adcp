@@ -1,0 +1,13 @@
+[
+  {
+    "rights_id": "example",
+    "rights_agent": {
+      "url": "https://example.com/a",
+      "id": "example"
+    },
+    "uses": [
+      "likeness"
+    ],
+    "expires_at": "2026-03-01T00:00:00Z"
+  }
+]

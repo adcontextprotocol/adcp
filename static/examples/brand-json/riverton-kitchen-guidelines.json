@@ -7,7 +7,7 @@
       "en": "Riverton Kitchen"
     }
   ],
-  "last_updated": "2026-05-27T00:00:00Z",
+  "updated_at": "2026-05-27T00:00:00Z",
   "url": "https://riverton-kitchen.example",
   "description": "Fictional quick-service restaurant brand positioned around crisp ingredients, flexible meals, and approachable value.",
   "industries": [
@@ -276,7 +276,7 @@
           "nav_header",
           "marketplace_listing"
         ],
-        "minimum_size": {
+        "min_size": {
           "height": "18px"
         },
         "clear_space": "1x cap height",

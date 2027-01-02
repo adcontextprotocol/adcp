@@ -19,6 +19,13 @@
           "description": "HTTPS URL of the authoritative adagents.json file. When present, this file is a reference and the authoritative location contains the actual agent authorization data. Because one deploy can change authorization across every publisher in the network, validators MUST cap response size, refuse redirects on the fetch, enforce short timeouts, and serve the previously cached file on transient 5xx. Two-tier size cap: pointer files served at `/.well-known/adagents.json` use the general 5 MB SSRF cap; dereferenced authoritative files (this URL's response, after the indirection) use a recommended 20 MB cap because the origin has explicitly opted in to fanning out across a publisher network. See docs/governance/property/managed-networks#security-considerations."
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp indicating when this reference was last updated"
         }
@@ -649,6 +656,13 @@
           }
         },
         "last_updated": {
+          "deprecated": true,
+          "x-deprecated-in": "4.0.0",
+          "x-removed-in": "5.0.0",
+          "$ref": "/schemas/core/timestamp.json",
+          "description": "Deprecated in 4.0.0: use `updated_at`, which carries the same value. This document is read without version negotiation, so the old name stays until 5.0.0 for readers on 3.x."
+        },
+        "updated_at": {
           "$ref": "/schemas/core/timestamp.json",
           "description": "ISO 8601 timestamp indicating when this file was last updated"
         },
@@ -756,7 +770,7 @@
     {
       "$schema": "/schemas/adagents.json",
       "authoritative_location": "https://cdn.example.com/adagents/v2/adagents.json",
-      "last_updated": "2025-01-15T10:00:00Z"
+      "updated_at": "2025-01-15T10:00:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -837,7 +851,7 @@
           "description": "All properties in this file"
         }
       },
-      "last_updated": "2025-01-10T12:00:00Z"
+      "updated_at": "2025-01-10T12:00:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -946,7 +960,7 @@
           ]
         }
       ],
-      "last_updated": "2025-01-10T15:30:00Z"
+      "updated_at": "2025-01-10T15:30:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -985,7 +999,7 @@
           ]
         }
       ],
-      "last_updated": "2025-01-10T16:00:00Z"
+      "updated_at": "2025-01-10T16:00:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -1050,7 +1064,7 @@
           "delegation_type": "ad_network"
         }
       ],
-      "last_updated": "2025-01-10T17:00:00Z"
+      "updated_at": "2025-01-10T17:00:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -1125,7 +1139,7 @@
           "publisher_id": "ot_news_67890"
         }
       ],
-      "last_updated": "2025-01-10T18:00:00Z"
+      "updated_at": "2025-01-10T18:00:00Z"
     },
     {
       "$schema": "/schemas/adagents.json",
@@ -1209,7 +1223,7 @@
           ]
         }
       ],
-      "last_updated": "2025-01-15T10:00:00Z"
+      "updated_at": "2025-01-15T10:00:00Z"
     }
   ]
 }

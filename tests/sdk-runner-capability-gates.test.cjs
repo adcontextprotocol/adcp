@@ -1432,7 +1432,7 @@ test('measurement acceptance is split from the universal rejection scenario', as
     billing_measurement: {
       vendor: { domain: 'summit-measurement.example' },
       measurement_window: 'c7',
-      max_variance_percent: 10,
+      max_variance_percentage: 10,
     },
     makegood_policy: { available_remedies: ['credit'] },
   };
@@ -2336,7 +2336,7 @@ test('optional task reconciliation reads never block each other or the controlle
       const status = terminalResult ? 'completed' : 'submitted';
       const identity = { task_id: ASYNC_LIFECYCLE_TASK_ID, task_type: 'create_media_buy', status };
       if (task === 'get_task_status') return { ...identity, protocol: 'media-buy', ...(terminalResult && { result: terminalResult }) };
-      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
+      return { query_summary: { total_count: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
     };
   };
   const bothScenarios = { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO, FORCE_COMPLETION_SCENARIO] } };

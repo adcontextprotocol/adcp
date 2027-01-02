@@ -202,11 +202,21 @@ function evidence(
     subject_type: 'individual',
     provider: EVIDENCE_PROVIDER,
     measurement_window: { start: '2026-06-01', end: '2026-08-31' },
-    last_updated: '2026-09-15T00:00:00Z',
+    updated_at: '2026-09-15T00:00:00Z',
   };
+  return withContentDigest(core);
+}
+
+/**
+ * `record` with its `content_digest` over the JCS canonical form of the
+ * object without `content_digest` and `attestation_refs`. A 3.x projection
+ * renames `updated_at` to `last_updated`, so it digests again (#8902).
+ */
+export function withContentDigest(record: Record<string, unknown>): Record<string, unknown> {
+  const { content_digest: _digest, attestation_refs: _refs, ...core } = record;
   const canonical = canonicalize(core);
-  if (canonical === undefined) throw new Error(`Cannot canonicalize audience evidence ${evidenceId}`);
-  return { ...core, content_digest: `sha256:${createHash('sha256').update(canonical).digest('hex')}` };
+  if (canonical === undefined) throw new Error(`Cannot canonicalize audience evidence ${String(record.evidence_id)}`);
+  return { ...record, content_digest: `sha256:${createHash('sha256').update(canonical).digest('hex')}` };
 }
 
 function audienceEvidence(seed: CreatorSeed): Array<Record<string, unknown>> {
