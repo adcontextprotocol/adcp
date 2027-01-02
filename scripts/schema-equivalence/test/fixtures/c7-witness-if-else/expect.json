@@ -1,0 +1,11 @@
+{
+  "why": "An added if/then/else whose if selects a value neither side accepts gets its tightening from the else: a valid object that the if does not select, with the property the else forbids given a value its own schema accepts, so reverting the member alone restores the base verdict.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "witnesses": 1
+}

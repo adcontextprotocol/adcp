@@ -1,0 +1,20 @@
+title: c7-witness-if-else
+changes:
+  - location: result.json#
+    keyword: allOf
+    new:
+      else:
+        not:
+          required:
+            - note
+      if:
+        required:
+          - kind
+        properties:
+          kind:
+            const: x
+      then:
+        required:
+          - note
+    direction: tighten
+    side: none

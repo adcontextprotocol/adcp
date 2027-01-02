@@ -1,0 +1,20 @@
+title: c7-witness-else-union-refined-property
+changes:
+  - location: result.json#
+    keyword: allOf
+    new:
+      else:
+        not:
+          required:
+            - pin
+      if:
+        required:
+          - status
+        properties:
+          status:
+            const: x
+      then:
+        required:
+          - pin
+    direction: tighten
+    side: none

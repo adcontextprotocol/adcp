@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/a-request.json",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "ack": {
+      "type": "boolean"
+    }
+  },
+  "if": {
+    "properties": {
+      "kind": {
+        "enum": [
+          "a",
+          "b",
+          "c"
+        ]
+      }
+    },
+    "required": [
+      "kind"
+    ]
+  },
+  "else": {
+    "required": [
+      "ack"
+    ]
+  }
+}

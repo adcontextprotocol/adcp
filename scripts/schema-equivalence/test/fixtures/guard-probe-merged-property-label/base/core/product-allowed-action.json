@@ -1,0 +1,41 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/product-allowed-action.json",
+  "type": "object",
+  "required": [
+    "action"
+  ],
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "pause",
+        "escalate"
+      ]
+    },
+    "sla": {
+      "$ref": "/schemas/core/sla-window.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "const": "escalate"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "sla": {
+            "$ref": "/schemas/core/escalation-sla.json"
+          }
+        }
+      }
+    }
+  ]
+}

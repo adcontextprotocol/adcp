@@ -352,6 +352,50 @@ for deliberate non-symbol prose (for example, a hypothetical task or a removed
 task in migration guidance), never for undocumented protocol codes. Unused or
 newly resolvable entries fail the build.
 
+### Schema delta manifests (`.schema-deltas/`)
+
+A PR that changes which payloads a schema in `static/schemas/source/` accepts
+must add a manifest, `.schema-deltas/<name>.yaml`, that lists each intended
+difference. A PR that only restructures schemas (extracts a shared
+definition, adds a `title`, reorders `allOf`) changes no payload and needs
+no manifest.
+
+Each line names the site (`location`), the `keyword`, its `old` and `new`
+values, the `direction` (`tighten`, `loosen`, `both`, or `none`), and the
+`side` (`request`, `response`, `both`, or `none`). This line from
+`.schema-deltas/either-or-union-guards.yaml` (#9124) declares that one branch
+of the evaluator union now rejects a payload that also carries the other
+branch's key:
+
+```yaml
+  - location: core/evaluator-spec.json#/oneOf/0
+    keyword: not
+    new:
+      required:
+        - agent_url
+    direction: tighten
+    side: request
+```
+
+The `Schema equivalence` workflow compares the PR's merge commit with `main`.
+It passes only when the differences equal the manifest lines exactly: an
+undeclared difference fails, and so does a line that matches no difference.
+A schema example or storyboard sample that changes verdict must move in the
+direction of a line that covers its schema. Each line also needs a payload
+that Ajv accepts on one side and rejects on the other.
+
+To write the manifest, generate a skeleton from your branch, replace the
+`TODO` title, set each `direction`, and run the check the workflow runs:
+
+```bash
+node scripts/schema-equivalence/cli.cjs --write-manifest .schema-deltas/my-change.yaml
+node scripts/schema-equivalence/cli.cjs --manifest auto --corpus --witness
+```
+
+After a later schema change, rerun the check: it names each difference the
+manifest lacks and each line that no longer matches, so you can update the
+file. See `scripts/schema-equivalence/README.md` for the full format.
+
 ### Protocol vs Task Response Separation
 Task responses contain ONLY domain data. Protocol concerns (message, context_id, task_id, status) are handled by transport layer.
 

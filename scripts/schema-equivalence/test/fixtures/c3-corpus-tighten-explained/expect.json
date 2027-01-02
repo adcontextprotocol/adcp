@@ -1,0 +1,14 @@
+{
+  "why": "A tightening that a corpus instance violates, in the schema the declared tightening line covers: the corpus differential reports the change as explained by that line, and the check passes.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--corpus",
+    "--corpus-dir",
+    "corpus"
+  ],
+  "corpusChanges": 1,
+  "corpusExplained": 1
+}

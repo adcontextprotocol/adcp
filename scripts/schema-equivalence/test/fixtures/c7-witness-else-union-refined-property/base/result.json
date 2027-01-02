@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/result.json",
+  "type": "object",
+  "required": [
+    "status"
+  ],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": [
+        "a",
+        "c"
+      ]
+    },
+    "pin": {
+      "$ref": "/schemas/pin.json"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "c"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "status": {
+            "minLength": 1
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "pin"
+        ]
+      },
+      "then": {
+        "properties": {
+          "pin": {
+            "minProperties": 1
+          }
+        }
+      }
+    }
+  ]
+}

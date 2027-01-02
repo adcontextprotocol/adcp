@@ -1,0 +1,13 @@
+{
+  "why": "A recorded witness that names its schema under an unknown key, with no root, is malformed. The tool reports it as the line's malformed witness and fails the check, but does not stop with a usage error, so the rest of the report is still written.",
+  "exit": 1,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "manifestOk": false,
+  "problem": "malformed witness",
+  "witnesses": 0
+}

@@ -1,0 +1,10 @@
+{
+  "why": "A property named not is a name, not a negation, so a smaller maxLength on it stays a tightening.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": true
+}

@@ -1,0 +1,10 @@
+{
+  "why": "A branch removed from an anyOf under not admits what it matched, so the line declares a loosening.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": true
+}

@@ -1,0 +1,10 @@
+{
+  "why": "An if that matches more makes more instances meet then: a tightening.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml"
+  ],
+  "manifestOk": true
+}

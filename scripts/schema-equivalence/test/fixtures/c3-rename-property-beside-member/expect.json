@@ -1,0 +1,11 @@
+{
+  "why": "A property rename beside an allOf member that writes its own properties: removing assigned_date is reported under the schema that held it, where its required change and the added assigned_at sit, not under the member. The manifest declares all three there, and each line gets a witness.",
+  "exit": 0,
+  "class": 3,
+  "args": [
+    "--manifest",
+    "manifest.yaml",
+    "--witness"
+  ],
+  "witnesses": 3
+}

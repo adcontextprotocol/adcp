@@ -1,0 +1,19 @@
+title: c7-witness-nested-sites
+changes:
+  - location: a-request.json#
+    keyword: required
+    new:
+      - mode
+    direction: tighten
+    side: request
+  - location: a-request.json#/properties/mode
+    keyword: enum
+    old:
+      - a
+      - c
+    new:
+      - a
+      - b
+      - c
+    direction: loosen
+    side: request

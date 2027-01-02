@@ -1,0 +1,11 @@
+{
+  "why": "A conjunction merges escalation-sla response_max with sla-window response_max, and its difference entries are labelled with sla-window.json# at the head and escalation-sla.json#/properties/response_max at the base. A duration string such as PT5M found under sla/response_max is not a payload of either sla-window object: probe sites take only entries whose base and head locations govern the instance location the pointer names, so no probe hit is reported. The differences are left undeclared; the vector checks the probe only.",
+  "exit": 1,
+  "class": 3,
+  "args": [
+    "--corpus",
+    "--corpus-dir",
+    "corpus"
+  ],
+  "probeHits": 0
+}
