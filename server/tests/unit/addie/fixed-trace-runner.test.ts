@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { ApiError } from '@google/genai';
 import Ajv from 'ajv';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import {
   buildFixedTraceGenerationRequest,
   fixedTraceArchitectureConfigSha256,
@@ -72,6 +72,7 @@ import {
   resetToolSchemaValidatorCacheForTests,
   toolSchemaValidatorStatsForTests,
 } from '../../../src/addie/model-providers/tool-schema-validator.js';
+import { EVAL_PRICING_TEST_NOW } from '../../helpers/fixed-clock.js';
 
 const HASH = createHash('sha256').update('fixed-trace-runner-test').digest('hex');
 
@@ -1489,6 +1490,8 @@ describe('fixed trace artifact runner', () => {
   });
 
   it('grades an omitted Gemini visible-output receipt as a settled bounded truncation', async () => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+    onTestFinished(() => { vi.useRealTimers(); });
     const selectedTrace = trace('bounded-truncation');
     const router = new ScriptedProvider([routeResponse('respond', ['knowledge'])]);
     const generateContent = vi.fn().mockResolvedValue({

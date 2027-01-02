@@ -1,3 +1,5 @@
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';

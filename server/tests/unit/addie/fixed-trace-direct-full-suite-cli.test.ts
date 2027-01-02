@@ -1,8 +1,9 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { EVAL_PRICING_TEST_NOW, fixedClockEnv } from '../../helpers/fixed-clock.js';
 
 const root = process.cwd();
 const tsx = realpathSync(resolve(root, 'node_modules/.bin/tsx'));
@@ -29,10 +30,11 @@ const CONSOLE_METHODS = [
   'group', 'groupCollapsed', 'assert', 'count', 'timeLog', 'timeEnd',
 ] as const;
 
-// The child tests run with env { PATH, NODE_ENV: 'test' }. In-process runs
-// get the same environment: provider credentials blank, every other variable
-// unset for the call except PATH and the test runner's own, so a third-party
-// module cannot write because of the caller's shell environment.
+// The child tests run with env { PATH, NODE_ENV: 'test' } and the clock at
+// EVAL_PRICING_TEST_NOW. In-process runs get the same clock and environment:
+// provider credentials blank, every other variable unset for the call except
+// PATH and the test runner's own, so a third-party module cannot write because
+// of the caller's shell environment.
 const KEPT_ENV = /^(?:PATH|NODE_ENV|LOG_LEVEL|TEST|VITEST.*)$/;
 const PROVIDER_CREDENTIALS = ['ANTHROPIC_API_KEY', 'ADDIE_ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY'];
 
@@ -82,7 +84,7 @@ function runEntryChild(arguments_: readonly string[]): Promise<CliResult> {
   // Settles, never rejects: the promise starts in beforeAll and a test awaits it.
   return new Promise((resolveResult) => {
     const child = spawn(process.execPath, [tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', ...arguments_], {
-      cwd: root, env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' }, stdio: ['ignore', 'pipe', 'pipe'],
+      cwd: root, env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ...fixedClockEnv(EVAL_PRICING_TEST_NOW) }, stdio: ['ignore', 'pipe', 'pipe'],
     });
     runningChildren.add(child);
     let stdout = '';
@@ -174,7 +176,11 @@ describe('fixed-trace direct full-suite CLI', () => {
 });
 
 describe('fixed-trace direct full-suite main() in-process', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+  });
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
   });

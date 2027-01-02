@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { childLaunchesExited, childLaunchesSince, launchedBeforeExitOf } from '../../helpers/child-process-launches.js';
+import { EVAL_PRICING_TEST_NOW, fixedClockEnv } from '../../helpers/fixed-clock.js';
 
 // Pass-through recorder: both CLI children run for real; the guard reads when
 // each was launched and when it exited (event order, not clock readings).
@@ -36,11 +37,11 @@ describe('provider router diagnostic CLI', () => {
   beforeAll(() => {
     openaiOnly = runProviderRouterCli(
       ['--validate-only', '--providers=openai', '--soft-max-usd=10'],
-      { ...process.env, OPENAI_API_KEY: '' },
+      { ...process.env, ...fixedClockEnv(EVAL_PRICING_TEST_NOW), OPENAI_API_KEY: '' },
     );
     allProviders = runProviderRouterCli(
       ['--validate-only', '--providers=anthropic,openai,google', '--soft-max-usd=10'],
-      { ...process.env, ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
+      { ...process.env, ...fixedClockEnv(EVAL_PRICING_TEST_NOW), ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
     );
   });
 
