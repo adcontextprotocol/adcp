@@ -270,6 +270,22 @@ Every returned purchase references the exact `product_id` and `pricing_option_id
 
 The response uses `outcome: "proposed"` for a successful draft set and `outcome: "rejected"` with a reason when the seller cannot construct a viable plan.
 
+**Added in 4.0: saying why an estimate is missing.** A seller often cannot give `forecast` or `total_budget_guidance` for a proposal that is otherwise valid and bookable — the products aren't priced in a forecastable unit, the seller doesn't know available inventory, the budget range's currency differs from the pricing currency, or nothing is available during the requested dates. Both fields are optional, so a seller that omits one could always just say nothing; `estimate_unavailable` lets it say which field it omitted and why, as a structured `reason` (`pricing_not_forecastable`, `inventory_unknown`, `currency_mismatch`, `no_availability`, `other`) plus an optional `message`:
+
+```json
+{
+  "proposal_id": "prop_123",
+  "estimate_unavailable": {
+    "fields": ["forecast", "total_budget_guidance"],
+    "reason": "currency_mismatch",
+    "message": "These products are priced in a different currency from your budget range.",
+    "pricing_currency": "EUR"
+  }
+}
+```
+
+A seller MUST NOT name a field here that the proposal carries. It is purely informational: a proposal with no `estimate_unavailable` that omits `forecast` or `total_budget_guidance` means the reason is not stated, as before this field existed, so the change is additive. `pricing_currency` applies only with `currency_mismatch`, so the buyer can ask again in it.
+
 ## Proposal presentation
 
 Added in 4.0. People still approve premium buys, so a seller can attach visuals to a proposal and to its products:

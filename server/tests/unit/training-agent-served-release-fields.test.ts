@@ -32,7 +32,7 @@ describe('served-release field gate (#8487)', () => {
   });
 
   it('withholds 4.0 proposal presentation and compact product cards from 3.3 (#9563)', () => {
-    expect(propertiesAddedAfterRelease('core/canonical-proposal.json', '3.3')).toEqual(new Set(['presentation']));
+    expect(propertiesAddedAfterRelease('core/canonical-proposal.json', '3.3')).toEqual(new Set(['presentation', 'estimate_unavailable']));
     expect(propertiesAddedAfterRelease('core/canonical-proposal.json', '4.0')).toEqual(new Set());
     const card = { title: 'Premium video', description: 'In-stream video on trail running documentaries.' };
     const product = { product_id: 'p1', name: 'Premium video', product_card: card, product_card_detailed: card };
