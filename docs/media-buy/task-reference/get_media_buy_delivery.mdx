@@ -771,7 +771,7 @@ Tolerance and materiality are the seller's own thresholds, which it SHOULD also 
 
 ### Projection in a seller-optimized buy
 
-Changed in 4.0. Package `budget` and `daily_budget_cap` are ceilings in this mode, so the end state is never measured against them. The binding constraint is the package's own delivery goal (`impressions`), judged as in a fixed buy. Failing that it is the package's `min_spend_target`, and the only end states are `under_delivery` (projected to end materially below it) and `on_pace` (projected to meet or pass it). A package with neither has no binding constraint, and the seller MUST NOT send a `projection` for it. See [Pacing risk](/docs/media-buy/media-buys/indicators#on-a-package-in-a-seller-optimized-buy) for the full rule.
+Changed in 4.0. Package `budget` and `daily_budget_cap` are ceilings in this mode, so the end state is never measured against them. The binding constraint is the package's own delivery goal (`impressions`), judged as in a fixed buy. Failing that it is the package's `min_spend_target`, and the only end states are `under_delivery` (projected to end materially below it) and `on_pace` (projected to meet or pass it). A goal or target of `0` counts as absent. A package with neither has no binding constraint, and the seller MUST NOT send a `projection` for it. See [Pacing risk](/docs/media-buy/media-buys/indicators#on-a-package-in-a-seller-optimized-buy) for the full rule.
 
 **Advisory, not a record.** Projections are advisory forecasts, not delivery records. They carry no contractual meaning on their own, and any commercial use of a projection is governed by the parties' terms. Reported actuals (`impressions`, `spend`, and the other delivery metrics) remain the delivery record.
 

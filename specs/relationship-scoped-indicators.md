@@ -98,7 +98,7 @@ Every present indicator array has:
 
 Omitted `indicators` is unknown. An empty array is clear only for the named types and coverage. Every returned type appears in `indicator_types_evaluated`. Partial scope requires every assertion to carry a contained `scope`; each asserted scope is contained by the evaluated publisher/placement coverage. An unscoped assertion is valid only for whole-resource evaluation. A snapshot contains at most one logical item per `(type, normalized scope set)`.
 
-Snapshots change stored state only when strictly newer. Equal-timestamp conflicts are invalid/no-op. Filter and pagination disappearance never clears state. A direct unfiltered read confirming relationship deletion retires that relationship's keys.
+Snapshots change stored state only when strictly newer. Equal-timestamp conflicts are invalid/no-op. Filter and pagination disappearance never clears state. A direct unfiltered read confirming relationship deletion retires that relationship's keys. From 4.0, a change to what a media buy or package is measured against retires the buyer's stored `pacing_risk` for it; the state is unknown until a later snapshot covers it.
 
 ## Query contract
 

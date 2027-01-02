@@ -77,8 +77,15 @@ The negotiated AdCP release defines these broad meanings, not a universal algori
 
 Added in 4.0. Media-buy `pacing_risk` means the seller currently projects that the buy will exhaust its `total_budget` materially before the end of the flight, or end materially below it, absent intervention.
 
-- It is valid in either allocation mode, for any buy with a `total_budget`. In a seller-optimized buy it is where the judgment about the shared pool goes. In a fixed buy the package indicators keep their meaning and this one may accompany them.
-- It does not apply when `total_budget` is `0`. A zero total is nothing to measure against, so the seller leaves `pacing_risk` out of both media-buy arrays.
+Two outcomes are excluded, because the buy's own settings ask for them:
+
+- an early finish when the buy's `pacing` is `asap`. The buy-level value decides this; package `pacing` is subordinate to it.
+- an end below `total_budget` when every package has its own delivery goal (`impressions` above `0`) and every goal is projected to be met.
+
+Nothing else is excluded. A spend cap, or a bid or cost control, that holds spend back does not excuse the outcome. These two exclusions apply to the media-buy indicator only.
+
+- It is valid in either allocation mode, for any buy whose `total_budget` is above `0`. In a seller-optimized buy it is where the judgment about the shared pool goes. In a fixed buy the package indicators keep their meaning and this one may accompany them.
+- A `total_budget` of `0` is nothing to measure against. The seller MUST leave `pacing_risk` out of the media buy's `indicator_types_evaluated`, so its state is unknown, not clear. If it evaluated no other type there, it omits all three indicator fields.
 - It states the projection, not the cause. The pool can be heading short because inventory is thin, because package caps bind, or because the buyer's own bid or cost control clears few auctions. A seller that knows the cause may give it in `ext`.
 
 It needs no new capability and no new webhook. `supported_indicator_types` declares the type, the media-buy `indicator_types_evaluated` says whether the seller evaluated it at that level, and `indicators.changed` covers the change. Emitting it is optional.
@@ -102,9 +109,11 @@ What the seller measures against follows from how the package is configured:
 
 | The package has | `pacing_risk` and the projection end state are measured against |
 |---|---|
-| Its own delivery goal (`impressions`) | That goal, judged as in a fixed buy. If a cap stops delivery before the goal is met, the goal is missed, and `budget_constrained` says why. |
-| No goal, and an accepted `min_spend_target` | The minimum-spend target. Projected to end materially below it: package `pacing_risk`, and `under_delivery` on a projection. Otherwise `on_pace`. |
-| Neither | Nothing. The seller sends no package `pacing_risk` and no package `projection`. |
+| Its own delivery goal (`impressions` above `0`) | That goal, judged as in a fixed buy. If a cap stops delivery before the goal is met, the goal is missed, and `budget_constrained` says why. |
+| No goal, and an accepted `min_spend_target` above `0` | The minimum-spend target. Projected to end materially below it: package `pacing_risk`, and `under_delivery` on a projection. Otherwise `on_pace`. |
+| Neither | Nothing. The seller MUST leave `pacing_risk` out of the package's `indicator_types_evaluated`, so its state is unknown, not clear. It sends no package `projection`. |
+
+A goal or minimum-spend target of `0` counts as absent. A package with `impressions: 0` and a positive `min_spend_target` is measured against the target.
 
 Three consequences follow:
 
@@ -168,6 +177,7 @@ Only `type` is required inside each indicator. `detected_at`, when known, remain
 - Equal-timestamp conflicting snapshots are invalid; buyers retain stored state.
 - Filtered disappearance, incomplete pagination, a failed read, or uncovered scope never clears state.
 - A successful direct unfiltered read showing that an assignment was deleted retires all keys for that relationship.
+- From 4.0, when what a media buy or package is [measured against](#pacing-risk) changes or is removed, the buyer retires its stored `pacing_risk` for that buy or package. For example, an `update_media_buy` or `control_media_buy` call switches the buy to seller-optimized, or sets a package's `min_spend_target` to `null`. The state is then unknown until a snapshot with an `indicators_as_of` later than the change covers it. The buyer knows this from the configuration it set, so no field reports it.
 
 For serve-time generative creative, assignment indicators describe the stable brief-or-creative × package aggregate. Variant/render diagnostics belong in `get_creative_delivery`.
 

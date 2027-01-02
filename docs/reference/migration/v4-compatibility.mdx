@@ -135,7 +135,7 @@ The suite does not grade this check.
 
 **Check id:** `seller_optimized_pacing_basis_required_in_4_0` · **Change:** new requirement · **Issue:** [#9247](https://github.com/adcontextprotocol/adcp/issues/9247)
 
-In a seller-optimized buy, package `budget` and `daily_budget_cap` are ceilings. From 4.0 a seller MUST NOT report package `pacing_risk`, or a projection end state, measured against one. It measures against the package's delivery goal, or failing that its `min_spend_target`, and sends neither signal for a package with neither. A cap that limits delivery is `budget_constrained`, as before. The [full rule](/docs/media-buy/media-buys/indicators#on-a-package-in-a-seller-optimized-buy) has the table. Fixed-allocation buys do not change.
+In a seller-optimized buy, package `budget` and `daily_budget_cap` are ceilings. From 4.0 a seller MUST NOT report package `pacing_risk`, or a projection end state, measured against one. It measures against the package's delivery goal, or failing that its `min_spend_target`. A goal or target of `0` counts as absent. For a package with neither, it sends no `projection` and MUST leave `pacing_risk` out of `indicator_types_evaluated`. A cap that limits delivery is `budget_constrained`, as before. The [full rule](/docs/media-buy/media-buys/indicators#on-a-package-in-a-seller-optimized-buy) has the table. Fixed-allocation buys do not change.
 
 <Warning>
 **Experimental breaking-change notice, published January 2027.** The delivery `projection` is [experimental](/docs/reference/experimental-status). This changes what a seller may assert in it for a package in a seller-optimized buy. No payload that was schema-valid becomes invalid. The change takes effect with AdCP 4.0, no earlier than six weeks after this notice is published.
@@ -153,7 +153,7 @@ In 4.0, prospecting is measured against its minimum-spend target, and carries no
 { "projected_spend": 40000, "projected_end_state": "on_pace", "basis": "platform_model", "as_of": "2099-08-21T00:00:00Z" }
 ```
 
-Retargeting has no goal and no minimum-spend target, so it carries no `projection` and no `pacing_risk`.
+Retargeting has no goal and no minimum-spend target, so it carries no `projection`, and the seller leaves `pacing_risk` out of its `indicator_types_evaluated`.
 
 **Fix:** change what your package pacing logic measures against in seller-optimized buys. If you want to tell the buyer that the shared total will end short, use media-buy [`pacing_risk`](/docs/media-buy/media-buys/indicators#on-the-media-buy), new in 4.0.
 

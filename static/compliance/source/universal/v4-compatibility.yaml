@@ -472,8 +472,9 @@ checks:
     detection: "In a seller-optimized buy, a package pacing_risk or projection end state is measured against the package budget or daily_budget_cap."
     fix: >-
       Measure package pacing_risk and the projection end state against the
-      package's delivery goal, or failing that its min_spend_target, and send
-      neither for a package with neither. Report a cap that limits delivery as
+      package's delivery goal, or failing that its min_spend_target (0 counts as
+      absent). For a package with neither, send no projection and leave
+      pacing_risk out of indicator_types_evaluated. Report a cap that limits delivery as
       budget_constrained. Judge the shared pool with media-buy pacing_risk,
       which is new in 4.0 and optional. Keep the earlier package behavior for
       3.x buyers.
