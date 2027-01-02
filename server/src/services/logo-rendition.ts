@@ -13,8 +13,10 @@ import { AsyncSemaphore } from '../utils/async-semaphore.js';
 
 /**
  * Renders (PNG renditions and background classification) run at once per
- * process. sharp runs on the libuv thread pool, 4 threads by default; two
- * leaves room for the file system, DNS and crypto work that shares it.
+ * process. sharp runs on the libuv thread pool, which fly.toml sets to 8
+ * threads through UV_THREADPOOL_SIZE (the Node default is 4); two renders
+ * leave room for the file system, DNS and crypto work that shares it. Raise
+ * this only together with that setting.
  */
 export const LOGO_RENDER_CONCURRENCY = 2;
 /** Renders allowed to wait for a slot before callers are shed. */
