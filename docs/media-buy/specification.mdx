@@ -547,14 +547,14 @@ rejects it under the exact-apply-or-reject rule; it never accepts and ignores it
 
 Delivery for such a product MUST NOT report `reach_unit` as `devices`,
 `accounts`, or `cookies`. `individuals` and `households` remain valid for
-panel-based or place-based modeled measurement. For an identity-absence
-product, a delivery row that reports `frequency` MUST also report
-`reach_unit`, even when that row omits `reach`. If either `reach` or
+panel-based or place-based modeled measurement. As on every delivery row, a
+row that reports `frequency` MUST also report `reach_unit`, even when that row
+omits `reach`. If either `reach` or
 `frequency` is reported with `reach_unit: "custom"`, the discovered product
 MUST include a non-empty `identity.reach_methodology` describing that unit.
-This product-to-delivery conformance invariant applies only when the product
-has made the experimental identity-absence declaration; it does not tighten
-the stable shared delivery-metrics payload for legacy products.
+The limits on which units may be reported, and the `reach_methodology`
+requirement, apply only when the product has made the experimental
+identity-absence declaration.
 
 A package row, and a breakdown row attributed to that package, is bound to its
 selected product for this invariant. A media-buy totals row is bound only when

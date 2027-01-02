@@ -43,7 +43,7 @@
     },
     "reach_unit": {
       "$ref": "/schemas/enums/reach-unit.json",
-      "description": "Unit of measurement for reach and audience_size metrics in this forecast. Required for cross-channel forecast comparison."
+      "description": "Unit counted by the `reach`, `audience_size` and `frequency` metrics in this forecast. Required when any point carries one of those metrics. One unit applies to every point."
     },
     "generated_at": {
       "$ref": "/schemas/core/timestamp.json",
@@ -58,5 +58,27 @@
     }
   },
   "required": ["points", "method", "currency"],
+  "if": {
+    "properties": {
+      "points": {
+        "contains": {
+          "properties": {
+            "metrics": {
+              "anyOf": [
+                { "required": ["reach"] },
+                { "required": ["audience_size"] },
+                { "required": ["frequency"] }
+              ]
+            }
+          },
+          "required": ["metrics"]
+        }
+      }
+    },
+    "required": ["points"]
+  },
+  "then": {
+    "required": ["reach_unit"]
+  },
   "additionalProperties": true
 }

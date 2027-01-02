@@ -159,7 +159,7 @@
     },
     "reach_unit": {
       "allOf": [{ "$ref": "/schemas/enums/reach-unit.json" }],
-      "description": "Unit of measurement for the reach field. Aligns with the reach_unit declared on optimization goals and delivery forecasts. Required when reach is present to enable cross-platform comparison."
+      "description": "Unit of measurement for the `reach` and `frequency` fields. Aligns with the reach_unit declared on optimization goals and delivery forecasts. Required when `reach` or `frequency` is present, including on a row that reports `frequency` without `reach`."
     },
     "reach_window": {
       "type": "object",
@@ -787,7 +787,8 @@
     }
   },
   "dependencies": {
-    "reach": ["reach_unit"]
+    "reach": ["reach_unit"],
+    "frequency": ["reach_unit"]
   },
   "additionalProperties": true
 }
