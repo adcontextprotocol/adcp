@@ -1257,12 +1257,19 @@ Technical execution capabilities:
 | `creative_specs`   | object   | Creative specification support (VAST versions, MRAID, etc.)                                                                                                                       |
 | `targeting`        | object   | Targeting capabilities (geo granularity)                                                                                                                                          |
 | `package_flight_dates` | boolean | Whether packages may carry their own `start_time` and `end_time`. Default `true`. See [package_flight_dates](#package_flight_dates). |
+| `max_packages_per_buy` | integer | Most packages this seller accepts bound into one media buy. Absent means no limit. See [max_packages_per_buy](#max_packages_per_buy). |
 
 ##### package_flight_dates
 
 **Added in 4.0.** Whether the seller accepts `start_time` and `end_time` on individual packages of [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy#flight-date-validation) or `update_media_buy`, including `new_packages`. Absent means `true`.
 
 When `false`, the seller refuses a request that sets either field on a package with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and a `field` naming it, such as `packages[0].end_time`. The buyer sets the flight on the media buy and omits package dates. Reading the capability first avoids the refusal and the retry under a new `idempotency_key`.
+
+##### max_packages_per_buy
+
+**Added in 4.0.** Most packages this seller accepts bound into one media buy — whether created with [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy), [`buy_products`](/docs/media-buy/task-reference/buy_products), added by accepting a proposal, or added to an existing buy with [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy)'s `new_packages`. Absent means the seller declares no limit — nothing changes for existing sellers.
+
+A `create_media_buy` that carries more packages than this is refused with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) and `field: "packages"`. A `buy_products` that carries more purchases than this is refused the same way with `field: "purchases"`. A `update_media_buy` whose `new_packages`, combined with what the media buy already holds, would exceed the limit is refused the same way with `field: "new_packages"`. `accept_proposal` carries neither `packages` nor `purchases`, only `proposal_id`, so the seller counts only the purchases in the accepted proposal's `commercial_terms`. For an amendment, `commercial_terms` is the complete set of terms after the change and already includes the existing purchases. A count that exceeds the limit is refused the same way with `field: "proposal_id"`. A buyer that reads this capability first can plan one media buy per product for such a seller, rather than discover the limit from a refusal after choosing products and splitting the budget.
 
 ##### axe_integrations
 
