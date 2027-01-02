@@ -59,12 +59,13 @@ a `REVISION_UNREADABLE` issue for each affected obligation.
 |-----------|------|----------|-------------|
 | `account` | [account-ref](/docs/building/by-layer/L2/accounts-and-agents#account-references) | No | Account reference. Pass `{ "account_id": "..." }` or `{ "brand": {...}, "operator": "..." }` if the seller supports implicit resolution. Only returns media buys belonging to this account. When omitted, returns data across all accessible accounts. |
 | `media_buy_ids` | string[] | No* | Array of media buy IDs to retrieve |
+| `package_ids` | string[] | No | Added in 4.0. Narrow to a subset of packages within the selected media buy(s). For a dated read, lets a buyer pick packages that share one reporting timezone instead of narrowing `media_buy_ids` or dropping the date bound entirely. Honored only when the seller declares `media_buy.features.delivery_package_filtering`; a seller that doesn't know this parameter ignores it and returns the full buy, so buyers MUST check that capability flag before relying on the filter. Unknown or out-of-scope IDs are rejected with [`PACKAGE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-package-not-found). |
 | `status_filter` | string[] | No | Status filter: `"pending_creatives"`, `"pending_start"`, `"active"`, `"paused"`, `"completed"`. Defaults to `["active"]` when omitted. |
 | `start_date` | string | No | Report start date (YYYY-MM-DD), inclusive, as a calendar date in the product's reporting timezone (`reporting_capabilities.timezone`). Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `end_date` | string | No | Report end date (YYYY-MM-DD), **exclusive**, in the same reporting timezone as `start_date`. Omit for campaign lifetime data. Only accepted when product supports `date_range`. |
 | `reporting_dimensions` | object | No | Request dimensional breakdowns within `by_package`. Include a key as an empty object (e.g., `"device_type": {}`) to activate with defaults. Keys: `geo`, `device_type`, `device_platform`, `format`, `audience`, `demographic`, `placement`, `property`, `collection`, `installment`, `collection_property`, `installment_property`, `placement_property`, `spot`, `creative`, `keyword`, `catalog_item`. Most accept optional `limit`, `sort_by`, and `sort_direction`. `format` groups rows by canonical `format_kind`, not duration or other format-option parameters. Demographic also accepts canonical `age_ranges`, each of which must match the product's independent demographic reporting capability exactly. `spot` accepts only `limit`, returns rows ascending by `aired_at` (or `scheduled_at` when there is none), and defaults to the complete log for the reporting period. Geo requires `geo_level`; include `system` for metro/postal levels. `creative`, `keyword`, and `catalog_item` are returned automatically when the seller supports them, even when omitted from this object — including one of their keys is optional and upgrades that breakdown to a negotiated contract (`limit`, `sort_by`, `sort_direction`, and a binding truncation/sort-echo disclosure) without changing the automatic default. Unsupported dimensions are silently omitted. When a requested dimension is supported, the seller returns its array (possibly empty) and truncation flag. Metric-sorted dimensions also return applied-sort echoes; demographic and property-grain arrays also return suppression flags. Spot has no sort echoes. Unsupported requested demographic ranges return [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature); malformed requests return a validation error. |
 | `time_granularity` | string | No | Per-window slice granularity for pull recovery, matching `reporting_webhook.reporting_frequency` vocabulary (`hourly`, `daily`, `weekly`, `monthly`, `quarterly`, `post_campaign`). When set, the response includes `windows[]` slices shape-aligned with webhook fires at the same granularity. Capability-scoped — value MUST be in the product's `reporting_capabilities.windowed_pull_granularities`. See [Windowed pull recovery](#windowed-pull-recovery). |
-| `include_daily_breakdown` | boolean | No | When true, the seller MUST return `media_buy_deliveries[].daily_breakdown` over the requested range. It is still omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, sellers may leave `daily_breakdown` out. Default: false. |
+| `include_daily_breakdown` | boolean | No | When true, the seller MUST return `media_buy_deliveries[].daily_breakdown` over the requested range. It is still omitted for mixed-currency buys and when the in-scope packages (the selected `package_ids` subset when present, otherwise the whole buy's packages) span more than one reporting timezone. When false or omitted, sellers may leave `daily_breakdown` out. Default: false. |
 | `include_window_breakdown` | boolean | No | When `true` (and `time_granularity` is set), include the `windows[]` array on each media buy. Defaults to `false`. Ignored when `time_granularity` is omitted. |
 | `requested_metrics` | string[] | No | Narrow the response to a subset of metrics — same semantics as `reporting_webhook.requested_metrics`. Applies to `totals`, `by_package`, daily/window slices, and breakdown rows. When omitted, all available metrics are included (unchanged behavior). See [Requesting a metric subset](#requesting-a-metric-subset). |
 
@@ -72,10 +73,23 @@ a `REVISION_UNREADABLE` issue for each affected obligation.
 
 ### Deterministic filter contract
 
-`media_buy_ids` and accepted date bounds MUST observably scope the response.
-Every `media_buy_deliveries[]` row MUST have a `media_buy_id` in
+`media_buy_ids`, `package_ids`, and accepted date bounds MUST observably scope
+the response. Every `media_buy_deliveries[]` row MUST have a `media_buy_id` in
 `media_buy_ids` when that filter is present. A seller MUST NOT accept the filter
-and return delivery rows for other buys.
+and return delivery rows for other buys. When `package_ids` is present, every
+`by_package[]` row, `daily_breakdown[]` entry, and `windows[]` slice MUST be
+limited to those packages. For additive metrics such as `spend`, these rows
+MUST sum to `totals`, which is likewise computed only over them; reach,
+frequency, and rate metrics don't sum across packages or days and are exempt
+from this rule. A seller MUST NOT accept the filter and return rows
+or totals for other packages. An unknown `package_id`, or one outside the
+selected media buy(s), is rejected with
+[`PACKAGE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-package-not-found)
+rather than silently dropped. A seller that doesn't declare
+`media_buy.features.delivery_package_filtering` ignores `package_ids`
+entirely and returns the whole buy; on a dateless read, the buyer would
+otherwise mistake those full-buy totals for the selected packages', so
+buyers MUST check that capability flag before relying on the filter.
 
 Dates are calendar dates in the **reporting timezone**: the
 `reporting_capabilities.timezone` of the products behind the in-scope packages.
@@ -98,12 +112,14 @@ A date-bounded request covers one reporting timezone. When its in-scope packages
 span products with different reporting timezones, the seller MUST reject it with
 [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error)
 rather than pick a timezone. The buyer narrows `media_buy_ids` to buys that
-share one reporting timezone, or omits both dates. There is no package filter,
-so a single buy whose own packages span reporting timezones can only be read
-without dates. Two additional constraints apply to lifetime reads when packages
-span multiple reporting timezones:
-- **Buy-level `daily_breakdown`**: Sellers MUST omit this aggregate breakdown when the media buy's packages span more than one reporting timezone. Package-level `daily_breakdown` remains, each in its own product's reporting timezone.
-- **`time_granularity` of `daily`, `weekly`, `monthly` or `quarterly`**: Sellers MUST reject with [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) when the in-scope packages span more than one reporting timezone. The buyer narrows `media_buy_ids` to buys sharing one reporting timezone.
+share one reporting timezone, narrows `package_ids` to packages of one buy that
+share one reporting timezone, or omits both dates. `package_ids` lets a single
+buy whose own packages span reporting timezones still get a dated read, scoped
+to the packages in one of them; `by_package`, totals, and `reporting_period`
+are all limited to that subset. Two additional constraints apply to lifetime
+reads when packages span multiple reporting timezones:
+- **Buy-level `daily_breakdown`**: Sellers MUST omit this aggregate breakdown when the *in-scope* packages span more than one reporting timezone — the whole buy's packages when `package_ids` is absent, or just the selected subset when it's present. A `package_ids` selection that shares one reporting timezone keeps buy-level `daily_breakdown`, limited to those packages per the deterministic filter contract above, even if the buy's other packages are in a different timezone. Package-level `daily_breakdown` remains, each in its own product's reporting timezone.
+- **`time_granularity` of `daily`, `weekly`, `monthly` or `quarterly`**: Sellers MUST reject with [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) when the in-scope packages span more than one reporting timezone. The buyer narrows `media_buy_ids` to buys sharing one reporting timezone, or `package_ids` to packages that do.
 
 Exact
 `reporting_revision_id` reads return the revision's own period, whose
@@ -148,7 +164,7 @@ Returns delivery data as per-media-buy rows:
 | `status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`). In webhook context, may also be `reporting_delayed` or `failed`. Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
 | `totals` | Metrics aggregated within this media buy. Legacy or external mixed-currency buys omit monetary totals such as `spend`. When the buy's packages report a `metric_id` under more than one qualifier set (in `by_package[].metric_values` or a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, such as `viewability` or `brand_lift`) from `totals` and from every window slice's `totals` rather than combine rows; read the package rows instead. One row is one `(scope, metric_id, qualifier)` key. |
 | `by_package` | Sellers SHOULD return at least one row, one per package; 4.0 is expected to require it (adcp#8973). Package-level breakdowns with delivery_status, paused state, pacing_index, and an optional forward-looking `projection` |
-| `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Returned when `include_daily_breakdown` is true; otherwise the seller may leave it out. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain, and for buys whose packages span more than one reporting timezone. |
+| `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Returned when `include_daily_breakdown` is true; otherwise the seller may leave it out. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain, and when the in-scope packages (the selected `package_ids` subset when present, otherwise the whole buy's packages) span more than one reporting timezone. |
 
 When `include_package_daily_breakdown` is true, each `by_package[].daily_breakdown` row can also carry `grps`, the Gross Rating Points the package delivered that day against its priced demographic, so a buyer can pace a cost-per-point package through its flight. Daily points follow the package row's `measurement_window` and `is_final`. Sellers omit `grps` when the package is not rated or daily points are not yet available.
 
@@ -702,8 +718,9 @@ asyncio.run(main())
 | [`AUTH_MISSING`](/docs/building/verification/compliance-catalog#error-code-auth-missing) | No credentials presented | Provide credentials via auth header |
 | [`AUTH_INVALID`](/docs/building/verification/compliance-catalog#error-code-auth-invalid) | Credentials rejected (expired / revoked) | Human credential rotation required; do not auto-retry |
 | [`MEDIA_BUY_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-media-buy-not-found) | Media buy doesn't exist | Verify `media_buy_id`; for legacy correlation use [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) + `context.internal_campaign_id` |
+| [`PACKAGE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-package-not-found) | A `package_ids` entry doesn't exist, or doesn't belong to any selected media buy | Verify each `package_id` against [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys), scoped to the selected `media_buy_ids` |
 | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) | A date string or filter violates its schema constraints | Use YYYY-MM-DD dates and a documented status value |
-| [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) | Only one date is present, `end_date` is not after `start_date`, or a dated request spans products with different reporting timezones | Supply both dates with `start_date < end_date`. Narrow `media_buy_ids` to buys sharing one reporting timezone, or omit both dates for lifetime delivery |
+| [`VALIDATION_ERROR`](/docs/building/verification/compliance-catalog#error-code-validation-error) | Only one date is present, `end_date` is not after `start_date`, or a dated request spans products with different reporting timezones | Supply both dates with `start_date < end_date`. Narrow `media_buy_ids` or `package_ids` to a scope sharing one reporting timezone, or omit both dates for lifetime delivery |
 | [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature) | Product only supports lifetime reporting | Omit `start_date` and `end_date`. Check `reporting_capabilities.date_range_support` on the product. |
 | [`UNSUPPORTED_GRANULARITY`](/docs/building/verification/compliance-catalog#error-code-unsupported-granularity) | Requested `time_granularity` is not in the product's `windowed_pull_granularities` | Re-issue with a granularity from `error.details.supported_granularities`, or omit `time_granularity` to fall back to cumulative date-range pulls. See [Windowed pull recovery](#windowed-pull-recovery). |
 | [`REFERENCE_NOT_FOUND`](/docs/building/verification/compliance-catalog#error-code-reference-not-found) | Unknown or unauthorized `reporting_revision_id` + account combination (nondisclosing — expired, compacted, inaccessible, and absent revisions return the same response) | Verify the revision ID exists and is accessible to the authenticated account |

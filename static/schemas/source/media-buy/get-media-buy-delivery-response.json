@@ -62,7 +62,7 @@
     },
     "reporting_period": {
       "type": "object",
-      "description": "Half-open period for the report: start is inclusive and end is exclusive. Both are instants. For a date-bounded request they are the instants at which start_date and end_date begin in the reporting timezone (the in-scope products' reporting_capabilities.timezone, echoed in timezone). They fall on UTC midnight only when that timezone is UTC. An exact reporting_revision_id read returns the revision's period instead, whose source_timezone names its calendar.",
+      "description": "Half-open period for the report: start is inclusive and end is exclusive. Both are instants. For a date-bounded request they are the instants at which start_date and end_date begin in the reporting timezone (the in-scope products' reporting_capabilities.timezone, echoed in timezone — narrowed to the products behind package_ids when the request carries it). They fall on UTC midnight only when that timezone is UTC. An exact reporting_revision_id read returns the revision's period instead, whose source_timezone names its calendar.",
       "properties": {
         "start": {
           "$ref": "/schemas/core/timestamp.json",
@@ -185,7 +185,7 @@
           },
           "by_package": {
             "type": "array",
-            "description": "Metrics broken down by package. Every media buy has at least one package, so sellers SHOULD return at least one row, one per package in the media buy. A seller that cannot report a buy SHOULD omit its delivery row and return an error rather than return an empty array. AdCP 4.0 is expected to require at least one row (adcp#8973).",
+            "description": "Metrics broken down by package. Every media buy has at least one package, so sellers SHOULD return at least one row, one per package in the media buy. A seller that cannot report a buy SHOULD omit its delivery row and return an error rather than return an empty array. AdCP 4.0 is expected to require at least one row (adcp#8973). When the request carried package_ids, this array is limited to those packages, and totals are computed only over them.",
             "items": {
               "allOf": [
                 {
@@ -1032,7 +1032,7 @@
           },
           "daily_breakdown": {
             "type": "array",
-            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the media buy's packages span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
+            "description": "Day-by-day delivery for a media-buy row with one currency. Sellers MUST omit this aggregate breakdown for a legacy or externally created mixed-currency buy because these rows have no package currency field. Sellers MUST also omit this aggregate breakdown when the in-scope packages (the selected package_ids subset when present, otherwise the whole buy's packages) span more than one reporting timezone; package-level daily_breakdown remains, each in its own product's reporting timezone. When package_ids selects packages sharing one reporting timezone, this breakdown is limited to those packages even if the buy's other packages are in a different timezone. Returned when include_daily_breakdown is true, subject to those omissions; otherwise the seller MAY leave it out. A row may omit impressions from AdCP 3.3 (see core/delivery-metrics.json impressions): absence means not measured, not zero.",
             "items": {
               "type": "object",
               "properties": {

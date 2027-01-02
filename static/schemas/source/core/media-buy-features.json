@@ -21,6 +21,11 @@
       "type": "boolean",
       "description": "Honors property_list parameter in get_products to filter results to buyer-approved properties"
     },
+    "delivery_package_filtering": {
+      "type": "boolean",
+      "x-added-in": "4.0.0",
+      "description": "Honors package_ids in get_media_buy_delivery to scope by_package, daily_breakdown, windows[], and totals to the selected packages. Absent means not declared: a buyer MUST NOT assume the filter was applied and MUST verify by_package membership against the packages it requested before trusting totals as package-scoped."
+    },
     "catalog_management": {
       "type": "boolean",
       "description": "Supports sync_catalogs task for catalog feed management with platform review and approval"

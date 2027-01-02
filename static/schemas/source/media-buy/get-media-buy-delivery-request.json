@@ -14,7 +14,7 @@
       "then": {
         "not": {
           "anyOf": [
-            { "required": ["media_buy_ids"] }, { "required": ["start_date"] }, { "required": ["end_date"] },
+            { "required": ["media_buy_ids"] }, { "required": ["package_ids"] }, { "required": ["start_date"] }, { "required": ["end_date"] },
             { "required": ["status_filter"] }, { "required": ["requested_metrics"] }, { "required": ["reporting_dimensions"] },
             { "required": ["attribution_window"] }, { "required": ["include_package_daily_breakdown"] }, { "required": ["include_daily_breakdown"] }, { "required": ["time_granularity"] }, { "required": ["include_window_breakdown"] }
           ]
@@ -40,6 +40,15 @@
       },
       "minItems": 1
     },
+    "package_ids": {
+      "type": "array",
+      "x-added-in": "4.0.0",
+      "description": "Optional package selector, scoped to the media buy(s) selected via media_buy_ids (or, when media_buy_ids is also omitted, to every accessible media buy). Lets a buyer narrow to a subset of one buy's packages instead of narrowing media_buy_ids, for example when a buy's packages span more than one reporting timezone and the buyer wants a dated read for just the packages in one of them. When present alongside start_date/end_date, the date-bounded-request timezone rule on start_date applies to this package subset rather than to every package of every selected buy. The response's by_package, daily_breakdown, and windows[] are limited to these package_ids; for additive metrics such as spend they sum to totals, which are computed only over them (reach, frequency, and rate metrics don't sum and are exempt), while reporting_period reflects their shared reporting timezone. Unknown or out-of-scope package IDs are rejected with PACKAGE_NOT_FOUND (see error-code.json). A seller that does not declare media_buy.features.delivery_package_filtering ignores this filter entirely, so buyers MUST check that capability flag before relying on it.",
+      "items": {
+        "$ref": "/schemas/core/applicable-package-id.json"
+      },
+      "minItems": 1
+    },
     "reporting_revision_id": {
       "type": "string",
       "minLength": 1,
@@ -61,7 +70,7 @@
     "start_date": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-      "description": "Inclusive start date for the reporting period (YYYY-MM-DD), as a calendar date in the reporting timezone: the reporting_capabilities.timezone of the products behind the in-scope packages. It is a UTC day only when that timezone is UTC. When omitted along with end_date, returns campaign lifetime data. Only accepted when the product's reporting_capabilities.date_range_support is 'date_range'. A date-bounded request whose in-scope packages span more than one reporting timezone MUST be rejected with VALIDATION_ERROR. The buyer narrows media_buy_ids to buys that share one reporting timezone, or omits both dates when a single buy's packages span reporting timezones."
+      "description": "Inclusive start date for the reporting period (YYYY-MM-DD), as a calendar date in the reporting timezone: the reporting_capabilities.timezone of the products behind the in-scope packages (or, when package_ids is present, behind just those packages). It is a UTC day only when that timezone is UTC. When omitted along with end_date, returns campaign lifetime data. Only accepted when the product's reporting_capabilities.date_range_support is 'date_range'. A date-bounded request whose in-scope packages span more than one reporting timezone MUST be rejected with VALIDATION_ERROR. The buyer narrows media_buy_ids to buys that share one reporting timezone, narrows package_ids to packages of one buy that share one reporting timezone, or omits both dates when the in-scope packages span reporting timezones."
     },
     "end_date": {
       "type": "string",
@@ -77,7 +86,7 @@
       "type": "boolean",
       "default": false,
       "x-added-in": "4.0.0",
-      "description": "When true, the seller MUST return media_buy_deliveries[].daily_breakdown over the requested range, under that field's existing rules: it is omitted for mixed-currency buys and for buys whose packages span more than one reporting timezone. When false or omitted, the seller MAY leave daily_breakdown out."
+      "description": "When true, the seller MUST return media_buy_deliveries[].daily_breakdown over the requested range, under that field's existing rules: it is omitted for mixed-currency buys and when the in-scope packages (the selected package_ids subset when present, otherwise the whole buy's packages) span more than one reporting timezone. When false or omitted, the seller MAY leave daily_breakdown out."
     },
     "requested_metrics": {
       "type": "array",
