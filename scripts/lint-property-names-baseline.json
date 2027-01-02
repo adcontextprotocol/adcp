@@ -375,6 +375,7 @@
     {"rule":"singular-array","site":"protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/conversion_tracking/properties/attribution_windows/items/properties/post_view"},
     {"rule":"singular-array","site":"signals/get-signals-response.json#/properties/incomplete"},
     {"rule":"singular-array","site":"sponsored-intelligence/si-capabilities.json#/properties/components/properties/standard"},
+    {"rule":"singular-array","site":"sponsored-intelligence/si-get-offering-response.json#/properties/unchecked_intent"},
     {"rule":"singular-array","site":"sponsored-intelligence/si-identity.json#/properties/consent_scope"},
     {"rule":"suffix-type","site":"brand/acquire-rights-response.json#/oneOf/1/properties/estimated_response_time"},
     {"rule":"suffix-type","site":"brand/creative-approval-response.json#/oneOf/2/properties/estimated_response_time"},
