@@ -185,7 +185,7 @@
           },
           "by_package": {
             "type": "array",
-            "description": "Metrics broken down by package. Every media buy has at least one package, so sellers SHOULD return at least one row, one per package in the media buy. A seller that cannot report a buy SHOULD omit its delivery row and return an error rather than return an empty array. AdCP 4.0 is expected to require at least one row (adcp#8973).",
+            "description": "Metrics broken down by package. Every media buy has at least one package, so a row that reports delivery carries at least one by_package row, one per package in the media buy. The array may be empty only on a row whose status says its data is unavailable (reporting_delayed or failed). A seller that cannot report a buy on a read omits its delivery row and returns an error.",
             "items": {
               "allOf": [
                 {
@@ -1099,6 +1099,29 @@
                   "required": [
                     "spend"
                   ]
+                }
+              }
+            }
+          },
+          {
+            "$comment": "A row that reports delivery has at least one by_package row. Written as if/else so that the rule also applies when status is missing or unrecognized.",
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "reporting_delayed",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "else": {
+              "properties": {
+                "by_package": {
+                  "minItems": 1
                 }
               }
             }

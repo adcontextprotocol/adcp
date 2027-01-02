@@ -18344,6 +18344,21 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
     };
   }
 
+  // 4.0 requires a by_package row on every delivery row that reports delivery
+  // (#8973). Only a seeded fixture can hold a buy without packages; a 4.x
+  // caller gets an error instead of that row. 3.x callers, and callers with no
+  // served version, keep the row with an empty array.
+  if (mb.packages.length === 0
+    && !servesReleaseBefore(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) {
+    return {
+      errors: [{
+        code: 'INVALID_STATE',
+        message: `Media buy ${mb.mediaBuyId} has no packages, so there is no delivery to report.`,
+        field: 'media_buy_ids',
+      }],
+    };
+  }
+
   const declaredMetrics = new Set(
     mb.packages.flatMap(pkg => {
       const reporting = productMap.get(pkg.productId)?.reporting_capabilities as ReportingCapabilitiesView | undefined;
