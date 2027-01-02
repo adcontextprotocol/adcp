@@ -237,6 +237,7 @@ A delivery or audience figure can carry several independent provenance fields. E
 
 How the fields combine:
 
+- **Licensed, seller-operated systems.** `vendor_relationship` is decided by ownership and control, not by who runs the system. A seller that licenses another company's ad server, operates it, and reports its counts as vendor metrics under the licensor's brand declares `third_party`. That value does not mean the licensor was engaged to check delivery, or that the figures are unfiltered. Buyers MUST NOT infer either from it; the seller describes how the counts are produced and filtered in `delivery_measurement`.
 - **Provider versus vendor.** `measurement_source` names a provider as a slug on a measured-channel row. `vendor` names a vendor as a BrandRef on a vendor-defined metric, and `vendor_relationship` says how that vendor stands relative to the seller. Neither is a quality ranking, and neither implies the other.
 - **Tier, not provider.** `estimation_basis`, `impression_basis` and `circulation_basis` record how a figure was derived. The provider rides `measurement_source`, so an `audited` circulation figure still names its auditor there. Currencies change over time, so tier values stay stable while provider slugs vary.
 - **Notation, not provenance.** `demographic_system` only fixes how `P25-54` or `M25-54` is written. Report the provider that measured the audience in `measurement_source`.
