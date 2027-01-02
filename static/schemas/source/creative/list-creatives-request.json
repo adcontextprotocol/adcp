@@ -88,6 +88,12 @@
       "default": false,
       "description": "Include a lightweight delivery snapshot per creative (lifetime impressions and last-served date). For detailed performance analytics, use get_creative_delivery."
     },
+    "include_effective_trackers": {
+      "type": "boolean",
+      "default": false,
+      "x-added-in": "4.0.0",
+      "description": "Include effective_trackers on each assigned_packages row: the complete trafficking-ready tracker set for that creative-to-package assignment, with the sender's own identity macros filled in. For hand-trafficked placements (direct deals, connected TV, a publisher whose ad server doesn't speak AdCP). Ignored when include_assignments is false."
+    },
     "include_items": {
       "type": "boolean",
       "default": false,

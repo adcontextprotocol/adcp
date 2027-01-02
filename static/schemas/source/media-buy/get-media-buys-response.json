@@ -516,6 +516,11 @@
                         "description": "The landing page actually served for this creative on this package: the assignment override when present, otherwise the creative's own click-through destination when unique. Sellers supporting creative.supports_assignment_landing_page MUST return that effective destination when it is unique. Omit when no destination exists or an unoverridden creative has multiple destinations; those remain available in the creative's assets. MUST NOT select one destination arbitrarily. Macro-bearing readback retains the effective URL template under the same rules as the creative's own click-through.",
                         "x-added-in": "3.3.0"
                       },
+                      "effective_trackers": {
+                        "$ref": "/schemas/core/effective-trackers.json",
+                        "x-added-in": "4.0.0",
+                        "description": "The complete trafficking-ready tracker set for this creative on this package, returned only when the request set include_effective_trackers."
+                      },
                       "installment_refs": {
                         "x-status": "experimental",
                         "x-added-in": "3.3.0",
