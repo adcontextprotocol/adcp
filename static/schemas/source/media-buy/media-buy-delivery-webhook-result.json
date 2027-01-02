@@ -148,7 +148,7 @@
           },
           "by_package": {
             "type": "array",
-            "description": "Metrics broken down by package.",
+            "description": "Metrics broken down by package. A row that reports delivery carries at least one by_package row, one per package in the media buy. The array may be empty only on a row whose status says its data is unavailable (reporting_delayed or failed).",
             "items": {
               "allOf": [
                 {
@@ -229,6 +229,29 @@
                   "required": [
                     "spend"
                   ]
+                }
+              }
+            }
+          },
+          {
+            "$comment": "A row that reports delivery has at least one by_package row. Written as if/else so that the rule also applies when status is missing or unrecognized.",
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "reporting_delayed",
+                    "failed"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "else": {
+              "properties": {
+                "by_package": {
+                  "minItems": 1
                 }
               }
             }
