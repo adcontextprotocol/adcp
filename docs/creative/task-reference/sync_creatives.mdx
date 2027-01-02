@@ -156,7 +156,7 @@ A product can declare a separate `creative_policy.review_sla` for time to an app
 | `creative_ids`    | string[]   | No       | Optional filter to limit sync scope to specific creative IDs. Only these creatives are affected, others remain untouched. Useful for partial updates and error recovery. |
 | `assignments`     | array      | No       | Deprecated additive `{creative_id, package_id}` shorthand. Optional `weight` and `placement_ids` per assignment. It does not carry `landing_page_url` or `trackers`; send those on an `assign` operation. |
 | `assignment_operations` | array | Conditional | Ordered `assign`, `unassign`, `replace`, or `merge` operations for existing creative IDs, without requiring creative uploads. Send only operations the seller lists in `creative.assignment_operations` ([Which operations a seller accepts](#which-operations-a-seller-accepts)). Only `assign` accepts capability-gated `landing_page_url` and `trackers`; `replace` transfers the replaced assignment's settings, including those, to the replacement ([Replacing a creative on a package](#replacing-a-creative-on-a-package)). `assign` and `replace` also accept experimental `installment_refs` ([Assigning to specific installments](#assigning-to-specific-installments-experimental)). The request is atomic and requires strict validation. |
-| `dry_run`         | boolean    | No       | When true, rehearse this exact sync operation without applying it (default: false). Use this for seller trafficking acceptance checks; use [`validate_input`](https://adcontextprotocol.org/schemas/v3/creative/validate-input-request.json) for manifest-only preflight against canonical/product format targets. |
+| `dry_run`         | boolean    | No       | When true, rehearse this exact sync operation without applying it (default: false). Use this for seller trafficking acceptance checks; use [`validate_input`](https://adcontextprotocol.org/schemas/latest/creative/validate-input-request.json) for manifest-only preflight against canonical/product format targets. |
 | `validation_mode` | string     | No       | Validation strictness: `"strict"` (default) or `"lenient"`                                                                                                               |
 | `delete_missing`  | boolean    | No       | When true, creatives not in this sync are archived (default: false). Cannot be combined with `creative_ids`. Cannot delete creatives assigned to active, non-paused packages. Sellers that declare `creative.stable_creative_ids` never archive [seller-created creatives](#seller-assigned-creative-ids); others may. |
 
@@ -800,7 +800,7 @@ Responses use discriminated unions — a response has exactly one of three shape
 **3. Submitted task envelope** — whole operation queued asynchronously (batch ingestion, governance review gating the sync):
 
 - `status` - Always `"submitted"`
-- `task_id` - Handle for polling via [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) on the A2A profile (or the advertised AdCP polling task on MCP), or receiving a webhook on completion
+- `task_id` - Handle for polling via [`get_task_status`](https://adcontextprotocol.org/schemas/latest/protocol/get-task-status-request.json) on the A2A profile (or the advertised AdCP polling task on MCP), or receiving a webhook on completion
 - `message` - Optional human-readable explanation of the queue state
 
 The final per-creative `creatives` array lands on the task completion artifact, not on the submitted envelope. Per-item async review (one creative in `pending_review` while the rest of the sync resolves synchronously) belongs on the synchronous success branch with `status: "pending_review"` on that item, not here.
@@ -1306,7 +1306,7 @@ Two distinct async patterns — match the right one to the agent's behavior:
 - `message` — optional human-readable explanation
 - No `creatives` array on this envelope
 
-Invoke [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) on the A2A profile (or the advertised AdCP polling task on MCP), or wait for the webhook. The completion artifact carries the `creatives` array with per-item `action`/`status` results; operation-level failures surface as `status: "failed"` on the task.
+Invoke [`get_task_status`](https://adcontextprotocol.org/schemas/latest/protocol/get-task-status-request.json) on the A2A profile (or the advertised AdCP polling task on MCP), or wait for the webhook. The completion artifact carries the `creatives` array with per-item `action`/`status` results; operation-level failures surface as `status: "failed"` on the task.
 
 **See:** [Webhooks](/docs/building/by-layer/L3/webhooks) for webhook configuration.
 
@@ -1391,7 +1391,7 @@ If the seller needs a person to confirm a match, it returns the [`submitted` env
 - Rehearses the same `sync_creatives` acceptance path without committing library, assignment, review, or serving changes
 - Returns operation-level errors, per-creative failures, assignment errors, and warnings the seller can determine before mutation
 - Does not create or update creatives, package assignments, review state, or serving state
-- Use for seller trafficking acceptance checks; use [`validate_input`](https://adcontextprotocol.org/schemas/v3/creative/validate-input-request.json) for manifest-only canonical/product preflight
+- Use for seller trafficking acceptance checks; use [`validate_input`](https://adcontextprotocol.org/schemas/latest/creative/validate-input-request.json) for manifest-only canonical/product preflight
 
 ## Error handling
 
@@ -1414,7 +1414,7 @@ Sellers that declare `creative_specs.vast_validation` of `document` or `wrapper`
 
 1. **Use upsert semantics** - Same `creative_id` updates existing creative rather than creating duplicates. This allows iterative creative development. Note: updates are blocked for creatives in active delivery (see #6), except as #6 describes for a seller that declares `creative.live_updates`.
 
-2. **Rehearse seller acceptance first** - Use `dry_run: true` when you need to catch upload, upsert, assignment, account, policy, or format errors before mutating the seller's creative library. Use [`validate_input`](https://adcontextprotocol.org/schemas/v3/creative/validate-input-request.json) earlier in the workflow only for manifest-structure preflight or multi-target product comparison.
+2. **Rehearse seller acceptance first** - Use `dry_run: true` when you need to catch upload, upsert, assignment, account, policy, or format errors before mutating the seller's creative library. Use [`validate_input`](https://adcontextprotocol.org/schemas/latest/creative/validate-input-request.json) earlier in the workflow only for manifest-structure preflight or multi-target product comparison.
 
 3. **Batch assignment operations** - Use one idempotent `assignment_operations[]` call for assignment updates, removals, and replacements, using only the operations the seller lists in `creative.assignment_operations`. This keeps creative trafficking separate from MediaBuy commercial controls and avoids races between calls.
 
