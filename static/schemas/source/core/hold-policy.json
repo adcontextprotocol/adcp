@@ -14,13 +14,13 @@
       "description": "Whether a successful finalize places an inventory hold. true means an exclusive, first-position hold: until expires_at, no other buyer's hold or booking takes the held inventory. Ranked holds are declared by the separate rankable field (#8086); available is not reinterpreted, so available true without rankable true keeps this exclusive, first-position meaning. false means finalize commits terms only for this entry (terms_only semantics): no hold, expires_at is the acceptance window, and the seller MUST NOT return hold_unavailable for the entry. A draft whose allocated products include any product whose effective policy is non-holdable MUST itself declare available false; there are no partial holds within a proposal. Declaring available false does not require listing media_buy.delegated_composition. As for hold_semantics terms_only, the seller MUST NOT return such a committed proposal to a caller whose adcp_version is below 3.3; it fails the request at task level with UNSUPPORTED_FEATURE."
     },
     "min_duration": {
-      "$ref": "#/definitions/positive_duration",
+      "$ref": "#/$defs/positive_duration",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Minimum hold the seller promises. A successful finalize MUST set expires_at no earlier than the committed proposal's hold_placed_at plus this duration. A draft's min_duration MUST NOT exceed the max_duration of any allocated product that declares one."
     },
     "max_duration": {
-      "$ref": "#/definitions/positive_duration",
+      "$ref": "#/$defs/positive_duration",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Longest initial hold the seller will place at finalize: expires_at MUST NOT be later than the committed proposal's hold_placed_at plus this duration. A draft's max_duration MUST NOT exceed the max_duration of any allocated product that declares one."
@@ -33,7 +33,7 @@
       "description": "Whether the seller accepts refine_proposals action extend_hold (experimental, media_buy.hold_extension, gated by get_adcp_capabilities media_buy.proposal_refinement.hold_extension) for a hold placed under this policy. Defaults to false: when false or absent, the seller declines extend_hold with hold_unavailable and buyers SHOULD NOT send it. A draft is extendable only if every allocated product's effective policy is extendable. Each extension successor carries this policy forward unchanged."
     },
     "max_total_duration": {
-      "$ref": "#/definitions/positive_duration",
+      "$ref": "#/$defs/positive_duration",
       "x-status": "experimental",
       "x-added-in": "3.3.0",
       "description": "Ceiling on the total length of a hold placed under this policy, across the whole extension chain, measured from the original hold_placed_at (extended successors carry hold_placed_at forward). An extend_hold successor's expires_at MUST NOT exceed the original hold_placed_at plus this duration; an extension never resets it. Allowed only when extendable is true. A draft's max_total_duration MUST NOT exceed the max_total_duration of any allocated product that declares one."
@@ -69,7 +69,7 @@
       "then": { "not": { "required": ["max_total_duration"] } }
     }
   ],
-  "definitions": {
+  "$defs": {
     "positive_duration": {
       "type": "string",
       "maxLength": 64,

@@ -5,7 +5,7 @@
   "description": "Aggregate geographic footprint for a DOOH/OOH network product, for network/regional products where per-screen location disclosure via placement dooh_placement_attributes.location is not practical. The two are not mutually exclusive: a product may disclose concrete placement locations, an aggregate summary, or both.",
   "x-added-in": "3.3.0",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "DoohVenueCount": {
       "title": "DOOH Venue Count",
       "type": "object",
@@ -21,8 +21,7 @@
           "description": "Classification system for metro or postal_area rows. Metro rows use metro-system.json values such as 'nielsen_dma'; native postal rows use country-local postal-system.json values such as 'zip' with country 'US'; deprecated legacy postal rows may use legacy-postal-system.json values such as 'us_zip'. Omit for country and region rows."
         },
         "country": {
-          "type": "string",
-          "pattern": "^[A-Z]{2}$",
+          "$ref": "/schemas/core/country-code.json",
           "description": "ISO 3166-1 alpha-2 country code. Required for native postal_area rows; omitted for legacy postal rows, metro rows, country rows, and region rows."
         },
         "geo_code": {
@@ -51,8 +50,7 @@
           "then": {
             "properties": {
               "geo_code": {
-                "type": "string",
-                "pattern": "^[A-Z]{2}$",
+                "$ref": "/schemas/core/country-code.json",
                 "description": "ISO 3166-1 alpha-2 country code."
               }
             },
@@ -69,8 +67,7 @@
           "then": {
             "properties": {
               "geo_code": {
-                "type": "string",
-                "pattern": "^[A-Z]{2}-[A-Z0-9]{1,3}$",
+                "$ref": "/schemas/core/country-subdivision-code.json",
                 "description": "ISO 3166-2 subdivision code."
               }
             },
@@ -119,7 +116,7 @@
       "type": "array",
       "maxItems": 100,
       "description": "Aggregate venue/screen counts broken out by geography and, optionally, venue type.",
-      "items": { "$ref": "#/definitions/DoohVenueCount" },
+      "items": { "$ref": "#/$defs/DoohVenueCount" },
       "minItems": 1
     }
   },

@@ -7,10 +7,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { resolveSchema, schemaAt } = require('./helpers/named-scalar-schemas.cjs');
 
 const SRC = path.join(__dirname, '..', 'static', 'schemas', 'source');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(SRC, f), 'utf8'));
-const at = (obj, keys) => keys.reduce((o, k) => o[k], obj);
+// Reads through each `$ref` on the way; the site at the end keeps its own annotations.
+const at = (obj, keys) => schemaAt(obj, ...keys);
 
 const WHOLE_FILE_3_3 = [
   // Account requests (account.requests, #8280).
@@ -72,9 +74,9 @@ const PROPERTIES_3_3 = [
   ['core/media-buy-features.json', ['properties', 'catalog_ingestion']],
   ['core/media-buy-features.json', ['properties', 'supports_property_breakdown']],
   ['core/media-buy-features.json', ['properties', 'supports_installment_property_breakdown']],
-  ['core/canonical-placement.json', ['definitions', 'CanonicalDoohPlacementAttributes', 'properties', 'location']],
-  ['core/placement-definition.json', ['definitions', 'PublisherDoohPlacementAttributes', 'properties', 'location']],
-  ['core/placement.json', ['definitions', 'ProductDoohPlacementAttributes', 'properties', 'location']],
+  ['core/canonical-placement.json', ['$defs', 'CanonicalDoohPlacementAttributes', 'properties', 'location']],
+  ['core/placement-definition.json', ['$defs', 'PublisherDoohPlacementAttributes', 'properties', 'location']],
+  ['core/placement.json', ['$defs', 'ProductDoohPlacementAttributes', 'properties', 'location']],
   ['core/canonical-product.json', ['properties', 'dooh_inventory_summary']],
   ['core/product.json', ['properties', 'dooh_inventory_summary']],
   ['core/delivery-metrics.json', ['properties', 'print_metrics']],
@@ -91,10 +93,10 @@ const PROPERTIES_3_3 = [
   ['core/canonical-forecast-point.json', ['properties', 'impression_basis']],
   ['core/canonical-forecast-point.json', ['properties', 'audience_multiplier']],
   ['core/canonical-forecast-point.json', ['properties', 'impression_basis_breakdown']],
-  ['core/placement.json', ['definitions', 'ProductDoohPlacementAttributes', 'properties', 'impression_basis']],
-  ['core/placement.json', ['definitions', 'ProductDoohPlacementAttributes', 'properties', 'audience_multiplier']],
-  ['core/canonical-placement.json', ['definitions', 'CanonicalDoohPlacementAttributes', 'properties', 'impression_basis']],
-  ['core/canonical-placement.json', ['definitions', 'CanonicalDoohPlacementAttributes', 'properties', 'audience_multiplier']],
+  ['core/placement.json', ['$defs', 'ProductDoohPlacementAttributes', 'properties', 'impression_basis']],
+  ['core/placement.json', ['$defs', 'ProductDoohPlacementAttributes', 'properties', 'audience_multiplier']],
+  ['core/canonical-placement.json', ['$defs', 'CanonicalDoohPlacementAttributes', 'properties', 'impression_basis']],
+  ['core/canonical-placement.json', ['$defs', 'CanonicalDoohPlacementAttributes', 'properties', 'audience_multiplier']],
   ['core/reporting-webhook.json', ['properties', 'operation_id']],
   ['governance/sync-plans-request.json', ['properties', 'plans', 'items', 'properties', 'budget', 'properties', 'periods']],
   ['protocol/get-adcp-capabilities-response.json', ['properties', 'governance', 'properties', 'supports_budget_periods']],
@@ -114,7 +116,7 @@ const PROPERTIES_3_3 = [
   ['core/assets/zip-asset.json', ['properties', 'sizes']],
   ['core/assets/html-asset.json', ['properties', 'sizes']],
   ['core/assets/display-tag-asset.json', ['properties', 'sizes']],
-  ['brand.json', ['definitions', 'brand', 'properties', 'prohibited_terms']],
+  ['brand.json', ['$defs', 'brand', 'properties', 'prohibited_terms']],
   ['core/agent-notification-config.json', ['properties', 'signing_profile']],
   ['core/notification-config.json', ['properties', 'signing_profile']],
   ['core/push-notification-config.json', ['properties', 'signing_profile']],
@@ -126,7 +128,7 @@ const PROPERTIES_3_3 = [
   ['media-buy/sync-event-sources-response.json', ['oneOf', 0, 'properties', 'event_sources', 'items', 'properties', 'archived']],
   ['creative/list-creatives-response.json', ['properties', 'creatives', 'items', 'properties', 'provenance']],
   ['core/error.json', ['properties', 'mutation_outcome']],
-  ['core/evaluator-spec.json', ['oneOf', 1, 'properties', 'agent_url']],
+  ['core/evaluator-spec.json', ['oneOf', 1, 'allOf', 1, 'properties', 'agent_url']],
   ['core/canonical-projection-ref.json', ['properties', 'supported_delivery_types']],
   ['media-buy/request-proposals-response.json', ['properties', 'later_proposals']],
   ['creative/validate-input-result.json', ['properties', 'warnings', 'items', 'properties', 'field']],
@@ -149,7 +151,7 @@ const PROPERTIES_3_3 = [
   ['core/media-buy.json', ['properties', 'cancellation_effective_at']],
   ['media-buy/get-media-buys-response.json', ['properties', 'media_buys', 'items', 'properties', 'cancellation_effective_at']],
   ['core/reporting-obligation.json', ['properties', 'stub']],
-  ['protocol/get-principal-response.json', ['properties', 'result', 'oneOf', 0, 'properties', 'reporting_subscription_page']],
+  ['protocol/get-principal-response.json', ['$defs', 'principal_result', 'oneOf', 0, 'properties', 'reporting_subscription_page']],
   ['core/account-authorization.json', ['properties', 'regranted_at']],
   ['core/media-buy.json', ['properties', 'flight_history']],
   ['media-buy/get-media-buys-response.json', ['properties', 'media_buys', 'items', 'properties', 'flight_history']],
@@ -161,9 +163,9 @@ const PROPERTIES_3_3 = [
   ['media-buy/get-reporting-status-response.json', ['properties', 'scope', 'properties', 'delivery_config_generations', 'items', 'properties', 'offering_id']],
   ['compliance/comply-test-controller-request.json', ['properties', 'params', 'properties', 'allowed_tasks']],
   ['compliance/comply-test-controller-request.json', ['properties', 'params', 'properties', 'timezone']],
-  ['compliance/comply-test-controller-response.json', ['definitions', 'SetAccountTimezoneResult']],
-  ['compliance/comply-test-controller-response.json', ['definitions', 'SetAccountTimezoneResult', 'properties', 'changed_at']],
-  ['compliance/comply-test-controller-response.json', ['definitions', 'SetAccountTimezoneResult', 'properties', 'timezone_cutovers']],
+  ['compliance/comply-test-controller-response.json', ['$defs', 'SetAccountTimezoneResult']],
+  ['compliance/comply-test-controller-response.json', ['$defs', 'SetAccountTimezoneResult', 'properties', 'changed_at']],
+  ['compliance/comply-test-controller-response.json', ['$defs', 'SetAccountTimezoneResult', 'properties', 'timezone_cutovers']],
   ['core/reporting-delivery-offering.json', ['properties', 'standard_dimensions']],
   ['core/reporting-delivery-offering.json', ['properties', 'unmapped_dimensions']],
   ['media-buy/get-media-buys-response.json', ['properties', 'media_buys', 'items', 'properties', 'completed_at']],
@@ -182,7 +184,7 @@ test('whole-file 3.3 schemas and enums carry x-added-in 3.3.0', () => {
 
 test('expected_confirmation_at sites carry x-added-in 3.3.0', () => {
   const sites = [
-    ['media-buy/create-media-buy-async-response-submitted.json', ['properties', 'expected_confirmation_at']],
+    ['core/media-buy-submitted.json', ['properties', 'expected_confirmation_at']],
     ['media-buy/create-media-buy-response.json', ['oneOf', 2, 'properties', 'expected_confirmation_at']],
     ['media-buy/media-buy-commitment-response.json', ['oneOf', 2, 'properties', 'expected_confirmation_at']],
     ['media-buy/refine-proposals-async-response-submitted.json', ['properties', 'expected_confirmation_at']],
@@ -193,13 +195,16 @@ test('expected_confirmation_at sites carry x-added-in 3.3.0', () => {
 
 test('3.3 properties carry x-added-in 3.3.0', () => {
   for (const [f, keys] of PROPERTIES_3_3) {
-    assert.equal(at(load(f), keys)['x-added-in'], '3.3.0', `${f} ${keys.join('.')}`);
+    // A property whose schema is a document of its own, such as
+    // core/targeting-collection-lists.json, carries the marker there.
+    const site = at(load(f), keys);
+    assert.equal((site['x-added-in'] ? site : resolveSchema(site, load(f)))['x-added-in'], '3.3.0', `${f} ${keys.join('.')}`);
   }
 });
 
 test('by_spot lifecycle fields carry x-added-in 3.3.0', () => {
   const resp = load('media-buy/get-media-buy-delivery-response.json');
-  const spot = resp.properties.media_buy_deliveries.items.properties.by_package.items.allOf[1].properties.by_spot.items.allOf[1].properties;
+  const spot = resolveSchema(resp.properties.media_buy_deliveries.items).properties.by_package.items.allOf[1].properties.by_spot.items.allOf[1].properties;
   for (const k of ['spot_status', 'scheduled_at', 'replaces_spot_id', 'break_position']) {
     assert.equal(spot[k]['x-added-in'], '3.3.0', k);
   }

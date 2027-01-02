@@ -5,7 +5,7 @@
   "x-status": "experimental",
   "description": "Observed, evidence-scoped reliability for one atomic reporting offering. Counts are supplied with percentiles so buyers can compare a short, consistently met SLA with a long nominal SLA and can see how often official reports require later adjustments.",
   "type": "object",
-  "definitions": {
+  "$defs": {
     "LatencyPercentiles": {
       "type": "object",
       "properties": {
@@ -15,25 +15,23 @@
       "required": ["p50", "p95"],
       "additionalProperties": true
     },
-    "ReportingReliabilityMeasurementPeriod": {
-      "type": "object",
-      "properties": {
-        "start": { "$ref": "/schemas/core/timestamp.json" },
-        "end": { "$ref": "/schemas/core/timestamp.json" }
-      },
-      "required": ["start", "end"],
-      "additionalProperties": true
+    "decimal_string": {
+      "title": "Decimal String",
+      "description": "Non-negative decimal number written as a string, such as 0.25.",
+      "type": "string",
+      "maxLength": 32,
+      "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$"
     }
   },
   "properties": {
-    "offering_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_.:-]{1,128}$", "x-entity": "reporting_offering" },
-    "measurement_period": { "$ref": "#/definitions/ReportingReliabilityMeasurementPeriod" },
+    "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json" },
+    "measurement_period": { "$ref": "/schemas/core/datetime-range.json" },
     "obligations_due": { "type": "integer", "minimum": 1, "description": "Denominator for on-time performance." },
     "obligations_on_time": { "type": "integer", "minimum": 0, "description": "Obligations whose required revision was published by expected_at. Divide by obligations_due for the on-time rate." },
     "official_revisions_published": { "type": "integer", "minimum": 0, "description": "Denominator for the official-adjustment rate." },
     "official_revisions_adjusted": { "type": "integer", "minimum": 0, "description": "Distinct official revisions receiving at least one adjustment. Divide by official_revisions_published for the adjustment rate." },
-    "publication_latency_seconds": { "$ref": "#/definitions/LatencyPercentiles", "description": "Observed seconds from period.end to publication of the required revision." },
-    "adjustment_latency_seconds": { "$ref": "#/definitions/LatencyPercentiles", "description": "Observed seconds from official finalized_at to the first adjustment, required when official_revisions_adjusted is nonzero." },
+    "publication_latency_seconds": { "$ref": "#/$defs/LatencyPercentiles", "description": "Observed seconds from period.end to publication of the required revision." },
+    "adjustment_latency_seconds": { "$ref": "#/$defs/LatencyPercentiles", "description": "Observed seconds from official finalized_at to the first adjustment, required when official_revisions_adjusted is nonzero." },
     "adjustment_magnitude": {
       "type": "array",
       "description": "Optional absolute adjustment-magnitude percentiles for comparable control totals such as spend.",
@@ -41,10 +39,10 @@
         "type": "object",
         "properties": {
           "control_total_name": { "type": "string", "minLength": 1, "maxLength": 128 },
-          "unit": { "type": "string", "minLength": 1, "maxLength": 32 },
+          "unit": { "$ref": "/schemas/core/control-total-unit.json" },
           "sample_count": { "type": "integer", "minimum": 1 },
-          "p50_absolute_delta": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", "maxLength": 32 },
-          "p95_absolute_delta": { "type": "string", "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$", "maxLength": 32 }
+          "p50_absolute_delta": { "$ref": "#/$defs/decimal_string" },
+          "p95_absolute_delta": { "$ref": "#/$defs/decimal_string" }
         },
         "required": ["control_total_name", "unit", "sample_count", "p50_absolute_delta", "p95_absolute_delta"],
         "additionalProperties": true
@@ -53,12 +51,13 @@
       "maxItems": 16
     },
     "evidence": {
+      "title": "Reporting Reliability Evidence",
       "type": "object",
       "properties": {
         "basis": { "type": "string", "enum": ["reporting_ledger", "third_party_attestation"] },
         "generated_at": { "$ref": "/schemas/core/timestamp.json" },
-        "attestation_uri": { "type": "string", "format": "uri", "pattern": "^https://" },
-        "attestation_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$" }
+        "attestation_uri": { "$ref": "/schemas/core/https-url.json" },
+        "attestation_sha256": { "$ref": "/schemas/core/sha256-hex-digest.json" }
       },
       "required": ["basis", "generated_at"],
       "allOf": [

@@ -97,7 +97,7 @@ test('set_account_timezone returns SetAccountTimezoneResult', () => {
   for (const [name, simulated] of bad) assert.equal(response(result(simulated)), false, name);
 
   const res = read('compliance/comply-test-controller-response.json');
-  const def = res.definitions.SetAccountTimezoneResult;
+  const def = res.$defs.SetAccountTimezoneResult;
   assert.equal(def['x-added-in'], '3.3.0');
   assert.equal(def['x-status'], 'experimental');
   const doc = fs.readFileSync(path.join(ROOT, 'docs/building/by-layer/L3/comply-test-controller.mdx'), 'utf8');

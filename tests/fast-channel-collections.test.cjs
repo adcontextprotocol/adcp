@@ -342,7 +342,7 @@ test('response collection fields are experimental and added in 3.3.0', () => {
     read('media-buy/request-proposals-response.json').properties.collections,
     read('media-buy/refine-proposals-response.json').properties.collections,
     read('brand/get-brand-identity-response.json').oneOf[0].properties.collections,
-    read('brand.json').definitions.brand.properties.collections.items.properties.publisher_domain,
+    read('brand.json').$defs.brand.properties.collections.items.properties.publisher_domain,
   ];
   for (const field of fields) {
     assert.equal(field['x-status'], 'experimental');
@@ -430,7 +430,7 @@ test('get_brand_identity collection links require publisher_domain and collectio
   assert.match(items.properties.seller_agent_url.description, /not authorization evidence/);
   // brand.json stays lenient: only name is required on its links.
   const brand = JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, 'brand.json'), 'utf8'));
-  const brandLinks = brand.definitions.brand.properties.collections.items;
+  const brandLinks = brand.$defs.brand.properties.collections.items;
   assert.deepEqual(brandLinks.required, ['name']);
   assert.match(brandLinks.properties.seller_agent_url.description, /not authorization evidence/);
 });
@@ -440,7 +440,7 @@ test('brand-side collection links use their own experimental feature id', () => 
   const brandSide = [
     read('brand/get-brand-identity-response.json').oneOf[0].properties.collections.description,
     read('brand/get-brand-identity-request.json').properties.fields.description,
-    read('brand.json').definitions.brand.properties.collections.items.properties.publisher_domain.description,
+    read('brand.json').$defs.brand.properties.collections.items.properties.publisher_domain.description,
   ];
   for (const desc of brandSide) {
     assert.match(desc, /brand\.collection_links/);

@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/signal-audience-row.json",
+  "title": "Signal Audience Row",
+  "description": "An audience row whose audience_source is signal, the only kind of audience row that carries signal_ref.",
+  "properties": {
+    "audience_source": {
+      "const": "signal"
+    }
+  }
+}

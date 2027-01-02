@@ -109,7 +109,7 @@ test('durations are strictly positive and limited to days, hours, minutes, and s
   }
   const schema = readSchema('core/hold-policy.json');
   for (const field of ['min_duration', 'max_duration', 'max_total_duration']) {
-    assert.equal(schema.properties[field].$ref, '#/definitions/positive_duration', `${field} reuses the shared pattern`);
+    assert.equal(schema.properties[field].$ref, '#/$defs/positive_duration', `${field} reuses the shared pattern`);
   }
 });
 

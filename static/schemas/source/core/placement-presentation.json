@@ -14,11 +14,10 @@
       "type": "object",
       "required": ["width", "height"],
       "properties": {
-        "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 8192 },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" },
         "background_color": {
-          "type": "string",
-          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "$ref": "/schemas/core/hex-color.json",
           "default": "#ffffff"
         }
       },
@@ -29,13 +28,12 @@
       "description": "Rectangle into which the selected creative render is fitted and clipped without changing its manifest or renderer.",
       "required": ["x", "y", "width", "height", "fit", "clip"],
       "properties": {
-        "x": { "type": "integer", "minimum": 0, "maximum": 8192 },
-        "y": { "type": "integer", "minimum": 0, "maximum": 8192 },
-        "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 8192 },
+        "x": { "$ref": "#/$defs/pixel_offset" },
+        "y": { "$ref": "#/$defs/pixel_offset" },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" },
         "fit": {
-          "type": "string",
-          "enum": ["contain", "cover", "stretch"],
+          "$ref": "#/$defs/fit",
           "description": "How the creative render is scaled into the slot. contain preserves the whole render, cover fills and crops, and stretch fills without preserving aspect ratio."
         },
         "clip": {
@@ -51,22 +49,22 @@
       "maxItems": 100,
       "items": {
         "oneOf": [
-          { "$ref": "#/definitions/box_decoration" },
-          { "$ref": "#/definitions/text_decoration" },
-          { "$ref": "#/definitions/image_decoration" }
+          { "$ref": "#/$defs/box_decoration" },
+          { "$ref": "#/$defs/text_decoration" },
+          { "$ref": "#/$defs/image_decoration" }
         ]
       }
     }
   },
-  "definitions": {
+  "$defs": {
     "rectangle": {
       "type": "object",
       "required": ["x", "y", "width", "height"],
       "properties": {
-        "x": { "type": "integer", "minimum": 0, "maximum": 8192 },
-        "y": { "type": "integer", "minimum": 0, "maximum": 8192 },
-        "width": { "type": "integer", "minimum": 1, "maximum": 8192 },
-        "height": { "type": "integer", "minimum": 1, "maximum": 8192 }
+        "x": { "$ref": "#/$defs/pixel_offset" },
+        "y": { "$ref": "#/$defs/pixel_offset" },
+        "width": { "$ref": "#/$defs/pixel_extent" },
+        "height": { "$ref": "#/$defs/pixel_extent" }
       },
       "additionalProperties": false
     },
@@ -74,10 +72,10 @@
       "type": "object",
       "required": ["kind", "layer", "bounds", "fill_color"],
       "properties": {
-        "kind": { "const": "box" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
-        "fill_color": { "$ref": "#/definitions/color" }
+        "kind": { "const": "box", "default": "box" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
+        "fill_color": { "$ref": "#/$defs/color" }
       },
       "additionalProperties": false
     },
@@ -85,11 +83,11 @@
       "type": "object",
       "required": ["kind", "layer", "bounds", "text", "text_color", "font_size"],
       "properties": {
-        "kind": { "const": "text" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
+        "kind": { "const": "text", "default": "text" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
         "text": { "type": "string", "maxLength": 4096 },
-        "text_color": { "$ref": "#/definitions/color" },
+        "text_color": { "$ref": "#/$defs/color" },
         "font_size": { "type": "integer", "minimum": 6, "maximum": 256 }
       },
       "additionalProperties": false
@@ -98,28 +96,26 @@
       "type": "object",
       "required": ["kind", "layer", "bounds", "image_ref", "fit"],
       "properties": {
-        "kind": { "const": "image" },
-        "layer": { "$ref": "#/definitions/layer" },
-        "bounds": { "$ref": "#/definitions/rectangle" },
+        "kind": { "const": "image", "default": "image" },
+        "layer": { "$ref": "#/$defs/layer" },
+        "bounds": { "$ref": "#/$defs/rectangle" },
         "image_ref": {
+          "title": "Image Asset Reference",
           "type": "object",
           "required": ["uri", "digest"],
           "properties": {
             "uri": {
-              "type": "string",
-              "format": "uri",
-              "pattern": "^https://",
+              "$ref": "/schemas/core/https-url.json",
               "description": "Untrusted image asset. Fetch with public-address-only SSRF protection, no redirects, DNS pinning, and body/time limits; do not attach ambient credentials."
             },
             "digest": {
-              "type": "string",
-              "pattern": "^sha256:[a-f0-9]{64}$",
+              "$ref": "/schemas/core/sha256-digest.json",
               "description": "SHA-256 digest of the exact image bytes. Consumers MUST fail closed on mismatch."
             }
           },
           "additionalProperties": false
         },
-        "fit": { "type": "string", "enum": ["contain", "cover", "stretch"] }
+        "fit": { "$ref": "#/$defs/fit" }
       },
       "additionalProperties": false
     },
@@ -128,8 +124,31 @@
       "enum": ["behind_creative", "in_front_of_creative"]
     },
     "color": {
+      "$ref": "/schemas/core/hex-color.json"
+    },
+    "fit": {
+      "title": "Fit Mode",
+      "description": "How a render is scaled into its slot: contain, cover, or stretch.",
       "type": "string",
-      "pattern": "^#[0-9A-Fa-f]{6}$"
+      "enum": [
+        "contain",
+        "cover",
+        "stretch"
+      ]
+    },
+    "pixel_extent": {
+      "title": "Pixel Extent",
+      "description": "Width or height of a placement canvas or rectangle, in pixels.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8192
+    },
+    "pixel_offset": {
+      "title": "Pixel Offset",
+      "description": "Horizontal or vertical position of a rectangle from the canvas origin, in pixels.",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 8192
     }
   },
   "additionalProperties": false,

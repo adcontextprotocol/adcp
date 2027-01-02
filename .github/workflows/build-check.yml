@@ -92,6 +92,17 @@ jobs:
       - name: Language-tag schema reference guard
         run: npm run test:language-tag-refs
 
+      - name: Named-constraints schema guard (no inline copies or unnamed repeats)
+        run: npm run test:schema-named-constraints
+
+      - name: Schema path guard (one path, one name, one $ref form)
+        # Fails on any finding outside scripts/lint-schema-paths-baseline.json,
+        # on a stale baseline entry, and, on pull requests, on an entry the
+        # target branch's baseline lacks: the baseline only shrinks.
+        env:
+          ADCP_SCHEMA_PATHS_BASELINE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: npm run test:schema-paths
+
       - name: Additive-minor schema guard (no new non-additive changes)
         # On pull requests the baseline may only shrink relative to the
         # target branch's copy.

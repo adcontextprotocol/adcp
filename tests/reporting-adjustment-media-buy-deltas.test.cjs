@@ -87,13 +87,32 @@ describe('reporting adjustment media-buy breakdown', async () => {
     }
   });
 
+  // Follow $ref from a site to the ID it declares, so the comparison holds
+  // whether an ID is stated inline, as a local definition, or as a named schema
+  // (including a document that only composes another with a one-member allOf).
+  function resolveId(document, node) {
+    const resolved = {};
+    for (let current = node, base = document; current; ) {
+      for (const key of ['type', 'minLength', 'maxLength', 'x-entity']) {
+        if (resolved[key] === undefined && current[key] !== undefined) resolved[key] = current[key];
+      }
+      const ref = current.$ref ?? (current.allOf?.length === 1 ? current.allOf[0].$ref : undefined);
+      if (!ref) break;
+      const [file, pointer = ''] = ref.split('#');
+      if (file) base = readBuiltSchema(file);
+      current = pointer.split('/').filter(Boolean).reduce((value, part) => value[part], base);
+    }
+    return resolved;
+  }
+
   it('uses the coverage ID bounds and entity types', () => {
     const ids = schema.properties.media_buy_deltas.items.properties;
-    for (const [field, name] of [['media_buy_id', 'ReportingMediaBuyId'], ['package_id', 'ReportingPackageId']]) {
-      assert.equal(ids[field]['x-entity'], scope.definitions[name]['x-entity']);
-      const id = ajv.getSchema(schema.$id + ids[field].$ref).schema;
-      for (const key of ['type', 'minLength', 'maxLength']) {
-        assert.equal(id[key], scope.definitions[name][key]);
+    for (const [field, coverageField] of [['media_buy_id', 'media_buy_ids'], ['package_id', 'covered_package_ids']]) {
+      const id = resolveId(schema, ids[field]);
+      const coverageId = resolveId(scope, scope.properties[coverageField].items);
+      assert.ok(id['x-entity'], `${field} names its entity`);
+      for (const key of ['type', 'minLength', 'maxLength', 'x-entity']) {
+        assert.equal(id[key], coverageId[key], `${field} ${key}`);
       }
     }
   });

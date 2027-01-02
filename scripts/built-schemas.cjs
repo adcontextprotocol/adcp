@@ -158,11 +158,11 @@ function readBuiltSchema(location) {
 }
 
 /**
- * Every built schema file, excluding the bundled and MCP projections and the
- * core/async-response-refs copies, which reuse the $ids of what they project.
+ * Every built schema file, excluding the bundled and MCP projections, which
+ * reuse the $ids of what they project.
  */
 function builtSchemaFiles() {
-  const skip = new Set(['bundled', 'mcp', 'core/async-response-refs'].map((directory) => path.join(BUILT_DIR, directory)));
+  const skip = new Set(['bundled', 'mcp'].map((directory) => path.join(BUILT_DIR, directory)));
   function walk(directory) {
     return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
       const full = path.join(directory, entry.name);

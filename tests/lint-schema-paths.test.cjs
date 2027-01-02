@@ -5,6 +5,9 @@
 // reason.
 
 const test = require('node:test');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
 const assert = require('node:assert/strict');
 const { findingsOf, runLint, runOnFixture } = require('./helpers/schema-convention-lint-cli.cjs');
 
@@ -60,6 +63,41 @@ test('a $ref into another file and a definitions block', () => {
     'definitions-keyword a/user.json#/definitions',
     'ref-into-other-file a/user.json#/properties/thing/$ref',
   ]);
+});
+
+test('a local $ref into definitions or into a branch, not into $defs', () => {
+  assert.deepEqual(run({
+    'a/user.json': {
+      $id: '/schemas/a/user.json',
+      title: 'User',
+      $defs: { part: { type: 'string' } },
+      oneOf: [{ $ref: '#/$defs/part' }, { not: { $ref: '#/oneOf/0' } }],
+      properties: { thing: { $ref: '#/definitions/part' } },
+    },
+  }), [
+    'ref-local-not-defs a/user.json#/oneOf/1/not/$ref',
+    'ref-local-not-defs a/user.json#/properties/thing/$ref',
+  ]);
+});
+
+test('a baseline entry that the previous baseline lacks fails: the baseline only shrinks', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-paths-previous-'));
+  try {
+    const entry = { rule: 'title-not-name', site: 'a/other-thing.json#/title' };
+    const files = { 'a/other-thing.json': { $id: '/schemas/a/other-thing.json', title: 'Something Else' } };
+    const previous = (entries) => {
+      const file = path.join(dir, `previous-${entries.length}.json`);
+      fs.writeFileSync(file, JSON.stringify({ $comment: 'fixture', entries }));
+      return file;
+    };
+    const kept = runOnFixture(SCRIPT, { ...CLEAN, ...files }, [entry], ['--previous-baseline', previous([entry])]);
+    assert.equal(kept.status, 0, kept.output);
+    const grown = runOnFixture(SCRIPT, { ...CLEAN, ...files }, [entry], ['--previous-baseline', previous([])]);
+    assert.equal(grown.status, 1, grown.output);
+    assert.match(grown.output, /baseline entry not in the previous baseline: \[title-not-name\] a\/other-thing\.json#\/title/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("an alias at a moved file's old path passes", () => {
