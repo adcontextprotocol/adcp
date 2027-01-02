@@ -22,8 +22,8 @@ jobs:
 
       - name: Check for untested code snippets
         run: |
-          git fetch origin ${{ github.base_ref }}
-          git diff origin/${{ github.base_ref }}...HEAD --name-only | grep -E '\.(md|mdx)$' > changed_files.txt || true
+          git fetch origin "${GITHUB_BASE_REF}"
+          git diff "origin/${GITHUB_BASE_REF}...HEAD" --name-only | grep -E '\.(md|mdx)$' > changed_files.txt || true
 
           if [ -s changed_files.txt ]; then
             echo "📋 Checking documentation changes for testable snippets..."
