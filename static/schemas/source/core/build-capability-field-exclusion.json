@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/build-capability-field-exclusion.json",
+  "title": "Build Capability Field Exclusion",
+  "description": "Rejects creative-agent build capability references on a creative. A creative identifies its format through format_kind or format_id; a capability_id belongs only to creative-agent build capabilities.",
+  "not": {
+    "anyOf": [
+      { "required": ["capability_id"] },
+      { "required": ["capability_ref"] }
+    ]
+  }
+}

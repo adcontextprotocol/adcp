@@ -50,8 +50,8 @@
     {
       "if": { "properties": { "action": { "const": "report_media_buy_issue" } }, "required": ["action"] },
       "then": { "properties": { "sla": { "$ref": "/schemas/core/escalation-sla.json" }, "modes": { "items": { "const": "seller_managed" } }, "constraints": false, "terms_ref": false } }
-    }
+    },
+    { "$ref": "/schemas/core/product-action-review-field-exclusion.json" }
   ],
-  "additionalProperties": true,
-  "not": { "anyOf": [{ "required": ["review_sla"] }, { "required": ["typical_review_duration"] }] }
+  "additionalProperties": true
 }

@@ -6,23 +6,15 @@
   "type": "object",
   "properties": {
     "domain": {
-      "type": "string",
-      "description": "Lowercase dotted domain that hosts /.well-known/brand.json or is registered for the brand. Single-label names such as localhost and intranet aliases are invalid. Each label is at most 63 characters and the domain at most 253. The schema checks wire syntax only, so reserved dotted names such as acme.example are valid on the wire. A production resolver also requires a registrable domain and rejects IP literals, special-use names, and private or reserved network addresses. A development override may admit reserved dotted test names when a developer turns it on explicitly.",
-      "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
-      "maxLength": 253
+      "$ref": "/schemas/core/brand-domain.json",
+      "description": "Lowercase dotted domain that hosts /.well-known/brand.json or is registered for the brand. Single-label names such as localhost and intranet aliases are invalid. Each label is at most 63 characters and the domain at most 253. The schema checks wire syntax only, so reserved dotted names such as acme.example are valid on the wire. A production resolver also requires a registrable domain and rejects IP literals, special-use names, and private or reserved network addresses. A development override may admit reserved dotted test names when a developer turns it on explicitly."
     },
     "brand_id": {
       "$ref": "/schemas/core/brand-id.json",
       "description": "Brand within a brand.json that lists several brands. Omit for a single-brand domain."
     },
     "countries": {
-      "type": "array",
-      "items": {
-        "type": "string",
-        "pattern": "^[A-Z]{2}$"
-      },
-      "minItems": 1,
-      "uniqueItems": true,
+      "$ref": "/schemas/core/account-countries.json",
       "description": "ISO 3166-1 alpha-2 countries the advertiser account serves. This is an account attribute: it does not identify the brand or the account, and it is not delivery targeting. Omit when the account is not limited to particular countries. Array order is not meaningful."
     }
   },

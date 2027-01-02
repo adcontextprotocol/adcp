@@ -598,14 +598,29 @@ function listRequestSchemaFiles(dir = SCHEMA_BASE_DIR) {
   return files;
 }
 
+/**
+ * True when the schema's root allOf references the version envelope, directly
+ * or through a request document it composes (a 3.x alias that composes the
+ * core request it names).
+ */
+function composesVersionEnvelope(schema, seen = new Set()) {
+  return (schema.allOf || []).some((arm) => {
+    const ref = arm && arm.$ref;
+    if (ref === VERSION_ENVELOPE_REF) return true;
+    if (typeof ref !== 'string' || !ref.startsWith('/schemas/') || ref.includes('#') || seen.has(ref)) return false;
+    seen.add(ref);
+    const target = path.join(SCHEMA_BASE_DIR, ref.slice('/schemas/'.length));
+    return composesVersionEnvelope(JSON.parse(fs.readFileSync(target, 'utf8')), seen);
+  });
+}
+
 function versionEnvelopeCompositionErrors() {
   const errors = [];
   const seenExempt = new Set();
   for (const file of listRequestSchemaFiles()) {
     const rel = path.relative(SCHEMA_BASE_DIR, file).split(path.sep).join('/');
     const schema = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const composesEnvelope = Array.isArray(schema.allOf) &&
-      schema.allOf.some((arm) => arm && arm.$ref === VERSION_ENVELOPE_REF);
+    const composesEnvelope = composesVersionEnvelope(schema);
     if (VERSION_ENVELOPE_EXEMPT_REQUESTS.has(rel)) {
       seenExempt.add(rel);
       if (composesEnvelope) errors.push(`${rel}: now composes the envelope, remove it from the exemption list`);
@@ -3298,7 +3313,8 @@ async function runTests() {
 
   log('product signal targeting invariants:', 'info');
   // 4.0 removes the product's format_ids (#7629); legacyFormatIds stays only to
-  // prove the canonical product cards reject it.
+  // prove that a canonical product treats it as an unknown field and that
+  // canonical placements still reject it.
   const legacyFormatIds = [{ agent_url: 'https://creative.example.com', id: 'video_30s' }];
   const productBase = {
     product_id: 'signal_targeting_product',
@@ -5352,15 +5368,13 @@ async function runTests() {
     },
     'split product tools reject deprecated coarse MediaBuy actions'
   );
-  await testSchemaRejection(
-    '/schemas/core/canonical-product.json',
-    (({ format_options: _canonical, ...legacyOnly }) => ({ ...legacyOnly, format_ids: legacyFormatIds }))(productBase),
-    'split product tools reject legacy-only product format IDs'
-  );
-  await testSchemaRejection(
+  // The canonical product rejects the product fields it leaves out, generated
+  // from core/product.json; 4.0 removed format_ids from the product, so it is
+  // an unknown field here, as on any open object.
+  await testSchemaValidation(
     '/schemas/core/canonical-product.json',
     { ...canonicalProductBase, format_ids: legacyFormatIds },
-    'split product tools reject dual-emitted legacy product format IDs'
+    'split product tools accept format_ids as an unknown field after 4.0 removed it from the product'
   );
   await testSchemaRejection(
     '/schemas/core/canonical-product.json',
@@ -6012,7 +6026,7 @@ async function runTests() {
             agent_url: 'https://ads.agency.example.com',
             role: 'media-buy',
             verified_specialisms: ['sales-catalog-driven'],
-            adcp_version: '3.1.0-beta.5',
+            adcp_version: '3.1',
             grading_profile: 'spec'
           },
           actor: 'pipeline:compliance-heartbeat',

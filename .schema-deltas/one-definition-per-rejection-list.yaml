@@ -1,0 +1,87 @@
+title: Write each shared rejection list once and reference it
+changes:
+- location: core/placement-private-field-exclusion.json#
+  keyword: not
+  old:
+    anyOf:
+    - required:
+      - delivery_mappings
+    - required:
+      - format_ids
+    - required:
+      - origin
+    - required:
+      - source
+    - required:
+      - visibility
+  direction: none
+  side: none
+  note: placement-definition.json referenced one list of five names; it now references the four shared
+    seller-private fields in core/placement-private-field-exclusion.json and keeps format_ids in its own
+    allOf member. The same five names are rejected.
+- location: adagents.json#/oneOf/1/properties/placements/items
+  keyword: allOf
+  new:
+    not:
+      anyOf:
+      - required:
+        - delivery_mappings
+      - required:
+        - origin
+      - required:
+        - source
+      - required:
+        - visibility
+  direction: none
+  side: none
+  note: The adagents.json placement items reach placement-definition.json; the split list rejects the
+    same names (see the core/placement-private-field-exclusion.json line).
+- location: adagents.json#/oneOf/1/properties/placements/items
+  keyword: allOf
+  new:
+    not:
+      required:
+      - format_ids
+  direction: none
+  side: none
+  note: The adagents.json placement items reach placement-definition.json; the split list rejects the
+    same names (see the core/placement-private-field-exclusion.json line).
+- location: media-buy/product-purchase.json#
+  keyword: not
+  old:
+    anyOf:
+    - required:
+      - catalogs
+    - required:
+      - creative_assignments
+    - required:
+      - creatives
+  direction: none
+  side: both
+  note: 'Redundant: product-purchase.json sets additionalProperties false and declares none of the three
+    names, so they stay rejected.'
+- location: core/placement-definition.json#
+  keyword: allOf
+  new:
+    not:
+      anyOf:
+      - required:
+        - delivery_mappings
+      - required:
+        - origin
+      - required:
+        - source
+      - required:
+        - visibility
+  direction: none
+  side: none
+  note: See the core/placement-private-field-exclusion.json line.
+- location: core/placement-definition.json#
+  keyword: allOf
+  new:
+    not:
+      required:
+      - format_ids
+  direction: none
+  side: none
+  note: See the core/placement-private-field-exclusion.json line.

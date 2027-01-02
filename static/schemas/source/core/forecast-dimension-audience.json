@@ -8,6 +8,7 @@
     "kind": {
       "type": "string",
       "const": "audience",
+      "default": "audience",
       "description": "Dimension family discriminator."
     },
     "audience_id": {
@@ -31,7 +32,7 @@
   },
   "required": ["kind", "audience_id", "audience_source"],
   "dependencies": {
-    "signal_ref": { "properties": { "audience_source": { "const": "signal" } } }
+    "signal_ref": { "$ref": "/schemas/core/signal-audience-row.json" }
   },
   "additionalProperties": false
 }
