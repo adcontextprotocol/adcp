@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { EVAL_PRICING_TEST_NOW, fixedClockEnv } from '../../helpers/fixed-clock.js';
 
 const root = process.cwd();
 const tsx = realpathSync(resolve(root, 'node_modules/.bin/tsx'));
@@ -24,7 +25,7 @@ describe('fixed-trace direct full-suite CLI', () => {
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
       `--cell=${cell}`, '--soft-max-usd=2000',
       '--output=/tmp/addie-full-suite.json', '--selector=/tmp/addie-full-suite.used',
-    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' } });
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ...fixedClockEnv(EVAL_PRICING_TEST_NOW) } });
     expect(result.status).toBe(0);
     expect(result.stderr).toBe('');
     const lines = result.stdout.trim().split('\n');
@@ -43,7 +44,7 @@ describe('fixed-trace direct full-suite CLI', () => {
       tsx, 'server/tests/manual/fixed-trace-direct-full-suite-eval.ts', '--validate-only',
       '--cell=generation:google:gemini-3.7-flash:high', '--soft-max-usd=0.000001',
       `--output=${output}`, `--selector=${selector}`,
-    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test' } });
+    ], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH ?? '', NODE_ENV: 'test', ...fixedClockEnv(EVAL_PRICING_TEST_NOW) } });
     expect(result.status).not.toBe(0);
     expect(result.stdout).toBe('');
     expect(result.stderr).toContain('whole-cell ceiling');

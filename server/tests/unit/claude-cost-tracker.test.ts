@@ -18,6 +18,7 @@ import {
  * Unit tests swap in an in-memory store via the DI seam so no DB
  * connection is needed.
  */
+import { EVAL_PRICING_TEST_NOW } from '../helpers/fixed-clock.js';
 
 beforeEach(() => {
   __setCostTrackerStore(__createInMemoryCostStore());
@@ -154,6 +155,14 @@ describe('recordCost', () => {
 });
 
 describe('provider-neutral live cost accounting', () => {
+  // Gemini 3.7 Flash's reviewed price ended at 2027-01-01T00:00Z; account for it while it applied.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: EVAL_PRICING_TEST_NOW, toFake: ['Date'] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('admits and records a reviewed Anthropic model with the established price', async () => {
     const admission = await checkModelCostCap('u-live-anthropic', 'member_free', {
       provider: 'anthropic',

@@ -6,6 +6,7 @@ import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
 import { claimShadowReplayGeneration } from '../../src/addie/jobs/shadow-replay-trace.js';
 import { CODE_VERSION } from '../../src/addie/config-version.js';
+import { EVAL_PRICING_TEST_NOW } from '../helpers/fixed-clock.js';
 
 const EXTERNAL_ID = 'shadow-replay-migration-test:1000.0001';
 const CORRECTED_EXTERNAL_ID = 'shadow-replay-migration-test:1000.0002';
@@ -490,7 +491,8 @@ describe('migrations 552 through 569: shadow replay traces', () => {
       traces.push({ traceId: trace.rows[0].trace_id, threadId: thread.rows[0].thread_id });
     }
 
-    const now = new Date();
+    // Injected: the claim prices the Gemini 3.7 target at this instant.
+    const now = EVAL_PRICING_TEST_NOW;
     let ready = 0;
     let release!: () => void;
     const startBarrier = new Promise<void>((resolveBarrier) => { release = resolveBarrier; });
