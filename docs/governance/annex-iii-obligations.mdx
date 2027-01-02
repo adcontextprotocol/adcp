@@ -69,12 +69,12 @@ These are **different axes** and often confused:
 
 | Field | Scope | Covers |
 |---|---|---|
-| `budget.reallocation_threshold` | Operational | Budget reallocation across sellers, channels, purchase types |
+| `budget.reallocation_threshold` | Operational | Committed spend above which a spend commit needs human approval |
 | `plan.human_review_required` | Regulatory | Decisions affecting individuals — targeting, creative selection, delivery |
 
-A plan can set `reallocation_threshold` equal to `budget.total` (agent reallocates budget freely) **and** `human_review_required: true` (every targeting decision gets human review). These govern different things.
+A plan can set `reallocation_unlimited: true` (no spend-approval limit) **and** `human_review_required: true` (every targeting decision gets human review). These govern different things.
 
-Annex III / Art. 22 obligations flow through `human_review_required`, not through `reallocation_threshold`. Restricting budget autonomy does not address Art. 22; it just adds friction to reallocation.
+Annex III / Art. 22 obligations flow through `human_review_required`, not through `reallocation_threshold`. A low spend-approval limit does not address Art. 22; it just adds friction to spending.
 
 ## Contestation endpoint
 

@@ -28,7 +28,14 @@ import {
   getSession,
   sessionKeyFromArgs,
   findSessionMatching,
+  evictSessionFromRequestCache,
+  flushDirtySessions,
 } from './state.js';
+import {
+  aggregatedCommittedSpend,
+  appliesSpendApprovalRules,
+  withAggregationLock,
+} from './governance-aggregation.js';
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
@@ -569,8 +576,8 @@ interface CheckPayload {
     targeting_overlay?: { geo_regions?: unknown };
   }>;
   new_packages?: Array<{ budget?: number }>;
-  budget?: number | { total?: number };
-  total_budget?: number | { amount?: number };
+  budget?: number | { total?: number; currency?: string };
+  total_budget?: number | { amount?: number; currency?: string };
   geo?: { countries?: string[]; regions?: unknown };
   targeting?: { countries?: string[]; geo_regions?: unknown };
   targeting_overlay?: { geo_regions?: unknown };
@@ -779,7 +786,7 @@ export const GOVERNANCE_TOOLS = [
                 properties: {
                   total: { type: 'number' },
                   currency: { type: 'string' },
-                  reallocation_threshold: { type: 'number', minimum: 0, description: 'Amount above which reallocations require human escalation. Denominated in currency.' },
+                  reallocation_threshold: { type: 'number', minimum: 0, description: 'Committed spend above which a spend commit requires human approval, compared with the trailing-window aggregate. Denominated in currency.' },
                   reallocation_unlimited: { type: 'boolean', description: 'Set to true for deliberate full-autonomy declarations. Mutually exclusive with reallocation_threshold.' },
                   accounting_mode: { type: 'string', enum: ['gross_commitment', 'verified_net_cost'], default: 'gross_commitment' },
                   per_seller_max_pct: { type: 'number' },
@@ -1441,6 +1448,26 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
 }
 
 export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
+  // Only a 4.x intent check reads the aggregate.
+  const intent = args as CheckGovernanceInput;
+  if (
+    intent.tool === undefined
+    || intent.payload === undefined
+    || !appliesSpendApprovalRules(governanceServedVersion(ctx))
+  ) return evaluateCheckGovernance(args, ctx);
+  return withAggregationLock(async () => {
+    // Read the state the previous holder of the lock wrote, and persist this
+    // check's hold before the next one reads it. Flush first so nothing this
+    // request already changed is dropped with the cached session.
+    await flushDirtySessions();
+    evictSessionFromRequestCache(sessionKeyFromArgs(intent, ctx.mode, ctx.userId, ctx.moduleId));
+    const result = await evaluateCheckGovernance(args, ctx);
+    await flushDirtySessions();
+    return result;
+  });
+}
+
+async function evaluateCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
   const req = args as CheckGovernanceInput;
   if (ctx.hostedGraderCredential) {
     // The grader runs intent checks (including an adjusted re-check with
@@ -2285,11 +2312,39 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
         }
       }
 
-      // Commitment exceeds the reallocation threshold — requires human approval.
-      if (payloadBudget > plan.budget.reallocationThreshold && !hasHumanApproval) {
+      // Spend-approval limit. 4.x compares the owner's aggregated committed
+      // spend, with this commit; 3.x compares this commit alone.
+      const aggregates = appliesSpendApprovalRules(governanceServedVersion(ctx));
+      let overLimit = !aggregates && payloadBudget > plan.budget.reallocationThreshold;
+      let noRateReason: string | undefined;
+      if (aggregates && payloadBudget > 0 && !plan.budget.reallocationUnlimited) {
+        const { currency } = plan.budget;
+        const spend = aggregatedCommittedSpend(session, plan.ownerAgentUrl, currency);
+        const incomingCurrency = req.proposed_commitment?.currency ?? extractBudget(policyPayload)?.currency ?? currency;
+        const unconverted = incomingCurrency === currency
+          ? spend.unconverted
+          : [...spend.unconverted, { amount: payloadBudget, currency: incomingCurrency }];
+        if (unconverted.length > 0) {
+          const missing = [...new Set(unconverted.map(item => item.currency ?? '(not recorded)'))].sort();
+          noRateReason = `No rate for currency ${missing.join(', ')}, so reallocation_threshold of ${plan.budget.reallocationThreshold} ${currency} counts as exceeded.`;
+          overLimit = true;
+          categoriesEvaluated.push('currency_conversion');
+          // The audit entry keeps each original amount and currency.
+          findings.push({
+            categoryId: 'currency_conversion',
+            severity: 'info',
+            explanation: noRateReason,
+            auditDetails: { threshold_currency: currency, amounts_without_rate: unconverted },
+          });
+        } else {
+          overLimit = exceedsBound(spend.total + payloadBudget, plan.budget.reallocationThreshold);
+        }
+      }
+      if (overLimit && !hasHumanApproval) {
         humanReviewRequired = true;
-        humanReviewReason =
-          `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`;
+        humanReviewReason = noRateReason ?? (aggregates
+          ? `Committed spend, including this commit, exceeds reallocation_threshold of $${plan.budget.reallocationThreshold} over the trailing window.`
+          : `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`);
       }
     }
 
@@ -2743,7 +2798,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
         findings.push({
           categoryId: 'delivery_pacing',
           severity: 'warning',
-          explanation: `Channel mix concentrated: ${overweight.join(', ')}. Re-evaluate against plan reallocation threshold.`,
+          explanation: `Channel mix concentrated: ${overweight.join(', ')}. Re-evaluate against the plan's channel mix targets.`,
           confidence: 0.8,
         });
       }
@@ -2850,6 +2905,9 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     : binding === 'committed'
       ? originalIntentCheck?.authorizedCurrency
       : plan.budget.currency;
+  const statedCurrency = binding === 'committed'
+    ? plannedDelivery?.currency ?? req.execution_commitment?.currency
+    : req.proposed_commitment?.currency ?? (payload ? extractBudget(payload)?.currency : undefined);
 
   // Emit a compact JWS `governance_context` only on approved outcomes; the
   // spec requires a fresh signature on
@@ -2914,6 +2972,9 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     ...(status === 'approved' && authorizedBudget !== undefined ? { authorizedBudget } : {}),
     ...(status === 'approved' && authorizedCurrency !== undefined
       ? { authorizedCurrency }
+      : {}),
+    ...(status === 'approved' && statedCurrency !== undefined && statedCurrency !== plan.budget.currency
+      ? { statedCurrency }
       : {}),
     ...(status === 'approved' && authorizedFlight ? { authorizedFlight } : {}),
     ...(budgetPeriodId ? { budgetPeriodId } : {}),
@@ -3282,6 +3343,7 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
   };
 
   let committedBudget = 0;
+  let committedCurrency: string | undefined;
   let reportedCommittedBudget: number | undefined;
   // Flight of the settled action; places its commitment in a budget period.
   let settledFlight: GovernanceActionFlight | undefined;
@@ -3491,6 +3553,10 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
       : undefined;
     const authoritativeBudget = executionAuthorization?.authorizedBudget
       ?? authorizationCheck?.authorizedBudget;
+    committedCurrency = executionAuthorization?.statedCurrency
+      ?? intentAuthorization?.statedCurrency
+      ?? executionAuthorization?.authorizedCurrency
+      ?? authorizationCheck?.authorizedCurrency;
 
     if (authoritativeBudget === undefined) {
       if ((reportedCommittedBudget ?? 0) > 0) {
@@ -3578,6 +3644,7 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
     sellerReference: sellerResponse?.seller_reference?.slice(0, 255),
     outcomeType: outcome,
     committedBudget,
+    ...(committedCurrency ? { committedCurrency } : {}),
     ...(settledFlight ? { flight: settledFlight } : {}),
     ...(settledMediaBuyId ? { mediaBuyId: settledMediaBuyId.slice(0, 255) } : {}),
     ...(reportedCommittedBudget !== undefined ? { reportedCommittedBudget } : {}),
@@ -4333,6 +4400,7 @@ export async function handleGetPlanAuditLogs(args: ToolArgs, ctx: TrainingContex
             explanation: f.explanation,
             ...(f.policyId && { policy_id: f.policyId }),
             ...(f.confidence !== undefined && { confidence: f.confidence }),
+            ...(f.auditDetails && { details: f.auditDetails }),
           })),
           ...(check.deliveryStatement && {
             delivery_statement: {
@@ -4499,17 +4567,23 @@ function extractProposalRegionScopes(proposal: GovernanceCanonicalProposal): Reg
   return scopes.length > 0 ? scopes : [{ field: 'proposal.commercial_terms.purchases', regions: [] }];
 }
 
-function extractBudget(payload: CheckPayload): { amount: number; fieldPath: string } | undefined {
+function extractBudget(payload: CheckPayload): { amount: number; fieldPath: string; currency?: string } | undefined {
   // Try total_budget.amount first, then total_budget as bare number
   if (payload.total_budget !== undefined) {
     if (typeof payload.total_budget === 'number') return { amount: payload.total_budget, fieldPath: 'total_budget' };
-    if (payload.total_budget.amount !== undefined) return { amount: payload.total_budget.amount, fieldPath: 'total_budget.amount' };
+    if (payload.total_budget.amount !== undefined) {
+      const { amount, currency } = payload.total_budget;
+      return { amount, fieldPath: 'total_budget.amount', ...(typeof currency === 'string' && { currency }) };
+    }
   }
 
   // Try budget.total (common simplified format) or budget as number
   if (payload.budget !== undefined) {
     if (typeof payload.budget === 'number') return { amount: payload.budget, fieldPath: 'budget' };
-    if (payload.budget.total !== undefined) return { amount: payload.budget.total, fieldPath: 'budget.total' };
+    if (payload.budget.total !== undefined) {
+      const { total, currency } = payload.budget;
+      return { amount: total, fieldPath: 'budget.total', ...(typeof currency === 'string' && { currency }) };
+    }
   }
 
   // Sum package budgets

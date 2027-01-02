@@ -765,7 +765,7 @@ Services apply this checklist to two distinct authorization gates. On an inbound
 14. Check the revocation list (see [Revocation](#revocation)). Reject if `jti` ∈ `revoked_jtis` or if the token header's `kid` ∈ `revoked_kids`. This check runs on every verification, not only on cache miss.
 15. Reject if `jti` has been seen before for this `(iss, aud)` tuple. See [Replay dedup](#replay-dedup) for storage guidance.
 
-Only after all 15 checks pass may the service proceed through the gate represented by that token. For `signed_context`, a valid inbound intent token is the task authorization. For `online_execution_check`, it authorizes prepare/check only; commit additionally requires the valid execution token. Services do not verify `plan_hash` — that claim is bound at the governance-agent / auditor layer (see [Plan binding and audit](/docs/governance/campaign/specification#plan-binding-and-audit)).
+Only after all 15 checks pass may the service proceed through the gate represented by that token. For `signed_context`, a valid inbound intent token is the task authorization. For `online_execution_check`, it authorizes prepare/check only; commit additionally requires the valid execution token, whether or not a governance agent is registered on the account. A service that cannot obtain that token MUST reject the request. Services do not verify `plan_hash` — that claim is bound at the governance-agent / auditor layer (see [Plan binding and audit](/docs/governance/campaign/specification#plan-binding-and-audit)).
 
 #### Replay dedup
 

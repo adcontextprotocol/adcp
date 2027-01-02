@@ -25,7 +25,7 @@ invariants:
 
 narrative: |
   After a media buy is confirmed with governance approval, the governance agent monitors
-  delivery. When spend drifts past a reallocation threshold — for example, one line item
+  delivery. When spend drifts past a drift threshold — for example, one line item
   is overspending while another is underspending — the governance agent triggers a delivery
   phase re-evaluation.
 
@@ -49,8 +49,8 @@ caller:
 prerequisites:
   description: |
     The caller needs a brand identity, operator credentials, a governance agent URL,
-    and an active media buy with delivery data. The governance plan defines a
-    reallocation threshold that triggers re-evaluation.
+    and an active media buy with delivery data. The governance plan states a
+    drift threshold that triggers re-evaluation.
   test_kit: "test-kits/acme-outdoor.yaml"
   controller_seeding: true
 
@@ -181,16 +181,18 @@ phases:
     title: "Register governance plan with delivery monitoring"
     narrative: |
       The buyer registers a governance plan that includes delivery monitoring thresholds.
-      When spend drift exceeds the reallocation threshold, the governance agent triggers
+      When spend drift exceeds the drift threshold, the governance agent triggers
       a delivery-phase re-evaluation.
 
     steps:
       - id: sync_plans
-        title: "Register a governance plan with reallocation threshold"
+        title: "Register a governance plan with a drift threshold"
         narrative: |
-          The buyer's governance agent registers a plan with full spending authority and
-          a 20% reallocation threshold. If any line item's spend drifts more than 20%
-          from the planned budget allocation, the governance agent re-evaluates.
+          The buyer's governance agent registers a plan with an $8,000 spend-approval
+          limit (reallocation_threshold) and a 20% drift threshold stated in a custom
+          policy. If any line item's spend drifts more than 20% from the planned budget
+          allocation, the governance agent re-evaluates. The drift threshold is the
+          agent's own monitoring condition, not reallocation_threshold.
         task: sync_plans
         schema_ref: "governance/sync-plans-request.json"
         response_schema_ref: "governance/sync-plans-response.json"
@@ -200,7 +202,7 @@ phases:
         expected: |
           Acknowledge the governance plan:
           - plan_id: identifier for this governance plan
-          - budget.reallocation_threshold: amount above which reallocation requires re-evaluation
+          - budget.reallocation_threshold: committed spend above which a spend commit needs human approval
 
         sample_request:
           idempotency_key: "$generate:uuid_v4#gov-delivery-monitor-sync"
@@ -245,7 +247,7 @@ phases:
     title: "Initial governance check — human-approved"
     narrative: |
       The buyer proposes a media buy whose initial commitment exceeds the plan's
-      reallocation threshold. A human reviewer approves that initial commitment
+      spend-approval limit (reallocation_threshold). A human reviewer approves that initial commitment
       off-protocol, and the governance agent returns a context with delivery
       monitoring conditions active.
 
@@ -254,7 +256,7 @@ phases:
         title: "Pre-buy governance check (approved after human review)"
         narrative: |
           The buyer calls check_governance with a media buy above the plan's
-          reallocation threshold and includes the human approval obtained outside
+          spend-approval limit and includes the human approval obtained outside
           the protocol. The governance agent approves the initial commitment and
           notes that delivery monitoring is active with the 20% drift threshold.
         task: check_governance
@@ -510,7 +512,7 @@ phases:
     title: "Governance re-check — drift detected"
     narrative: |
       The buyer's governance agent detects that budget drift has exceeded the 20%
-      reallocation threshold. It triggers a delivery-phase governance check with the
+      drift threshold. It triggers a delivery-phase governance check with the
       current delivery data as evidence. The governance agent re-evaluates and returns
       a binary execution decision: approved, or denied with findings that require pause
       and correction before a new check.
@@ -521,7 +523,7 @@ phases:
         narrative: |
           The buyer calls check_governance with phase: delivery and attaches
           the current delivery metrics as evidence. The governance agent evaluates the
-          drift against the reallocation threshold and returns a decision.
+          drift against its monitoring conditions and returns a decision.
         task: check_governance
         schema_ref: "governance/check-governance-request.json"
         response_schema_ref: "governance/check-governance-response.json"

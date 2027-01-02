@@ -17,6 +17,7 @@ import type { AuthInfo } from '@modelcontextprotocol/sdk/server/auth/types.js';
 import { AdcpError, type AdcpCredential } from '@adcp/sdk/server';
 import { createLogger } from '../../logger.js';
 import { runWithAccountIdAliasScope, runWithSessionContext, flushDirtySessions } from '../state.js';
+import { appliesSpendApprovalRules, GOVERNANCE_AGGREGATION_WINDOW_DAYS } from '../governance-aggregation.js';
 import { createRegistryHolder, pickStateStore, resolveTenantHost, type RegistryHolder } from './registry.js';
 import { createIdentity33Runtime, type Identity33Runtime } from '../identity33/runtime.js';
 import { requestPinsPreview, TRAINING_AGENT_SERVES_HOSTED_PREVIEW } from '../candidate-version.js';
@@ -1409,8 +1410,15 @@ function projectTenantCapabilities(
     }
     // The governance tenant enforces plan budget periods (adcp#7956); a 3.0
     // projection predates the field, so it keeps the released capability shape.
+    // It aggregates committed spend over a trailing window for 4.x callers only.
     if (tenantId === 'governance' && storyboardCompat?.version !== '3.0') {
-      structured.governance = { ...structured.governance, supports_budget_periods: true };
+      structured.governance = {
+        ...structured.governance,
+        supports_budget_periods: true,
+        ...(appliesSpendApprovalRules(servedVersion) && {
+          aggregation_window_days: GOVERNANCE_AGGREGATION_WINDOW_DAYS,
+        }),
+      };
     }
     if (tenantId === 'sales' && storyboardCompat?.version !== '3.0') {
       structured.adcp.capability_changes = {

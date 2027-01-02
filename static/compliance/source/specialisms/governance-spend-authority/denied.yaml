@@ -25,12 +25,12 @@ invariants:
 
 narrative: |
   The buyer's governance agent registers a plan with strict spending authority. The buyer
-  then proposes a media buy that exceeds the agent's per-transaction threshold. The
+  then proposes a media buy that exceeds the plan's budget. The
   governance agent denies the buy outright with a must-severity finding.
 
   Unlike the escalation storyboard, there is no human override here. The denial is final.
-  The buyer must reduce the buy amount or restructure into smaller transactions that fall
-  within the agent's authority. This tests the hard-stop governance path.
+  The buyer must reduce the buy amount. Splitting it into smaller buys does not help,
+  because committed spend is aggregated. This tests the hard-stop governance path.
 
 agent:
   interaction_model: media_buy_seller
@@ -49,7 +49,7 @@ prerequisites:
   controller_seeding: true
   description: |
     The caller needs a brand identity, operator credentials, and a governance agent URL.
-    The governance plan must define a per-transaction threshold below the intended buy amount.
+    The governance plan must define a budget total below the intended buy amount.
   test_kit: "test-kits/acme-outdoor.yaml"
 
 fixtures:
@@ -115,16 +115,16 @@ phases:
   - id: plan_registration
     title: "Register governance plan"
     narrative: |
-      The buyer registers a governance plan with strict spending authority. The plan sets
-      an agent_limited authority level with a $10K per-transaction threshold. Any buy above
-      this amount is denied without escalation.
+      The buyer registers a governance plan with strict spending authority: a $10K budget
+      total, and a reallocation_threshold of 0, so no spend is committed without human
+      approval. A buy above the total is denied.
 
     steps:
       - id: sync_plans
         title: "Register a governance plan with strict authority"
         narrative: |
-          The buyer's governance agent registers a plan with a $10K per-transaction limit
-          and no escalation path. Buys that exceed this threshold are denied outright.
+          The buyer's governance agent registers a plan with a $10K budget total and no
+          escalation path. Buys that exceed the total are denied outright.
         task: sync_plans
         schema_ref: "governance/sync-plans-request.json"
         response_schema_ref: "governance/sync-plans-response.json"
@@ -174,7 +174,7 @@ phases:
   - id: governance_check
     title: "Governance check — denied"
     narrative: |
-      The buyer proposes a $50K media buy against the $10K threshold. The governance agent
+      The buyer proposes a $50K media buy against the $10K budget total. The governance agent
       evaluates the binding and returns a denied decision with a must-severity finding
       explaining the spending authority violation. No escalation instructions are provided
       because the plan has no escalation path.
@@ -184,7 +184,7 @@ phases:
         title: "Pre-buy governance check (denied, no escalation)"
         narrative: |
           The buyer calls check_governance with a $50K media buy binding. The governance
-          agent denies the buy because the total exceeds the $10K per-transaction authority.
+          agent denies the buy because the amount exceeds the $10K budget total.
           The response includes a critical-severity finding with the violation details.
         task: check_governance
         schema_ref: "governance/check-governance-request.json"

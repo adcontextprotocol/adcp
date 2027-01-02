@@ -1458,6 +1458,11 @@ export interface GovernanceCheckState {
   /** Budget approved from the governance agent's own evaluated input. */
   authorizedBudget?: number;
   authorizedCurrency?: string;
+  /**
+   * Currency the governed action itself stated, when it differs from the plan's.
+   * The spend-approval aggregate counts the commit in this currency.
+   */
+  statedCurrency?: string;
   /** Flight the approved action was evaluated against; recorded on the ledger at settlement. */
   authorizedFlight?: GovernanceActionFlight;
   /** Budget period derived for this check; echoed as `budget_period_id`. */
@@ -1502,6 +1507,11 @@ export interface GovernanceFinding {
     seller_stated?: unknown;
     buyer_observed?: unknown;
   };
+  /**
+   * Structured details for the audit entry only. Never sent in a check response:
+   * a delegated agent reads that, and these can describe the owner's other plans.
+   */
+  auditDetails?: Record<string, unknown>;
 }
 
 export interface GovernanceCondition {
@@ -1523,6 +1533,8 @@ export interface GovernanceOutcomeState {
   sellerReference?: string;
   outcomeType: 'completed' | 'failed' | 'delivery';
   committedBudget: number;
+  /** Currency of `committedBudget`, for the spend-approval aggregate. */
+  committedCurrency?: string;
   /** Flight of the settled action; places its commitment in a budget period. */
   flight?: GovernanceActionFlight;
   /** media_buy_id the settled action was bound to, when a check carried one. */

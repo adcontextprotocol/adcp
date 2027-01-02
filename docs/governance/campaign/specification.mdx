@@ -85,17 +85,18 @@ When `purchase_type` is omitted, the governance agent assumes `media_buy`.
 **Future purchase types**: Content standards, property list curation, and measurement/verification services (brand lift studies, viewability, fraud detection) all carry `pricing_options` in their schemas and bill through `report_usage`. These services currently lack an explicit activation tool where the buyer commits to the service — the billing relationship is implicit. When the protocol adds activation surfaces for these services, corresponding purchase types will be added to enable governance checks at the point of commitment.
 </Note>
 
-### Budget reallocation
+### Spend-approval limit
 
-`budget.reallocation_threshold` (a number, required unless `budget.reallocation_unlimited` is `true`; the two are mutually exclusive) governs budget reallocation autonomy. It does not cover mandatory human review of decisions that affect data subjects — for that, see the plan-level `human_review_required` field.
+`budget.reallocation_threshold` (a number, required unless `budget.reallocation_unlimited` is `true`; the two are mutually exclusive) is the plan's spend-approval limit: the committed spend above which a spend commit needs human approval. The governance agent compares it with the [trailing-window aggregate](#aggregated-spend-evaluation-fragmentation-defense) of committed spend, which includes the incoming commit, not with the incoming commit alone. It does not cover mandatory human review of decisions that affect data subjects — for that, see the plan-level `human_review_required` field.
 
 | Value | Meaning |
 |-------|---------|
-| `0` | Every reallocation requires human approval |
-| positive number below `budget.total` | Agent may reallocate up to this amount without escalation; larger moves escalate for human review |
-| equal to `budget.total` (or greater) | Agent may reallocate freely within the plan's total budget, until `budget.total` changes. For a deliberate full-autonomy declaration, use `budget.reallocation_unlimited: true` |
+| `0` | Every spend commit requires human approval |
+| positive number | A spend commit requires human approval when the aggregate, with that commit, is above this amount |
 
-With `budget.reallocation_unlimited: true` and no threshold, the agent may reallocate freely within the plan's total budget, and the declaration does not tighten when `budget.total` changes.
+With `budget.reallocation_unlimited: true` and no threshold, the plan sets no spend-approval limit: this field never sends a commit to a human. `budget.total`, `human_review_required` and the other thresholds still apply.
+
+The limit applies to spend commits. It does not apply to shifts a seller makes while optimizing inside a committed buy: those are part of the committed delivery, not governance actions, and no check is made for them. There is no tolerance field. Nothing in the protocol limits, in money, how far spend moves between sellers, channels, or packages. A plan bounds movement with `per_seller_max_pct`, `allocations`, and the channel targets.
 
 ### Budget allocations
 
@@ -151,17 +152,17 @@ Periods are optional and additive. A plan without them behaves exactly as before
 
 ### Human review required
 
-`human_review_required` is an optional plan-level boolean that mandates human oversight of every action on the plan, independent of budget reallocation autonomy. When a plan omits it, the governance agent derives the value from the plan's resolved policies and policy categories.
+`human_review_required` is an optional plan-level boolean that mandates human oversight of every action on the plan, independent of the spend-approval limit. When a plan omits it, the governance agent derives the value from the plan's resolved policies and policy categories.
 
 The governance agent sets `human_review_required: true` automatically when any resolved policy or policy_category on the plan carries `requires_human_review: true`. This includes regulated verticals such as `fair_housing`, `fair_lending`, `fair_employment`, and `pharmaceutical_advertising`, and the `eu_ai_act_annex_iii` policy covering decisions in Annex III use cases.
 
-When `human_review_required` is true, the governance agent MUST escalate any action on the plan for human review before execution — regardless of the plan's `reallocation_threshold`. A permissive reallocation threshold does not bypass human review when the plan carries `human_review_required: true`; the two dimensions compose.
+When `human_review_required` is true, the governance agent MUST escalate any action on the plan for human review before execution — regardless of the plan's `reallocation_threshold`. A high `reallocation_threshold` does not bypass human review when the plan carries `human_review_required: true`; the two dimensions compose.
 
 This field is distinct from `budget.reallocation_threshold`:
 
 | Field | Scope | Purpose |
 |-------|-------|---------|
-| `budget.reallocation_threshold` | Operational | Controls agent autonomy for budget reallocation within the plan |
+| `budget.reallocation_threshold` | Operational | Limits committed spend without human approval |
 | `human_review_required` | Regulatory | Mandates human review of decisions affecting individuals (e.g., GDPR Art 22, EU AI Act Annex III) |
 
 Callers MAY set `human_review_required: true` explicitly on a plan even when no triggering policy is present. Callers MUST NOT set it to `false` to override a policy that requires human review — the governance agent re-evaluates the flag from resolved policies on every sync and rejects a caller-supplied `false` when a triggering policy is present.
@@ -220,9 +221,9 @@ Orchestrators fanning out the same plan to multiple sellers produce one intent t
 
 A service receiving a governed commitment MUST require a valid, in-date **intent-phase** `governance_context` token on the request, verified per the [verification checklist](/docs/building/by-layer/L1/security#seller-verification-checklist). The token MUST carry `phase: "intent"` and be addressed (`aud`) to this service. The service does not need the buyer's `plan_id`: the opaque token is the authoritative plan binding, and the issuing governance agent recovers the plan from it. A request without a token, with a token that fails verification, or with a token issued for a different audience or phase MUST be rejected with `PERMISSION_DENIED`.
 
-Applicability is resolved from the commercial account, not from token presence. A service advertising `governance_enforcement` for a task MUST be able to resolve that invocation to an account: from `account` on a create/activation/build/acquisition, or from the authoritative resource owner on an update. If neither is possible, it rejects with `ACCOUNT_REQUIRED` rather than guessing whether governance applies. Once resolved, a registered governance agent means the applicable commitment requires a token; no registered agent means the operation may proceed without one. A supplied token is always verified even when registration lookup says none. This conditional account requirement is part of the experimental capability claim even where a legacy request schema keeps `account` optional for 3.x compatibility.
+Applicability is resolved from the commercial account, not from token presence. A service advertising `governance_enforcement` for a task MUST be able to resolve that invocation to an account: from `account` on a create/activation/build/acquisition, or from the authoritative resource owner on an update. If neither is possible, it rejects with `ACCOUNT_REQUIRED` rather than guessing whether governance applies. Once resolved, a registered governance agent means the applicable commitment requires a token; no registered agent means the operation may proceed without one (a supplied token changes this for online execution checks, below). A supplied token is always verified even when registration lookup says none. This conditional account requirement is part of the experimental capability claim even where a legacy request schema keeps `account` optional for 3.x compatibility.
 
-For any task declared with `signed_context`, the service commits only after verifying the approved context. Media-buy tasks may additionally declare `online_execution_check`; those services follow **prepare → check → commit** by computing `planned_delivery` without externally committing it, calling `check_governance`, and committing atomically only after `approved`. Execution checks return `approved` or `denied`. Other roles do not claim online execution checking until AdCP defines a prepared-result contract for that role; they MUST NOT invent `planned_delivery` or `media_buy_id` values.
+For any task declared with `signed_context`, the service commits only after verifying the approved context. Media-buy tasks may additionally declare `online_execution_check`; those services follow **prepare → check → commit** by computing `planned_delivery` without externally committing it, calling `check_governance`, and committing atomically only after `approved`. Execution checks return `approved` or `denied`. A service that advertises `online_execution_check` for a task MUST NOT commit a request of that task that carries an intent token without the execution token, whether or not a governance agent is registered on the account. A service that cannot obtain the execution token MUST reject the request with `PERMISSION_DENIED`. A governance agent relies on this rule when it [releases a hold](#approved-checks-count-until-they-settle-or-are-released). Other roles do not claim online execution checking until AdCP defines a prepared-result contract for that role; they MUST NOT invent `planned_delivery` or `media_buy_id` values.
 
 Identity is role-specific. On the buyer's intent check, `caller` is the authenticated buyer-side principal and is evaluated against `delegations`; `approved_sellers` is evaluated against the target service that becomes the token `aud`, never against that buyer. Every later execution check resolves that original intent by its opaque action binding before evaluating delegation—the immediately prior check's caller may be the seller. On an execution check, the authenticated `caller` MUST equal the audience preserved from the approved intent, and that seller identity is evaluated against `approved_sellers`. A failed `delegations` or `approved_sellers` evaluation for an authenticated caller, including an execution check whose authenticated caller is not that preserved audience, is returned as a `denied` verdict with a finding and a `check_id`, never as an error, in every governance mode. A failed `delegations` or `approved_sellers` evaluation is never `PERMISSION_DENIED`; that error is for authentication and credential failures, such as an unauthenticated caller or an authenticated identity that does not match `caller`. A plan is accessible to a caller that is its owner principal, that is named in a `delegations` entry that has not expired, or that presents a `governance_context` or `consultation_context` the governance agent issued for that plan. For any other caller `check_governance` returns `PLAN_NOT_FOUND`, exactly as for a `plan_id` that does not exist, and the attempt writes no audit entry: the `denied` verdict for a failed `delegations` evaluation is for a caller that can access the plan. The governance agent verifies a presented `governance_context`, and its match with `plan_id`, before it resolves plan access. A context that fails verification or was issued for another plan is `PERMISSION_DENIED`, whether or not `plan_id` exists. Because a `plan_id` is unique per owner principal, a caller can access more than one plan with the same ID; the governance agent MUST then reject the check with `VALIDATION_ERROR` and MUST NOT evaluate it against either plan. The execution commitment may narrow the approved intent but MUST use the same currency and MUST NOT exceed the intent's `authorized_commitment`. For `update_media_buy`, the seller computes `max(0, new committed total − authoritative current total)` atomically with its revision check and write, enforces the signed intent ceiling, and reports that value as `execution_commitment`; the governance agent never infers a delta by reading seller state or subtracting from the seller's post-update total. A buyer/seller delta mismatch fails closed and requires a fresh intent.
 
@@ -232,7 +233,7 @@ A buyer's successful `check_governance` does not obligate the seller to accept t
 
 When an authorized action fails after approval, the buyer reports the seller error through `report_plan_outcome` with `outcome: "failed"`. The governance agent retains that buyer-attributed error on the outcome audit entry. This closes the unexplained-audit gap without granting the seller a second approval role or claiming that the copied error is seller-authenticated evidence.
 
-An approved token carries an `exp` that is authoritative at verification time; a policy change inside the token's validity window is accepted residual risk of any signed-decision system. Tight `exp` values (intent tokens SHOULD expire within 15 minutes per the JWS profile) bound the window rather than closing it. Operators who cannot tolerate the window MUST set `reallocation_threshold` to `0` or `human_review_required: true` so every action goes through an internal human review regardless of caching.
+An approved token carries an `exp` that is authoritative at verification time; a policy change inside the token's validity window is accepted residual risk of any signed-decision system. Tight `exp` values (intent tokens SHOULD expire within 15 minutes per the JWS profile) bound the window rather than closing it. Operators who cannot tolerate the window MUST set `reallocation_threshold` to `0`, so every spend commit goes through an internal human review regardless of caching, or `human_review_required: true`, so every action does.
 
 #### Audit logging
 
@@ -358,7 +359,7 @@ absent, only that authenticated owner can initiate governed actions. A
 self-asserted `caller` value never grants plan access.
 
 <Note>
-`delegations.authority` governs what a delegated executor-agent can do on behalf of the plan. It is unrelated to the plan's budget autonomy (`budget.reallocation_threshold` / `budget.reallocation_unlimited`) and unrelated to `plan.human_review_required`. Three separate concerns: per-agent scope, budget ops, and per-decision review.
+`delegations.authority` governs what a delegated executor-agent can do on behalf of the plan. It is unrelated to the plan's spend-approval limit (`budget.reallocation_threshold` / `budget.reallocation_unlimited`) and unrelated to `plan.human_review_required`. Three separate concerns: per-agent scope, spend approval, and per-decision review.
 </Note>
 
 
@@ -409,20 +410,22 @@ Governance thresholds (`reallocation_threshold`, `human_review_required` trigger
 
 Governance agents MUST aggregate committed spend across all of the following when evaluating any threshold:
 
-- All plans attributable to the same `(owner_principal, seller_agent)` tuple — fragmentation across plans owned by the same principal does not reset the aggregate. `owner_principal` is a defined term, not a wire field: the authenticated buyer principal that synchronized the plan (see [Delegations](#delegations)). Delegated sub-agents share the delegating buyer's aggregate: the `owner_principal` element of the key is the delegating principal, not the sub-agent's `agent_url`. A delegation does NOT mint a fresh per-agent aggregation window, because otherwise the delegation surface itself reopens the fragmentation hole (\$999,900 split across 100 sub-agents, each getting their own \$9,999 budget).
+- All plans attributable to the same `owner_principal`, across every seller — fragmentation across plans, or across sellers, does not reset the aggregate. `owner_principal` is a defined term, not a wire field: the authenticated buyer principal that synchronized the plan (see [Delegations](#delegations)). Delegated sub-agents share the delegating buyer's aggregate: the aggregation key is the delegating principal, not the sub-agent's `agent_url`. A delegation does NOT mint a fresh per-agent aggregation window, because otherwise the delegation surface itself reopens the fragmentation hole (\$999,900 split across 100 sub-agents, each getting their own \$9,999 budget).
 - Every [spend-commit task](#spend-commit-invocation) — fragmentation across task surfaces does not reset the aggregate. The spend-commit task inventory is the single authoritative list; new spend-commit tasks added there join the aggregate automatically, without a separate edit in this section.
 - The trailing window declared via the `governance.aggregation_window_days` capability (see [get_adcp_capabilities](#governance-aggregation-capability) below). The window slides with wall-clock time, not plan boundaries.
+
+Limits that a plan defines per seller stay per seller. `budget.per_seller_max_pct` caps one seller's share of the plan budget; it is not evaluated against this cross-seller aggregate.
 
 **Evaluation-time semantics (testable).** At the moment of a spend-commit, the governance agent computes
 
 ```
 aggregate = sum(c.amount for c in commit_history
-                where c.key == this.key
+                where c.owner_principal == this.owner_principal
                   and c.ts > now - aggregation_window_days × 86400s)
             + this.amount
 ```
 
-then evaluates `aggregate` against each applicable threshold. The current incoming commit is included in the sum. Denied commits and unresolved conditions do not contribute; only actions that ultimately receive `approved` and are confirmed count. `now` is the governance agent's wall-clock time at evaluation; sliding-window boundaries are not snapped to plan or calendar boundaries.
+then evaluates `aggregate` against each applicable threshold. The current incoming commit is included in the sum. `commit_history` has one entry per approved action: a settled commit, or a [hold](#approved-checks-count-until-they-settle-or-are-released) for an approved check that is neither settled nor released. `c.ts` is the time the governance agent approved the intent, so an action counts once and settling it does not restart its window. Denied checks and unresolved conditions do not contribute. `now` is the governance agent's wall-clock time at evaluation; sliding-window boundaries are not snapped to plan or calendar boundaries.
 
 **Commitments are sticky within the window.** `c.amount` is the amount committed at approval time, not the delivered amount. Under-delivery, cancellation, makegoods, and post-approval budget reductions MUST NOT decrement a commit's contribution to the aggregate before the trailing window rolls it off. Otherwise a buyer could free fragmentation headroom by cancelling an approved commit and immediately re-committing sub-threshold — full spend moves across the round trip, each leg passes in isolation. An `update_media_buy` that *increases* committed budget enters as a delta (new committed budget − prior committed); a decrease does not decrement.
 
@@ -434,22 +437,59 @@ For example, a threshold is \$10,000, an earlier commit is ¥500,000, and the in
 
 When an individual commit would be below a threshold in isolation but pushes the trailing-window aggregate above the threshold, the governance agent MUST apply the threshold's consequence (human review escalation, denial, or conditions) to that commit. Governance agents MAY expose an `aggregate_committed` field on `get_plan_audit_logs` responses so auditors can reconstruct the fragmentation-defense decision without re-deriving it from the full outcome stream. The field's shape (units, currency, window-boundary reporting) is governance-agent-specific in 3.x and will be standardized in a later revision; implementers exposing it SHOULD document their shape alongside their `get_plan_audit_logs` response.
 
-Governance agents MAY evaluate narrower aggregation scopes additionally (per-brand, per-campaign) but MUST NOT evaluate any scope *broader* than the declared window without operator sign-off. "Broader" covers **both** dimensions: a longer trailing window (time) and a wider key tuple (e.g., collapsing across `owner_principal` so two buyer principals share an aggregate). A silently-widened scope in either dimension is as surprising to the operator as a silently-narrowed one.
+Governance agents MAY evaluate narrower aggregation scopes additionally (per-seller, per-brand, per-campaign) but MUST NOT evaluate any scope *broader* than the declared window without operator sign-off. "Broader" covers **both** dimensions: a longer trailing window (time) and a wider key tuple (e.g., collapsing across `owner_principal` so two buyer principals share an aggregate). A silently-widened scope in either dimension is as surprising to the operator as a silently-narrowed one.
+
+#### Approved checks count until they settle or are released
+
+An approved intent check counts toward the aggregate from the moment it is approved. Without this, a buyer decides when its own spend starts to count: it sends two checks together, or reports outcomes late. Until the action settles, the entry is a hold.
+
+- **Amount.** The amount authorized on the intent. An approved execution check narrows it to `planned_delivery.total_budget` for a create and to `execution_commitment` for an update.
+- **Settlement.** A `completed` [outcome](./tasks/report_plan_outcome) replaces the hold with the committed amount.
+- **Release by a report.** A `failed` outcome releases the hold. A buyer SHOULD report `failed` for an approval it decides not to use.
+- **Release at token expiry.** The hold is also released when the intent token expires, but only if the seller advertises `online_execution_check` for the task, no execution check for the action was approved or is still pending, and no later lifecycle check exists. Expiry alone does not release a hold: it says the approval can no longer be used, not whether it was used. The governance agent takes the advertisement from the `get_adcp_capabilities` response of the service in the token's `aud`. If it cannot establish it, the hold stays.
+- **Otherwise the hold stays** until an outcome is reported or it leaves the window, like any commit.
+- **A contradicted report.** If, after a `failed` report, the seller sends a check for the same action that is approved or that reports delivery, the action went ahead. The governance agent MUST count it again.
+- **Atomic evaluation.** Reading the aggregate, deciding, and recording the hold MUST be one step for each `owner_principal`. Two checks that arrive together MUST NOT both pass on the same headroom.
+
+Holds are separate from the plan budget. A hold counts toward thresholds only. It does not reserve plan budget or change what [budget tracking](#budget-tracking) records as committed.
 
 #### Composition with `reallocation_threshold`
 
-A reallocation is itself a spend-commit: `update_media_buy` carries an incremental commit delta (new committed budget − previously committed), and that delta enters the aggregate and counts toward `reallocation_threshold` evaluation. A buyer cannot sidestep a \$25,000 reallocation threshold by fragmenting one \$30,000 reallocation into six \$4,999 updates — each update's delta accumulates into the trailing-window aggregate and trips the threshold once the cumulative delta crosses it.
+An increase to a committed buy is itself a spend-commit: `update_media_buy` carries an incremental commit delta (new committed budget − previously committed), and that delta enters the aggregate and counts toward `reallocation_threshold` evaluation. A buyer cannot sidestep a \$25,000 limit by splitting one \$30,000 increase into six \$5,000 updates, at one seller or at six: each delta accumulates into the trailing-window aggregate and trips the limit once the total crosses it.
 
 #### Conformance example
 
-Agent declares `aggregation_window_days: 30`. Plan sets a `human_review_required` trigger at \$10,000 committed spend (keyed on `(owner_principal, seller_agent)`).
+The governance agent declares `aggregation_window_days: 30`. All prior commits are inside the window. A governance agent that gives a different outcome for any row below is non-conformant.
+
+The operator configures a human-review trigger at \$10,000 committed spend:
 
 | # | Prior 30-day aggregate | Incoming commit | Post-aggregate | Expected outcome |
 |---|-----------------------|-----------------|----------------|-------------------|
 | 1 | \$4,000 | \$2,500 `create_media_buy` | \$6,500 | Auto-approve — below threshold |
-| 2 | \$8,000 | \$2,500 `create_media_buy` | \$10,500 | Escalate to human review — aggregate crosses threshold even though the incoming commit is \$2,500 in isolation |
+| 2 | \$8,000 | \$2,500 `create_media_buy` | \$10,500 | Escalate to human review — aggregate crosses the threshold although the incoming commit is \$2,500 on its own |
+| 3 | \$8,000 across two sellers | \$2,500 with a third seller | \$10,500 | Escalate — the aggregate spans sellers |
 
-A governance agent that approves row 2 without escalation is non-conformant: it has either failed to aggregate across the 30-day window, failed to key on the correct tuple, or failed to include the incoming commit in the sum.
+The same trigger. Owner A requests \$2,500 at seller 3. Sellers 1 and 2 each have \$4,000 already reported:
+
+| # | Who owns the two reported commits | Post-aggregate for A | Expected outcome |
+|---|-----------------------------------|----------------------|-------------------|
+| 4 | A | \$10,500 | Escalate |
+| 5 | B | \$2,500 | No escalation — another owner's spend does not count |
+
+Trigger at \$20,000. \$15,000 was approved at seller A, the token has expired, and no outcome is reported. A \$15,000 check for seller B arrives:
+
+| # | Seller A | Post-aggregate | Expected outcome |
+|---|----------|----------------|-------------------|
+| 6 | Its execution check was approved | \$30,000 | Escalate |
+| 7 | Advertises `online_execution_check` and made no execution check | \$15,000 | Approve — the hold is released |
+| 8 | Does not advertise `online_execution_check` | \$30,000 | Escalate |
+
+A plan's `reallocation_threshold` is \$10,000 and \$6,000 is approved at seller A. The check for seller B is sent just before A settles, and in a separate run just after:
+
+| # | Incoming commit at B | Post-aggregate | Expected outcome |
+|---|----------------------|----------------|-------------------|
+| 9 | \$3,000 | \$9,000 | Passes both times — settlement does not count the action twice |
+| 10 | \$5,000 | \$11,000 | Escalates both times — the hold already counted |
 
 #### Governance aggregation capability
 
@@ -580,7 +620,7 @@ This prevents a compromised or mistaken orchestrator from restoring headroom by 
 
 An execution check approval validates the seller's planned delivery against the plan but does not commit budget. Budget is only committed when the orchestrator calls `report_plan_outcome` with the seller's confirmed response.
 
-Budget checks are point-in-time: `check_governance` validates against the current committed total but does not reserve budget. (Where this section says governance *reserves* an amount, it means the amount the ledger commits when an outcome is reported, not a hold placed by a check.) If multiple agents execute concurrently against the same plan, two checks could both pass and the combined outcomes could exceed the authorized budget. The governance agent detects overspend at outcome reporting time and returns a `budget_authority` finding. To prevent concurrent overspend, use [delegations](#delegations) with per-agent `budget_limit` to partition the budget across executing agents.
+Budget checks are point-in-time: `check_governance` validates against the current committed total but does not reserve budget. (Where this section says governance *reserves* an amount, it means the amount the ledger commits when an outcome is reported, not the [hold](#approved-checks-count-until-they-settle-or-are-released) a check records for threshold evaluation.) If multiple agents execute concurrently against the same plan, two checks could both pass and the combined outcomes could exceed the authorized budget. The governance agent detects overspend at outcome reporting time and returns a `budget_authority` finding. To prevent concurrent overspend, use [delegations](#delegations) with per-agent `budget_limit` to partition the budget across executing agents.
 
 ### Drift detection
 
@@ -1043,7 +1083,7 @@ sequenceDiagram
     S-->>O: media_buy updated
 ```
 
-The governance agent can apply different logic to modifications than to initial purchases. For example, a small budget increase within `reallocation_threshold` might be auto-approved, while a large budget increase or new geo market might require stricter scrutiny.
+The governance agent can apply different logic to modifications than to initial purchases. For example, a budget increase that keeps committed spend within `reallocation_threshold` might be auto-approved, while a large budget increase or new geo market might require stricter scrutiny.
 
 ### Delivery phase
 

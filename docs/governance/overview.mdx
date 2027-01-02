@@ -65,13 +65,13 @@ The governance agent now knows about this plan. It resolves applicable policies 
 
 No money has moved. The plan is registered, not executed.
 
-Notice `reallocation_threshold: 5000` — Jordan chose this setting. It means the orchestrator can reallocate budget up to $5,000 on its own, but any larger move requires human approval. This boundary is a human decision, not a technical default. The agent cannot change it.
+Notice `reallocation_threshold: 5000` — Jordan chose this setting. It means committed spend above $5,000 requires human approval, whether it is one buy or many small ones: the governance agent compares the limit with the [spend committed over a trailing window](/docs/governance/campaign/specification#aggregated-spend-evaluation-fragmentation-defense), including the new buy. This boundary is a human decision, not a technical default. The agent cannot change it.
 
 <Accordion title="What policies get resolved">
 
 The governance agent pulls policies from multiple sources:
 
-- **Budget limits**: Reallocation threshold caps how much budget the agent may move without human approval
+- **Budget limits**: The reallocation threshold caps how much spend may be committed without human approval
 - **Brand safety**: Acme Outdoor's `brand.json` specifies approved and excluded publisher categories
 - **Regulatory**: US and CA jurisdictions trigger COPPA, PIPEDA, and state privacy rules
 - **Industry**: AgenticAdvertising.org's policy registry provides standardized regulations

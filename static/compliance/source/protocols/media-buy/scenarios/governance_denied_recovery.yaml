@@ -1,5 +1,5 @@
 id: media_buy_seller/governance_denied_recovery
-version: "1.1.0"
+version: "1.2.0"
 title: "Seller accepts corrected buy after governance denial"
 category: media_buy_seller
 summary: "Verifies that a buyer can recover from GOVERNANCE_DENIED by shrinking the buy to fit the amended plan, obtaining a fresh intent approval, and retrying."
@@ -14,6 +14,7 @@ required_tools:
   - get_products
   - check_governance
   - create_media_buy
+  - report_plan_outcome
 
 # Capability gate: the denial comes from the seller's own online execution
 # check, so this runs only for sellers claiming signed-context enforcement with
@@ -32,8 +33,9 @@ narrative: |
   read the denial findings, adjust the media buy, and retry. This scenario exercises the
   full loop. The buyer obtains an approved intent for a $25K buy under a $100K plan, the
   plan owner then cuts the plan to $10K, and the seller's own execution check denies the
-  $25K buy. The buyer shrinks the buy to $8K, obtains a fresh intent approval for the
-  corrected request, and the seller accepts it.
+  $25K buy. The buyer reports that buy as `failed`, which releases the approved $25K from
+  the plan owner's committed spend. It then shrinks the buy to $8K, obtains a fresh intent
+  approval for the corrected request, and the seller accepts it.
 
   Every create_media_buy carries an approved intent token. A request without
   `governance_context` is rejected with `PERMISSION_DENIED` before any governance
@@ -318,6 +320,8 @@ phases:
         context_outputs:
           - name: governance_context
             path: "governance_context"
+          - name: denied_check_id
+            path: "check_id"
         validations:
           - check: response_schema
             description: "Approved response matches check-governance-response.json"
@@ -407,6 +411,42 @@ phases:
             path: "context.correlation_id"
             value: "governance_denied_recovery--create_media_buy_denied"
             description: "Response echoes context.correlation_id verbatim on error responses (echo contract applies to both success and failure)"
+
+  - id: buy_reported_failed
+    skip_if: "!context.governance_fixed_rate_products.0"
+    title: "Release the denied approval"
+    narrative: |
+      The $25K intent approval still counts toward the plan owner's committed spend.
+      The buyer reports the seller's denial as a failed outcome, which releases it.
+
+    steps:
+      - id: report_denied_buy
+        title: "Report the denied buy as failed"
+        agent: governance
+        task: report_plan_outcome
+        schema_ref: "governance/report-plan-outcome-request.json"
+        response_schema_ref: "governance/report-plan-outcome-response.json"
+        doc_ref: "/governance/campaign/tasks/report_plan_outcome"
+        stateful: true
+        expected: |
+          The governance agent records the failed outcome and releases the approved $25K.
+        sample_request:
+          plan_id: "$context.plan_id"
+          check_id: "$context.denied_check_id"
+          governance_context: "$context.governance_context"
+          purchase_type: "media_buy"
+          outcome: "failed"
+          error:
+            code: "GOVERNANCE_DENIED"
+            message: "The seller's execution check denied the $25K buy."
+            classification_source: "seller_response_copy"
+          idempotency_key: "$generate:uuid_v4#governance_denied_recovery_report_failed"
+        validations:
+          - check: response_schema
+            description: "Response matches report-plan-outcome-response.json schema"
+          - check: field_present
+            path: "outcome_id"
+            description: "Governance stores an auditable outcome record"
 
   - id: buy_retried
     skip_if: "!context.governance_fixed_rate_products.0"
