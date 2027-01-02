@@ -102,6 +102,7 @@
           },
           "domain": {
             "type": "string",
+            "title": "Task Domain",
             "description": "AdCP domain this task belongs to",
             "enum": [
               "media-buy",
