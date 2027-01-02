@@ -1170,7 +1170,9 @@ describe('training-agent Core reporting reliability ledger', () => {
     const coverage = getReportingStatusForAccount({
       account: BASE_REQUEST.account,
       view: 'coverage',
-      selection: first.selection,
+      selection: {
+        reporting_obligation_id: first.periods[0].coverage_descriptor.coverage_owner.reporting_obligation_id,
+      },
       resolved_delivery_config_generations: first.resolved_delivery_config_generations,
       coverage_owner: first.periods[0].coverage_descriptor.coverage_owner,
       evaluated_at: first.periods[0].coverage_descriptor.evaluated_at,
@@ -1208,7 +1210,9 @@ describe('training-agent Core reporting reliability ledger', () => {
     const revisionCoverage = getReportingStatusForAccount({
       account: BASE_REQUEST.account,
       view: 'coverage',
-      selection: second.selection,
+      selection: {
+        reporting_revision_id: second.revisions[0].coverage_descriptor.coverage_owner.reporting_revision_id,
+      },
       resolved_delivery_config_generations: second.resolved_delivery_config_generations,
       coverage_owner: second.revisions[0].coverage_descriptor.coverage_owner,
       evaluated_at: second.revisions[0].coverage_descriptor.evaluated_at,

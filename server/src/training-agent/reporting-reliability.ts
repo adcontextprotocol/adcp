@@ -4524,7 +4524,11 @@ export function getReportingStatusForAccount(
         String(responseCommon.ledger_snapshot_id),
         String(responseCommon.ledger_as_of),
         {
-          selection: bindingSelection,
+          selection: projected.owner.kind === 'obligation'
+            ? { reporting_obligation_id: projected.owner.reporting_obligation_id }
+            : projected.owner.kind === 'revision'
+              ? { reporting_revision_id: projected.owner.reporting_revision_id }
+              : bindingSelection,
           resolved_delivery_config_generations: bindingGenerations,
           coverage_owner: projected.owner,
           evaluated_at: projected.evaluatedAt,
