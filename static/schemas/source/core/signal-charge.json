@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/signal-charge.json",
+  "title": "Signal Charge",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "Billing outcome for one signal selected on this package, after signal_pricing_group_rules (signals.pricing_groups) is applied. Sellers advertising signals.pricing_groups echo one entry per selected signal that carries a pricing_option_id, so buyers can reconcile a pricing_group's 'highest' or 'each' outcome without recomputing it from the published rules. See docs/media-buy/advanced-topics/targeting.mdx#signal-pricing-groups.",
+  "type": "object",
+  "properties": {
+    "signal_ref": {
+      "$ref": "/schemas/core/signal-ref.json",
+      "description": "Identifies the selected signal this charge outcome applies to."
+    },
+    "pricing_option_id": {
+      "type": "string",
+      "maxLength": 255,
+      "x-entity": "vendor_pricing_option",
+      "description": "The pricing option the buyer selected for this signal."
+    },
+    "pricing_group": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "The pricing_group this signal's option belonged to, matching signal-pricing-group-rule.json's pricing_group. Absent when the signal was ungrouped."
+    },
+    "pricing_combination": {
+      "type": "string",
+      "enum": ["highest", "each"],
+      "description": "The rule applied to this signal's pricing_group: 'highest' or 'each'. 'each' for an ungrouped signal, since an ungrouped signal is always charged on its own."
+    },
+    "charged": {
+      "type": "boolean",
+      "description": "Whether this signal's fee was actually billed. false only under pricing_combination 'highest', for a comparable cpm option in the group that was not the highest selected, or that tied for the highest but was not the first tied signal in package order; a non-comparable option (flat_fee, per_unit, custom, percent_of_media, or a cpm option in a currency-mixed group) is always charged regardless of pricing_combination."
+    }
+  },
+  "required": ["signal_ref", "pricing_option_id", "charged"],
+  "additionalProperties": true
+}

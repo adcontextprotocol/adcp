@@ -616,6 +616,7 @@
         "core/representation-selection.json#/properties/creative_id",
         "core/representation-selection.json#/properties/selected_representation_id",
         "core/rights-attestation-evaluation.json#/properties/rights_id",
+        "core/signal-charge.json#/properties/pricing_option_id",
         "core/signal-coverage-forecast.json#/properties/scope/properties/product_id",
         "core/task-id.json#",
         "core/tracker-execution-selector.json#/oneOf/0/properties/selector_id",
