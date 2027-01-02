@@ -80,6 +80,32 @@
           "type": "boolean",
           "description": "When true, the seller requires creatives to include a `disclosure` object in their provenance with `disclosure.required` set to a boolean value (true or false). When `disclosure.required` is true, at least one entry in `disclosure.jurisdictions` is expected. Submissions that omit `disclosure.required` are rejected with `PROVENANCE_DISCLOSURE_MISSING`."
         },
+        "disclosure_jurisdictions": {
+          "type": "array",
+          "x-added-in": "4.0.0",
+          "description": "Narrows require_disclosure_metadata to specific jurisdictions, for a seller that needs disclosure only where a named regulation applies (e.g. the EU) rather than a single boolean covering every market. When present, the seller requires the submitted creative's `provenance.disclosure.jurisdictions` to include, for each entry here, a jurisdiction with the same `country` (and `region` when stated) declaring `disclosure.required` true or false for that jurisdiction specifically. A seller that needs disclosure everywhere omits this field and uses `require_disclosure_metadata` alone. A submission missing a required jurisdiction is rejected with `PROVENANCE_DISCLOSURE_MISSING`, naming the absent jurisdiction in `error.details`.",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "properties": {
+              "country": {
+                "type": "string",
+                "description": "ISO 3166-1 alpha-2 country code (e.g., 'US', 'DE') where disclosure is required."
+              },
+              "region": {
+                "type": "string",
+                "description": "Optional sub-national region code (e.g., 'CA' for California) narrowing the requirement below the country level. Omit to require disclosure for the whole country."
+              },
+              "regulation": {
+                "type": "string",
+                "description": "Optional regulation identifier this requirement is asked under (e.g., 'eu_ai_act_article_50', 'ca_sb_942'), for the buyer's own reference. Not matched against the submitted creative's own `regulation` value — matching is by `country`/`region` only."
+              }
+            },
+            "required": ["country"],
+            "additionalProperties": true
+          }
+        },
         "require_embedded_provenance": {
           "type": "boolean",
           "description": "When true, the seller requires creatives to include at least one `embedded_provenance` entry. For pipelines where sidecar metadata is stripped by intermediaries, this ensures provenance data persists through delivery. Submissions that omit `embedded_provenance` are rejected with `PROVENANCE_EMBEDDED_MISSING`."

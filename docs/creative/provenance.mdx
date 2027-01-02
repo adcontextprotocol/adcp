@@ -627,6 +627,46 @@ Sellers that publish a requirement MUST enforce it. `sync_creatives` rejects non
 
 These codes are correctable: a buyer's orchestrator reads them, fixes the creative, and resubmits. Auto-retry without correction will not pass.
 
+### Scoping by format option and jurisdiction (4.0)
+
+The product-level `creative_policy` above applies to every `format_options[]` entry, and `require_disclosure_metadata` is a single boolean covering every market. Two additions scope each independently:
+
+**Per-format-option override.** A `format_options[]` entry MAY carry its own `creative_policy: { provenance_required?, provenance_requirements? }`, which **replaces** (not merges with) the product-level policy for submissions targeting that `format_option_id`. A seller that needs provenance only for third-party tags or HTML5, not for hosted image or video, sets `provenance_required: false` (or omits `creative_policy`) on the image/video options and a requiring `creative_policy` on the tag/HTML5 option:
+
+```json
+{
+  "format_kind": "image",
+  "format_option_id": "hosted_image_300x250",
+  "params": { "width": 300, "height": 250 }
+}
+```
+
+```json
+{
+  "format_kind": "third_party_tag",
+  "format_option_id": "tag_300x250",
+  "params": { "width": 300, "height": 250 },
+  "creative_policy": {
+    "provenance_required": true,
+    "provenance_requirements": { "require_digital_source_type": true }
+  }
+}
+```
+
+**`disclosure_jurisdictions`.** `require_disclosure_metadata: true` alone asks for one `disclosure.required` boolean, with no way to say "only for the EU" versus "everywhere". `provenance_requirements.disclosure_jurisdictions` narrows it to named jurisdictions — each a `{ country, region?, regulation? }` entry. When present, the seller requires the submitted creative's `provenance.disclosure.jurisdictions` to include a matching entry (same `country`, and `region` when stated) for every jurisdiction listed here:
+
+```json
+"provenance_requirements": {
+  "require_disclosure_metadata": true,
+  "disclosure_jurisdictions": [
+    { "country": "DE", "regulation": "eu_ai_act_article_50" },
+    { "country": "US", "region": "CA", "regulation": "ca_sb_942" }
+  ]
+}
+```
+
+Matching is by `country`/`region` only — `regulation` here is the buyer's own reference for which rule prompted the requirement, not matched against the creative's declared `regulation`. A submission missing a required jurisdiction is rejected with `PROVENANCE_DISCLOSURE_MISSING`, naming the absent jurisdiction in `error.details`. Both additions are optional and additive: a policy using neither means exactly what it means today.
+
 ## Where provenance attaches
 
 | Schema | Field | Description |

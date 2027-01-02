@@ -73,6 +73,44 @@
       "$ref": "/schemas/core/creative-locale-policy.json",
       "description": "Optional seller-enforced creative-locale constraint for this format option. This is product/placement eligibility, not a new format kind or synthetic locale-specific format ID. Because legacy format_ids cannot preserve this constraint, declarations carrying locale_policy MUST set canonical_formats_only to true and MUST NOT carry v1_format_ref."
     },
+    "creative_policy": {
+      "type": "object",
+      "x-added-in": "4.0.0",
+      "description": "Optional provenance policy for this format option, replacing (not merging with) the product-level creative_policy's provenance_required/provenance_requirements for submissions targeting this format_option_id. Lets a seller that needs provenance only for some formats — third-party tags or HTML5, say, not hosted image or video — scope the requirement instead of marking the whole product. A format option with no creative_policy inherits the product-level policy unchanged.",
+      "properties": {
+        "provenance_required": {
+          "type": "boolean",
+          "description": "Same meaning as the product-level creative_policy.provenance_required, scoped to this format option."
+        },
+        "provenance_requirements": {
+          "type": "object",
+          "description": "Same shape and enforcement as the product-level creative_policy.provenance_requirements, scoped to this format option.",
+          "properties": {
+            "require_digital_source_type": { "type": "boolean" },
+            "require_synthetic_depiction": { "type": "boolean" },
+            "require_disclosure_metadata": { "type": "boolean" },
+            "disclosure_jurisdictions": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "country": { "type": "string" },
+                  "region": { "type": "string" },
+                  "regulation": { "type": "string" }
+                },
+                "required": ["country"],
+                "additionalProperties": true
+              }
+            },
+            "require_embedded_provenance": { "type": "boolean" }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
     "canonical_formats_only": {
       "type": "boolean",
       "default": false,
