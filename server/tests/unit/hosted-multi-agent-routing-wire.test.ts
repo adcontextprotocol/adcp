@@ -98,7 +98,7 @@ const storyboard = {
         sample_request: {
           accounts: [{
             account: { brand: { domain: 'hosted-grader.adcontextprotocol.org' }, operator: 'pinnacle-agency.example' },
-            governance_agents: [{ url: '$context.governance_agent_url', authentication: { schemes: ['Bearer'], credentials: 'gov-token-placeholder-000000000000000' } }],
+            governance_agent: { url: '$context.governance_agent_url', authentication: { schemes: ['Bearer'], credentials: 'gov-token-placeholder-000000000000000' } },
           }],
         },
       },

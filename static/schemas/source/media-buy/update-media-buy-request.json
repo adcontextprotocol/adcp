@@ -224,7 +224,7 @@
     },
     "invoice_recipient": {
       "$ref": "/schemas/core/business-entity.json",
-      "description": "Update who receives the invoice for this buy. When provided, the seller invoices this entity instead of the account's default billing_entity. The seller MUST validate the invoice recipient is authorized for this account. When governance_agents are configured, the seller MUST include invoice_recipient in the check_governance request."
+      "description": "Update who receives the invoice for this buy. When provided, the seller invoices this entity instead of the account's default billing_entity. The seller MUST validate the invoice recipient is authorized for this account. When the account has a governance_agent, the seller MUST include invoice_recipient in the check_governance request."
     },
     "new_packages": {
       "type": "array",

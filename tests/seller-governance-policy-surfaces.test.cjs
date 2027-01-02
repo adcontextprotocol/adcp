@@ -505,13 +505,53 @@ test('governance-agent acceptance is an any-of matcher with a typed rejection', 
   assert.match(errors.enumDescriptions.PERMISSION_DENIED, /ACTION_NOT_ALLOWED/);
 
   const validateResponse = await validator('/schemas/account/sync-governance-response.json');
-  assert.equal(validateResponse({
-    adcp_version: '3.2-beta.5',
-    accounts: [{
-      account: { account_id: 'acct-001' },
-      status: 'failed',
-      governance_agents: [{ url: 'https://unlisted.example/mcp' }],
-      errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED', message: 'Rejected' }],
-    }],
-  }), false, 'a rejected binding must not appear as persisted state');
+  const failed = {
+    account: { account_id: 'acct-001' },
+    status: 'failed',
+    errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED', message: 'Rejected' }],
+  };
+  const response = account => ({ adcp_version: '4.0-beta.0', status: 'completed', accounts: [account] });
+  assert.equal(validateResponse(response(failed)), true, JSON.stringify(validateResponse.errors));
+  assert.equal(validateResponse(response({
+    ...failed,
+    governance_agent: { url: 'https://unlisted.example/mcp' },
+  })), false, 'a rejected binding must not appear as persisted state');
+});
+
+test('sync_governance carries one governance_agent object and has no 3.x array alias', async () => {
+  const account = { account_id: 'acct-001' };
+  const agent = {
+    url: 'https://governance.example/mcp',
+    authentication: { schemes: ['Bearer'], credentials: 'gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' },
+  };
+  const validateRequest = await validator('/schemas/account/sync-governance-request.json');
+  const request = entry => ({
+    idempotency_key: 'd7ba02e2-7a5b-4ac8-9f4a-3f5d46fd80a1',
+    accounts: [{ account, ...entry }],
+  });
+  assert.equal(validateRequest(request({ governance_agent: agent })), true, JSON.stringify(validateRequest.errors));
+  for (const [why, entry] of [
+    ['the field is required', {}],
+    ['the 3.x array is not an alias', { governance_agents: [agent] }],
+    ['the object is not wrapped in an array', { governance_agent: [agent] }],
+    ['credentials are required', { governance_agent: { url: agent.url } }],
+    ['the endpoint is HTTPS', { governance_agent: { ...agent, url: 'http://governance.example/mcp' } }],
+  ]) assert.equal(validateRequest(request(entry)), false, why);
+
+  const validateResponse = await validator('/schemas/account/sync-governance-response.json');
+  const response = entry => ({ adcp_version: '4.0-beta.0', status: 'completed', accounts: [{ account, ...entry }] });
+  assert.equal(
+    validateResponse(response({ status: 'synced', governance_agent: { url: agent.url } })),
+    true,
+    JSON.stringify(validateResponse.errors),
+  );
+  for (const [why, entry] of [
+    ['synced requires the persisted agent', { status: 'synced' }],
+    ['synced does not accept the 3.x array instead', { status: 'synced', governance_agents: [{ url: agent.url }] }],
+    ['synced returns one object', { status: 'synced', governance_agent: [{ url: agent.url }] }],
+  ]) assert.equal(validateResponse(response(entry)), false, why);
+
+  const accountSchema = readSchema('/schemas/core/account.json');
+  assert.equal(accountSchema.properties.governance_agent.type, 'object');
+  assert.equal(accountSchema.properties.governance_agents, undefined);
 });

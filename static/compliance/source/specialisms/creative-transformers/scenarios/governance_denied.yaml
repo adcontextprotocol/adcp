@@ -87,11 +87,11 @@ phases:
                 brand:
                   domain: "acmeoutdoor.example"
                 operator: "pinnacle-agency.example"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#creative_governance_denied_sync_governance"
         validations:
           - check: response_schema

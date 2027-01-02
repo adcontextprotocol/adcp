@@ -68,6 +68,7 @@ import {
 } from './account-sandbox.js';
 import { agentNotificationDocumentId, trainingCallerPrincipal } from './agent-notification-configs.js';
 import { getAgentUrl, TRAINING_AGENT_URL } from './config.js';
+import { ACCOUNT_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, servesGovernanceAgentArray } from './served-field-renames.js';
 import { getSession, sessionKeyFromArgs } from './state.js';
 import { emitAccountNotificationWebhook } from './webhooks.js';
 import type { SessionState, ToolArgs, TrainingContext } from './types.js';
@@ -411,7 +412,14 @@ async function wireRequest(ctx: TrainingContext, record: StoredRequest): Promise
       wire.account = accountWire;
     }
     if (record.effective_at) wire.effective_at = record.effective_at;
-    if (record.not_carried_over) wire.not_carried_over = [...record.not_carried_over];
+    if (record.not_carried_over) {
+      // Values are account field names. A record stored before the 4.0 rename
+      // holds the 3.x name, so read both.
+      const names = record.not_carried_over.map(name => fieldNameIn4_0(name, ACCOUNT_FIELDS_RENAMED_IN_4_0));
+      wire.not_carried_over = servesGovernanceAgentArray(ctx.servedAdcpVersion)
+        ? names.map(name => ACCOUNT_FIELDS_RENAMED_IN_4_0[name] ?? name)
+        : names;
+    }
   }
   return wire;
 }
@@ -625,7 +633,7 @@ function separateAccountConfigs(account: CallerAccountState, wire: Json): string
   if (Array.isArray(wire.reporting_delivery_configs) && wire.reporting_delivery_configs.length > 0) {
     missing.push('reporting_delivery_configs');
   }
-  if (account.governanceAgents.length > 0) missing.push('governance_agents');
+  if (account.governanceAgents.length > 0) missing.push('governance_agent');
   return missing;
 }
 

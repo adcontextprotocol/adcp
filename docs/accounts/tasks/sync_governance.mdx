@@ -7,7 +7,7 @@ testable: false
 
 Sync the governance agent endpoint for specific accounts. The seller persists the agent and calls it via [`check_governance`](/docs/governance/campaign/tasks/check_governance) during media buy lifecycle events. Each account entry pairs an [account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references) with exactly one governance agent, supporting both account-id namespaces (`account_id`) and buyer-declared accounts (`brand` + `operator`).
 
-An account binds to one governance agent that owns the full lifecycle. Authorization, delivery monitoring, and compliance are phases of the same evaluation against one plan, not specialisms held by separate authorities; specialist review (legal, brand safety, category) composes inside the governance agent rather than across multiple registrations. `governance_agents` is an array with `maxItems: 1` because the array shape is the shape 3.0 shipped with — the constraint is load-bearing and not a staging post toward loosening. The envelope's `governance_context` is singular below this layer; relaxing the cap would require a coordinated wire-shape change that is not planned. See [One governance agent per account](/docs/governance/campaign/specification#one-governance-agent-per-account).
+An account binds to one governance agent that owns the full lifecycle. Authorization, delivery monitoring, and compliance are phases of the same evaluation against one plan, not specialisms held by separate authorities; specialist review (legal, brand safety, category) composes inside the governance agent rather than across multiple registrations. Each entry therefore carries one `governance_agent` object, as the envelope carries one `governance_context`. 3.x carried the same object in a one-item `governance_agents` array; see [Migrating from 3.x](#migrating-from-3-x-one-object-instead-of-an-array). See also [One governance agent per account](/docs/governance/campaign/specification#one-governance-agent-per-account).
 
 This uses **replace semantics** — each call replaces any previously registered agent on the specified accounts. Accounts not included in the request keep their existing configuration.
 
@@ -45,15 +45,13 @@ const result = await testAgent.syncGovernance({
   accounts: [
     {
       account: { account_id: "acct-social-001" },
-      governance_agents: [
-        {
-          url: "https://governance.pinnacle-media.com",
-          authentication: {
-            schemes: ["Bearer"],
-            credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          }
+      governance_agent: {
+        url: "https://governance.pinnacle-media.com",
+        authentication: {
+          schemes: ["Bearer"],
+          credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         }
-      ]
+      }
     }
   ]
 });
@@ -70,7 +68,7 @@ if ("errors" in validated && validated.errors) {
 
 for (const entry of validated.accounts) {
   if (entry.status === "synced") {
-    console.log(`${JSON.stringify(entry.account)}: ${entry.governance_agents.length} agent registered`);
+    console.log(`${JSON.stringify(entry.account)}: registered ${entry.governance_agent.url}`);
   } else {
     console.log(`${JSON.stringify(entry.account)}: failed — ${JSON.stringify(entry.errors)}`);
   }
@@ -86,15 +84,13 @@ async def main():
         accounts=[
             {
                 "account": {"account_id": "acct-social-001"},
-                "governance_agents": [
-                    {
-                        "url": "https://governance.pinnacle-media.com",
-                        "authentication": {
-                            "schemes": ["Bearer"],
-                            "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                        }
+                "governance_agent": {
+                    "url": "https://governance.pinnacle-media.com",
+                    "authentication": {
+                        "schemes": ["Bearer"],
+                        "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                     }
-                ]
+                }
             }
         ]
     )
@@ -104,7 +100,7 @@ async def main():
 
     for entry in result.accounts:
         if entry.status == "synced":
-            print(f"{entry.account}: {len(entry.governance_agents)} agent registered")
+            print(f"{entry.account}: registered {entry.governance_agent.url}")
         else:
             print(f"{entry.account}: failed — {entry.errors}")
 
@@ -118,14 +114,14 @@ asyncio.run(main())
 | Parameter | Type | Required | Description |
 |-----------|------|----------|--------------|
 | `idempotency_key` | string | Yes | Client-generated unique key for this request (UUID v4 recommended). A retry with the same key returns the original response without re-executing. |
-| `accounts` | array | Yes | Per-account governance agent entries. Each pairs an account reference with governance agents for that account. |
+| `accounts` | array | Yes | Per-account governance agent entries. Each pairs an account reference with the governance agent for that account. |
 
 **Each account entry:**
 
 | Field | Type | Required | Description |
 |-------|------|----------|--------------|
 | `account` | object | Yes | [Account reference](/docs/building/by-layer/L2/accounts-and-agents#account-references): `{account_id}` for account-id namespaces or `{brand, operator}` for buyer-declared accounts. |
-| `governance_agents` | array | Yes | Governance agent endpoint for this account. Array with exactly one entry (`minItems: 1`, `maxItems: 1`). |
+| `governance_agent` | object | Yes | The governance agent for this account. |
 
 **The governance agent:**
 
@@ -144,7 +140,7 @@ Returns an `accounts` array with per-account results. Individual entries may fai
 |-------|-------------|
 | `account` | Account reference, echoed from request. |
 | `status` | `"synced"` or `"failed"`. |
-| `governance_agents` | Governance agents now active on this account. Reflects persisted state. Only present when `status: "synced"`. |
+| `governance_agent` | The governance agent now active on this account, with its `url`. Reflects persisted state and never contains credentials. Only present when `status: "synced"`. |
 | `errors` | Per-account errors. Only present when `status: "failed"`. |
 
 For [`GOVERNANCE_AGENT_NOT_ACCEPTED`](/docs/building/verification/compliance-catalog#error-code-governance-agent-not-accepted), `errors[].details` conforms to `error-details/governance-agent-not-accepted.json`. It never contains authentication credentials.
@@ -155,7 +151,7 @@ For [`GOVERNANCE_AGENT_NOT_ACCEPTED`](/docs/building/verification/compliance-cat
 
 ## Authorization
 
-The seller MUST verify that the authenticated agent has authority over each referenced account before persisting governance agents. Requests referencing accounts the agent does not own MUST return a `failed` status with an error for those entries.
+The seller MUST verify that the authenticated agent has authority over each referenced account before persisting a governance agent. Requests referencing accounts the agent does not own MUST return a `failed` status with an error for those entries.
 
 ## Common Scenarios
 
@@ -173,27 +169,23 @@ const result = await testAgent.syncGovernance({
   accounts: [
     {
       account: { account_id: "acct-social-001" },
-      governance_agents: [
-        {
-          url: "https://governance.pinnacle-media.com",
-          authentication: {
-            schemes: ["Bearer"],
-            credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-          }
+      governance_agent: {
+        url: "https://governance.pinnacle-media.com",
+        authentication: {
+          schemes: ["Bearer"],
+          credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
         }
-      ]
+      }
     },
     {
       account: { account_id: "acct-social-002" },
-      governance_agents: [
-        {
-          url: "https://governance.acme-buyer.com",
-          authentication: {
-            schemes: ["Bearer"],
-            credentials: "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
-          }
+      governance_agent: {
+        url: "https://governance.acme-buyer.com",
+        authentication: {
+          schemes: ["Bearer"],
+          credentials: "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
         }
-      ]
+      }
     }
   ]
 });
@@ -222,27 +214,23 @@ async def main():
         accounts=[
             {
                 "account": {"account_id": "acct-social-001"},
-                "governance_agents": [
-                    {
-                        "url": "https://governance.pinnacle-media.com",
-                        "authentication": {
-                            "schemes": ["Bearer"],
-                            "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-                        }
+                "governance_agent": {
+                    "url": "https://governance.pinnacle-media.com",
+                    "authentication": {
+                        "schemes": ["Bearer"],
+                        "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                     }
-                ]
+                }
             },
             {
                 "account": {"account_id": "acct-social-002"},
-                "governance_agents": [
-                    {
-                        "url": "https://governance.acme-buyer.com",
-                        "authentication": {
-                            "schemes": ["Bearer"],
-                            "credentials": "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
-                        }
+                "governance_agent": {
+                    "url": "https://governance.acme-buyer.com",
+                    "authentication": {
+                        "schemes": ["Bearer"],
+                        "credentials": "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
                     }
-                ]
+                }
             }
         ]
     )
@@ -272,15 +260,13 @@ asyncio.run(main())
         "brand": { "domain": "nova-brands.com", "brand_id": "spark" },
         "operator": "pinnacle-media.com"
       },
-      "governance_agents": [
-        {
-          "url": "https://governance.pinnacle-media.com",
-          "authentication": {
-            "schemes": ["Bearer"],
-            "credentials": "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
-          }
+      "governance_agent": {
+        "url": "https://governance.pinnacle-media.com",
+        "authentication": {
+          "schemes": ["Bearer"],
+          "credentials": "gov-token-yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"
         }
-      ]
+      }
     }
   ]
 }
@@ -292,13 +278,35 @@ asyncio.run(main())
 
 Call `sync_governance` again with updated `authentication`. Replace semantics means the new credentials overwrite the previous configuration.
 
+### Migrating from 3.x: one object instead of an array
+
+4.0 replaces the one-item `governance_agents` array with one `governance_agent` object. The object inside is unchanged: `url` and `authentication`. The same change applies to the `sync_governance` response, to the account object that [`list_accounts`](/docs/accounts/tasks/list_accounts) returns, and to the `governance_agents` value of `not_carried_over` on an account request, which becomes `governance_agent`.
+
+3.x:
+
+```json
+{ "governance_agents": [{ "url": "https://governance.pinnacle-media.com", "authentication": { "schemes": ["Bearer"], "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" } }] }
+```
+
+4.0:
+
+```json
+{ "governance_agent": { "url": "https://governance.pinnacle-media.com", "authentication": { "schemes": ["Bearer"], "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" } } }
+```
+
+- **Buyers** send the field of the release they negotiated: the object to a 4.0 seller, the array to a 3.x seller. Read the response the same way.
+- **Sellers** that serve both lines store one agent and answer each caller in its own shape.
+- **There is no alias.** A 4.0 request without `governance_agent` fails validation, so a 4.0 seller rejects a request that carries only the array and keeps the agent already registered. The seller never picks an agent out of the array: that would let an unrecognized field decide who authorizes the account's spend. Its error should tell the buyer to send `governance_agent`, and must not repeat the submitted agent or its credentials.
+
+The examples on this page use the 4.0 field. An SDK built for 3.x sends and returns `governance_agents`.
+
 ### Migrating from pre-3.1 multi-agent registration
 
-Earlier drafts of 3.0 allowed up to 10 governance agents per account with per-agent `categories`. 3.1 constrains `governance_agents` to exactly one entry and removes `categories`. Buyers that registered more than one agent against the previous shape MUST collapse to a single agent on their next `sync_governance` call; the seller's persisted state is replaced. The new request schema rejects more than one agent outright, so no "mixed-mode" window exists.
+Earlier drafts of 3.0 allowed up to 10 governance agents per account with per-agent `categories`. 3.1 limited the 3.x `governance_agents` array to exactly one entry and removed `categories`. Buyers that registered more than one agent against the previous shape MUST collapse to a single agent on their next `sync_governance` call; the seller's persisted state is replaced. Every request schema since 3.1 rejects more than one agent outright, so no "mixed-mode" window exists.
 
 **Buyer-side collapse decision.** Which of the previously-registered agents becomes the single agent is a buyer-internal decision — the protocol does not rank or recommend. Typical paths: (a) keep the agent with the broadest policy coverage (usually the budget/spend-authority agent) and fold specialist logic (legal, brand safety, regulatory review) into it as internal workflow; (b) deploy a new "front-door" governance agent that fans out to the previous specialists internally, and register only that agent; (c) keep the agent that was always the de facto governance surface and fold the others' specialist review into it as internal workflow without re-registering them. Surface the internal decomposition to auditors via `categories_evaluated` and `findings[].details` on check responses so the audit trail retains what each internal reviewer contributed.
 
-**Seller-side.** Sellers MAY, on first boot under the new schema, collapse previously-persisted multi-agent state to the first entry (ordered by original sync position) and log the migration to their audit trail. Sellers SHOULD surface a clear error to buyers whose next `sync_governance` call attempts to re-register multiple agents, pointing at this migration guidance.
+**Seller-side.** Sellers MAY, on first boot under a 3.1 or later schema, collapse previously-persisted multi-agent state to the first entry (ordered by original sync position) and log the migration to their audit trail. Sellers SHOULD surface a clear error to buyers whose next `sync_governance` call attempts to re-register multiple agents, pointing at this migration guidance.
 
 ## Error Handling
 
@@ -309,7 +317,7 @@ Earlier drafts of 3.0 allowed up to 10 governance agents per account with per-ag
 ## Next Steps
 
 - [Sell-side governance boundaries](/docs/governance/sell-side-governance) — Understand governance-agent acceptance as a seller binding constraint, not shared campaign authority
-- [list_accounts](/docs/accounts/tasks/list_accounts) — Discover accounts and their current governance agents
+- [list_accounts](/docs/accounts/tasks/list_accounts) — Discover accounts and their current governance agent
 - [sync_accounts](/docs/accounts/tasks/sync_accounts) — Provision or link advertiser accounts
 - [check_governance](/docs/governance/campaign/tasks/check_governance) — How sellers call governance agents during media buy events
 - [Accounts and agents](/docs/building/by-layer/L2/accounts-and-agents) — Account models, billing, and trust

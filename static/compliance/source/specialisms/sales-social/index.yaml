@@ -209,7 +209,7 @@ phases:
         expected: |
           Acknowledge governance registration for the account:
           - status: synced
-          - governance_agents[0].url echoes the configured governance agent
+          - governance_agent.url echoes the configured governance agent
 
         sample_request:
           accounts:
@@ -217,11 +217,11 @@ phases:
                 brand:
                   domain: "acmeoutdoor.example"
                 operator: "pinnacle-agency.example"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 
           idempotency_key: "$generate:uuid_v4#sales_social_account_setup_sync_governance"
           context:

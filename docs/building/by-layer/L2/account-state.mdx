@@ -107,20 +107,25 @@ The platform fetches and validates each feed. Items may be approved, rejected, o
 
 ### 4. Configure governance
 
-[`sync_governance`](/docs/accounts/tasks/sync_governance) registers governance agents on the account. Once configured, sellers with governance support will call [`check_governance`](/docs/governance/campaign/tasks/check_governance) before confirming media buys.
+[`sync_governance`](/docs/accounts/tasks/sync_governance) registers one governance agent on the account. Once configured, sellers with governance support will call [`check_governance`](/docs/governance/campaign/tasks/check_governance) before confirming media buys.
 
 ```json
 {
-  "account": { "account_id": "acct_001" },
-  "governance_agents": [{
-    "agent_url": "https://governance.acme-corp.com/adcp",
-    "domains": ["campaign", "creative", "content_standards"]
+  "accounts": [{
+    "account": { "account_id": "acct_001" },
+    "governance_agent": {
+      "url": "https://governance.acme-corp.com/adcp",
+      "authentication": {
+        "schemes": ["Bearer"],
+        "credentials": "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      }
+    }
   }]
 }
 ```
 
 <Note>
-Changing governance agents on a live account affects all active campaigns. If a governance agent is removed, sellers will stop calling `check_governance` for that domain. If a new agent is added, existing campaigns are not retroactively validated — only new transactions go through the updated governance configuration.
+Changing the governance agent on a live account affects all active campaigns. Each `sync_governance` call replaces the registered agent. Existing campaigns are not retroactively validated — only new transactions go through the new agent.
 </Note>
 
 ### 5. Sync creatives

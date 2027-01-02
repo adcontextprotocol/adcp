@@ -79,10 +79,10 @@ const SYNC_GOVERNANCE = {
   sample_request: {
     accounts: [{
       account: { brand: { domain: HOSTED_GRADER_BRAND_DOMAIN }, operator: 'pinnacle-agency.example' },
-      governance_agents: [{
+      governance_agent: {
         url: '$context.governance_agent_url',
         authentication: { schemes: ['Bearer'], credentials: 'gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' },
-      }],
+      },
     }],
   },
 };
@@ -141,10 +141,48 @@ describe('hostedMultiAgentRoutingForStoryboard', () => {
     const storyboard = load(GOVERNANCE_CONDITIONS);
     const result = routed(storyboard);
     const syncGovernance = steps(result.storyboard).find(s => s.task === 'sync_governance');
-    const accounts = (syncGovernance?.sample_request as { accounts: Array<{ governance_agents: Array<{ url: string; authentication: { schemes: string[]; credentials: string } }> }> }).accounts;
-    expect(accounts[0].governance_agents[0].authentication).toEqual({ schemes: ['Bearer'], credentials: GOVERNANCE.sellerCredential });
-    expect(accounts[0].governance_agents[0].url).toBe('$context.governance_agent_url');
+    const accounts = (syncGovernance?.sample_request as { accounts: Array<{ governance_agent: { url: string; authentication: { schemes: string[]; credentials: string } } }> }).accounts;
+    expect(accounts[0].governance_agent.authentication).toEqual({ schemes: ['Bearer'], credentials: GOVERNANCE.sellerCredential });
+    expect(accounts[0].governance_agent.url).toBe('$context.governance_agent_url');
     expect(JSON.stringify(storyboard)).not.toContain(GOVERNANCE.sellerCredential);
+  });
+
+  const withSyncGovernance = (registered: Record<string, unknown>) => synthetic({
+    phases: [{
+      steps: [
+        { id: 'sync_plans', task: 'sync_plans', agent: 'governance' },
+        {
+          ...SYNC_GOVERNANCE,
+          sample_request: { accounts: [{ account: { brand: { domain: HOSTED_GRADER_BRAND_DOMAIN } }, ...registered }] },
+        },
+      ],
+    }],
+  });
+  const hosted = { url: '$context.governance_agent_url', authentication: { schemes: ['Bearer'], credentials: 'authored' } };
+  const offList = { url: 'https://untrusted-governance.example/mcp', authentication: { schemes: ['Bearer'], credentials: 'authored' } };
+
+  // Hosted grading runs 3.x and 4.0 storyboards, so it must see both shapes.
+  it.each([
+    ['the 4.0 object', { governance_agent: hosted }],
+    ['the 3.x array', { governance_agents: [hosted] }],
+    ['both', { governance_agent: hosted, governance_agents: [hosted] }],
+  ])('issues the seller credential through %s', (_shape, registered) => {
+    const request = JSON.stringify(steps(routed(withSyncGovernance(registered)).storyboard).find(s => s.task === 'sync_governance')?.sample_request);
+    expect(request.split(GOVERNANCE.sellerCredential)).toHaveLength(Object.keys(registered).length + 1);
+    expect(request).not.toContain('authored');
+  });
+
+  it.each([
+    ['the 4.0 object', { governance_agent: offList }],
+    ['the 3.x array', { governance_agents: [offList] }],
+    ['the object beside a hosted array', { governance_agent: offList, governance_agents: [hosted] }],
+    ['the array beside a hosted object', { governance_agent: hosted, governance_agents: [offList] }],
+    ['an array under the 4.0 name', { governance_agent: [hosted, offList] }],
+    ['an object under the 3.x name', { governance_agents: offList }],
+  ])('refuses another governance agent in %s', (_shape, registered) => {
+    const result = route(withSyncGovernance(registered));
+    expect(result.kind).toBe('unroutable');
+    if (result.kind === 'unroutable') expect(result.reason).toContain('other than the hosted one');
   });
 
   it('only issues the seller credential for the hosted governance agent, and always pins governance_agent_url', () => {

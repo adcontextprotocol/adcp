@@ -10,6 +10,12 @@ import { canonicalTargetUri } from '@adcp/sdk/signing';
 import { AdcpError, type WebhookAuthentication } from '@adcp/sdk/server';
 import type { TrainingContext, ToolArgs, AccountRef, OperatorUnit } from './types.js';
 import { atLeastAdcpVersion, supportsAccountSurfaces33, TRAINING_AGENT_CURRENT_ADCP_VERSION } from './types.js';
+import {
+  GOVERNANCE_AGENT_ARRAY_REMOVED_MESSAGE,
+  governanceAgentForServedRelease,
+  SERVES_GOVERNANCE_AGENT_OBJECT,
+  servesGovernanceAgentArray,
+} from './served-field-renames.js';
 import { accountScopeFromRef, canonicalizeAccountRef } from './account-scope.js';
 import {
   getSession,
@@ -271,12 +277,74 @@ interface SyncGovernanceInput extends ToolArgs {
 
 interface SyncGovernanceAccountInput {
   account: AccountRef;
-  governance_agents: GovernanceAgentInput[];
+  /** 4.0 shape. */
+  governance_agent?: GovernanceAgentInput;
+  /** 3.x shape: one item. */
+  governance_agents?: GovernanceAgentInput[];
 }
 
 interface GovernanceAgentInput {
   url: string;
   authentication: { schemes: string[]; credentials: string };
+}
+
+const GOVERNANCE_AGENT_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    url: { type: 'string', format: 'uri' },
+    authentication: {
+      type: 'object',
+      properties: {
+        schemes: { type: 'array', items: { type: 'string' } },
+        credentials: { type: 'string' },
+      },
+      required: ['schemes', 'credentials'],
+    },
+  },
+  required: ['url', 'authentication'],
+};
+
+function isGovernanceAgentInput(value: unknown): value is GovernanceAgentInput {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const { url, authentication } = value as { url?: unknown; authentication?: unknown };
+  if (typeof url !== 'string' || typeof authentication !== 'object' || authentication === null) return false;
+  const { schemes, credentials } = authentication as { schemes?: unknown; credentials?: unknown };
+  return Array.isArray(schemes)
+    && schemes.every(scheme => typeof scheme === 'string')
+    && typeof credentials === 'string';
+}
+
+/**
+ * Request-shape errors for sync_governance, by served release. They reject the
+ * whole request before any account is touched; per-account errors[] are for
+ * valid-shape, business-rule failures. Messages never quote the request,
+ * which carries credentials.
+ */
+function governanceAgentShapeError(
+  accounts: SyncGovernanceAccountInput[],
+  servedVersion: string | undefined,
+): { code: string; message: string; field?: string } | undefined {
+  if (servesGovernanceAgentArray(servedVersion)) {
+    // 3.x: governance_agents has maxItems: 1 (#3015).
+    const violations = accounts.filter(
+      a => Array.isArray(a.governance_agents) && a.governance_agents.length !== 1,
+    ).length;
+    return violations === 0 ? undefined : {
+      code: 'INVALID_REQUEST',
+      message: `governance_agents must contain exactly 1 entry per account; ${violations} account(s) violated this constraint. An account binds to a single governance agent that owns the full lifecycle (purchase / modification / delivery phases). Specialist review composes inside the agent, not across multiple registrations.`,
+    };
+  }
+  const index = accounts.findIndex(a => !isGovernanceAgentInput(a?.governance_agent));
+  if (index < 0) return undefined;
+  const sentOnlyArray = accounts[index]?.governance_agent === undefined
+    && accounts[index]?.governance_agents !== undefined;
+  return {
+    code: 'INVALID_REQUEST',
+    message: sentOnlyArray
+      ? GOVERNANCE_AGENT_ARRAY_REMOVED_MESSAGE
+      : 'governance_agent is required and must be one object with url and authentication { schemes, credentials }.',
+    field: `accounts[${index}].governance_agent`,
+  };
 }
 
 // ── Session state extension ──────────────────────────────────────
@@ -1802,24 +1870,17 @@ export const ACCOUNT_TOOLS = [
                 type: 'array',
                 minItems: 1,
                 maxItems: 1,
-                items: {
-                  type: 'object',
-                  properties: {
-                    url: { type: 'string', format: 'uri' },
-                    authentication: {
-                      type: 'object',
-                      properties: {
-                        schemes: { type: 'array', items: { type: 'string' } },
-                        credentials: { type: 'string' },
-                      },
-                      required: ['schemes', 'credentials'],
-                    },
-                  },
-                  required: ['url', 'authentication'],
-                },
+                items: GOVERNANCE_AGENT_INPUT_SCHEMA,
               },
+              ...(SERVES_GOVERNANCE_AGENT_OBJECT && { governance_agent: GOVERNANCE_AGENT_INPUT_SCHEMA }),
             },
-            required: ['account', 'governance_agents'],
+            ...(SERVES_GOVERNANCE_AGENT_OBJECT
+              ? {
+                required: ['account'],
+                // 4.x callers send governance_agent, 3.x callers governance_agents.
+                anyOf: [{ required: ['governance_agent'] }, { required: ['governance_agents'] }],
+              }
+              : { required: ['account', 'governance_agents'] }),
           },
         },
       },
@@ -2848,22 +2909,13 @@ export async function handleSyncGovernance(args: ToolArgs, ctx: TrainingContext)
     };
   }
 
-  // Schema-shape invariant: governance_agents has maxItems: 1 (#3015). A
-  // multi-agent payload is a request-shape violation, not a per-account
-  // business failure — return a top-level error envelope so the runner sees
-  // success=false. Per-account errors[] are reserved for valid-shape but
-  // business-fail cases (account-not-found, business-rule violations).
-  const multiAgentAccounts = req.accounts.filter(
-    a => Array.isArray(a.governance_agents) && a.governance_agents.length !== 1,
-  );
-  if (multiAgentAccounts.length > 0) {
-    return {
-      errors: [{
-        code: 'INVALID_REQUEST',
-        message: `governance_agents must contain exactly 1 entry per account; ${multiAgentAccounts.length} account(s) violated this constraint. An account binds to a single governance agent that owns the full lifecycle (purchase / modification / delivery phases). Specialist review composes inside the agent, not across multiple registrations.`,
-      }],
-    };
-  }
+  // Handlers hold one agent. The caller's release decides which field carries
+  // it and which shape the answer takes; the other release's field is an
+  // unknown key and is never read, so it cannot pick the agent.
+  const shapeError = governanceAgentShapeError(req.accounts, ctx.servedAdcpVersion);
+  if (shapeError) return { errors: [shapeError] };
+  const arrayShape = servesGovernanceAgentArray(ctx.servedAdcpVersion);
+  const agentField = arrayShape ? 'governance_agents[]' : 'governance_agent';
 
   const sessionKey = sessionKeyFromArgs(req, ctx.mode, ctx.userId, ctx.moduleId);
   const results: Record<string, unknown>[] = [];
@@ -2898,12 +2950,12 @@ export async function handleSyncGovernance(args: ToolArgs, ctx: TrainingContext)
     // Validate and canonicalize before comparing. Userinfo is rejected rather
     // than stripped because it may contain credentials; rejected endpoints are
     // never echoed or persisted.
-    const agent = input.governance_agents[0];
+    const agent = (arrayShape ? input.governance_agents![0] : input.governance_agent)!;
     if (!agent.url) {
       results.push({
         account: acctRef,
         status: 'failed',
-        errors: [{ code: 'INVALID_REQUEST', message: 'governance_agents[].url is required' }],
+        errors: [{ code: 'INVALID_REQUEST', message: `${agentField}.url is required` }],
       });
       continue;
     }
@@ -2927,7 +2979,7 @@ export async function handleSyncGovernance(args: ToolArgs, ctx: TrainingContext)
         status: 'failed',
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'governance_agents[].url must be a public HTTPS endpoint without embedded credentials.',
+          message: `${agentField}.url must be a public HTTPS endpoint without embedded credentials.`,
         }],
       });
       continue;
@@ -2941,7 +2993,7 @@ export async function handleSyncGovernance(args: ToolArgs, ctx: TrainingContext)
         status: 'failed',
         errors: [{
           code: 'INVALID_REQUEST',
-          message: 'governance_agents[].authentication.schemes must contain exactly Bearer.',
+          message: `${agentField}.authentication.schemes must contain exactly Bearer.`,
         }],
       });
       continue;
@@ -3013,7 +3065,7 @@ export async function handleSyncGovernance(args: ToolArgs, ctx: TrainingContext)
     results.push({
       account: acctRef,
       status: 'synced',
-      governance_agents: validAgents.map(a => ({ url: a.url })),
+      ...governanceAgentForServedRelease(validAgents[0], ctx.servedAdcpVersion),
     });
   }
 

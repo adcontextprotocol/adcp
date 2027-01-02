@@ -373,9 +373,8 @@ phases:
         task: sync_governance
         sample_request:
           accounts:
-            - governance_agents:
-                - url: "$context.governance_agent_url"
-                  categories: ["budget_authority"]
+            - governance_agent:
+                url: "$context.governance_agent_url"
           idempotency_key: "$generate:uuid_v4#fixture"
 `;
 
@@ -401,7 +400,7 @@ test('dropping the root context: block reproduces #7797', () => {
       stepId: 'sync_governance',
       task: 'sync_governance',
       key: 'governance_agent_url',
-      location: 'sample_request.accounts[0].governance_agents[0].url',
+      location: 'sample_request.accounts[0].governance_agent.url',
     },
   );
   assert.match(formatViolation(violations[0]), /\$context\.governance_agent_url/);
@@ -546,8 +545,8 @@ phases:
         task: sync_governance
         sample_request:
           accounts:
-            - governance_agents:
-                - url: "$context.constructor"
+            - governance_agent:
+                url: "$context.constructor"
 `);
   const violations = lintDoc(storyboard, 'fixture.yaml');
   assert.equal(violations.length, 1);
