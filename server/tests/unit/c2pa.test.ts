@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'fs';
 import { createServer } from 'http';
-import type { AddressInfo } from 'net';
 import { execFileSync } from 'child_process';
 import { join } from 'path';
 import { tmpdir } from 'os';
@@ -13,6 +12,7 @@ import {
   isC2PASigningEnabled,
   resetC2PASignerCache,
 } from '../../src/services/c2pa.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 const FIXTURE_DIR = mkdtempSync(join(tmpdir(), 'adcp-c2pa-unit-'));
 const CERT_PATH = join(FIXTURE_DIR, 'aao-c2pa.cert.pem');
@@ -192,9 +192,9 @@ describe('signC2PA', () => {
       res.statusCode = 500;
       res.end();
     });
-    await new Promise<void>((resolve) => tsa.listen(0, '127.0.0.1', resolve));
+    const { origin: tsaOrigin } = await listenOnLoopback(tsa);
     try {
-      process.env.C2PA_TSA_URL = `http://127.0.0.1:${(tsa.address() as AddressInfo).port}/tsa`;
+      process.env.C2PA_TSA_URL = `${tsaOrigin}/tsa`;
       const result = await signC2PA(testPng, {
         claimGenerator: 'AAO Test Generator/1.0',
         softwareAgent: { name: 'gemini-3.1-flash-image-preview', version: 'preview' },

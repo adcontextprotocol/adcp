@@ -13,9 +13,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { clearSessions, stopSessionCleanup } from '../../src/training-agent/state.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION } from '../../src/training-agent/types.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'refine-account-token';
-const TOKEN = 'refine-account-token';
+// tests/setup/revenue-tracking-env.ts sets PUBLIC_TEST_AGENT_TOKEN for every file.
+const TOKEN = 'test-token';
 
 type Json = Record<string, any>;
 
@@ -82,10 +83,8 @@ describe('refine_proposals account', () => {
     }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    url = `http://127.0.0.1:${address.port}/api/training-agent/sales/mcp`;
+    const { origin } = await listenOnLoopback(server);
+    url = `${origin}/api/training-agent/sales/mcp`;
     for (const account of [BUYER_A, BUYER_B]) {
       await call('sync_accounts', {
         accounts: [{ ...account, billing: 'operator', payment_terms: 'net_30' }],

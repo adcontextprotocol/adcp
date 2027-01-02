@@ -9,9 +9,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-gb-region-test-public-token';
-
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
+import { createTrainingAgentRouter } from '../../src/training-agent/index.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
 import { seasonFingerprint } from '../../src/training-agent/inventory-sim/season-file.js';
 import { placeSystem, placeType } from '../../src/training-agent/inventory-sim/targeting.js';
@@ -352,15 +352,12 @@ describe('the GB region over the ad server tenant', () => {
     call('comply_test_controller', { scenario, account: ACCOUNT, params }, token);
 
   beforeAll(async () => {
-    const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
     const app = express();
     app.use(express.json({ limit: '5mb' }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
     const offset = Date.parse(WALL_CLOCK) - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
     const synced = await call('sync_accounts', {

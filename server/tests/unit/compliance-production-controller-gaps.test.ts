@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { runStoryboard, type ComplianceResult } from '@adcp/sdk/testing';
+import { runStoryboard, type ComplianceResult, type TrackResult } from '@adcp/sdk/testing';
 import { getCachedComplianceStoryboardById } from '../../src/compliance/storyboard-cache.js';
 import { classifyComplianceStep } from '../../src/compliance/step-disposition.js';
 import {
@@ -11,11 +9,11 @@ import {
 import { hostedComplianceOptions, hostedComplianceTarget } from '../../src/services/hosted-compliance-version.js';
 
 // Exercise the installed SDK's projection as well as its public runner. The
-// mapper has no public export; resolve its file from the public testing entry.
-const require = createRequire(import.meta.url);
-const { mapStoryboardResultsToTrackResult } = require(join(
-  dirname(require.resolve('@adcp/sdk/testing')), 'compliance/storyboard-tracks.js',
-));
+// mapper has no public export; load its ES module file next to the public
+// testing entry, so it shares the SDK build this file already imports.
+const { mapStoryboardResultsToTrackResult } = (await import(
+  new URL('compliance/storyboard-tracks.mjs', import.meta.resolve('@adcp/sdk/testing')).href
+)) as { mapStoryboardResultsToTrackResult: (track: string, results: unknown[], profile?: unknown) => TrackResult };
 
 const BUNDLE_VERSION = '3.1.34';
 // The latest 3.0 bundle: 3.0-only agents are graded on it and cannot move to 3.1.35+.

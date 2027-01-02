@@ -12,7 +12,7 @@
  */
 
 import { createHash, randomUUID } from 'node:crypto';
-import { canonicalize } from '@adcp/sdk';
+import { canonicalize } from '@adcp/sdk/utils';
 import { dispatchTrainingGcsReporting } from './gcs-reporting-tools.js';
 import { createLogger } from '../logger.js';
 import {

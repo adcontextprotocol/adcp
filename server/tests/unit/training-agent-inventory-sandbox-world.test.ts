@@ -10,8 +10,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { parse as parseYaml } from 'yaml';
 import { AdcpError } from '@adcp/sdk/server';
 
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-world-test-public-token';
-const PUBLIC_TOKEN = 'inventory-world-test-public-token';
+// tests/setup/revenue-tracking-env.ts sets PUBLIC_TEST_AGENT_TOKEN for every file.
+const PUBLIC_TOKEN = 'test-token';
 
 vi.mock('../../src/training-agent/inventory-sim/sandbox-world.js', async importOriginal => {
   const actual = await importOriginal<typeof import('../../src/training-agent/inventory-sim/sandbox-world.js')>();
@@ -55,6 +55,7 @@ import {
 } from '../../src/training-agent/inventory-sim/sandbox-world.js';
 import { INVENTORY_COMPLY_SCENARIOS, INVENTORY_TENANT_PROFILES, handleInventorySandboxWorld } from '../../src/training-agent/tenants/inventory.js';
 import { TRAINING_FORMAT_LABELS } from '../../src/training-agent/product-factory.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 type Json = Record<string, any>;
 
@@ -149,10 +150,8 @@ describe('sandbox_world on the inventory tenants', () => {
     app.use(express.json({ limit: '5mb' }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
     const offset = Date.parse(WALL_CLOCK) - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
     // A clock that moves a second a reading keeps the world build limiter from throttling the many builds the tests make.

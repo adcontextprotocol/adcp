@@ -1,6 +1,4 @@
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { runStoryboard, type ComplianceResult } from '@adcp/sdk/testing';
+import { runStoryboard, type ComplianceResult, type TrackResult } from '@adcp/sdk/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
   complianceResultToDbInput,
@@ -9,11 +7,12 @@ import {
 import { getCachedComplianceStoryboardById } from '../../src/compliance/storyboard-cache.js';
 import { hostedComplianceOptions, hostedComplianceTarget } from '../../src/services/hosted-compliance-version.js';
 
-// The SDK's phase-to-scenario projection has no public export.
-const require = createRequire(import.meta.url);
-const { mapStoryboardResultsToTrackResult } = require(join(
-  dirname(require.resolve('@adcp/sdk/testing')), 'compliance/storyboard-tracks.js',
-));
+// The SDK's phase-to-scenario projection has no public export; load its ES
+// module file next to the public testing entry, so it shares the SDK build this
+// file already imports.
+const { mapStoryboardResultsToTrackResult } = (await import(
+  new URL('compliance/storyboard-tracks.mjs', import.meta.resolve('@adcp/sdk/testing')).href
+)) as { mapStoryboardResultsToTrackResult: (track: string, results: unknown[], profile?: unknown) => TrackResult };
 
 const id = 'media_buy_seller/product_coverage_filters';
 const agentUrl = 'https://uncontacted.example/mcp';

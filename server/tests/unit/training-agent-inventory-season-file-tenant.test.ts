@@ -1,26 +1,26 @@
 /**
  * An inventory tenant configured with a season file serves that season over
- * MCP. The env var is set before the router module loads, so this file keeps
- * `tenants/inventory.ts` out of its static imports.
+ * MCP. `tenants/inventory.ts` reads the env var once, at import, so this file
+ * stubs it before its imports (`vi.hoisted`) and runs on a fresh module graph
+ * (the `unit-fresh` project, server/vitest.projects.ts). unstubEnvs restores
+ * it before the first test.
  */
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 import http from 'node:http';
 
-const FIXTURE = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../fixtures/inventory-sim/small-season.yaml',
-);
-const ENV_VAR = 'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE';
-const previousSeasonFile = process.env[ENV_VAR];
-process.env[ENV_VAR] = FIXTURE;
-process.env.PUBLIC_TEST_AGENT_TOKEN = 'inventory-season-file-test-public-token';
+vi.hoisted(() => {
+  vi.stubEnv(
+    'TRAINING_AGENT_INVENTORY_ADSERVER_SEASON_FILE',
+    new URL('../fixtures/inventory-sim/small-season.yaml', import.meta.url).pathname,
+  );
+});
 
 import { stopSessionCleanup } from '../../src/training-agent/state.js';
 import { setSandboxWallClockForTesting } from '../../src/training-agent/account-sandbox.js';
+import { createTrainingAgentRouter } from '../../src/training-agent/index.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WALL_CLOCK = '2026-11-20T09:00:00Z';
@@ -57,15 +57,12 @@ describe('inventory tenant on a season file', () => {
   };
 
   beforeAll(async () => {
-    const { createTrainingAgentRouter } = await import('../../src/training-agent/index.js');
     const app = express();
     app.use(express.json({ limit: '5mb' }));
     app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('Missing test server address');
-    baseUrl = `http://127.0.0.1:${address.port}/api/training-agent`;
+    const { origin } = await listenOnLoopback(server);
+    baseUrl = `${origin}/api/training-agent`;
     const offset = Date.parse(WALL_CLOCK) - Date.now();
     setSandboxWallClockForTesting(() => Date.now() + offset);
     const synced = await call('inventory-adserver', 'sync_accounts', {
@@ -76,8 +73,6 @@ describe('inventory tenant on a season file', () => {
   }, 90_000);
 
   afterAll(async () => {
-    if (previousSeasonFile === undefined) delete process.env[ENV_VAR];
-    else process.env[ENV_VAR] = previousSeasonFile;
     setSandboxWallClockForTesting();
     stopSessionCleanup();
     if (!server) return;

@@ -17,13 +17,10 @@ import http from 'node:http';
 import { randomBytes, randomUUID } from 'node:crypto';
 import express from 'express';
 import { InMemoryStateStore } from '@adcp/sdk/server';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-const PUBLIC_TOKEN = 'test-token-property-list-reference';
-
-vi.hoisted(() => {
-  process.env.PUBLIC_TEST_AGENT_TOKEN = 'test-token-property-list-reference';
-});
+/** PUBLIC_TEST_AGENT_TOKEN, set for every file in tests/setup/revenue-tracking-env.ts. */
+const PUBLIC_TOKEN = 'test-token';
 
 import {
   clearSession,
@@ -37,6 +34,7 @@ import {
   stopSessionCleanup,
 } from '../../src/training-agent/state.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 import { TrainingGovernancePlatform } from '../../src/training-agent/v6-governance-platform.js';
 
 const INDEX_COLLECTION = 'training_property_list_references';
@@ -81,8 +79,8 @@ beforeAll(async () => {
   }));
   app.use('/api/training-agent', createTrainingAgentRouter({ disableRateLimit: true }));
   const srv = http.createServer(app);
-  await new Promise<void>(resolve => srv.listen(0, '127.0.0.1', () => resolve()));
-  base = `http://127.0.0.1:${(srv.address() as { port: number }).port}/api/training-agent`;
+  const { origin } = await listenOnLoopback(srv);
+  base = `${origin}/api/training-agent`;
   close = () => new Promise(resolve => srv.close(() => resolve()));
 });
 

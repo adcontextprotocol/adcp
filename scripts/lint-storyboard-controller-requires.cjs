@@ -68,7 +68,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { isDeepStrictEqual } = require('node:util');
-const yaml = require('js-yaml');
+const { loadYamlFile } = require('./compliance-yaml.cjs');
 
 const {
   ACCOUNT_RUNNER_REQUIREMENT,
@@ -542,7 +542,7 @@ function lint(sourceDir = SOURCE_DIR) {
   function lintFile(p) {
     let doc;
     try {
-      doc = yaml.load(fs.readFileSync(p, 'utf8'));
+      doc = loadYamlFile(p);
     } catch {
       return;
     }
@@ -572,7 +572,7 @@ function main() {
   const violations = lint();
   if (violations.length === 0) {
     console.log('✓ storyboard controller-requires lint: every controller_seeding storyboard requires a controller or can run safely without one');
-    return;
+    return 0;
   }
   console.error(`✗ storyboard controller-requires lint: ${violations.length} violation(s)\n`);
   for (const v of violations) {
@@ -580,9 +580,9 @@ function main() {
     console.error(`    ${RULE_MESSAGES[v.rule]()}`);
     console.error('');
   }
-  process.exit(1);
+  return 1;
 }
 
-if (require.main === module) main();
+if (require.main === module) process.exitCode = main();
 
-module.exports = { RULE_MESSAGES, lint, lintDoc, requestSchema, schemaAccounts };
+module.exports = { main, RULE_MESSAGES, lint, lintDoc, requestSchema, schemaAccounts };

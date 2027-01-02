@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { listenOnLoopback } from '../../src/testing/loopback-server.js';
 import { buildCatalog } from '../../src/training-agent/product-factory.js';
 import {
   clearSessions,
@@ -45,7 +46,9 @@ const BUDGET_SIMULATION = {
   computedSpend: { amount: 5_000, currency: 'USD' },
   budget: { amount: PACKAGE_BUDGET, currency: 'USD' },
 };
-const PUBLIC_TOKEN = 'test-session-limits-token';
+// The router reads PUBLIC_TEST_AGENT_TOKEN once, at import;
+// tests/setup/revenue-tracking-env.ts sets it to this value for every file.
+const PUBLIC_TOKEN = 'test-token';
 const PUBLIC_ADCP_VERSION = '3.1';
 const ROUTER_SETUP_TIMEOUT_MS = 60_000;
 const PUBLIC_ACCOUNT = {
@@ -53,9 +56,6 @@ const PUBLIC_ACCOUNT = {
   operator: 'pinnacle-agency.example',
   sandbox: true,
 };
-
-// The router module reads the public API key once, when it is first imported.
-process.env.PUBLIC_TEST_AGENT_TOKEN = PUBLIC_TOKEN;
 
 interface ToolResponse {
   isError?: boolean;
@@ -605,8 +605,8 @@ describe('public sales route', () => {
     } }));
     app.use('/api/training-agent', createTrainingAgentRouter());
     server = http.createServer(app);
-    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-    url = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/training-agent/sales/mcp`;
+    const { origin } = await listenOnLoopback(server);
+    url = `${origin}/api/training-agent/sales/mcp`;
   }, ROUTER_SETUP_TIMEOUT_MS);
 
   afterEach(async () => {

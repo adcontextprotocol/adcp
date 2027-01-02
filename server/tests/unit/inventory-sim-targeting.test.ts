@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ADSERVER_SEASON,
   CONTENT_SEASON,
@@ -62,17 +62,12 @@ const groups = (...entries: Array<['any' | 'none', string[]]>) => ({
 });
 
 describe('place system', () => {
-  const original = process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM;
-  afterEach(() => {
-    if (original === undefined) delete process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM;
-    else process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM = original;
-  });
-
+  // unstubEnvs (server/vitest.projects.ts) restores the variable after the test.
   it('defaults, follows the environment and derives the region place type', () => {
-    delete process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM;
+    vi.stubEnv('TRAINING_AGENT_INVENTORY_PLACE_SYSTEM', undefined);
     expect(placeSystem()).toBe('https://adcontextprotocol.org/training-agent/places');
     expect(placeType(placeSystem())).toBe('https://adcontextprotocol.org/training-agent/places/types/sales-region');
-    process.env.TRAINING_AGENT_INVENTORY_PLACE_SYSTEM = 'https://seller.example/places';
+    vi.stubEnv('TRAINING_AGENT_INVENTORY_PLACE_SYSTEM', 'https://seller.example/places');
     expect(placeSystem()).toBe('https://seller.example/places');
     expect(placeType('https://seller.example/places')).toBe('https://seller.example/places/types/sales-region');
     expect(PLACE_CATALOG_VERSION).toBe('1');

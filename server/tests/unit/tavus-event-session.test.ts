@@ -228,15 +228,16 @@ function eventTurn(app: express.Express, token = callbackToken, extraBody: Recor
 
 describe('Tavus event sessions', () => {
   const originalFetch = globalThis.fetch;
-  const originalEnv = { ...process.env };
 
+  // vi.stubEnv, not direct writes: unstubEnvs undoes the stubs before the
+  // next test and the next file in this worker (server/vitest.projects.ts).
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.ADDIE_RESPONSE_PROVIDER = 'sonnet';
-    process.env.TAVUS_API_KEY = 'test-tavus-key';
-    process.env.TAVUS_PERSONA_ID = 'default-persona';
-    process.env.TAVUS_EVENT_PERSONA_ID = 'party-persona';
-    process.env.TAVUS_LLM_SECRET = 'test-llm-secret';
+    vi.stubEnv('ADDIE_RESPONSE_PROVIDER', 'sonnet');
+    vi.stubEnv('TAVUS_API_KEY', 'test-tavus-key');
+    vi.stubEnv('TAVUS_PERSONA_ID', 'default-persona');
+    vi.stubEnv('TAVUS_EVENT_PERSONA_ID', 'party-persona');
+    vi.stubEnv('TAVUS_LLM_SECRET', 'test-llm-secret');
     storedThread = null;
     tavusRequestBody = {};
     callbackToken = '';
@@ -315,7 +316,6 @@ describe('Tavus event sessions', () => {
 
   afterAll(() => {
     globalThis.fetch = originalFetch;
-    process.env = originalEnv;
     stopAuthTimers();
   });
 
@@ -433,7 +433,7 @@ describe('Tavus event sessions', () => {
     });
 
     it('falls back to the normal persona when no event persona is configured', async () => {
-      delete process.env.TAVUS_EVENT_PERSONA_ID;
+      vi.stubEnv('TAVUS_EVENT_PERSONA_ID', undefined);
       const response = await createEvent(mountApp());
       expect(response.status).toBe(200);
       expect(response.body.persona).toBe('default');
