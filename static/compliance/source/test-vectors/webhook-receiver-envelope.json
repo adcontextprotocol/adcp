@@ -24,7 +24,7 @@
             {
               "media_buy_id": "mb_001",
               "currency": "USD",
-              "status": "active",
+              "media_buy_status": "active",
               "totals": {
                 "impressions": 125000,
                 "spend": 5625.0,
@@ -59,7 +59,7 @@
             {
               "media_buy_id": "mb_001",
               "currency": "USD",
-              "status": "active",
+              "media_buy_status": "active",
               "totals": {
                 "impressions": 125000,
                 "spend": 5625.0,

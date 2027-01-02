@@ -1207,7 +1207,7 @@ async function runTests() {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_available_actions',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 10000,
         confirmed_at: '2026-05-27T09:00:00Z',
@@ -1311,7 +1311,7 @@ async function runTests() {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_provisional',
-        status: 'pending_start',
+        media_buy_status: 'pending_start',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: null,
@@ -1324,7 +1324,7 @@ async function runTests() {
     }
 
     const activeProvisionalGet = structuredClone(provisionalGet);
-    activeProvisionalGet.media_buys[0].status = 'active';
+    activeProvisionalGet.media_buys[0].media_buy_status = 'active';
     if (validateGet(activeProvisionalGet)) {
       return 'get_media_buys accepted active status with confirmed_at: null';
     }
@@ -1337,7 +1337,7 @@ async function runTests() {
 
     const activeCore = {
       media_buy_id: 'mb_core',
-      status: 'active',
+      media_buy_status: 'active',
       confirmed_at: null,
       revision: 1,
       total_budget: 1000,
@@ -1345,6 +1345,63 @@ async function runTests() {
     };
     if (validateCore(activeCore)) {
       return 'core media-buy accepted active status with confirmed_at: null';
+    }
+    if (!validateCore({ ...activeCore, media_buy_status: 'pending_start' })) {
+      return `Provisional core media-buy unexpectedly failed validation: ${validateCore.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
+    }
+
+    return true;
+  });
+
+  // Test 10b: 4.0 names the nested media-buy lifecycle state media_buy_status (#4905)
+  await test('nested media-buy rows require media_buy_status, not status', async () => {
+    const testAjv = new Ajv({
+      allErrors: true,
+      strict: false,
+      discriminator: true,
+      loadSchema: loadExternalSchema
+    });
+    addFormats(testAjv);
+
+    const buy = {
+      media_buy_id: 'mb_renamed',
+      media_buy_status: 'active',
+      currency: 'USD',
+      total_budget: 1000,
+      confirmed_at: '2027-01-01T00:00:00Z',
+      revision: 1,
+      packages: [{ package_id: 'pkg_1' }]
+    };
+    const row = {
+      media_buy_id: 'mb_renamed',
+      media_buy_status: 'active',
+      currency: 'USD',
+      totals: { impressions: 1000, spend: 10 },
+      by_package: []
+    };
+    const period = { start: '2027-01-01T00:00:00Z', end: '2027-01-02T00:00:00Z' };
+    const cases = [
+      ['core/media-buy.json', buy, data => data],
+      ['media-buy/get-media-buys-response.json', { status: 'completed', media_buys: [buy] }, data => data.media_buys[0]],
+      ['media-buy/get-media-buy-delivery-response.json', { status: 'completed', reporting_period: period, currency: 'USD', media_buy_deliveries: [row] }, data => data.media_buy_deliveries[0]],
+      ['media-buy/media-buy-delivery-webhook-result.json', { notification_type: 'scheduled', sequence_number: 1, reporting_period: period, media_buy_deliveries: [row] }, data => data.media_buy_deliveries[0]]
+    ];
+
+    for (const [name, payload, rowOf] of cases) {
+      const validate = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, name)));
+      if (!validate(payload)) {
+        return `${name} rejected media_buy_status: ${validate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
+      }
+      const oldName = structuredClone(payload);
+      const oldRow = rowOf(oldName);
+      oldRow.status = oldRow.media_buy_status;
+      delete oldRow.media_buy_status;
+      if (validate(oldName)) {
+        return `${name} accepted a row carrying only status`;
+      }
+      if (!validate.errors.some(err => err.keyword === 'required' && err.params.missingProperty === 'media_buy_status')) {
+        return `${name} rejected status for the wrong reason: ${validate.errors.map(err => `${err.instancePath} ${err.message}`).join('; ')}`;
+      }
     }
 
     return true;

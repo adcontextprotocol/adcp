@@ -11,7 +11,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_acme_outdoor_001",
-            "status": "pending_start",
+            "media_buy_status": "pending_start",
             "currency": "USD",
             "total_budget": 20000,
             "confirmed_at": "2026-06-25T12:00:00Z",
@@ -70,7 +70,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_beverage_summer_042",
-            "status": "active",
+            "media_buy_status": "active",
             "currency": "USD",
             "total_budget": 75000,
             "confirmed_at": "2026-05-20T09:15:00Z",
@@ -139,7 +139,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_nova_local_001",
-            "status": "active",
+            "media_buy_status": "active",
             "currency": "EUR",
             "total_budget": 18000,
             "confirmed_at": "2026-07-01T09:00:00Z",
@@ -222,7 +222,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_retail_signal_groups_001",
-            "status": "pending_start",
+            "media_buy_status": "pending_start",
             "currency": "USD",
             "total_budget": 25000,
             "confirmed_at": "2026-08-15T10:00:00Z",
@@ -321,7 +321,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_social_placement_001",
-            "status": "active",
+            "media_buy_status": "active",
             "currency": "USD",
             "total_budget": 30000,
             "confirmed_at": "2026-08-01T10:00:00Z",
@@ -378,7 +378,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_acme_demographic_001",
-            "status": "pending_start",
+            "media_buy_status": "pending_start",
             "currency": "USD",
             "total_budget": 15000,
             "confirmed_at": "2026-09-01T10:00:00Z",

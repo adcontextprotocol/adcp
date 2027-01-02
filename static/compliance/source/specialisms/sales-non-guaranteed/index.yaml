@@ -464,7 +464,7 @@ phases:
         expected: |
           Return the media buy with lifecycle and pacing data:
           - media_buy_id: matches the buy created earlier
-          - status: pending_creatives while waiting for library creatives, or active
+          - media_buy_status: pending_creatives while waiting for library creatives, or active
             when creative assignment is not required
           - packages: line items with current delivery and pacing fields
           - available_actions: actions valid for the reported lifecycle state
@@ -486,10 +486,10 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json schema"
           - check: field_present
-            path: "media_buys[0].status"
-            description: "Media buy has a status"
+            path: "media_buys[0].media_buy_status"
+            description: "Media buy has a media_buy_status"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             allowed_values: ["pending_creatives", "active"]
             description: "The accepted buy is waiting for library creatives or already active"
 

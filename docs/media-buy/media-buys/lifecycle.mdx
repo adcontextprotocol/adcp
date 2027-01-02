@@ -144,13 +144,13 @@ describes.
 | `canceled` | Buyer or seller terminated before completion | Yes |
 
 <Note>
-**Status and commitment are separate axes.** `status` tells the buyer what is
+**Status and commitment are separate axes.** `media_buy_status` tells the buyer what is
 actionable next (supply creatives, wait for the flight, and so on). Whether the
 seller has committed to the buy is the independent `confirmed_at` field, which
 is `null` until the seller commits. A seller that reviews buys before
 committing returns a provisional buy: synchronous success, `media_buy_id`
-issued, `confirmed_at: null`, and the `status` the buy will have on
-confirmation. Commitment is keyed off `confirmed_at`, never off `status`, and a
+issued, `confirmed_at: null`, and the `media_buy_status` the buy will have on
+confirmation. Commitment is keyed off `confirmed_at`, never off `media_buy_status`, and a
 buy with `confirmed_at: null` is never `active`. While a buy is
 provisional, `get_media_buys` MAY carry an informational
 `expected_confirmation_at` estimate; it is absent once `confirmed_at` is set and
@@ -206,7 +206,7 @@ Rather than hardcoding the state machine, read `available_actions` from `get_med
 ```json
 {
   "media_buy_id": "mb_12345",
-  "status": "active",
+  "media_buy_status": "active",
   "revision": 3,
   "available_actions": [
     { "task": "control_media_buy", "action": "pause", "mode": "self_serve" },
@@ -351,14 +351,14 @@ When a media buy reaches `rejected`, `canceled`, or `completed`, creative assign
 
 ## Health and dependency impairment
 
-`status` describes operational state — is the buy serving, paused, or terminal? **`health`** is a separate orthogonal field describing whether upstream dependencies are intact:
+`media_buy_status` describes operational state — is the buy serving, paused, or terminal? **`health`** is a separate orthogonal field describing whether upstream dependencies are intact:
 
 | Field | Tracks | Values |
 |-------|--------|--------|
-| `status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
+| `media_buy_status` | Operational state | `pending_creatives`, `pending_start`, `active`, `paused`, `completed`, `rejected`, `canceled` |
 | `health` | Dependency state | `ok`, `impaired` |
 
-The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `status`; `available_actions` is unaffected.
+The two are orthogonal. A buy can be `paused`-and-impaired, `pending_creatives`-and-impaired, or `active`-and-impaired. Health does not change `media_buy_status`; `available_actions` is unaffected.
 
 ### When `health` is `impaired`
 
@@ -375,7 +375,7 @@ The buy's `impairments[]` array carries one entry per affected dependency:
 ```json
 {
   "media_buy_id": "mb_456",
-  "status": "active",
+  "media_buy_status": "active",
   "health": "impaired",
   "impairments": [
     {

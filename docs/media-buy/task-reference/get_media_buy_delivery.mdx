@@ -138,14 +138,14 @@ Returns delivery data as per-media-buy rows:
 ### Media Buy Delivery Object
 
 <Note>
-**3.1 vocabulary note.** `get_media_buy_delivery` returns the lifecycle state on a nested `media_buy_deliveries[].status` field (no envelope collision — nested at depth 1). [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) success responses return the same lifecycle state on a top-level **`media_buy_status`** field (added in 3.1 to avoid colliding with the envelope task-status `status`). Same enum, two field names in 3.1 — the cascade unifies in 4.0 ([#4905](https://github.com/adcontextprotocol/adcp/issues/4905)). See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status) for the full picture.
+**Field name.** In AdCP 4.0 each `media_buy_deliveries[]` row names the lifecycle state `media_buy_status`, the same name [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) and [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) success responses use. A 3.x seller names the row field `status`, so a buyer that reads both reads `media_buy_status ?? status`. See [Migration › `media_buy_status`](/docs/reference/migration/media-buy-status#nested-rows-in-40).
 </Note>
 
 | Field | Description |
 |-------|-------------|
 | `media_buy_id` | Media buy identifier |
 | `currency` | ISO 4217 denomination for monetary values in this row. Sellers SHOULD populate it when the row has one currency. Every package currency in an AdCP-authored buy MUST match it. Legacy or external mixed-currency buys omit it and report monetary values only at package level. |
-| `status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`). In webhook context, may also be `reporting_delayed` or `failed`. Maps to `media_buy_status` on `create_media_buy` / `update_media_buy` success responses (3.1 vocabulary note above). |
+| `media_buy_status` | Current status (`pending_creatives`, `pending_start`, `active`, `paused`, `completed`). In webhook context, may also be `reporting_delayed` or `failed`. Named `status` before 4.0 (field name note above). |
 | `totals` | Metrics aggregated within this media buy. Legacy or external mixed-currency buys omit monetary totals such as `spend`. When the buy's packages report a `metric_id` under more than one qualifier set (in `by_package[].metric_values` or a package's flat carrier), sellers MUST omit that metric's flat carrier (the whole nested object, such as `viewability` or `brand_lift`) from `totals` and from every window slice's `totals` rather than combine rows; read the package rows instead. One row is one `(scope, metric_id, qualifier)` key. |
 | `by_package` | Sellers SHOULD return at least one row, one per package; 4.0 is expected to require it (adcp#8973). Package-level breakdowns with delivery_status, paused state, pacing_index, and an optional forward-looking `projection` |
 | `daily_breakdown` | Day-by-day delivery for single-currency rows, one row per calendar date in the reporting timezone. Returned when `include_daily_breakdown` is true; otherwise the seller may leave it out. Omitted for legacy/external mixed-currency buys because daily rows have no package currency grain, and for buys whose packages span more than one reporting timezone. |
@@ -446,8 +446,9 @@ if ('errors' in validated && validated.errors) {
 
 // Group by status
 const byStatus = validated.media_buy_deliveries.reduce((acc, delivery) => {
-  if (!acc[delivery.status]) acc[delivery.status] = [];
-  acc[delivery.status].push(delivery);
+  const status = delivery.media_buy_status ?? delivery.status; // `status` on 3.x sellers
+  if (!acc[status]) acc[status] = [];
+  acc[status].push(delivery);
   return acc;
 }, {});
 
@@ -485,7 +486,9 @@ async def main():
     # Group by status
     by_status = defaultdict(list)
     for delivery in result.media_buy_deliveries:
-        by_status[delivery.status].append(delivery)
+        # 3.x sellers name the field `status`
+        status = getattr(delivery, 'media_buy_status', None) or delivery.status
+        by_status[status].append(delivery)
 
     print(f"Active campaigns: {len(by_status['active'])}")
     print(f"Paused campaigns: {len(by_status['paused'])}")
@@ -931,7 +934,7 @@ Each media buy gains a `windows[]` array on the response:
     {
       "media_buy_id": "mb_12345",
       "currency": "USD",
-      "status": "active",
+      "media_buy_status": "active",
       "totals": { "impressions": 12345678, "spend": 5432.10 },
       "by_package": [ /* cumulative per-package — unchanged */ ],
       "windows": [

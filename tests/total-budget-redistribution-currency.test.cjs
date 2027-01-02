@@ -175,7 +175,7 @@ function sellerStub({
             media_buys: [
               {
                 media_buy_id: request.media_buy_ids[0],
-                status: 'pending_creatives',
+                media_buy_status: 'pending_creatives',
                 ...(omitCurrencyOnRead ? {} : { currency: buy.currency }),
                 total_budget: buy.total,
                 confirmed_at: '2099-01-01T00:00:00Z',

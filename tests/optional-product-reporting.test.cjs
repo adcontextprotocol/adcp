@@ -115,7 +115,7 @@ async function execute(kind, {
         if (broken === 'limit') pkg.by_format.push({ format_kind: 'video_hosted', spend: 0 });
         if (broken === 'time_basis') delete totals.time_based_views[0].basis;
         if (broken === 'package') pkg.package_id = 'other-package';
-        const deliveries = [{ media_buy_id: broken === 'buy' ? 'unrequested-buy' : 'seller-buy', status: 'active', totals, by_package: [pkg] }];
+        const deliveries = [{ media_buy_id: broken === 'buy' ? 'unrequested-buy' : 'seller-buy', media_buy_status: 'active', totals, by_package: [pkg] }];
         if (broken === 'extra_buy') deliveries.push({ ...structuredClone(deliveries[0]), media_buy_id: 'unrequested-buy' });
         return response({ reporting_period: { start: '2026-10-19T00:00:00Z', end: '2026-10-20T00:00:00Z' },
           media_buy_deliveries: deliveries, context: request.context });

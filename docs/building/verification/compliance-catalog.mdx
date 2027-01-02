@@ -218,7 +218,7 @@ Both `sales-guaranteed` and `sales-fixed-rate` can involve a human decision befo
 | What the seller commits to | Delivery against an IO | A published price; no delivery commitment |
 | Hold mechanism | Submitted task arm: [`create_media_buy`](/docs/media-buy/task-reference/create_media_buy) returns `status: "submitted"` with a `task_id` | Synchronous success: `create_media_buy` returns a `media_buy_id` with `confirmed_at: null` |
 | `media_buy_id` exists while held | No. It is issued when the task completes (for example, when the IO is signed). | Yes, immediately. The buy is retrievable through [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys). |
-| How the buyer observes the outcome | Poll the task or receive the task webhook | Poll `get_media_buys` and watch `confirmed_at`, `status`, and `revision` |
+| How the buyer observes the outcome | Poll the task or receive the task webhook | Poll `get_media_buys` and watch `confirmed_at`, `media_buy_status`, and `revision` |
 | Grading | Required for `sales-guaranteed` | Optional hold phase, graded only when the seller advertises the `force_media_buy_confirmation` controller scenario |
 
 Commitment is keyed off `confirmed_at`, never off `status`. A buy with `confirmed_at: null` is not committed, whatever its `status` says, and it is never `active`.

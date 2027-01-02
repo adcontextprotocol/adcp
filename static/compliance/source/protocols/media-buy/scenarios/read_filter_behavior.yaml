@@ -146,7 +146,7 @@ phases:
             value: "read_filter_paused_buy"
             description: "DR-0001 / get_media_buys filter contract: the returned ID belongs to the requested set"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "paused"
             description: "DR-0001 / get_media_buys filter contract: the returned row satisfies status_filter"
           - check: field_absent

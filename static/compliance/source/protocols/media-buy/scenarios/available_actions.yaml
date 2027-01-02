@@ -383,7 +383,7 @@ phases:
             value: "$context.available_actions_media_buy_id"
             description: "Seller returns the created media buy"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "active"
             description: "Persisted buy is active before available_actions mutation probes"
           - check: field_contains

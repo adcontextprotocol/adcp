@@ -1688,7 +1688,7 @@ async function runTests() {
       {
         media_buy_id: 'mb_123',
         currency: 'USD',
-        status: 'active',
+        media_buy_status: 'active',
         totals: {
           spend: 25000,
           impressions: 1000000,
@@ -1850,7 +1850,7 @@ async function runTests() {
     'Delivery response requires spend when row currency is present'
   );
   delete emptySingleCurrencyTotals.media_buy_deliveries[0].currency;
-  emptySingleCurrencyTotals.media_buy_deliveries[0].status = 'reporting_delayed';
+  emptySingleCurrencyTotals.media_buy_deliveries[0].media_buy_status = 'reporting_delayed';
   emptySingleCurrencyTotals.media_buy_deliveries[0].by_package = [];
   await testSchemaValidation(
     '/schemas/media-buy/get-media-buy-delivery-response.json',
@@ -4725,7 +4725,7 @@ async function runTests() {
           },
           terms_digest: `sha256:${'A'.repeat(43)}`
         },
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 50000,
         confirmed_at: '2027-06-01T12:00:00Z',

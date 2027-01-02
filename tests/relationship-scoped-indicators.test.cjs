@@ -161,7 +161,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_1',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: '2026-08-01T00:00:00Z',
@@ -419,7 +419,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_1',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: '2026-08-01T00:00:00Z',
@@ -709,7 +709,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_1',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: '2026-08-01T00:00:00Z',
@@ -741,7 +741,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_1',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: '2026-08-01T00:00:00Z',
@@ -829,7 +829,7 @@ describe('relationship-scoped indicators', () => {
       status: 'completed',
       media_buys: [{
         media_buy_id: 'mb_1',
-        status: 'active',
+        media_buy_status: 'active',
         currency: 'USD',
         total_budget: 1000,
         confirmed_at: '2026-08-01T00:00:00Z',

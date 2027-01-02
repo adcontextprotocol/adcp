@@ -7,7 +7,7 @@
   "currency": "USD",
   "media_buy_deliveries": [{
     "media_buy_id": "mb_acme_outdoor_metro",
-    "status": "active",
+    "media_buy_status": "active",
     "totals": {
       "impressions": 1349353,
       "spend": 10794.82,

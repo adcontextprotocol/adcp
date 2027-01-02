@@ -368,7 +368,7 @@ async function execute(
           data.packages.push({ ...pack, package_id: "unrequested-package" });
         buys.set(media_buy_id, {
           media_buy_id,
-          status: "active",
+          media_buy_status: "active",
           currency: price.currency,
           total_budget: pkg.budget,
           confirmed_at: data.confirmed_at,

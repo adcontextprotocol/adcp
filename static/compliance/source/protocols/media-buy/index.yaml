@@ -594,7 +594,7 @@ phases:
         expected: |
           Return the current state of the media buy:
           - media_buy_id: matches what was returned from create_media_buy
-          - status: pending_creatives, pending_start, active, paused, completed, rejected, canceled
+          - media_buy_status: pending_creatives, pending_start, active, paused, completed, rejected, canceled
           - packages: line items with current delivery status
           - available_actions: what operations are available in this state
 
@@ -617,8 +617,8 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json schema"
           - check: field_present
-            path: "media_buys[0].status"
-            description: "Each media buy has a status"
+            path: "media_buys[0].media_buy_status"
+            description: "Each media buy has a media_buy_status"
           - check: field_present
             path: "context"
             description: "Response echoes back the context object"
@@ -869,8 +869,8 @@ phases:
           - check: response_schema
             description: "Response matches get-media-buys-response.json schema"
           - check: field_present
-            path: "media_buys[0].status"
-            description: "Each media buy has a status"
+            path: "media_buys[0].media_buy_status"
+            description: "Each media buy has a media_buy_status"
           - check: field_present
             path: "context"
             description: "Response echoes back the context object"

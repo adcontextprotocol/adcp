@@ -43,7 +43,7 @@ const cases = [
   },
   {
     schema: 'media-buy/get-media-buys-response.json', write: false,
-    data: { status: 'completed', media_buys: [{ media_buy_id: 'mb_display', status: 'active', currency: 'USD',
+    data: { status: 'completed', media_buys: [{ media_buy_id: 'mb_display', media_buy_status: 'active', currency: 'USD',
       total_budget: 1000, confirmed_at: '2026-10-15T12:00:00Z', revision: 1,
       packages: [{ package_id: 'pkg_display', creative_approvals: [{ creative_id: 'hero', approval_status: 'approved' }] }] }] },
     row: data => data.media_buys[0].packages[0].creative_approvals[0]

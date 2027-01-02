@@ -1650,7 +1650,7 @@ async function runNonGuaranteedLifecycle({ status, hasCreativeLibrary, pacingSta
       async getMediaBuys(request) {
         requests.push({ task: 'get_media_buys', request });
         return { success: true, data: {
-          media_buys: [{ media_buy_id: 'buy-lifecycle', status: pacingStatus, confirmed_at: confirmedAt,
+          media_buys: [{ media_buy_id: 'buy-lifecycle', media_buy_status: pacingStatus, confirmed_at: confirmedAt,
             revision: 1, currency: 'USD', total_budget: 25000, packages }], context: request.context,
         } };
       },
@@ -1698,7 +1698,7 @@ test('non-guaranteed lifecycle checks reject other states at creation and pacing
     const paced = await runNonGuaranteedLifecycle({ status: 'active', pacingStatus: status, hasCreativeLibrary: false });
     const pacing = paced.steps.find(step => step.step_id === 'get_media_buys_pacing');
     assert.equal(pacing.passed, false, status);
-    assert.ok(pacing.validations.some(check => check.path === 'media_buys[0].status' && !check.passed), status);
+    assert.ok(pacing.validations.some(check => check.path === 'media_buys[0].media_buy_status' && !check.passed), status);
   }
 });
 

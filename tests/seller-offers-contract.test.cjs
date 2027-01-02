@@ -283,7 +283,7 @@ describe("seller offers (media_buy.seller_offers)", () => {
   describe("get_media_buys accepted_proposal for an accepted offer", () => {
     const mediaBuy = () => ({
       media_buy_id: "mb_a",
-      status: "active",
+      media_buy_status: "active",
       currency: "USD",
       total_budget: 5000,
       confirmed_at: "2026-10-01T00:00:00Z",

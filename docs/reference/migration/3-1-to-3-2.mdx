@@ -126,7 +126,7 @@ AdCP 3.2 removes the deprecated body-level MediaBuyStatus named `status` from
 task-envelope state. Read and emit `media_buy_status` for the buy lifecycle.
 
 Nested `media_buys[].status` and `media_buy_deliveries[].status` do not change
-until 4.0. See [Migrating to `media_buy_status`](/docs/reference/migration/media-buy-status)
+until 4.0, where they become `media_buy_status`. See [Migrating to `media_buy_status`](/docs/reference/migration/media-buy-status)
 for cross-version decoder code.
 
 ### Bind every signed request body

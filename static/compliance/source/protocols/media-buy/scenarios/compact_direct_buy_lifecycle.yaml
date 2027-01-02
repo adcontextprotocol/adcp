@@ -414,7 +414,7 @@ phases:
             context_key: "direct_media_buy_id"
             description: "Readback returns the purchased MediaBuy"
           - check: field_equals_context
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             context_key: "controlled_media_buy_status"
             description: "Readback preserves the lifecycle state returned by the control"
           - check: field_equals_context

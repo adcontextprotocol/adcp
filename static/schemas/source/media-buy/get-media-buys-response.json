@@ -75,7 +75,7 @@
             "$ref": "/schemas/core/business-entity.json",
             "description": "Per-buy invoice recipient when provided at creation. Confirms the seller accepted the billing override. Bank details are omitted (write-only)."
           },
-          "status": {
+          "media_buy_status": {
             "$ref": "/schemas/enums/media-buy-status.json"
           },
           "status_as_of": {
@@ -83,7 +83,7 @@
               { "$ref": "/schemas/core/timestamp.json" },
               { "type": "null" }
             ],
-            "description": "ISO 8601 timestamp indicating when the seller last refreshed the returned media-buy-level `status` from its source of truth. Use this to interpret cached or rolled-up list statuses, especially for curator/storefront aggregators where one buyer-facing buy maps to multiple upstream legs. For rolled-up statuses, this timestamp MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit or return null to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. This is distinct from `updated_at`, which records when the media buy was last modified."
+            "description": "ISO 8601 timestamp indicating when the seller last refreshed the returned `media_buy_status` from its source of truth. Use this to interpret cached or rolled-up list statuses, especially for curator/storefront aggregators where one buyer-facing buy maps to multiple upstream legs. For rolled-up statuses, this timestamp MUST NOT be later than the oldest upstream status observation that could affect the returned roll-up, so it never overstates freshness. Omit or return null to make no freshness assertion; buyers MUST NOT infer that an omitted or null value means the status is live. This is distinct from `updated_at`, which records when the media buy was last modified."
           },
           "health": {
             "allOf": [
@@ -92,7 +92,7 @@
               }
             ],
             "default": "ok",
-            "description": "Dependency health of the media buy, orthogonal to `status`. `ok` (default) when no upstream resource that this buy depends on is in an offline state. `impaired` when at least one such resource (audience, creative, catalog_item, event_source, property) is offline and affects delivery for one or more packages — `impairments[]` MUST be non-empty in that case. On terminal-status buys, the seller MAY leave this field in whatever state held at the terminal transition. See lifecycle.mdx § Compliance and the impairment.coherence assertion."
+            "description": "Dependency health of the media buy, orthogonal to `media_buy_status`. `ok` (default) when no upstream resource that this buy depends on is in an offline state. `impaired` when at least one such resource (audience, creative, catalog_item, event_source, property) is offline and affects delivery for one or more packages — `impairments[]` MUST be non-empty in that case. On terminal-status buys, the seller MAY leave this field in whatever state held at the terminal transition. See lifecycle.mdx § Compliance and the impairment.coherence assertion."
           },
           "impairments": {
             "type": "array",
@@ -103,7 +103,7 @@
           },
           "rejection_reason": {
             "type": "string",
-            "description": "Reason provided by the seller when status is 'rejected'. Present only when status is 'rejected'."
+            "description": "Reason provided by the seller when media_buy_status is 'rejected'. Present only when media_buy_status is 'rejected'."
           },
           "currency": {
             "type": "string",
@@ -172,7 +172,7 @@
           },
           "cancellation": {
             "type": "object",
-            "description": "Cancellation metadata. Present only when status is 'canceled'.",
+            "description": "Cancellation metadata. Present only when media_buy_status is 'canceled'.",
             "required": [
               "canceled_at",
               "canceled_by"
@@ -198,12 +198,12 @@
             "$ref": "/schemas/core/timestamp.json",
             "x-status": "experimental",
             "x-added-in": "3.3.0",
-            "description": "Present only when status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the accepted purchase's cancellation_policy.notice_period, or the product's where the purchase carries none) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
+            "description": "Present only when media_buy_status is canceled: when delivery stops under the cancellation. It equals cancellation.canceled_at when delivery stops at once, and is later when the seller keeps delivering through a notice period (the accepted purchase's cancellation_policy.notice_period, or the product's where the purchase carries none) or to the end of a committed unit. Not later than end_time. Sellers advertising media_buy.reporting_subscriptions MUST populate it, because subscription reporting is owed through the period containing this instant, not the instant the cancellation was recorded. Buyers use cancellation.canceled_at when it is absent."
           },
           "completed_at": {
             "$ref": "/schemas/core/timestamp.json",
             "x-added-in": "3.3.0",
-            "description": "When the seller moved the buy to completed; present when status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
+            "description": "When the seller moved the buy to completed; present when media_buy_status is completed. Sellers advertising media_buy.reporting_subscriptions MUST populate it for completed buys, because a buy that completes before end_time stops being owed reporting at this instant."
           },
           "flight_history": {
             "type": "array",
@@ -955,7 +955,6 @@
             }
           },
           {
-            "$comment": "When get_media_buys gains canonical media_buy_status during the 3.1 -> 3.2 status migration, extend this provisional-buy guard to reject media_buy_status: active alongside legacy status: active.",
             "if": {
               "properties": {
                 "confirmed_at": {
@@ -967,11 +966,11 @@
             "then": {
               "not": {
                 "properties": {
-                  "status": {
+                  "media_buy_status": {
                     "const": "active"
                   }
                 },
-                "required": ["status"]
+                "required": ["media_buy_status"]
               },
               "properties": {
                 "packages": {
@@ -987,7 +986,7 @@
         ],
         "required": [
           "media_buy_id",
-          "status",
+          "media_buy_status",
           "currency",
           "total_budget",
           "confirmed_at",

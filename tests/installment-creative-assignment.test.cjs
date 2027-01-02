@@ -50,7 +50,7 @@ const listCreatives = row => ({
       assigned_packages: [{ package_id: 'pkg_juniper_vale', assigned_at: '2026-11-13T12:00:00Z', ...row }] } }]
 });
 const getMediaBuys = row => ({
-  status: 'completed', media_buys: [{ media_buy_id: 'mb_juniper', status: 'active', currency: 'USD',
+  status: 'completed', media_buys: [{ media_buy_id: 'mb_juniper', media_buy_status: 'active', currency: 'USD',
     total_budget: 1000, confirmed_at: '2026-11-13T12:00:00Z', revision: 1,
     packages: [{ package_id: 'pkg_juniper_vale',
       creative_approvals: [{ creative_id: 'juniper_offer_brief', approval_status: 'approved', ...row }] }] }]

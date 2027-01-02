@@ -551,7 +551,7 @@ phases:
         expected: |
           Return the approved media buy awaiting creatives:
           - media_buy_id: matches the buy created earlier
-          - status: pending_creatives (IO has been signed, creatives are outstanding)
+          - media_buy_status: pending_creatives (IO has been signed, creatives are outstanding)
           - confirmed_at: timestamp when the IO was signed
           - packages: line items with reserved inventory
           - available_actions: appropriate for a buy awaiting creatives
@@ -577,7 +577,7 @@ phases:
             value: "$context.media_buy_id"
             description: "Readback returns the media buy issued by task completion"
           - check: field_value
-            path: "media_buys[0].status"
+            path: "media_buys[0].media_buy_status"
             value: "pending_creatives"
             description: "Approved buy awaits creative readiness"
           - check: field_present

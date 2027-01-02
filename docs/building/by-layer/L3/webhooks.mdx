@@ -249,7 +249,7 @@ For a delivery reporting fire, the full wire payload looks like:
     "media_buy_deliveries": [
       {
         "media_buy_id": "mb_001",
-        "status": "active",
+        "media_buy_status": "active",
         "totals": {
           "impressions": 125000,
           "spend": 5625.0,
@@ -277,7 +277,7 @@ This inner result object is valid delivery-report content, but it is **not valid
 }
 ```
 
-The top-level `status` is the async webhook status (`completed`, `failed`, `working`, and so on). The nested `media_buy_deliveries[].status` is the media buy lifecycle or reporting state (`active`, `paused`, `reporting_delayed`, and so on). Do not collapse the two fields.
+The top-level `status` is the async webhook status (`completed`, `failed`, `working`, and so on). The nested `media_buy_deliveries[].media_buy_status` is the media buy lifecycle or reporting state (`active`, `paused`, `reporting_delayed`, and so on). Do not collapse the two fields.
 
 For delivery-report data events such as `scheduled`, `final`, `delayed`, `adjusted`, and `window_update`, `notification_id` is absent by design; dedupe the transport event with `idempotency_key`. 4.0 removes `aggregated_totals`, which 3.x returned only from `get_media_buy_delivery`. A receiver MUST ignore it if a 3.x sender still puts it in a webhook result and MUST NOT treat it as authoritative, but MUST NOT reject the payload for carrying it. Reconcile totals from the per-delivery rows.
 

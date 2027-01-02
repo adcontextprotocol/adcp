@@ -11,7 +11,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_acme_storefront_rollup_001",
-            "status": "active",
+            "media_buy_status": "active",
             "status_as_of": "2026-06-14T13:45:00Z",
             "currency": "USD",
             "total_budget": 50000,
@@ -49,7 +49,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_nova_direct_live_001",
-            "status": "pending_start",
+            "media_buy_status": "pending_start",
             "status_as_of": null,
             "currency": "USD",
             "total_budget": 12500,
@@ -87,7 +87,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_pinnacle_direct_omitted_001",
-            "status": "active",
+            "media_buy_status": "active",
             "currency": "USD",
             "total_budget": 18000,
             "confirmed_at": "2026-06-12T09:00:00Z",
@@ -124,7 +124,7 @@
         "media_buys": [
           {
             "media_buy_id": "mb_meridian_async_creative_001",
-            "status": "active",
+            "media_buy_status": "active",
             "currency": "USD",
             "total_budget": 30000,
             "confirmed_at": "2026-06-02T10:00:00Z",
