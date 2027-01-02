@@ -1,5 +1,162 @@
 # Changelog
 
+## 4.0.0-beta.2
+
+### Major Changes
+
+- 3d18a6f: 4.0 changes how campaign governance adds up spend before it asks for human approval (#9083). Splitting spend across sellers, or sending several checks before any of them settles, no longer gets under the limit.
+  
+  - The trailing-window aggregate is keyed on `owner_principal` across every seller. In 3.x it was keyed on `(owner_principal, seller_agent)`. Per-seller limits such as `budget.per_seller_max_pct` stay per seller.
+  - `reallocation_threshold` is a spend-approval limit: committed spend above which a spend commit requires human approval, compared with the aggregate including that commit. The name does not change. It does not cover shifts a seller makes inside a `seller_optimized` budget, and there is no tolerance field.
+  - An approved check counts at its amount until it settles or is released. A `failed` outcome releases it. Token expiry releases it only when the seller advertises `online_execution_check` and made no execution check for it.
+  - A service that advertises `online_execution_check` for a task must not commit a request of that task that carries an intent token without the execution token, even when no governance agent is registered for the account.
+  
+  Most plans will reach human approval sooner than under 3.x.
+  
+  **Who must do what:**
+  
+  - **Governance agents:** add up committed spend per `owner_principal` over every seller. Count approved checks that have not settled. Make the evaluation atomic per `owner_principal`, so two checks cannot both pass on the same headroom. Compare the total, including the new commit, with `reallocation_threshold`.
+  - **Sellers that advertise `online_execution_check`:** make the execution check before committing any request that carries an intent token. If you cannot get an execution token, reject the request with `PERMISSION_DENIED`.
+  - **Buyers:** when you do not use an approval, report `outcome: "failed"` with `report_plan_outcome`. Otherwise it may keep counting for the rest of the window.
+  - **Plan owners:** check your `reallocation_threshold` values. Set one to the total committed spend you accept without a person, not to the size of a single move.
+  
+  The wire format does not change. No field is added, removed or renamed.
+- 8cf0d5d: `pacing_risk` can now be reported on the media buy, and a package cap is no longer what a package is judged against in a seller-optimized buy (#9247).
+  
+  **On the media buy.** `pacing_risk` on `get_media_buys` means the seller projects that the buy will exhaust `total_budget` materially early, or end materially below it. It is valid in either allocation mode. Only two outcomes are excluded: an early finish when the buy's `pacing` is `asap`, and an end below `total_budget` when every package has a delivery goal and every goal is projected to be met. A cap, bid or cost control that holds spend back is not excluded. `flight_change_creates_pacing_risk` may now name the media buy as its `affected_resource`. No new capability or webhook. Sellers are not required to emit it.
+  
+  **Breaking, seller-optimized buys only.** A seller MUST NOT report package `pacing_risk`, or a projection end state, measured against a package `budget` or `daily_budget_cap`. It measures against the package's delivery goal, or failing that its `min_spend_target`. A goal or target of 0 counts as absent. A package with neither gets no `projection`. A cap that limits delivery is still `budget_constrained`. No schema can check this, so no payload becomes invalid.
+  
+  **Nothing to measure against.** For a media buy whose `total_budget` is 0, or a seller-optimized package with neither a goal nor a minimum, the seller MUST leave `pacing_risk` out of `indicator_types_evaluated` at that level. The state is unknown, not clear.
+  
+  **Departure from DR-0029.** That record judges a projection end state against "whichever of goal or budget it would reach first". This no longer holds for a package in a seller-optimized buy. Package caps are ceilings there, not amounts the package is expected to reach, so reaching or missing one says nothing about whether it is on pace.
+  
+  **Who must do what:** a seller that emits package `pacing_risk` or `projection` in seller-optimized buys changes what it measures against. A buyer can now tell which applies from the package it configured. When what a buy or package is measured against changes or is removed, the buyer retires its stored `pacing_risk` for it; the state is unknown until a later snapshot covers it. To a buyer on an earlier release, a seller leaves the media-buy indicator out and keeps its earlier package behavior.
+  
+  **Experimental notice (January 2027):** this changes what the experimental `media_buy.delivery_projection` surface may assert. It takes effect with 4.0, no earlier than six weeks after this notice is published.
+  
+  Before, for a package with a $70,000 cap and a $20,000 `min_spend_target` projected to end at $40,000:
+  
+  ```json
+  { "projected_spend": 40000, "projected_end_state": "under_delivery", "basis": "platform_model", "as_of": "2099-08-21T00:00:00Z" }
+  ```
+  
+  After:
+  
+  ```json
+  { "projected_spend": 40000, "projected_end_state": "on_pace", "basis": "platform_model", "as_of": "2099-08-21T00:00:00Z" }
+  ```
+- e926d4a: 4.0 removes the legacy webhook authentication and signing surface that 3.x deprecated (#9463):
+  
+  - The `authentication` block (Bearer or HMAC-SHA256) on every webhook registration: `push_notification_config`, `accounts[].notification_configs[]`, agent-level `notification_configs[]`, `reporting_webhook` and `create_media_buy.artifact_webhook`, with its exclusion against `signing_profile` and the request-side rule that required `credentials` with it (#8662). The scheme-only selector on the agent-level read-back (`core/agent-notification-config-state.json`) goes too.
+  - `enums/auth-scheme.json` (#8662).
+  - `webhook_signing.legacy_hmac_fallback`, including from the `webhook_signing` fields required when an agent advertises reporting or relationship webhooks (#8662, #4205).
+  - Condition (b) of `request_signature_required` and request-signing conformance vector `negative/027` with its `profile-3.2` mirror (#8662). 3.x bundles keep the vector.
+  - The `signed-requests` specialism value (#3078). Advertise `request_signing.supported: true`; the universal `signed_requests` storyboard grades it.
+  
+  The training agent keeps accepting `authentication` and advertising `legacy_hmac_fallback: true` to 3.x callers, and tells 4.x callers `legacy_hmac_fallback: false`.
+- 7e47cd7: A hosted `video` asset now requires `duration_ms`, as it already requires `width` and `height` (#5668).
+  
+  The rule applies everywhere the asset appears: creative manifests, `sync_creatives`, `preview_creative`, `build_creative`, carousel card video, product card reference assets, offering asset groups and proposal presentation media. A card or proposal that carries a hosted video needs a duration too. `vast` assets keep `duration_ms` optional. Hosted audio and format or requirement rules do not change.
+  
+  **Who must do what:** anyone who sends or returns a hosted video asset reads the length from the file and sends it in milliseconds. Do not copy a format's duration limit. 3.x already accepts the field, so it can be sent now. An agent that serves both lines keeps accepting a video without `duration_ms` from 3.x callers.
+  
+  Before:
+  
+  ```json
+  { "asset_type": "video", "url": "https://cdn.example.com/spot.mp4", "width": 1920, "height": 1080 }
+  ```
+  
+  After:
+  
+  ```json
+  { "asset_type": "video", "url": "https://cdn.example.com/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 30000 }
+  ```
+- 05fa220: Make a present `media_buy.buying_modes` declaration authoritative, so a seller can say it does not answer briefs. An absent field still means `["brief"]`. Closes #8776.
+  
+  Breaking: a present `media_buy.buying_modes` that omits `brief` now means briefs are not answered. Earlier releases treated `brief` as implicit. Sellers that answer briefs MUST list `brief`.
+- fff45c7: Governance (4.0): each threshold on aggregated committed spend is compared in its own currency (#9083).
+  
+  - **Currency.** The governance agent computes the aggregate for each threshold in the currency of that threshold. It converts only the commits in another currency, each at the rate in force when it approved the intent of that commit. It records the original amount and currency, and each rate it used, in the audit entry of the check. With no rate for an amount, it treats the threshold as exceeded. Before, nothing said how to sum commits in different currencies.
+  - **Who declares the window.** Only governance agents declare `governance.aggregation_window_days`. The specification no longer says that sellers declare it.
+  - **`get_plan_audit_logs`.** The `plan_ids` description no longer says that a plan scopes an account.
+  
+  No field, type or validation rule changes.
+  
+  Who must do what: a governance agent that aggregates spend for an owner with plans in more than one currency converts and records as above. When all plans and thresholds use one currency, nothing changes. Buyers and sellers need no change.
+  
+  Example: a threshold is $10,000. The owner has an approved commit of €5,000 from when €1 was $1.10, and now asks for $5,000 with the same seller. The aggregate is $5,500 + $5,000 = $10,500, so the request goes to human review. A later change in the rate does not change the $5,500.
+- 10e630d: 4.0 requires a dotted domain in `BrandRef.domain` and `BrandKey.domain` (#7443). A single label such as `localhost`, `intranet` or `acme` is now schema-invalid. Each label is at most 63 characters and the domain at most 253. Reserved dotted names such as `acme.example` stay valid on the wire. A production resolver accepts only registrable domains and rejects IP literals, special-use names and private network targets.
+  
+  Who must do what: a caller or agent that sends a single label sends the brand's real domain, or a reserved dotted name for test data.
+  
+  Before: `{ "brand": { "domain": "acme" } }`
+  
+  After: `{ "brand": { "domain": "acme.example" } }` in a test, or the brand's own domain such as `acme-corp.com` in production.
+- ce02be4: Rename the `roku` genre-taxonomy identifier to `roku_genres` in `enums/genre-taxonomy.json`, matching the `{vendor}_genres` pattern every other platform in that enum already uses (`apple_genres`, `google_genres`, `amazon_genres`). Breaking: any consumer comparing this enum by string equality must update. Closes #3457.
+- 364ace5: `url_type` is now required on every URL asset (`core/assets/url-asset.json`, #2986). Anyone who sends a URL asset must add it: buyers, creative agents, and sellers that return URL assets in product cards, proposal documents or sample creatives. Set it from what the receiver does with the URL: `clickthrough`, `ad_request`, `tracker_pixel`, `tracker_script` or `file`. This holds even where the slot already fixes the answer, such as `state_click_urls`. The role-based fallback now applies only to payloads from 3.x senders, and receivers still must not guess.
+  
+  `file` is a new value for a file the receiver downloads and uses with the creative, such as a WebVTT or SRT captions file (`subtitle_file`). None of the other values fits one. 3.x schemas do not list `file`, so leave `url_type` off a file URL sent to a 3.x peer.
+  
+  Before:
+  
+  ```json
+  { "asset_type": "url", "url": "https://track.example.com/imp" }
+  ```
+  
+  After:
+  
+  ```json
+  { "asset_type": "url", "url_type": "tracker_pixel", "url": "https://track.example.com/imp" }
+  ```
+  
+  A receiver that serves both lines keeps accepting URL assets without `url_type` from 3.x callers. See `url_type_required_in_4_0` in the 4.0 compatibility guide.
+- 3db7e92: Add `dimension_semantics` (`required` | `player_hint`) to `product-format-declaration.json`, so a format option can say whether its stated width/height-shaped fields are a hard creative requirement or a player hint. Defaults to `player_hint` for `video_vast` and `audio_vast` (a VAST/DAAST tag carries no width or height; the player picks a `<MediaFile>` rendition), and `required` everywhere else, unchanged. When `player_hint` applies, receivers MUST NOT reject a creative, MediaFile reference, or any purchase request (`create_media_buy`, `buy_products`) solely for differing from or omitting the declared size. Rendition-level size constraints that a seller actually needs belong on `media_file_requirements`. Duration is unaffected — `duration_ms_exact`/`duration_ms_range` already express that distinction and are always enforced. Closes #8583.
+  
+  Breaking: a receiver that refuses a `video_vast`/`audio_vast` creative, MediaFile reference, or purchase request solely for differing from or omitting the declared size is no longer allowed to for that default `player_hint` case.
+
+### Minor Changes
+
+- 90f34c6: Add `media_buy.accepts_create_without_creatives` to `get_adcp_capabilities`, so a buyer knows before booking whether a seller accepts `create_media_buy` with no creatives. Closes #8723.
+- de80a92: Compliance storyboards (#9875): an account fixture can now be resolved without `comply_test_controller`. An entry under the new root key `account_resolution` may declare `discover` (`list_accounts`) or `construct` (one `sync_accounts` provisioning entry), and binds only an account the seller reports as `sandbox: true` and `active`. An account with no brand, or shared across brands, qualifies; one dedicated to another brand does not. The runner then sends that account's `account_id` in place of the authored reference. Sellers that implement `seed_account` see no change.
+  
+  A storyboard whose fixtures can all be discovered or constructed may replace `requires: [controller]` with the new `requires: [fixture_account_resolution_runner]`, marking the steps that need the controller with `requires_tool: comply_test_controller`. A seller without a controller is then graded on the other steps. Older runners load such a storyboard and report `requirement_unmet`.
+  
+  `runner-output-contract.yaml` adds `sandbox_account_guard`: in these storyboards every request names a confirmed sandbox account, and the runner blocks one that does not. Only capability and catalog reads and inline creative previews may omit it. Buy and proposal requests carry the brand, which the runner sends as written. The fixture-resolution and controller-requires lints enforce the authoring rules. No published storyboard is converted in this change.
+- 14dbab9: State that `assignment_operations` `assign` preserves omitted weight and placement routing, and that a supplied `placement_ids` replaces routing, `placement_refs` included. The training agent now does the latter. Refs #9224.
+- ef3378e: Add `signal` to `audience_source` and an optional `signal_ref` on `by_audience` rows, so a package can report delivery by the seller signal it targeted. Closes #9269.
+- 1c77366: Make retaining `bank` on a business entity optional for sellers. A seller that does not keep it MUST declare `get_adcp_capabilities.account.retains_bank_details: false`, accepts the field and MUST NOT persist, log or forward it; buyers SHOULD omit it. Absent means the seller retains it, as before. Closes #9369.
+- 5f52c2f: Add `prohibited_terms` to the `get_brand_identity` `fields` enum and response, so a creative agent can read the brand-wide list through the task. Closes #8650.
+- e857f47: Compact products and accepted purchases can state cancellation terms (#9736). `core/canonical-product.json` and `media-buy/product-purchase.json` gain an optional `cancellation_policy`, and `list_products` `fields` can request it. A direct purchase inherits the product's policy, a proposal can carry a negotiated one, and the accepted snapshot keeps the resolved policy under `terms_digest`. An accepted purchase with no policy means the seller declared no terms, not that cancelling is free.
+  
+  `core/cancellation-policy.json` gains optional `max_share`, the largest share of the commitment that may be cancelled (`0` is non-cancellable), and `dated_shares[]`, a share of the amount committed to each dated window of an accepted purchase, following OpenProposal 1.0. Both limits hold, and `dated_shares` requires `max_share`. `canceled_amount` records what the buyer has already cancelled, in total and for each window, so new terms after a cancellation still show what is left. A `percent_remaining` rate applies to the undelivered budget being cancelled. `percent_remaining` now has one definition, a percentage of the remaining committed spend; the enum text said "uncommitted".
+  
+  All of it is omitted for callers below 4.0. A new vector set, `test-vectors/cancellation-policy`, covers inheritance, a product that changes after acceptance, an absent policy, shares and fees.
+- 49031c5: Add optional, non-binding `typical_review_duration` beside `review_sla` on a product's creative policy and a buy's available actions, so a seller can state a usual creative review time without committing to a bound. `review_sla` is unchanged. Closes #9424.
+- b14518d: Add optional `grps` to `by_package[].daily_breakdown` items on `get_media_buy_delivery`, so a buyer can pace a cost-per-point package day by day. Closes #9045.
+- 8744f79: Add `include_daily_breakdown` to the `get_media_buy_delivery` request, so a buyer can ask for the media-buy-level `daily_breakdown`, as `include_package_daily_breakdown` already does for packages. Closes #9229.
+- 78946bb: Add an optional `reason` code to `missing_metrics` entries, so a platform window limit reads differently from a seller gap. Closes #9275.
+- 59c5fe5: Add optional `simulated` and `simulated_disclosure` to the compact canonical product, so simulated inventory stays marked when a product is stored or forwarded. Closes #8686.
+- a2531eb: Compliance storyboards (#9875): a `property_list_reference` check may run in a storyboard that requires `fixture_account_resolution_runner`. It proves that a list resolves for a recipient without an account, so its requests name none. `sandbox_account_guard` now allows them, but only for lists the run created in a confirmed sandbox account, and only in a session that carries nothing but the issued list credential. An issued credential equal to one the runner already holds fails the check and is never sent.
+- d17207c: Buyers can limit reporting webhooks by caller-owned delivery configuration ID, feed purpose, period duration, or any combination using `notification_configs[].reporting_filter`, with applied filters echoed for confirmation. Subscriptions without an applied filter still cover all feeds. Sellers should include optional revision-native definition, period, and cadence metadata on `reporting.ledger_changed` and optional cadence on `reporting.status_changed`, so receivers can route changes before reading the ledger without invalidating existing webhook payloads.
+- 3e1b3b4: Add `creative_policy.required_industry_identifiers` so a product can say a creative must carry an industry identifier such as Ad-ID or ISCI. Closes #9656.
+- b5e0b74: Say that buyers SHOULD send integer rotation weights summing to 100 when every one of two or more assignments in a weighted package is weighted, and that sellers SHOULD normalize relative weights rather than reject them. Closes #9657.
+
+### Patch Changes
+
+- 0111e6f: Document what `billing: agent` means when a platform provisions accounts on a seller's own agent for that agent's customer. Closes #8390.
+- 33a1a27: Use the canonical `image_main` and `landing_page_url` slots in all three provenance storyboards so sellers can validate the format before checking provenance. Include disclosure metadata in the missing-source-type probe so it tests only one missing field.
+- 1f2f972: Title the two `oneOf` arms of `content-standards/get-content-standards-response.json` as `GetContentStandardsSuccess` and `GetContentStandardsError`, matching the `[Operation][Outcome]` convention used by sibling responses such as `update-content-standards-response.json` and `create-media-buy-response.json`. Code generators previously had nothing to name these arms with and fell back to positional names (`GetContentStandardsResponse1`, `GetContentStandardsResponse2`). `title` is an annotation only: no wire, validation or required-field change.
+- 0c2ac06: `compact_direct_buy_lifecycle` (1.3.0) grades how a seller answers a retried `control_media_buy`. A retry carries the `revision` its first attempt moved, so a seller that compares `revision` before it looks up `idempotency_key` returns `CONFLICT` for a change it already committed, and a buyer that re-reads and retries with a fresh key can apply that change again. The new phase sends a later control, resends the first one unchanged and requires the stored response, then requires `CONFLICT` for the same stale `revision` under a fresh key. The `control_media_buy` page states the order; the replay and `CONFLICT` rules are unchanged.
+- 2062e84: Register `human_review_downgrade_override_required_in_4_0` in the 4.0 compatibility registry and on the 4.0 compatibility page: a governance agent that accepts a `sync_plans` lowering a stored plan out of human review without a `human_override` is told the 4.0 fix (reject with `VALIDATION_ERROR`, plan unchanged; buyers send `human_override` with `reason` and `approver`). The check is not observable in 3.x — no 3.x storyboard step syncs a regulated plan and then lowers it. Refs #9579.
+- ea3edc7: Define `direct`, `delegated` and `ad_network` once, by who makes the sales decisions, for `delegation_type` in `adagents.json` and `relationship` in `brand.json`. No value or validation changes, but a published file can need a different label; the 4.0 compatibility page names the cases. Closes #9788.
+- 5587bb9: Gate the `media_buy_seller/pending_creatives_to_start` storyboard on `media_buy.accepts_create_without_creatives`: only sellers that declare `true` are graded on the create-without-creatives transition, so a seller that declares `false` (or does not declare the flag) grades not_applicable instead of failing a flow it never claimed to support. Refs #9761.
+- 7b68af4: The docs, `SECURITY.md` and the community `meta.json` example now give `hello@agenticadvertising.org` as the contact address. The addresses they gave before had no mailbox. Refs #9810.
+- ccaa8aa: Fix the reporting-subscription reference model so a missing previous account timezone is reported even when the applicable schedule starts beyond the enumeration horizon. A schedule with an explicit period timezone still needs no previous account zone. Three coverage vectors exercise these cases without adding future periods or zones to the result.
+- 86dd529: Document `click_id_type: "si_offering_token"` so a brand can report an event that follows a Sponsored Intelligence offering. Refs #9027.
+- dd857ca: Wording only: `name` on a `sync_accounts` result row is the same value as the Account's `name`. A seller that omits it there must still assign one before the account appears anywhere else, and it should be a real label rather than an empty string. No required list, type or length constraint changes. Refs #9649.
+- e926d4a: The 4.0 compatibility registry (`universal/v4-compatibility.yaml`) can now record a removal after it lands. When 4.0 drops a node marked `x-removed-in: "4.0.0"` from the source schemas, its site moves from `schema_sites` to `removed_schema_sites`, or from `sites` to `removed_sites`, instead of leaving the registry. `scripts/lint-v4-compatibility-registry.cjs` checks each removed site against the released bundle named by the new `removal_baseline` field (`4.0.0-beta.0`), and fails when a removed site is still marked in source. The scalar-or-list (#8477) and reserved-word (#8791) groups are split by protocol area, and the migration guide gains a "Removed in 4.0" section. No schema changes.
+
 ## 4.0.0-beta.1
 
 ### Major Changes

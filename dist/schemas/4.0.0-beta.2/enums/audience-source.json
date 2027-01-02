@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/enums/audience-source.json",
+  "title": "Audience Source",
+  "description": "Origin of an audience segment in delivery reporting breakdowns. 'synced' audiences (through the targeting overlay) and 'signal' rows (through signal_targeting_groups) are directly targetable; other sources are informational. 'signal' is a signal from get_signals.",
+  "type": "string",
+  "enum": [
+    "synced",
+    "platform",
+    "third_party",
+    "lookalike",
+    "retargeting",
+    "signal",
+    "unknown"
+  ]
+}
