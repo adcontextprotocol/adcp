@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/attestation-subject.json",
   "title": "Attestation Subject",
-  "description": "Typed identity of the entity or object an attestation credential is about. Brand and agent subjects reuse canonical AdCP identities. Other resources use an open, URI-namespaced resource_type plus an identifier whose namespace is explicit. Evaluators MUST compare the resolved credential subject to this complete typed identity, not to id alone.",
+  "description": "Typed identity of the entity or object an attestation credential is about. Brand, agent and identifier subjects reuse canonical AdCP identities: an identifier subject names a platform account, app, website or other thing by its typed identifier (core/identifier.json). Other resources use an open, URI-namespaced resource_type plus an identifier whose namespace is explicit. Evaluators MUST compare the resolved credential subject to this complete typed identity, not to id alone.",
   "discriminator": {
     "propertyName": "type"
   },
@@ -81,6 +81,25 @@
       },
       "required": ["type", "resource_type", "namespace", "id"],
       "additionalProperties": true
+    },
+    {
+      "title": "AttestationIdentifierSubject",
+      "type": "object",
+      "description": "A thing named by a typed identifier, such as a platform account, an app or a website. The claim is about the thing the identifier names, whatever role it plays elsewhere.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "identifier"
+        },
+        "identifier": {
+          "$ref": "/schemas/core/identifier.json"
+        },
+        "ext": {
+          "$ref": "/schemas/core/ext.json"
+        }
+      },
+      "required": ["type", "identifier"],
+      "additionalProperties": true
     }
   ],
   "examples": [
@@ -96,6 +115,13 @@
       "resource_type": "https://adcontextprotocol.org/claims/subjects/signal",
       "namespace": "https://signals.meridian.example/adcp",
       "id": "signal_urban_commuters"
+    },
+    {
+      "type": "identifier",
+      "identifier": {
+        "type": "social.example:ACCOUNT_ID",
+        "value": "6800000000000000000"
+      }
     }
   ]
 }

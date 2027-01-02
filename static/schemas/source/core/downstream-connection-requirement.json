@@ -40,24 +40,15 @@
     },
     "resource_ref": {
       "type": "object",
-      "description": "Optional opaque provider-native resource hint, such as a platform account id, profile URL, handle, channel id, post id, or post URL. This is a hint for routing authorization, not proof that authorization exists.",
+      "description": "Optional provider-native resource hint: the advertiser account, the identity the connection is for, or the post. This is a hint for routing authorization, not proof that authorization exists.",
       "properties": {
         "platform_account_id": {
           "type": "string",
           "description": "Provider-native advertiser or business account id, when safe to disclose."
         },
-        "identity_id": {
-          "type": "string",
-          "description": "Provider-native creator, page, channel, organization, or profile id, when safe to disclose."
-        },
-        "handle": {
-          "type": "string",
-          "description": "Provider-native public handle for the owning identity, when available."
-        },
-        "profile_url": {
-          "type": "string",
-          "format": "uri",
-          "description": "Public URL for the owning identity, when available."
+        "identity": {
+          "$ref": "/schemas/core/identifier.json",
+          "description": "The Page, profile, channel, organization or creator account the connection is for, as a typed identifier, when safe to disclose. Its type says how to check the value; connection_type says the account's role. Use the platform's stable ID type when known; a handle or URL type is a discovery alias."
         },
         "post_id": {
           "type": "string",
@@ -120,8 +111,7 @@
       "scope": "identity",
       "status": "missing",
       "resource_ref": {
-        "handle": "@acme",
-        "profile_url": "https://social.example/@acme"
+        "identity": { "type": "social.example:HANDLE", "value": "@acme" }
       },
       "authorization_instructions": "Connect the creator or page that owns the source post."
     }

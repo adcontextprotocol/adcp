@@ -24,24 +24,8 @@
       "description": "Optional platform-native post identifier when a URL alone is not stable or not available. Buyers SHOULD include `platform` when using `platform_post_id` without `post_url`, unless the product or format declaration already narrows the platform. Platform-specific identifier semantics belong in platform_extensions; this field is only an opaque reference."
     },
     "identity_ref": {
-      "type": "object",
-      "description": "Optional identity hint for the authoring handle/page/channel that owns the post. Sellers MUST verify authorization from platform state; buyers MUST NOT use this object as proof of authorization.",
-      "properties": {
-        "handle": {
-          "type": "string",
-          "description": "Human-readable handle or username when available."
-        },
-        "profile_url": {
-          "type": "string",
-          "format": "uri",
-          "description": "URL for the authoring profile, page, or channel."
-        },
-        "platform_identity_id": {
-          "type": "string",
-          "description": "Opaque platform-native identity identifier."
-        }
-      },
-      "additionalProperties": true
+      "$ref": "/schemas/core/identifier.json",
+      "description": "Optional hint naming the account that owns the post (the authoring Page, profile, channel, organization or creator account), as a typed identifier. Sellers MUST verify authorization from platform state; buyers MUST NOT use this identifier as proof of authorization."
     },
     "published_at": {
       "$ref": "/schemas/core/timestamp.json",

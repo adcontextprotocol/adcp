@@ -127,6 +127,8 @@ A presentation MAY carry both a locator and an embedded credential. In that case
 
 For a resource subject, `subject.content_digest` optionally pins the content or immutable snapshot the credential is about. It is part of the complete typed subject comparison. It is distinct from the presentation-level `content_digest`, which pins credential bytes.
 
+An identifier subject (added in 4.0) names a platform account, app, website or other thing by its typed identifier ([`identifier.json`](https://adcontextprotocol.org/schemas/v3/core/identifier.json)): `{"type": "identifier", "identifier": {"type": ..., "value": ...}}`. The claim is about the thing the identifier names, whatever role it plays elsewhere. The complete typed subject comparison covers the identifier's `type` and `value`, so an evaluator never matches on `value` alone.
+
 Issuer and claim identifiers are open vocabularies. An evaluator listing them expresses only its own policy; it is not an AgenticAdvertising.org endorsement or a global trust registry.
 
 The presenter MAY nominate `verify_agent.agent_url`, but it MUST match `accepted_verifiers[]` after [URL canonicalization](/docs/reference/url-canonicalization). The evaluator MAY use that verifier, another accepted verifier, or local verification. It MUST NOT call an off-list presenter-supplied endpoint, and it calls a verifier at the `agent_url` of its own `accepted_verifiers[]` entry, never at the presented string.

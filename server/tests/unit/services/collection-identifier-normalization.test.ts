@@ -40,10 +40,12 @@ describe('social distribution identifier types', () => {
 
 describe('distribution identifier type parity with the schema enum', () => {
   const schema = JSON.parse(readFileSync(
-    join(process.cwd(), 'static/schemas/source/enums/distribution-identifier-type.json'),
+    join(process.cwd(), 'static/schemas/source/enums/identifier-types.json'),
     'utf8',
   ));
-  const schemaValues: string[] = schema.enum;
+  // A distribution entry takes every core identifier type plus the deprecated
+  // platform_channel_id (core/distribution-identifier.json).
+  const schemaValues: string[] = [...schema.enum, 'platform_channel_id'];
 
   it('matches the schema enum as a set', () => {
     const server = new Set<string>(DISTRIBUTION_IDENTIFIER_TYPE_VALUES);
@@ -51,7 +53,7 @@ describe('distribution identifier type parity with the schema enum', () => {
     const extra = [...server].filter((v) => !schemaValues.includes(v));
     expect(
       { missing, extra },
-      `server list is missing [${missing.join(', ')}] and has extra [${extra.join(', ')}] vs distribution-identifier-type.json`,
+      `server list is missing [${missing.join(', ')}] and has extra [${extra.join(', ')}] vs identifier-types.json plus platform_channel_id`,
     ).toEqual({ missing: [], extra: [] });
   });
 

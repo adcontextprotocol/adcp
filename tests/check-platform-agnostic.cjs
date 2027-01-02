@@ -11,6 +11,12 @@
  *   - Property names containing known vendor tokens (outside ext.*)
  *   - Enum/const values containing known vendor tokens (outside ext.*)
  *
+ * A value in an `if` condition is not a new value when the property it tests
+ * is declared by $ref to an enum file (directly or as an anyOf/oneOf branch)
+ * that holds the value and is allowlisted for it: the condition only selects
+ * among values that file already defines. Such a value needs no entry of its
+ * own.
+ *
  * Note: title/description text is intentionally excluded. Vendor names in
  * prose descriptions are permitted per spec-guidelines.md — e.g., explaining
  * that a field accepts Google Merchant Center format is legitimate context,
@@ -24,7 +30,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const SCHEMA_BASE_DIR = path.join(__dirname, '../static/schemas/source');
+// --schemas-dir <dir> checks another tree (the CLI tests use fixture trees).
+const SCHEMAS_DIR_ARG = process.argv.indexOf('--schemas-dir');
+const SCHEMA_BASE_DIR = SCHEMAS_DIR_ARG > 0
+  ? path.resolve(process.argv[SCHEMAS_DIR_ARG + 1])
+  : path.join(__dirname, '../static/schemas/source');
 
 // Vendor tokens that indicate platform-specific content when used in a property
 // name or enum/const value. Matched on whole-token boundaries (_, start, end).
@@ -109,18 +119,6 @@ const ENUM_VALUE_ALLOWLIST = [
   // name, same as tvos, fire_os, tizen, webos.
   { value: 'roku_os', pathContains: 'enums/device-platform.json' },
 
-  // enums/distribution-identifier-type.json — canonical platform ID namespaces.
-  { value: 'apple_podcast_id', pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'amazon_music_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'amazon_title_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'roku_channel_id',  pathContains: 'enums/distribution-identifier-type.json' },
-  // Social platform account and Page identifiers are each platform's own ID
-  // namespace for a creator's channel, as roku_channel_id is for Roku (#8992).
-  { value: 'instagram_account_id', pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'instagram_handle',     pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'facebook_page_id',     pathContains: 'enums/distribution-identifier-type.json' },
-  { value: 'facebook_page_handle', pathContains: 'enums/distribution-identifier-type.json' },
-
   // enums/feed-format.json — widely-adopted open interchange formats.
   { value: 'google_merchant_center', pathContains: 'enums/feed-format.json' },
   { value: 'facebook_catalog',       pathContains: 'enums/feed-format.json' },
@@ -141,11 +139,21 @@ const ENUM_VALUE_ALLOWLIST = [
   { value: 'roku_genres',   pathContains: 'enums/genre-taxonomy.json' },
 
   // enums/identifier-types.json — canonical app-store and platform ID namespaces.
+  // It holds the 3.x distribution identifier types too, merged in 4.0.
   { value: 'apple_app_store_id', pathContains: 'enums/identifier-types.json' },
   { value: 'google_play_id',     pathContains: 'enums/identifier-types.json' },
   { value: 'roku_store_id',      pathContains: 'enums/identifier-types.json' },
   { value: 'apple_tv_bundle',    pathContains: 'enums/identifier-types.json' },
   { value: 'apple_podcast_id',   pathContains: 'enums/identifier-types.json' },
+  { value: 'amazon_music_id',    pathContains: 'enums/identifier-types.json' },
+  { value: 'amazon_title_id',    pathContains: 'enums/identifier-types.json' },
+  { value: 'roku_channel_id',    pathContains: 'enums/identifier-types.json' },
+  // Social platform account and Page identifiers are each platform's own ID
+  // namespace for a creator's channel, as roku_channel_id is for Roku (#8992).
+  { value: 'instagram_account_id', pathContains: 'enums/identifier-types.json' },
+  { value: 'instagram_handle',     pathContains: 'enums/identifier-types.json' },
+  { value: 'facebook_page_id',     pathContains: 'enums/identifier-types.json' },
+  { value: 'facebook_page_handle', pathContains: 'enums/identifier-types.json' },
 
   // enums/metro-system.json — Nielsen DMA is the industry-standard geographic
   // division (same justification as FIELD_ALLOWLIST entry).
@@ -180,11 +188,37 @@ function containsVendorToken(name) {
   return null;
 }
 
+const enumFiles = new Map();
+function enumHolds(enumRel, value) {
+  if (!enumFiles.has(enumRel)) {
+    let values = [];
+    try {
+      const schema = JSON.parse(fs.readFileSync(path.join(SCHEMA_BASE_DIR, enumRel), 'utf8'));
+      if (Array.isArray(schema.enum)) values = schema.enum;
+    } catch { /* a missing enum file holds no values */ }
+    enumFiles.set(enumRel, new Set(values));
+  }
+  return enumFiles.get(enumRel).has(value);
+}
+
 function isEnumValueAllowed(value, relPath) {
   return ENUM_VALUE_ALLOWLIST.some(
     e => e.value === value &&
       (relPath === e.pathContains || relPath.endsWith('/' + e.pathContains))
   );
+}
+
+// Enum files a property declaration names by $ref, directly or as an
+// anyOf/oneOf branch, as paths relative to the schema root.
+function enumFileRefs(declaration) {
+  if (!declaration || typeof declaration !== 'object') return [];
+  const refs = [declaration.$ref];
+  for (const k of ['anyOf', 'oneOf']) {
+    if (Array.isArray(declaration[k])) refs.push(...declaration[k].map(branch => branch && branch.$ref));
+  }
+  return refs
+    .filter(ref => typeof ref === 'string' && /^\/schemas\/enums\/[^#]+\.json$/.test(ref))
+    .map(ref => ref.slice('/schemas/'.length));
 }
 
 function walkSchema(node, ctx) {
@@ -202,19 +236,33 @@ function walkSchema(node, ctx) {
   // Enum and const value scanning.
   if (Array.isArray(node.enum)) {
     for (const v of node.enum) {
-      if (typeof v === 'string') ctx.onEnumValue(v, ctx.path);
+      if (typeof v === 'string') ctx.onEnumValue(v, ctx.path, ctx.knownIn);
     }
   }
   if (typeof node.const === 'string') {
-    ctx.onEnumValue(node.const, ctx.path);
+    ctx.onEnumValue(node.const, ctx.path, ctx.knownIn);
   }
 
-  for (const k of ['items', 'additionalProperties', 'then', 'else', 'if', 'not']) {
-    if (node[k] && typeof node[k] === 'object') walkSchema(node[k], ctx);
+  // Properties declared here or by an enclosing schema, for the `if`
+  // conditions of this node and of its combinator branches.
+  const declared = { ...ctx.declared, ...(node.properties || {}) };
+  const inner = { ...ctx, declared, knownIn: undefined };
+  for (const k of ['items', 'additionalProperties', 'then', 'else', 'not']) {
+    if (node[k] && typeof node[k] === 'object') walkSchema(node[k], inner);
+  }
+  if (node.if && typeof node.if === 'object') {
+    const { properties: tested, ...rest } = node.if;
+    walkSchema(rest, inner);
+    if (tested && typeof tested === 'object') {
+      for (const [key, sub] of Object.entries(tested)) {
+        ctx.onPropertyName(key, ctx.path.concat(key));
+        walkSchema(sub, { ...inner, path: ctx.path.concat(key), knownIn: enumFileRefs(declared[key]) });
+      }
+    }
   }
   for (const k of ['oneOf', 'anyOf', 'allOf']) {
     if (Array.isArray(node[k])) {
-      for (const item of node[k]) walkSchema(item, ctx);
+      for (const item of node[k]) walkSchema(item, inner);
     }
   }
   if (node.patternProperties && typeof node.patternProperties === 'object') {
@@ -255,8 +303,9 @@ function lint() {
         seen.add(key);
         fieldViolations.push({ file: rel, fieldPath: pathArr.join('.'), field: name, token });
       },
-      onEnumValue: (value, pathArr) => {
+      onEnumValue: (value, pathArr, knownIn) => {
         if (isEnumValueAllowed(value, rel)) return;
+        if ((knownIn || []).some(enumRel => enumHolds(enumRel, value) && isEnumValueAllowed(value, enumRel))) return;
         const token = containsVendorToken(value);
         if (!token) return;
         const key = `enum:${rel}:${pathArr.join('.')}:${value}`;

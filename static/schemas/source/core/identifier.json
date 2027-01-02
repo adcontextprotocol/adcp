@@ -2,16 +2,23 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/identifier.json",
   "title": "Identifier",
-  "description": "A property identifier with type and value. Used to identify properties across platforms (domains, app store IDs, etc.).",
+  "description": "A typed identifier: a value and the namespace it belongs to. It identifies a website, app, venue, station, show, channel, platform account (a Page, profile, channel, organization or creator account) or content title, wherever one appears. Where the identifier appears sets the role of the thing it names: a property's or placement's inventory, a collection's distribution, the identity a downstream connection is for, the author of a published post, or an attestation's subject. Each value is checked against its type wherever it appears, whatever role the thing plays.",
   "type": "object",
   "properties": {
     "type": {
-      "$ref": "/schemas/enums/identifier-types.json",
-      "description": "Type of identifier"
+      "description": "Namespace of the value: a core identifier type, or an extension term written {domain}:{KEY} on a domain its definer controls. Identifiers match on exact type and value, so an extension term matches only the same term.",
+      "anyOf": [
+        {
+          "$ref": "/schemas/enums/identifier-types.json"
+        },
+        {
+          "$ref": "/schemas/core/extension-term.json"
+        }
+      ]
     },
     "value": {
       "type": "string",
-      "description": "The identifier value. Domain and subdomain values MUST be lowercase ASCII hostnames (IDNs use lowercase A-label/punycode form), without scheme, path, port, whitespace, or trailing dot. Domain permits one leading '*.'; subdomain does not. For domain: 'example.com' matches base plus www and m; 'edition.example.com' matches that subdomain; '*.example.com' matches all subdomains but not the base. Invalid values MUST cause rejection of the containing request; receivers MUST NOT silently discard identifiers."
+      "description": "The identifier value. Domain and subdomain values MUST be lowercase ASCII hostnames (IDNs use lowercase A-label/punycode form), without scheme, path, port, whitespace, or trailing dot. Domain permits one leading '*.'; subdomain does not. For domain: 'example.com' matches base plus www and m; 'edition.example.com' matches that subdomain; '*.example.com' matches all subdomains but not the base. Invalid values MUST cause rejection of the containing request; receivers MUST NOT silently discard identifiers. Where the issuer of a core type publishes a format rule, the value must match it (allOf below, each branch citing its source); types without a published rule are checked only as strings."
     }
   },
   "required": [
@@ -66,6 +73,272 @@
           "value": {
             "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$(?![\\s\\S])",
             "maxLength": 253
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Apple CFBundleIdentifier: \"The bundle ID string must contain only alphanumeric characters (A-Z, a-z, and 0-9), hyphens (-), and periods (.).\" https://web.archive.org/web/20260501184245/https://developer.apple.com/tutorials/data/documentation/bundleresources/information-property-list/cfbundleidentifier.json",
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "ios_bundle",
+              "apple_tv_bundle"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[A-Za-z0-9.-]+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Android application ID, which Google Play uses as the package name: \"It must have at least two segments (one or more dots). Each segment must start with a letter. All characters must be alphanumeric or an underscore [a-zA-Z0-9_].\" https://web.archive.org/web/20261111140535/https://developer.android.com/build/configure-app-module",
+      "if": {
+        "properties": {
+          "type": {
+            "enum": [
+              "android_package",
+              "google_play_id"
+            ]
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Amazon ASIN: \"10-Character alphanumeric unique identifier assigned by Amazon.\" https://web.archive.org/web/20261020193057/https://affiliate-program.amazon.com/creatorsapi/docs/en-us/api-reference/operations/get-items",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "fire_tv_asin"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[A-Za-z0-9]{10}$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Podcasting 2.0 podcast:guid, the namespace's own matcher: \"The following regular expression (regex) will match a GUID: [0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\" https://github.com/Podcastindex-org/podcast-namespace/blob/d4036dcb1047ad654682e1142734e3acf2c13f37/docs/tags/guid.md#L5-L32",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "podcast_guid"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "PodcastIndex feed ID: \"The internal PodcastIndex.org Feed ID. type: integer\" https://github.com/Podcastindex-org/docs-api/blob/caf2697be05746b47200bb8cc1ea93d1ec3d7c3d/api_src/components/properties/id_feed.yaml#L1-L5",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "podcast_index_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^-?[0-9]+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "IMDb: \"IMDb identifiers always take the form of two letters, which signify the type of entity being identified, followed by a sequence of at least seven numbers\"; tt marks a title. https://web.archive.org/web/20260517150412/https://developer.imdb.com/documentation/key-concepts",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "imdb_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^tt[0-9]{7,}$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "EIDR content ID, RFC 7972: \"RP2079-SUFFIX = 5(4HEXDIG \\\"-\\\") CHECK; CHECK = DIGIT / ALPHA\", prefix 10.5240. The check character is not verified here. https://www.rfc-editor.org/rfc/rfc7972.txt",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "eidr_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^10\\.5240/(?:[0-9A-Fa-f]{4}-){5}[0-9A-Za-z]$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "X API v2 UserId: \"pattern\": \"^[0-9]{1,19}$\". https://web.archive.org/web/20261207202816/https://api.x.com/2/openapi.json",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "x_user_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[0-9]{1,19}$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "X username: \"A username can only contain alphanumeric characters (letters A-Z, numbers 0-9) with the exception of underscores\". The length limit is left out: X's API definition moved from 15 to 20 characters in December 2026. The optional leading @ is AdCP's handle convention. https://web.archive.org/web/20261111040545/https://help.x.com/en/managing-your-account/x-username-rules",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "x_handle"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^@?[A-Za-z0-9_]+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Graph API Page id: \"numeric string. The ID representing a Facebook Page.\" https://web.archive.org/web/20261101125557/https://developers.facebook.com/docs/graph-api/reference/page",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "facebook_page_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[0-9]+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Facebook username: \"Usernames can only contain alphanumeric characters (A-Z, 0-9) and periods (\\\".\\\").\" The 5-character minimum is left out, because older usernames are shorter. The optional leading @ is AdCP's handle convention. https://web.archive.org/web/20241028080836/https://www.facebook.com/help/105399436216001",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "facebook_page_handle"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^@?[A-Za-z0-9.]+$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Snap Public Profile API: \"id: UUID of the profile\". https://web.archive.org/web/20260916135440/https://developers.snap.com/marketing-api/Public-Profile-API/Profiles",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "snapchat_profile_id"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+          }
+        }
+      }
+    },
+    {
+      "$comment": "Snapchat username: \"Must be 3-15 characters long; Must begin with a letter; Can only contain letters, numbers, and the special characters hyphen ( - ), underscore ( _ ), and period ( . ); ... Cannot end with a hyphen, underscore, or period\". The one-special-character rule is left out, because older usernames predate it. The optional leading @ is AdCP's handle convention. https://web.archive.org/web/20261204074314/https://assets.ctfassets.net/dwtpq5hdcqjg/4jI8Swj0BHjUD0VzbCcxkk/5315a5f6d41ccdfc95061af12dd956a3/Snapchat_Law_Enforcement_Guide__Updated_August_10__2025_.pdf",
+      "if": {
+        "properties": {
+          "type": {
+            "const": "snapchat_handle"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "pattern": "^@?[A-Za-z][A-Za-z0-9._-]{1,13}[A-Za-z0-9]$"
           }
         }
       }

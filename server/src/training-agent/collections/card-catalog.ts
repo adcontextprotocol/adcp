@@ -121,7 +121,7 @@ const IDENTIFIER_RENAMES: Readonly<Record<string, string>> = { spotify_show_id: 
 let identifierTypes: Set<string> | undefined;
 
 function wireIdentifiers(identifiers: Array<{ type: string; value: string }>): Array<{ type: string; value: string }> {
-  identifierTypes ??= new Set((sourceSchemaDocument('enums/distribution-identifier-type.json') as { enum?: string[] }).enum ?? []);
+  identifierTypes ??= new Set((sourceSchemaDocument('enums/identifier-types.json') as { enum?: string[] }).enum ?? []);
   return identifiers
     .map(id => ({ type: IDENTIFIER_RENAMES[id.type] ?? id.type, value: id.value }))
     .filter(id => identifierTypes!.has(id.type));
@@ -188,6 +188,8 @@ function creatorCardExtras(pub: PublisherProfile, show: ShowDefinition, fixture:
   const primary = show.distribution?.[0];
   const platformDomain = primary?.publisherDomain ?? pub.domain;
   const shortForm = primary?.identifiers.some(id => id.type === 'tiktok_id') === true;
+  // The post's author is the creator's account, named by its canonical identifier.
+  const author = primary ? wireIdentifiers(primary.identifiers)[0] : undefined;
   const samples = show.offer?.sampleContent ?? [];
   return {
     url: `https://${pub.domain}/creators/${fixture.slug.replace(/_/g, '-')}`,
@@ -213,7 +215,7 @@ function creatorCardExtras(pub: PublisherProfile, show: ShowDefinition, fixture:
       platform: platformDomain,
       platform_post_id: `${fixture.slug}-${i + 1}`,
       published_at: fixture.samplePublishedAt[i],
-      identity_ref: { handle: fixture.handle },
+      ...(author && { identity_ref: author }),
     })),
   };
 }

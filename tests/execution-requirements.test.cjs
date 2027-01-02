@@ -252,7 +252,7 @@ test("connection requirements stay account-independent", async () => {
       ...base,
       connection: {
         ...base.connection,
-        resource_ref: { identity_id: "page_123" },
+        resource_ref: { identity: { type: "facebook_page_id", value: "100064000000001" } },
       },
     }),
     false,

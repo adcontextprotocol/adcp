@@ -9,6 +9,7 @@ import { CatalogResolveRequestSchema } from '../server/src/schemas/catalog-resol
 const schemaRoot = resolve(import.meta.dirname, '../static/schemas/source');
 const ajv = new Ajv({ strict: false });
 ajv.addSchema(JSON.parse(readFileSync(`${schemaRoot}/enums/identifier-types.json`, 'utf8')));
+ajv.addSchema(JSON.parse(readFileSync(`${schemaRoot}/core/extension-term.json`, 'utf8')));
 const validate = ajv.compile(JSON.parse(readFileSync(`${schemaRoot}/core/identifier.json`, 'utf8')));
 
 describe('property identifier hostnames', () => {

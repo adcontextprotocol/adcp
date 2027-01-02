@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/extension-term.json",
+  "title": "Extension Term",
+  "description": "A value defined outside the protocol, at the extension branch of a value list's open form (#9002). It's written `{domain}:{key}`. `domain` is a domain name that the defining organization controls, written as BrandRef `domain` is, but with at least two labels. `key` names the term within that domain, in UPPER_SNAKE_CASE, with at most 64 characters. Protocol-defined values never contain `:`, so an extension term never equals one, and the value alone tells a receiver which branch it is on. The domain's owner defines what the term means.",
+  "type": "string",
+  "maxLength": 318,
+  "pattern": "^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+:[A-Z][A-Z0-9_]{0,63}$",
+  "examples": ["example.com:PET_INSURANCE", "social.example:PROFILE_ID"]
+}

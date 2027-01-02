@@ -538,16 +538,13 @@
     },
     "collectionIdentifier": {
       "type": "object",
+      "allOf": [
+        { "$ref": "/schemas/core/distribution-identifier.json" }
+      ],
       "properties": {
         "publisher_domain": {
           "$ref": "#/$defs/domain",
           "description": "Distribution platform domain, such as youtube.com or spotify.com."
-        },
-        "type": {
-          "$ref": "/schemas/enums/distribution-identifier-type.json"
-        },
-        "value": {
-          "type": "string"
         }
       },
       "required": ["publisher_domain", "type", "value"],

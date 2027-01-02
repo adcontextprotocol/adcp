@@ -1112,7 +1112,15 @@
         },
         "identifier": {
           "$ref": "/schemas/core/identifier.json",
-          "description": "A property identifier with type and value"
+          "description": "A typed identifier: a value and its namespace, for a property, collection, platform account or other identified thing"
+        },
+        "distribution-identifier": {
+          "$ref": "/schemas/core/distribution-identifier.json",
+          "description": "An identifier for a collection on one publisher platform: a typed identifier, or the deprecated platform_channel_id"
+        },
+        "extension-term": {
+          "$ref": "/schemas/core/extension-term.json",
+          "description": "A value defined outside the protocol, written {domain}:{key}, at the extension branch of an open value list"
         },
         "media-buy-features": {
           "$ref": "/schemas/core/media-buy-features.json",
@@ -1508,7 +1516,7 @@
         },
         "identifier-types": {
           "$ref": "/schemas/enums/identifier-types.json",
-          "description": "Valid identifier types for property and placement identification across different media types"
+          "description": "Core identifier types: the namespaces a typed identifier's value can belong to, beside extension terms"
         },
         "publisher-identifier-types": {
           "$ref": "/schemas/enums/publisher-identifier-types.json",

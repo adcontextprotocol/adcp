@@ -1,0 +1,547 @@
+{
+  "contract_version": "4.0",
+  "feature": "typed identifiers",
+  "description": "Valid and invalid typed identifiers (core/identifier.json). Each invalid vector fails for exactly one reason: it differs from its valid twin only in the field named by fault_at, and every validation error points at that field. Each vector gets the same verdict in every position, whatever role the identified thing plays, except where valid_in names a position that accepts it.",
+  "positions": [
+    {
+      "id": "identifier",
+      "schema": "/schemas/core/identifier.json",
+      "instance": "$identifier"
+    },
+    {
+      "id": "property",
+      "schema": "/schemas/core/property.json",
+      "instance": {
+        "property_type": "website",
+        "name": "Example",
+        "identifiers": [
+          "$identifier"
+        ]
+      }
+    },
+    {
+      "id": "collection-distribution",
+      "schema": "/schemas/core/collection-distribution.json",
+      "instance": {
+        "publisher_domain": "social.example",
+        "identifiers": [
+          "$identifier"
+        ]
+      }
+    },
+    {
+      "id": "collection-list-filters",
+      "schema": "/schemas/collection/collection-list-filters.json",
+      "instance": {
+        "exclude_distribution_ids": [
+          "$identifier"
+        ]
+      }
+    },
+    {
+      "id": "downstream-connection",
+      "schema": "/schemas/core/downstream-connection-requirement.json",
+      "instance": {
+        "connection_type": "advertiser_identity",
+        "resource_ref": {
+          "identity": "$identifier"
+        }
+      }
+    },
+    {
+      "id": "published-post-author",
+      "schema": "/schemas/core/assets/published-post-asset.json",
+      "instance": {
+        "asset_type": "published_post",
+        "post_url": "https://social.example/p/1",
+        "identity_ref": "$identifier"
+      }
+    },
+    {
+      "id": "attestation-subject",
+      "schema": "/schemas/core/attestation-subject.json",
+      "instance": {
+        "type": "identifier",
+        "identifier": "$identifier"
+      }
+    }
+  ],
+  "vectors": [
+    {
+      "id": "ios_bundle-valid",
+      "identifier": {
+        "type": "ios_bundle",
+        "value": "com.example.app"
+      },
+      "valid": true,
+      "note": "Reverse-DNS bundle ID"
+    },
+    {
+      "id": "ios_bundle-underscore",
+      "identifier": {
+        "type": "ios_bundle",
+        "value": "com.example_app"
+      },
+      "valid": false,
+      "twin": "ios_bundle-valid",
+      "fault_at": "/value",
+      "fault": "An underscore is not a bundle ID character"
+    },
+    {
+      "id": "apple_tv_bundle-valid",
+      "identifier": {
+        "type": "apple_tv_bundle",
+        "value": "com.example.tv-app"
+      },
+      "valid": true,
+      "note": "Hyphens are bundle ID characters"
+    },
+    {
+      "id": "apple_tv_bundle-space",
+      "identifier": {
+        "type": "apple_tv_bundle",
+        "value": "com.example.tv app"
+      },
+      "valid": false,
+      "twin": "apple_tv_bundle-valid",
+      "fault_at": "/value",
+      "fault": "A space is not a bundle ID character"
+    },
+    {
+      "id": "android_package-valid",
+      "identifier": {
+        "type": "android_package",
+        "value": "com.example.app"
+      },
+      "valid": true,
+      "note": "Two or more segments, each starting with a letter"
+    },
+    {
+      "id": "android_package-one-segment",
+      "identifier": {
+        "type": "android_package",
+        "value": "comexampleapp"
+      },
+      "valid": false,
+      "twin": "android_package-valid",
+      "fault_at": "/value",
+      "fault": "An application ID needs at least two segments"
+    },
+    {
+      "id": "android_package-digit-start",
+      "identifier": {
+        "type": "android_package",
+        "value": "com.1example.app"
+      },
+      "valid": false,
+      "twin": "android_package-valid",
+      "fault_at": "/value",
+      "fault": "Each segment must start with a letter"
+    },
+    {
+      "id": "google_play_id-valid",
+      "identifier": {
+        "type": "google_play_id",
+        "value": "com.example.app_free"
+      },
+      "valid": true,
+      "note": "Underscores are allowed"
+    },
+    {
+      "id": "google_play_id-hyphen",
+      "identifier": {
+        "type": "google_play_id",
+        "value": "com.example.app-free"
+      },
+      "valid": false,
+      "twin": "google_play_id-valid",
+      "fault_at": "/value",
+      "fault": "A hyphen is not an application ID character"
+    },
+    {
+      "id": "fire_tv_asin-valid",
+      "identifier": {
+        "type": "fire_tv_asin",
+        "value": "B0EXAMPLE1"
+      },
+      "valid": true,
+      "note": "Ten alphanumeric characters"
+    },
+    {
+      "id": "fire_tv_asin-nine",
+      "identifier": {
+        "type": "fire_tv_asin",
+        "value": "B0EXAMPLE"
+      },
+      "valid": false,
+      "twin": "fire_tv_asin-valid",
+      "fault_at": "/value",
+      "fault": "An ASIN has exactly ten characters"
+    },
+    {
+      "id": "podcast_guid-valid",
+      "identifier": {
+        "type": "podcast_guid",
+        "value": "917393e3-1b1e-5cef-ace4-edaa54e1f810"
+      },
+      "valid": true,
+      "note": "8-4-4-4-12 hexadecimal GUID"
+    },
+    {
+      "id": "podcast_guid-non-hex",
+      "identifier": {
+        "type": "podcast_guid",
+        "value": "917393e3-1b1e-5cef-ace4-edaa54e1f81g"
+      },
+      "valid": false,
+      "twin": "podcast_guid-valid",
+      "fault_at": "/value",
+      "fault": "g is not a hexadecimal digit"
+    },
+    {
+      "id": "podcast_index_id-valid",
+      "identifier": {
+        "type": "podcast_index_id",
+        "value": "920666"
+      },
+      "valid": true,
+      "note": "An integer feed ID"
+    },
+    {
+      "id": "podcast_index_id-letter",
+      "identifier": {
+        "type": "podcast_index_id",
+        "value": "920666a"
+      },
+      "valid": false,
+      "twin": "podcast_index_id-valid",
+      "fault_at": "/value",
+      "fault": "A feed ID is an integer"
+    },
+    {
+      "id": "imdb_id-valid",
+      "identifier": {
+        "type": "imdb_id",
+        "value": "tt0050083"
+      },
+      "valid": true,
+      "note": "tt plus at least seven digits"
+    },
+    {
+      "id": "imdb_id-eight-digits",
+      "identifier": {
+        "type": "imdb_id",
+        "value": "tt10872600"
+      },
+      "valid": true,
+      "note": "More than seven digits are allowed"
+    },
+    {
+      "id": "imdb_id-six-digits",
+      "identifier": {
+        "type": "imdb_id",
+        "value": "tt005008"
+      },
+      "valid": false,
+      "twin": "imdb_id-valid",
+      "fault_at": "/value",
+      "fault": "A title ID has at least seven digits"
+    },
+    {
+      "id": "imdb_id-name-entity",
+      "identifier": {
+        "type": "imdb_id",
+        "value": "nm0050083"
+      },
+      "valid": false,
+      "twin": "imdb_id-valid",
+      "fault_at": "/value",
+      "fault": "nm marks a person, not a title"
+    },
+    {
+      "id": "eidr_id-valid",
+      "identifier": {
+        "type": "eidr_id",
+        "value": "10.5240/7791-8534-2C23-9030-8610-5"
+      },
+      "valid": true,
+      "note": "RFC 7972's example"
+    },
+    {
+      "id": "eidr_id-placeholder",
+      "identifier": {
+        "type": "eidr_id",
+        "value": "10.5240/XXXX-XXXX-XXXX-XXXX-XXXX-5"
+      },
+      "valid": false,
+      "twin": "eidr_id-valid",
+      "fault_at": "/value",
+      "fault": "X is not a hexadecimal digit"
+    },
+    {
+      "id": "eidr_id-other-prefix",
+      "identifier": {
+        "type": "eidr_id",
+        "value": "10.5237/7791-8534-2C23-9030-8610-5"
+      },
+      "valid": false,
+      "twin": "eidr_id-valid",
+      "fault_at": "/value",
+      "fault": "10.5237 is EIDR's party ID prefix, not a content ID"
+    },
+    {
+      "id": "x_user_id-valid",
+      "identifier": {
+        "type": "x_user_id",
+        "value": "2244994945"
+      },
+      "valid": true,
+      "note": "Digits only, at most 19"
+    },
+    {
+      "id": "x_user_id-twenty-digits",
+      "identifier": {
+        "type": "x_user_id",
+        "value": "22449949452244994945"
+      },
+      "valid": false,
+      "twin": "x_user_id-valid",
+      "fault_at": "/value",
+      "fault": "A user ID has at most 19 digits"
+    },
+    {
+      "id": "x_handle-valid",
+      "identifier": {
+        "type": "x_handle",
+        "value": "@example_1"
+      },
+      "valid": true,
+      "note": "Letters, digits and underscores, with AdCP's optional @"
+    },
+    {
+      "id": "x_handle-no-at",
+      "identifier": {
+        "type": "x_handle",
+        "value": "example_1"
+      },
+      "valid": true,
+      "note": "The @ is optional"
+    },
+    {
+      "id": "x_handle-hyphen",
+      "identifier": {
+        "type": "x_handle",
+        "value": "@example-1"
+      },
+      "valid": false,
+      "twin": "x_handle-valid",
+      "fault_at": "/value",
+      "fault": "A hyphen is not a username character"
+    },
+    {
+      "id": "facebook_page_id-valid",
+      "identifier": {
+        "type": "facebook_page_id",
+        "value": "100064000000000"
+      },
+      "valid": true,
+      "note": "A numeric string"
+    },
+    {
+      "id": "facebook_page_id-letter",
+      "identifier": {
+        "type": "facebook_page_id",
+        "value": "10006400000000a"
+      },
+      "valid": false,
+      "twin": "facebook_page_id-valid",
+      "fault_at": "/value",
+      "fault": "A Page ID is numeric"
+    },
+    {
+      "id": "facebook_page_handle-valid",
+      "identifier": {
+        "type": "facebook_page_handle",
+        "value": "@acme.brand"
+      },
+      "valid": true,
+      "note": "Letters, digits and periods"
+    },
+    {
+      "id": "facebook_page_handle-underscore",
+      "identifier": {
+        "type": "facebook_page_handle",
+        "value": "@acme_brand"
+      },
+      "valid": false,
+      "twin": "facebook_page_handle-valid",
+      "fault_at": "/value",
+      "fault": "An underscore is not a username character"
+    },
+    {
+      "id": "snapchat_profile_id-valid",
+      "identifier": {
+        "type": "snapchat_profile_id",
+        "value": "a1b2c3d4-0000-4000-8000-000000000000"
+      },
+      "valid": true,
+      "note": "A UUID"
+    },
+    {
+      "id": "snapchat_profile_id-no-hyphens",
+      "identifier": {
+        "type": "snapchat_profile_id",
+        "value": "a1b2c3d4000040008000000000000000"
+      },
+      "valid": false,
+      "twin": "snapchat_profile_id-valid",
+      "fault_at": "/value",
+      "fault": "A UUID string has four hyphens"
+    },
+    {
+      "id": "snapchat_handle-valid",
+      "identifier": {
+        "type": "snapchat_handle",
+        "value": "@jane.doe"
+      },
+      "valid": true,
+      "note": "Starts with a letter, 3 to 15 characters"
+    },
+    {
+      "id": "snapchat_handle-digit-start",
+      "identifier": {
+        "type": "snapchat_handle",
+        "value": "@1ane.doe"
+      },
+      "valid": false,
+      "twin": "snapchat_handle-valid",
+      "fault_at": "/value",
+      "fault": "A username must begin with a letter"
+    },
+    {
+      "id": "snapchat_handle-trailing-period",
+      "identifier": {
+        "type": "snapchat_handle",
+        "value": "@jane.doe."
+      },
+      "valid": false,
+      "twin": "snapchat_handle-valid",
+      "fault_at": "/value",
+      "fault": "A username cannot end with a period"
+    },
+    {
+      "id": "snapchat_handle-too-short",
+      "identifier": {
+        "type": "snapchat_handle",
+        "value": "@ja"
+      },
+      "valid": false,
+      "twin": "snapchat_handle-valid",
+      "fault_at": "/value",
+      "fault": "A username has at least three characters"
+    },
+    {
+      "id": "domain-valid",
+      "identifier": {
+        "type": "domain",
+        "value": "example.com"
+      },
+      "valid": true,
+      "note": "Lowercase hostname"
+    },
+    {
+      "id": "domain-uppercase",
+      "identifier": {
+        "type": "domain",
+        "value": "Example.com"
+      },
+      "valid": false,
+      "twin": "domain-valid",
+      "fault_at": "/value",
+      "fault": "A domain value is lowercase"
+    },
+    {
+      "id": "subdomain-valid",
+      "identifier": {
+        "type": "subdomain",
+        "value": "news.example.com"
+      },
+      "valid": true,
+      "note": "Lowercase hostname without a wildcard"
+    },
+    {
+      "id": "subdomain-wildcard",
+      "identifier": {
+        "type": "subdomain",
+        "value": "*.example.com"
+      },
+      "valid": false,
+      "twin": "subdomain-valid",
+      "fault_at": "/value",
+      "fault": "A subdomain value has no wildcard"
+    },
+    {
+      "id": "tiktok_id-any-string",
+      "identifier": {
+        "type": "tiktok_id",
+        "value": "jane.doe-01"
+      },
+      "valid": true,
+      "note": "No published rule, so any string is valid"
+    },
+    {
+      "id": "instagram_handle-any-string",
+      "identifier": {
+        "type": "instagram_handle",
+        "value": "@jane.doe"
+      },
+      "valid": true,
+      "note": "No published rule, so any string is valid"
+    },
+    {
+      "id": "extension-term-valid",
+      "identifier": {
+        "type": "social.example:PROFILE_ID",
+        "value": "6800000000000000000"
+      },
+      "valid": true,
+      "note": "An extension term on a domain its definer controls"
+    },
+    {
+      "id": "extension-term-lowercase-key",
+      "identifier": {
+        "type": "social.example:profile_id",
+        "value": "6800000000000000000"
+      },
+      "valid": false,
+      "twin": "extension-term-valid",
+      "fault_at": "/type",
+      "fault": "An extension term's key is UPPER_SNAKE_CASE"
+    },
+    {
+      "id": "extension-term-one-label-domain",
+      "identifier": {
+        "type": "custom:PROFILE_ID",
+        "value": "6800000000000000000"
+      },
+      "valid": false,
+      "twin": "extension-term-valid",
+      "fault_at": "/type",
+      "fault": "An extension term's domain has at least two labels"
+    },
+    {
+      "id": "bare-platform-channel-id",
+      "identifier": {
+        "type": "platform_channel_id",
+        "value": "6800000000000000000"
+      },
+      "valid": false,
+      "twin": "extension-term-valid",
+      "fault_at": "/type",
+      "fault": "platform_channel_id is not an identifier type; it is valid only in a distribution entry",
+      "valid_in": [
+        "collection-distribution"
+      ]
+    }
+  ]
+}
