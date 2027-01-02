@@ -357,6 +357,18 @@
                   "description": "DEPRECATED legacy bid representation. 3.2 sellers SHOULD normalize and echo package.bidding instead.",
                   "minimum": 0
                 },
+                "rate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "x-added-in": "4.0.0",
+                  "description": "The unit price the seller's system currently applies to this package's delivery, in media_buy.currency and per the booked pricing option's unit. This is the package's own media price only, excluding any signal or data price, so it compares directly against the booked option's own price (for example fixed_price on a CPM pricing option) without signal fees inflating a read against a booking that has none. This is what the buyer is charged per unit now, which MAY differ from the rate the buyer booked if the seller's own system changed the price afterward. The seller reports it only when its system was read for this response; absence means not read, not that the rate is unchanged. See signal_and_data_rate for the current live total of any signal or data fees on this package. Distinct from bid_price (an auction bid) and the delivery report's rate (the booked rate)."
+                },
+                "signal_and_data_rate": {
+                  "type": "number",
+                  "minimum": 0,
+                  "x-added-in": "4.0.0",
+                  "description": "The current per-unit total of any signal or data prices the seller's system applies to this package's delivery, in media_buy.currency and per the booked pricing option's unit, on top of rate. Absent means either no signal or data price applies, or the seller's system was not read for this one; the seller reports it alongside rate whenever it reads live signal or data pricing for the response."
+                },
                 "bidding": {
                   "allOf": [
                     { "$ref": "/schemas/core/bidding-policy.json" }
