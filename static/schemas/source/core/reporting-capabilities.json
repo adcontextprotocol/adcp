@@ -107,6 +107,12 @@
       "type": "boolean",
       "description": "Whether this product supports keyword-level metric breakdowns in delivery reporting (by_keyword within by_package)"
     },
+    "supports_search_term_breakdown": {
+      "type": "boolean",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "Whether this product supports search-term metric breakdowns in delivery reporting (by_search_term within by_package), returned only when requested via reporting_dimensions.search_term"
+    },
     "supports_geo_breakdown": {
       "$ref": "/schemas/core/geo-breakdown-support.json",
       "description": "Geographic breakdown support for this product. Declares which geo levels and systems are available for by_geo reporting within by_package."

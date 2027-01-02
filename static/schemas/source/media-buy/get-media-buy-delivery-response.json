@@ -388,6 +388,39 @@
                       "$ref": "/schemas/enums/sort-direction.json",
                       "description": "The direction actually applied to by_keyword ordering. Sellers MUST return this field whenever by_keyword is present and the request included reporting_dimensions.keyword, alongside by_keyword_sorted_by. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
                     },
+                    "by_search_term": {
+                      "type": "array",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "Metrics broken down by the search term a person actually typed, as distinct from by_keyword's targeted-keyword grain. One row per (search_term, keyword, match_type, delivered_match_type) tuple. Returned only on request, via reporting_dimensions.search_term — unlike by_keyword, sellers do not return this automatically. Rows need not sum to the package: sellers return only terms that pass their own privacy threshold, disclosed via by_search_term_suppressed.",
+                      "items": {
+                        "$ref": "/schemas/core/search-term-delivery-metrics.json"
+                      }
+                    },
+                    "by_search_term_truncated": {
+                      "type": "boolean",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "Whether by_search_term was truncated due to the requested limit or a seller-imposed maximum. Sellers MUST return this flag whenever by_search_term is present (false means the list is complete, aside from rows withheld per by_search_term_suppressed)."
+                    },
+                    "by_search_term_suppressed": {
+                      "type": "boolean",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "Whether one or more otherwise reportable search terms were withheld due to privacy, policy, or volume thresholds (the rule Google Ads and Microsoft Advertising both apply to search-term reporting). Sellers MUST return this flag whenever by_search_term is present. False means no rows were threshold-suppressed. Buyers MUST NOT read a gap between row totals and the package total as missing or wasted spend — the package's own totals stay the source of truth."
+                    },
+                    "by_search_term_sorted_by": {
+                      "$ref": "/schemas/enums/sort-metric.json",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "The metric actually used to order by_search_term rows. Sellers MUST return this field whenever by_search_term is present. When the seller cannot sort by the requested sort_by metric it falls back to 'spend'; this echo makes the fallback visible instead of silently returning rows the buyer will misread as ordered by the requested metric."
+                    },
+                    "by_search_term_sort_direction": {
+                      "$ref": "/schemas/enums/sort-direction.json",
+                      "x-status": "experimental",
+                      "x-added-in": "3.3.0",
+                      "description": "The direction actually applied to by_search_term ordering. Sellers MUST return this field whenever by_search_term is present, alongside by_search_term_sorted_by."
+                    },
                     "by_geo": {
                       "type": "array",
                       "description": "Delivery by geographic area within this package. Available when the buyer requests geo breakdown via reporting_dimensions and the seller supports it. Each dimension's rows are independent slices that should sum to the package total.",

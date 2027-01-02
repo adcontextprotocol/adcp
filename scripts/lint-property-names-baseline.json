@@ -208,6 +208,7 @@
     {"rule":"one-type","site":"name:sandbox (boolean,object,string)"},
     {"rule":"one-type","site":"name:saves (number,object)"},
     {"rule":"one-type","site":"name:scope (array<object>,object,string)"},
+    {"rule":"one-type","site":"name:search_term (object,string)"},
     {"rule":"one-type","site":"name:segments (array<object>,array<string>)"},
     {"rule":"one-type","site":"name:separator (object,string)"},
     {"rule":"one-type","site":"name:signal_id (object,string)"},
