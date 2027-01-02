@@ -9,7 +9,8 @@
     "verifier_constraints": {
       "dated_share_windows": "Windows do not overlap, and each lies inside the purchase's flight.",
       "dated_share_amounts": "The purchase carries a budget, and the amounts add up to no more than budget plus canceled_amount.",
-      "canceled_amounts": "The windows' canceled_amount values add up to no more than the policy's own canceled_amount."
+      "canceled_amounts": "The windows' canceled_amount values add up to no more than the policy's own canceled_amount.",
+      "fee_step_floor": "The top-level cancellation_fee is never lower than any fee_steps[] entry's fee, wherever the two are comparable (same type, or either side 'none' or 'full_commitment')."
     }
   },
   "properties": {
@@ -23,14 +24,14 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["percent_remaining", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "enum": ["percent_remaining", "percent_commitment", "full_commitment", "fixed_fee", "none"],
+          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'percent_commitment': percentage of the full committed budget (budget plus canceled_amount), whatever has already been delivered — unlike 'percent_remaining', delivery to date does not reduce the base. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
         },
         "rate": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Fee rate as a decimal proportion of remaining committed spend. Required when type is 'percent_remaining' (e.g., 0.5 means 50% of remaining spend). When only part of the commitment is cancelled, it applies to the undelivered budget being cancelled, not to all of the remaining spend."
+          "description": "Fee rate as a decimal proportion. Required when type is 'percent_remaining' or 'percent_commitment' (e.g., 0.5 means 50%). For 'percent_remaining' it applies to the undelivered budget being cancelled, not to all of the remaining spend, when only part of the commitment is cancelled. For 'percent_commitment' it applies to the full committed budget regardless of delivery."
         },
         "amount": {
           "type": "number",
@@ -41,9 +42,9 @@
       "required": ["type"],
       "allOf": [
         {
-          "$comment": "rate quantifies a percent_remaining fee; without it the cancellation cost is undefined.",
+          "$comment": "rate quantifies a percent_remaining or percent_commitment fee; without it the cancellation cost is undefined.",
           "if": {
-            "properties": { "type": { "const": "percent_remaining" } },
+            "properties": { "type": { "enum": ["percent_remaining", "percent_commitment"] } },
             "required": ["type"]
           },
           "then": { "required": ["rate"] }
@@ -58,6 +59,67 @@
         }
       ],
       "additionalProperties": true
+    },
+    "notice_measured_to": {
+      "type": "string",
+      "enum": ["effective", "flight_start"],
+      "default": "effective",
+      "x-added-in": "4.0.0",
+      "description": "What notice_period and fee_steps[].min_notice count back from. 'effective' (the default, and the meaning notice_period already had): notice given before the cancellation takes effect. 'flight_start': notice given before the purchase's own start, regardless of when the cancellation takes effect. Once the flight has started, notice measured to flight_start is zero."
+    },
+    "fee_steps": {
+      "type": "array",
+      "minItems": 1,
+      "x-added-in": "4.0.0",
+      "description": "Steps for publishers whose standard terms charge more the closer the cancellation is to notice_measured_to, such as 50% at 28+ days, 75% at 14-27 days, 100% under 14 days. To find the fee: take the step with the longest min_notice that the buyer's actual notice met; if the buyer met none of the steps, the top-level cancellation_fee applies instead. A policy with no fee_steps means exactly what it means without this field. The top-level cancellation_fee MUST NOT be lower than any step's fee, wherever the two are comparable (same type, or either side 'none' or 'full_commitment'), so a reader that ignores the steps can only overstate what is owed, never understate it.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "min_notice": {
+            "$ref": "/schemas/core/duration.json",
+            "description": "The shortest notice, measured per notice_measured_to, for which this step's fee applies."
+          },
+          "cancellation_fee": {
+            "type": "object",
+            "description": "Fee applied when the buyer's notice meets min_notice but no longer step's. Same shape as the top-level cancellation_fee, type 'none' included.",
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": ["percent_remaining", "percent_commitment", "full_commitment", "fixed_fee", "none"]
+              },
+              "rate": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": ["type"],
+            "allOf": [
+              {
+                "if": {
+                  "properties": { "type": { "enum": ["percent_remaining", "percent_commitment"] } },
+                  "required": ["type"]
+                },
+                "then": { "required": ["rate"] }
+              },
+              {
+                "if": {
+                  "properties": { "type": { "const": "fixed_fee" } },
+                  "required": ["type"]
+                },
+                "then": { "required": ["amount"] }
+              }
+            ],
+            "additionalProperties": true
+          }
+        },
+        "required": ["min_notice", "cancellation_fee"],
+        "additionalProperties": true
+      }
     },
     "max_share": {
       "type": "number",
@@ -106,7 +168,16 @@
       }
     }
   },
-  "required": ["notice_period", "cancellation_fee"],
+  "required": ["cancellation_fee"],
   "dependencies": { "dated_shares": ["max_share"] },
+  "allOf": [
+    {
+      "$comment": "notice_period is required unless fee_steps supplies its own notice thresholds (4.0; #9737).",
+      "if": {
+        "not": { "required": ["fee_steps"] }
+      },
+      "then": { "required": ["notice_period"] }
+    }
+  ],
   "additionalProperties": true
 }

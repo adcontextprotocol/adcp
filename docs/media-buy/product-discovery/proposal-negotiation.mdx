@@ -474,6 +474,26 @@ A policy prices and bounds a cancellation. It doesn't grant the right to cancel.
 
 **Notice and fee.** `constraints.minimum_notice` on the change term is the earliest a cancellation may take effect. A buyer that is allowed to cancel but gives less than the policy's `notice_period` owes the `cancellation_fee`. A buyer that gives enough notice owes no fee.
 
+**Stepped fees (`fee_steps`, `notice_measured_to`).** Some publishers' standard terms charge more the closer the cancellation is to a deadline — for example 50% at 28 or more days' notice, 75% at 14-27 days, 100% under 14 days — rather than one notice period and one fee. `fee_steps[]` lists those steps, each with its own `min_notice` (a `Duration`) and `cancellation_fee` in the same shape as the top-level one, `type: "none"` included. To find the fee: take the step with the longest `min_notice` that the buyer's actual notice met; if the buyer met none of the steps, the top-level `cancellation_fee` applies instead. A policy with no `fee_steps` means exactly what it means without this field.
+
+`notice_measured_to` says what `notice_period` and every step's `min_notice` count back from: `effective` (the default, and the meaning `notice_period` already had) measures to when the cancellation takes effect; `flight_start` measures to the purchase's own start instead, regardless of when the cancellation takes effect, and is zero once the flight has started. This matters because some stepped terms — the kind `fee_steps` exists for — count notice back from the campaign's start date, not from the cancellation's effective date.
+
+**Example.** A seller whose terms are free with a year's notice of the flight's start, 50% at 28+ days, 75% at 14-27 days, and the full commitment under 14 days:
+
+```json
+{
+  "notice_period": { "interval": 365, "unit": "days" },
+  "cancellation_fee": { "type": "full_commitment" },
+  "notice_measured_to": "flight_start",
+  "fee_steps": [
+    { "min_notice": { "interval": 28, "unit": "days" }, "cancellation_fee": { "type": "percent_commitment", "rate": 0.5 } },
+    { "min_notice": { "interval": 14, "unit": "days" }, "cancellation_fee": { "type": "percent_commitment", "rate": 0.75 } }
+  ]
+}
+```
+
+A cancellation with 20 days' notice to `flight_start` meets the 14-day step but not the 28-day one, so it owes 75% of the full committed budget (`percent_commitment`, not `percent_remaining`: the charge is a share of the whole campaign, whatever has already been delivered). A cancellation with 30 days' notice owes 50%. A cancellation with 10 days' notice meets no step, so the top-level `cancellation_fee` applies: the full commitment. The top-level fee is never lower than any step's, so a reader that ignores `fee_steps` can only overstate what is owed, never understate it.
+
 **How much may be cancelled (`max_share`, `dated_shares`).** `max_share` is the largest share of the purchase's commitment that the buyer may cancel. `0` means non-cancellable. `dated_shares[]` adds a limit for each dated window, as quarterly options on an upfront commitment do. Both limits hold, so list a firm window with `0`: a part of the flight that no window covers has only `max_share`. `dated_shares` requires `max_share`.
 
 Under this policy, a $4M purchase has a firm first quarter, can lose up to a quarter of Q2 and up to half of Q3 and Q4, and can never lose more than 30% in all:
@@ -510,7 +530,7 @@ No task cancels part of a purchase directly yet: `canceled: true` ends the whole
 
 - In OpenProposal, a line item with no cancellation option gives no right to cancel. Carry it as `max_share: 0`, not as an absent policy.
 - An AdCP window also states its `amount` and what's been cancelled of it, and its `end` is included. An OpenProposal window excludes its `end`.
-- OpenProposal's stepped `fees[]` have no AdCP equivalent: a policy has one fee.
+- OpenProposal's stepped `fees[]` carries to AdCP's `fee_steps[]`, added in 4.0 (see above); each OpenProposal fee step's own notice and amount map to `min_notice` and `cancellation_fee`.
 
 A seller sends these members only to a caller served 4.0 or later. A 3.x compact product refuses `cancellation_policy`, and the 3.x purchase terms are closed.
 
