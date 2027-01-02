@@ -455,6 +455,7 @@ describe('training agent idempotency middleware', () => {
         }],
       });
       const approve = async () => (await call(governedServer, 'check_governance', {
+        adcp_version: '3.2',
         idempotency_key: `check-${randomUUID()}`,
         brand: BRAND,
         plan_id: planId,

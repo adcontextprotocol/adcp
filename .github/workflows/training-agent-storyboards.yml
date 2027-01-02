@@ -172,16 +172,10 @@ jobs:
             tenant: sales
             min_clean_storyboards: 39
             min_passing_steps: 219
-          # @adcp/sdk 17.2.0 (8e7f3b1) stopped advertising request fields newer
-          # than the served release, so at 3.0 the runner no longer sends the
-          # 3.2 field target_agent. The training agent still requires it, so
-          # governance_spend_authority/denied/check_governance_denied is a
-          # 3.0-compat known failure: 146 -> 145. Restore to 146 with the
-          # training-agent fix in #9524.
           - surface: 3.0-compat
             tenant: governance
             min_clean_storyboards: 27
-            min_passing_steps: 145
+            min_passing_steps: 146
           - surface: 3.0-compat
             tenant: creative
             min_clean_storyboards: 22

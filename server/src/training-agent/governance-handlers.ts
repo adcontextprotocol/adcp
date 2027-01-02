@@ -22,7 +22,7 @@ import type {
   GovernanceActionFlight,
   SessionState,
 } from './types.js';
-import { servesReleaseBefore } from './types.js';
+import { servesReleaseBefore, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS } from './types.js';
 import { canonicalize, type BrandReference } from '@adcp/sdk';
 import {
   getSession,
@@ -31,6 +31,7 @@ import {
 } from './state.js';
 import { signGovernanceContext, type GovernancePhase, type PolicyDecision } from './governance-context.js';
 import { getTrainingGovernanceIssuer } from './canonical-base.js';
+import { getAuthorizedSellerUrl } from './config.js';
 import { isGovernanceAgentCredentialPlanInScope } from './governance-agent-credentials.js';
 import {
   computeDeliveryStatementDigest,
@@ -1440,6 +1441,22 @@ export async function handleSyncPlans(args: ToolArgs, ctx: TrainingContext) {
   return { plans: results };
 }
 
+/**
+ * AdCP 3.0/3.1 require the exact authorized_agents URL even though intent
+ * requests have no routing field. Only sales and signals have a unique
+ * authorized sandbox entry in index.ts. Hosted runs name an external
+ * seller whose identity is absent from the grader credential.
+ */
+function sandboxIntentAudience(req: CheckGovernanceInput, ctx: TrainingContext): string {
+  if (ctx.hostedGraderCredential) return '';
+  const tenant = req.tool === 'create_media_buy' || req.tool === 'update_media_buy'
+    ? 'sales'
+    : req.tool === 'activate_signal' ? 'signals' : undefined;
+  if (!tenant) return '';
+  const audience = getAuthorizedSellerUrl(tenant);
+  return req.target_agent === undefined || req.target_agent === audience ? audience : '';
+}
+
 export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
   const req = args as CheckGovernanceInput;
   if (ctx.hostedGraderCredential) {
@@ -1604,7 +1621,11 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
       }],
     };
   }
-  if (hasIntentShape && !req.target_agent) {
+  const release = governanceServedVersion(ctx);
+  const planSubject = release !== undefined
+    && TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS.includes(release)
+    && servesReleaseBefore(release, 3, 2);
+  if (hasIntentShape && !planSubject && !req.target_agent) {
     return {
       errors: [{ code: 'VALIDATION_ERROR', message: 'target_agent is required for intent governance checks.' }],
     };
@@ -1733,9 +1754,12 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
       ? (req.governance_phase as GovernancePhase)
       : 'purchase';
   const phase: GovernancePhase = binding === 'proposed' ? 'intent' : requestedExecutionPhase;
+  if (priorCheck && Boolean(priorCheck.planSubject) !== planSubject) {
+    return { errors: [{ code: 'PERMISSION_DENIED', message: 'governance_context requires the same governance token profile.' }] };
+  }
   const targetAudience = binding === 'committed'
     ? priorCheck?.targetAudience ?? ''
-    : req.target_agent ?? '';
+    : planSubject ? sandboxIntentAudience(req, ctx) : req.target_agent ?? '';
 
   if (consultationContext && !priorConsultationCheck) {
     return {
@@ -1744,7 +1768,8 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
   }
 
   if (priorConsultationCheck && (
-    priorConsultationCheck.consultationPrincipal !== authenticatedPrincipal
+    Boolean(priorConsultationCheck.planSubject) !== planSubject
+    || priorConsultationCheck.consultationPrincipal !== authenticatedPrincipal
     || priorConsultationCheck.caller !== caller
     || priorConsultationCheck.tool !== tool
     || priorConsultationCheck.purchaseType !== purchaseType
@@ -1854,7 +1879,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
 
   if (
     binding === 'committed'
-    && (phase === 'modification' || phase === 'delivery')
+    && (planSubject || phase === 'modification' || phase === 'delivery')
     && !plannedDelivery?.media_buy_id
   ) {
     return {
@@ -1929,6 +1954,7 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     if (priorStatement) {
       if (
         priorStatement.deliveryStatement?.statementDigest !== deliveryMetrics.statement_digest
+        || Boolean(priorStatement.planSubject) !== planSubject
         || priorStatement.governanceBindingId !== priorCheck?.governanceBindingId
       ) {
         return { errors: [{ code: 'CONFLICT', message: 'The seller reused statement_id for a different governed action or delivery statement.' }] };
@@ -2806,6 +2832,16 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     });
   }
 
+  if (planSubject && hasIntentShape && status === 'approved' && !targetAudience) {
+    status = 'denied';
+    categoriesEvaluated.push('seller_compliance');
+    findings.push({
+      categoryId: 'seller_compliance',
+      severity: 'critical',
+      explanation: 'The governed action cannot be bound to a single authorized sandbox seller.',
+    });
+  }
+
   const now = new Date();
   const expiresAt = status === 'approved'
     ? new Date(now.getTime() + (binding === 'proposed'
@@ -2857,9 +2893,9 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
   // string across plan revisions. Denied checks carry no token; downstream
   // sellers reject a request that has no signed authorization.
   //
-  // `aud` resolution is explicit and role-neutral. target_agent is routing
-  // metadata on check_governance, while payload remains byte-for-byte equal
-  // to the downstream task arguments whose canonical hash is signed.
+  // AdCP 3.0/3.1 sign the plan ID and seller URL. Keep the opaque action
+  // binding and task constraints in state. Omitting the critical action
+  // extensions also prevents a 3.2+ service from accepting these tokens.
   //
   // Token phase follows the already-inferred request binding. Intent checks
   // never carry a media_buy_id, even if the proposed payload happens to name
@@ -2867,7 +2903,8 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
   // and bind the seller-assigned media_buy_id when supplied.
   let effectiveContext: string | undefined;
   const governanceBindingId = priorCheck?.governanceBindingId ?? `gb_${randomUUID()}`;
-  if (status === 'approved') {
+  // Budget inquiries on 3.0/3.1 have no governed action or seller to authorize.
+  if (status === 'approved' && (!planSubject || targetAudience)) {
     const requestMediaBuyId = binding === 'committed'
       ? plannedDelivery?.media_buy_id
       : undefined;
@@ -2875,16 +2912,16 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     effectiveContext = await signGovernanceContext({
       issuer: getTrainingGovernanceIssuer(),
       audience: targetAudience,
-      bindingId: governanceBindingId,
+      bindingId: planSubject ? planId : governanceBindingId,
       phase,
       caller,
       checkId,
       ...(phase !== 'intent' && requestMediaBuyId ? { mediaBuyId: requestMediaBuyId } : {}),
-      ...(authorizedBudget !== undefined && authorizedCurrency !== undefined ? {
+      ...(!planSubject && authorizedBudget !== undefined && authorizedCurrency !== undefined ? {
         authorizedCommitment: { amount: authorizedBudget, currency: authorizedCurrency },
       } : {}),
-      ...(authorizedTask ? { authorizedTask } : {}),
-      ...(authorizedPayloadHash ? { authorizedPayloadHash } : {}),
+      ...(!planSubject && authorizedTask ? { authorizedTask } : {}),
+      ...(!planSubject && authorizedPayloadHash ? { authorizedPayloadHash } : {}),
       plan: plan.planAsSupplied,
       ...(plan.policyIds?.length
         ? { policyDecisions: buildPolicyDecisions(plan.policyIds, status, []) }
@@ -2895,7 +2932,8 @@ export async function handleCheckGovernance(args: ToolArgs, ctx: TrainingContext
     checkId,
     planId,
     planOwnerAgentUrl: plan.ownerAgentUrl,
-    ...(status === 'approved' ? { governanceBindingId } : {}),
+    ...(effectiveContext ? { governanceBindingId } : {}),
+    ...(planSubject && { planSubject }),
     ...(status === 'conditions' ? {
       consultationContext: priorConsultationCheck?.consultationContext ?? `consult_${randomUUID()}`,
       consultationAttempts,
@@ -4578,7 +4616,7 @@ function buildExplanation(
  */
 /** The release a check_governance response is shaped to. */
 function governanceServedVersion(ctx: TrainingContext): string | undefined {
-  return ctx.storyboardCompat?.version === '3.0' ? '3.0' : ctx.servedAdcpVersion;
+  return ctx.servedAdcpVersion ?? ctx.storyboardCompat?.version;
 }
 
 function legacyConditionsExpiry(check: GovernanceCheckState, servedAdcpVersion: string | undefined): string | undefined {

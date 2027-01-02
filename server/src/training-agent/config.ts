@@ -22,6 +22,11 @@ export function getAgentUrl(): string {
   return TRAINING_AGENT_URL;
 }
 
+/** Discovery and signed governance audiences must agree across hosts and router mounts. */
+export function getAuthorizedSellerUrl(tenant: 'sales' | 'signals'): string {
+  return `${getAgentUrl()}/${tenant}/mcp`;
+}
+
 /**
  * Base of the advertised `identity.brand_json_url`. Defaults to the agent URL.
  * The local storyboard runner sets `TRAINING_AGENT_IDENTITY_URL` only while it
