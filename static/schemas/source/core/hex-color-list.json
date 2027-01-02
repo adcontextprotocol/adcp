@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/hex-color-list.json",
+  "title": "Hex Color List",
+  "description": "The hex colors of one brand color role: a non-empty list of at most 16. Send a one-item list for one color.",
+  "type": "array",
+  "items": {
+    "$ref": "/schemas/core/hex-color.json"
+  },
+  "minItems": 1,
+  "maxItems": 16
+}

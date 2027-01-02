@@ -662,6 +662,14 @@ schema_removals_not_checked:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/background/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/text/oneOf/0"
 
+  - change: "Single-value brand_kit_override colors, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Buyer-sent. Sellers keep accepting both forms through 3.x, and a seller
+      run cannot observe which one a buyer sends.
+    sites:
+      - "core/color-value.json#/oneOf/0"
+
   - change: "Single-value envelope_field on REQUOTE_REQUIRED, where a one-item array says the same"
     issue: 8477
     reason: >-

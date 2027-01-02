@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/brand-kit-font-files.json",
+  "title": "Brand Kit Font Files",
+  "description": "Font files for one `brand_kit_override.fonts` role: at most 8, because the override sits inside every BrandReference.",
+  "x-concept": "brand-kit-font-files",
+  "type": "array",
+  "items": {
+    "$ref": "/schemas/core/brand-font-file.json"
+  },
+  "maxItems": 8
+}

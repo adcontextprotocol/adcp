@@ -6,28 +6,22 @@
   "type": "object",
   "properties": {
     "task": {
-      "type": "string",
-      "enum": ["control_media_buy", "refine_proposals", "sync_creatives", "report_media_buy_issue"]
+      "$ref": "/schemas/enums/media-buy-action-task.json"
     },
     "action": { "type": "string" },
     "mode": { "$ref": "/schemas/enums/canonical-media-buy-action-mode.json" },
     "sla": { "$ref": "/schemas/core/sla-window.json" },
     "review_sla": { "$ref": "/schemas/core/creative-review-sla.json", "x-added-in": "3.3.0", "description": "Product review commitment resolved for applicable packages, independent of negotiated change rights." },
     "typical_review_duration": {
-      "type": "string",
-      "maxLength": 255,
+      "$ref": "/schemas/core/sla-duration.json",
       "x-added-in": "4.0.0",
-      "pattern": "^P(?!$)(\\d+Y)?(\\d+M)?(\\d+D)?(T(\\d+H)?(\\d+M)?(\\d+S)?)?$",
       "examples": ["PT24H", "P1D"],
       "description": "ISO 8601 duration, in elapsed time, from seller receipt of a creative review submission to the approved or rejected decision that most submissions get, as the seller or its platform publishes it. Informational and never a commitment: a buyer MUST NOT treat a decision that takes longer as a breach. SHOULD NOT exceed review_sla.completion_max when both are present."
     },
     "change_term_id": { "$ref": "/schemas/core/media-buy-change-term-id.json" },
     "applicable_package_ids": {
-      "type": "array",
-      "description": "Exact eligible packages for a package-scoped action; omission means all relevant packages.",
-      "items": { "$ref": "/schemas/core/applicable-package-id.json" },
-      "minItems": 1,
-      "uniqueItems": true
+      "$ref": "/schemas/core/applicable-package-ids.json",
+      "description": "Exact eligible packages for a package-scoped action; omission means all relevant packages."
     }
   },
   "required": ["task", "action", "mode"],
