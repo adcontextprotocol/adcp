@@ -4,6 +4,8 @@
  * existing AAO entries, Sage/Addie configs, docs, and external storyboard
  * runners keep working while references migrate to per-tenant URLs.
  */
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';

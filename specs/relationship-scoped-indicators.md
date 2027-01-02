@@ -61,12 +61,14 @@ The seller is the assertion source. Native/relayed/derived methodology, provider
 | `creative_diversity_low` | Package |
 | `audience_saturation` | Package |
 | `inventory_shortfall_forecast` | Package |
-| `pacing_risk` | Package |
+| `pacing_risk` | Media buy or package (media buy added in 4.0) |
 | `budget_constrained` | Media buy or package |
 | `flight_extension_opportunity` | Media buy or package |
 | `scale_budget_opportunity` | Media buy or package |
 
 `flight_extension_opportunity` and `scale_budget_opportunity` are seller-asserted opportunities, not authorization: a buyer applies one, if at all, through `update_media_buy` and normal governance, and rationale or a suggested change belongs in namespaced `ext`. A seller MUST NOT emit either type unless it advertises it in `supported_indicator_types`. `scale_budget_opportunity` and `budget_constrained` are not mutually exclusive.
+
+4.0 adds the media-buy placement of `pacing_risk`, judged against `total_budget` in either allocation mode, and fixes what a package-level judgment is measured against in a seller-optimized buy: the package's delivery goal, or failing that its `min_spend_target`, and never a package `budget` or `daily_budget_cap`. The wire carries no field for that basis, so the rule is prose and no schema enforces it. See [Pacing risk](../docs/media-buy/media-buys/indicators.mdx#pacing-risk) ([#9247](https://github.com/adcontextprotocol/adcp/issues/9247)).
 
 The enum descriptions define normative broad meanings. Different sellers are not assumed to use comparable algorithms or scores.
 
@@ -96,7 +98,7 @@ Every present indicator array has:
 
 Omitted `indicators` is unknown. An empty array is clear only for the named types and coverage. Every returned type appears in `indicator_types_evaluated`. Partial scope requires every assertion to carry a contained `scope`; each asserted scope is contained by the evaluated publisher/placement coverage. An unscoped assertion is valid only for whole-resource evaluation. A snapshot contains at most one logical item per `(type, normalized scope set)`.
 
-Snapshots change stored state only when strictly newer. Equal-timestamp conflicts are invalid/no-op. Filter and pagination disappearance never clears state. A direct unfiltered read confirming relationship deletion retires that relationship's keys.
+Snapshots change stored state only when strictly newer. Equal-timestamp conflicts are invalid/no-op. Filter and pagination disappearance never clears state. A direct unfiltered read confirming relationship deletion retires that relationship's keys. From 4.0, a change to what a media buy or package is measured against retires the buyer's stored `pacing_risk` for it; the state is unknown until a later snapshot covers it.
 
 ## Query contract
 
@@ -135,7 +137,7 @@ Initial codes:
 
 Terminal error and submitted arms reject `warnings`. `sync_creatives` does not receive the new root warning surface in this proposal: the suggested creative-format warning has no durable creative-root readback until the defect contract is standardized. Existing per-item `sync_creatives.creatives[].warnings: string[]` remains a legacy item-local surface and is not expanded here. `sync-creatives-response.json` enforces this exclusion via `not.anyOf` additions on all three response arms; this formally forbids a key that `additionalProperties: true` previously permitted silently — same tightening class as a conditional-required addition, contained to a surface where the key was never defined.
 
-Every warning carries typed `affected_resource` identity. The initial codes target media buys or packages; package warnings include both `media_buy_id` and `package_id`, with compact commitment package IDs coming from `purchase_bindings[]`. Buyers never parse `message` or seller-defined diagnostic values to find the durable readback target. AdCP 3.2 does not standardize portable keys inside `details`.
+Every warning carries typed `affected_resource` identity. The initial codes target media buys or packages (`inventory_shortfall_forecast` names a package; from 4.0 `flight_change_creates_pacing_risk` names a package or the media buy); package warnings include both `media_buy_id` and `package_id`, with compact commitment package IDs coming from `purchase_bindings[]`. Buyers never parse `message` or seller-defined diagnostic values to find the durable readback target. AdCP 3.2 does not standardize portable keys inside `details`.
 
 Durable linkage is capability-gated: `inventory_shortfall_forecast` requires that supported indicator type; `flight_change_creates_pacing_risk` requires `pacing_risk`. `fields_ignored_due_to_precedence` is transaction-relative and requires no durable indicator capability.
 

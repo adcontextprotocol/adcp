@@ -44,6 +44,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`human_review_downgrade_override_required_in_4_0`](#human_review_downgrade_override_required_in_4_0) | [#9068](https://github.com/adcontextprotocol/adcp/issues/9068) | Governance agents, buyers | Not observable in 3.x |
 | [`canonical_counting_mechanisms_required_in_4_0`](#canonical_counting_mechanisms_required_in_4_0) | [#6878](https://github.com/adcontextprotocol/adcp/issues/6878) | Sellers | Not observable in 3.x |
 | [`video_duration_ms_required_in_4_0`](#video_duration_ms_required_in_4_0) | [#5668](https://github.com/adcontextprotocol/adcp/issues/5668) | Sellers, buyers, creative agents | Not graded |
+| [`seller_optimized_pacing_basis_required_in_4_0`](#seller_optimized_pacing_basis_required_in_4_0) | [#9247](https://github.com/adcontextprotocol/adcp/issues/9247) | Sellers | Not observable |
 
 ## Checks
 
@@ -129,6 +130,39 @@ becomes
 **Serving 3.x and 4.0:** keep accepting a hosted video without `duration_ms` from 3.x callers, and require it from 4.0 callers. The training agent does this. A video stored from a 3.x caller still needs a duration before you return it to a 4.0 caller.
 
 The suite does not grade this check.
+
+<a id="seller_optimized_pacing_basis_required_in_4_0"></a>
+### Package caps are not a pacing target in seller-optimized buys
+
+**Check id:** `seller_optimized_pacing_basis_required_in_4_0` · **Change:** new requirement · **Issue:** [#9247](https://github.com/adcontextprotocol/adcp/issues/9247)
+
+In a seller-optimized buy, package `budget` and `daily_budget_cap` are ceilings. From 4.0 a seller MUST NOT report package `pacing_risk`, or a projection end state, measured against one. It measures against the package's delivery goal, or failing that its `min_spend_target`. A goal or target of `0` counts as absent. For a package with neither, it sends no `projection` and MUST leave `pacing_risk` out of `indicator_types_evaluated`. A cap that limits delivery is `budget_constrained`, as before. The [full rule](/docs/media-buy/media-buys/indicators#on-a-package-in-a-seller-optimized-buy) has the table. Fixed-allocation buys do not change.
+
+<Warning>
+**Experimental breaking-change notice, published January 2027.** The delivery `projection` is [experimental](/docs/reference/experimental-status). This changes what a seller may assert in it for a package in a seller-optimized buy. No payload that was schema-valid becomes invalid. The change takes effect with AdCP 4.0, no earlier than six weeks after this notice is published.
+</Warning>
+
+Take a buy with a $100,000 shared total that will be fully spent: retargeting ends at its $60,000 cap and prospecting at $40,000, below its $70,000 cap and above its $20,000 minimum-spend target. Before 4.0, a seller measuring against the cap flags prospecting:
+
+```json
+{ "projected_spend": 40000, "projected_end_state": "under_delivery", "basis": "platform_model", "as_of": "2099-08-21T00:00:00Z" }
+```
+
+In 4.0, prospecting is measured against its minimum-spend target, and carries no `pacing_risk`:
+
+```json
+{ "projected_spend": 40000, "projected_end_state": "on_pace", "basis": "platform_model", "as_of": "2099-08-21T00:00:00Z" }
+```
+
+Retargeting has no goal and no minimum-spend target, so it carries no `projection`, and the seller leaves `pacing_risk` out of its `indicator_types_evaluated`.
+
+**Fix:** change what your package pacing logic measures against in seller-optimized buys. If you want to tell the buyer that the shared total will end short, use media-buy [`pacing_risk`](/docs/media-buy/media-buys/indicators#on-the-media-buy), new in 4.0.
+
+**Buyers moving to 4.0:** in a seller-optimized buy, drop any stored `pacing_risk` for a package with no goal and no minimum-spend target. A 3.x seller may have measured it against a cap, and no 4.0 snapshot will clear it.
+
+**Serving 3.x and 4.0:** to a buyer on an earlier release, keep your earlier package behavior and leave the media-buy `pacing_risk` out. The training agent emits no indicators or projections, so it has nothing to change.
+
+The suite does not grade this check. No field says what a signal was measured against.
 
 <a id="major_versions_removed_in_4_0"></a>
 ### Capabilities declare release-precision versions
