@@ -1691,11 +1691,10 @@ describe('managed reporting status contract', () => {
 
   it('gives reporting helper types globally distinct SDK names', () => {
     const reliabilitySchema = readSchema('/schemas/core/reporting-reliability-statistics.json');
-    assert.equal(
-      reliabilitySchema.properties.measurement_period.$ref,
-      '#/definitions/ReportingReliabilityMeasurementPeriod',
-    );
-    assert.ok(reliabilitySchema.definitions.ReportingReliabilityMeasurementPeriod);
+    // The measurement period is the shared datetime range, one type for every
+    // reporting window, not a helper of its own (#8720).
+    assert.equal(reliabilitySchema.properties.measurement_period.$ref, '/schemas/core/datetime-range.json');
+    assert.equal(reliabilitySchema.definitions.ReportingReliabilityMeasurementPeriod, undefined);
 
     const adjustmentReceiptSchema = readSchema('/schemas/core/reporting-adjustment-receipt.json');
     assert.equal(
@@ -1720,7 +1719,8 @@ describe('managed reporting status contract', () => {
     delete purposes.description;
     assert.deepEqual(filter.delivery_config_ids, ids);
     assert.deepEqual(purposes.items, status.feed_purpose);
-    assert.deepEqual(filter.feed_purposes, { ...purposes, items: { type: purpose.type, enum: purpose.enum } });
+    // The filter's items reference the feed purpose enum that ReportingFeedPurpose names.
+    assert.deepEqual(filter.feed_purposes, { ...purposes, items: { $ref: purpose.$ref } });
     assert.deepEqual(filter.period_durations.items, subscriptionSelector.period_duration);
     assert.deepEqual(ledger.properties.delivery_config_ids, filter.delivery_config_ids);
     assert.deepEqual(ledger.properties.report_definition_id, revisionSchema.properties.report_definition_id);

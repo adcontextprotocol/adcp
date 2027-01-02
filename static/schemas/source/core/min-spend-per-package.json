@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/min-spend-per-package.json",
+  "title": "Min Spend Per Package",
+  "description": "Minimum spend for each package that uses a pricing option, in the option's currency.",
+  "type": "number",
+  "x-concept": "min-spend-per-package",
+  "minimum": 0
+}

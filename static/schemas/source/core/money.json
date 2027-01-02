@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/money.json",
+  "title": "Money",
+  "description": "A non-negative amount in an ISO 4217 currency.",
+  "type": "object",
+  "properties": {
+    "amount": {
+      "type": "number",
+      "description": "Amount in the currency's major unit, with at most 15 significant digits, counted in the JSON text before it is converted to a number. `terms_digest` hashes the RFC 8785 serialization, and RFC 8785 requires every number to be expressible as an IEEE 754 double; a decimal of up to 15 significant digits survives that conversion unchanged. The limit counts significant digits, not fractional ones, so sub-cent rates stay valid.",
+      "minimum": 0
+    },
+    "currency": {
+      "$ref": "/schemas/core/currency-code.json"
+    }
+  },
+  "required": [
+    "amount",
+    "currency"
+  ],
+  "additionalProperties": true
+}

@@ -27,11 +27,6 @@
       "rule": "shared-to-domain"
     },
     {
-      "from": "core/evaluator-spec.json",
-      "to": "content-standards/artifact.json",
-      "rule": "shared-to-domain"
-    },
-    {
       "from": "core/mcp-webhook-payload.json",
       "to": "media-buy/get-products-rejected.json",
       "rule": "shared-to-domain"
@@ -194,11 +189,6 @@
     {
       "from": "protocol/get-adcp-capabilities-response.json",
       "to": "sponsored-intelligence/si-capabilities.json",
-      "rule": "shared-to-domain"
-    },
-    {
-      "from": "protocol/get-task-status-response.json",
-      "to": "media-buy/get-products-rejected.json",
       "rule": "shared-to-domain"
     }
   ]
