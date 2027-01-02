@@ -36,5 +36,17 @@
       "description": "When false, slot is for moderation/review only and is NOT consumed by the seller's renderer (e.g., a brand-safety brief that informs review but doesn't appear in the rendered ad)."
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "allOf": [
+    {
+      "$comment": "max_chars and recommended_chars are valid only for text-shaped asset types, matching the slot restriction in formats/canonical/_base.json, so a projected override can't fail the canonical slot validation it feeds.",
+      "if": {
+        "properties": { "asset_type": { "enum": ["text", "markdown", "brief"] } },
+        "required": ["asset_type"]
+      },
+      "else": {
+        "not": { "anyOf": [{ "required": ["max_chars"] }, { "required": ["recommended_chars"] }] }
+      }
+    }
+  ]
 }
