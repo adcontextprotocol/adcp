@@ -68,6 +68,7 @@ This request must not include any personally identifiable information. The `inte
 | `checked_at` | string | ISO 8601 timestamp of the lookup |
 | `offering` | object | Offering details |
 | `matching_products` | array | Products matching the intent (if requested) |
+| `unchecked_intent` | array | Parts of the request's intent the brand did not check when choosing `matching_products`, in the caller's own words (e.g. `"near Cincinnati"`). Hosts MUST NOT present `matching_products` as meeting a part listed here. |
 | `sponsored_context` | object | Sponsored-context declaration for the returned offering and matching-products package |
 | `total_matching` | integer | Total products matching (may exceed returned count) |
 | `unavailable_reason` | string | Why offering is unavailable (if not available) |
