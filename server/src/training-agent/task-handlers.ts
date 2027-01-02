@@ -8516,11 +8516,18 @@ function compactReportingCapabilityFields(): ReadonlySet<string> {
 let canonicalFormatOptionFields: ReadonlySet<string> | undefined;
 
 /** Keep binding creative metadata as the closed compact schema evolves,
- * while stripping legacy-only links and seller-internal fields. */
+ * while stripping legacy-only links and seller-internal fields. `params` now
+ * lives only inside the format_kind-discriminated oneOf branches, not the
+ * schema's top-level properties, so those branches are unioned in too. */
 function compactFormatOptionFields(): ReadonlySet<string> {
-  canonicalFormatOptionFields ??= new Set(Object.keys(
-    (loadSourceSchema('core/canonical-format-option.json').properties ?? {}) as Record<string, unknown>,
-  ));
+  if (!canonicalFormatOptionFields) {
+    const schema = loadSourceSchema('core/canonical-format-option.json');
+    const fields = new Set(Object.keys((schema.properties ?? {}) as Record<string, unknown>));
+    for (const branch of (schema.oneOf ?? []) as Array<Record<string, unknown>>) {
+      for (const field of Object.keys((branch.properties ?? {}) as Record<string, unknown>)) fields.add(field);
+    }
+    canonicalFormatOptionFields = fields;
+  }
   return canonicalFormatOptionFields;
 }
 

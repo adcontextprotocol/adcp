@@ -4,6 +4,7 @@
   "title": "Canonical Format Option",
   "description": "Compact canonical creative-format declaration. Legacy named-format links are intentionally absent; params are validated against the canonical schema selected by format_kind without inlining every format union into product discovery. Format-option processing metadata such as macro_resolution_capabilities stays at this object's top level and is not part of canonical params. Rejects `v1_format_ref`, the legacy named-format link of product-format-declaration.",
   "type": "object",
+  "discriminator": { "propertyName": "format_kind" },
   "properties": {
     "format_option_id": { "type": "string", "minLength": 1 },
     "publisher_domain": { "type": "string", "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$" },
@@ -43,7 +44,6 @@
       "type": "string",
       "enum": ["image", "html5", "display_tag", "image_carousel", "video_hosted", "video_vast", "audio_hosted", "audio_vast", "audio_daast", "sponsored_placement", "native_in_feed", "responsive_creative", "agent_placement", "seller_rendered_stateful_display", "coordinated_placements", "custom"]
     },
-    "params": { "type": "object", "additionalProperties": true },
     "format_shape": { "type": "string", "minLength": 1 },
     "format_schema": { "$ref": "/schemas/core/platform-extension-ref.json" }
   },
@@ -56,17 +56,158 @@
     {
       "if": { "required": ["publisher_domain"] },
       "then": { "required": ["format_option_id"] }
+    }
+  ],
+  "oneOf": [
+    {
+      "title": "Image Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "image" },
+        "params": { "$ref": "/schemas/formats/canonical/image.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
     },
     {
-      "if": { "properties": { "format_kind": { "const": "custom" } }, "required": ["format_kind"] },
-      "then": { "required": ["format_shape", "format_schema", "canonical_formats_only"] },
-      "else": { "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] } }
+      "title": "HTML5 Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "html5" },
+        "params": { "$ref": "/schemas/formats/canonical/html5.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Display Tag Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "display_tag" },
+        "params": { "$ref": "/schemas/formats/canonical/display_tag.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Image Carousel Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "image_carousel" },
+        "params": { "$ref": "/schemas/formats/canonical/image_carousel.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Hosted Video Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "video_hosted" },
+        "params": { "$ref": "/schemas/formats/canonical/video_hosted.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "VAST Video Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "video_vast" },
+        "params": { "$ref": "/schemas/formats/canonical/video_vast.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Hosted Audio Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "audio_hosted" },
+        "params": { "$ref": "/schemas/formats/canonical/audio_hosted.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "VAST Audio Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "audio_vast" },
+        "params": { "$ref": "/schemas/formats/canonical/audio_vast.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "DAAST Audio Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "audio_daast" },
+        "params": { "$ref": "/schemas/formats/canonical/audio_daast.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Sponsored Placement Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "sponsored_placement" },
+        "params": { "$ref": "/schemas/formats/canonical/sponsored_placement.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Native In-Feed Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "native_in_feed" },
+        "params": { "$ref": "/schemas/formats/canonical/native_in_feed.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Responsive Creative Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "responsive_creative" },
+        "params": { "$ref": "/schemas/formats/canonical/responsive_creative.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Agent Placement Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "agent_placement" },
+        "params": { "$ref": "/schemas/formats/canonical/agent_placement.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Seller-Rendered Stateful Display Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "seller_rendered_stateful_display" },
+        "params": { "$ref": "/schemas/formats/canonical/seller_rendered_stateful_display.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Coordinated Placements Format Option",
+      "properties": {
+        "format_kind": { "type": "string", "const": "coordinated_placements" },
+        "params": { "$ref": "/schemas/formats/canonical/coordinated_placements.json" }
+      },
+      "required": ["format_kind", "params"],
+      "not": { "anyOf": [{ "required": ["format_shape"] }, { "required": ["format_schema"] }] }
+    },
+    {
+      "title": "Custom Format Option",
+      "description": "Adopter-defined shape that doesn't fit the 15 canonicals. Requires format_shape and format_schema (plus canonical_formats_only, so a buyer that cannot resolve the fetched schema still knows this option has no v1 projection). params shape is governed by the fetched schema rather than baked into AdCP, so it stays an open object here.",
+      "properties": {
+        "format_kind": { "type": "string", "const": "custom" },
+        "params": { "type": "object", "additionalProperties": true }
+      },
+      "required": ["format_kind", "params", "format_shape", "format_schema", "canonical_formats_only"]
     }
   ],
   "x-adcp-validation": {
     "verifier_constraints": {
       "canonical_params": {
-        "non_custom": "validate params against /schemas/formats/canonical/{format_kind}.json",
+        "non_custom": "structural: params is validated against /schemas/formats/canonical/{format_kind}.json by the format_kind-discriminated oneOf above",
         "custom": "validate params against fetched format_schema uri and digest",
         "on_violation": "reject_product"
       }

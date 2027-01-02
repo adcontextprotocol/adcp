@@ -1323,8 +1323,15 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
   // is longer than the inline format it replaces (117,436 bytes; most are
   // absolute schema URLs inside nested definitions); the nullable rewrites,
   // dropped guards and renamed fields save 373. That is past 23 MiB, so the
-  // cap moves to 24 MiB.
-  assert.ok(totalBytes < 24 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
+  // cap moves to 24 MiB. Typing core/canonical-format-option.json's `params`
+  // as a format_kind-discriminated oneOf (#8609, replacing the open
+  // `additionalProperties: true` object and its if/then/else) bundles a full
+  // copy of each of the 15 non-custom canonical format schemas into every
+  // oneOf branch, repeated at every place a tool schema embeds
+  // canonical-format-option.json (product discovery, proposals, and their
+  // responses); that takes 24,202,695 to 25,222,772 (+1,020,077). Still past
+  // 24 MiB, so the cap moves to 25 MiB.
+  assert.ok(totalBytes < 25 * 1024 * 1024, `projection is unexpectedly large: ${totalBytes} bytes`);
 
   const draft07 = createValidator(AjvDraft07);
   const draft2020 = createValidator(Ajv2020);

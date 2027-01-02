@@ -7,6 +7,81 @@
       "rule": "shared-to-domain"
     },
     {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/agent_placement.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/audio_daast.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/audio_hosted.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/audio_vast.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/coordinated_placements.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/display_tag.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/html5.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/image.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/image_carousel.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/native_in_feed.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/responsive_creative.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/seller_rendered_stateful_display.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/sponsored_placement.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/video_hosted.json",
+      "rule": "shared-to-domain"
+    },
+    {
+      "from": "core/canonical-format-option.json",
+      "to": "formats/canonical/video_vast.json",
+      "rule": "shared-to-domain"
+    },
+    {
       "from": "core/canonical-pricing-option.json",
       "to": "pricing-options/price-breakdown.json",
       "rule": "shared-to-domain"
