@@ -1437,6 +1437,7 @@
     },
     "account": {
       "type": "object",
+      "title": "Account Management Capabilities",
       "description": "Account management capabilities. Describes how accounts are established, what billing models are supported, and whether an account is required before browsing products.",
       "properties": {
         "require_operator_auth": {
