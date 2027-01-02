@@ -833,7 +833,7 @@ decline from request shape alone, but conformance needs deterministic coverage.
 The submitted envelope carries `status` and `task_id`, plus `evaluation_id` for
 creative-feature evaluations and optional advisory fields such as `message`;
 terminal `products[]`, `proposals[]`, `signals[]`, or feature `results[]` land
-on task completion through [`get_task_status`](https://adcontextprotocol.org/schemas/latest/protocol/get-task-status-request.json) (legacy
+on task completion through [`get_task_status`](https://adcontextprotocol.org/schemas/v3/protocol/get-task-status-request.json) (legacy
 `tasks/get`) and any registered push notification. The rejected get_products
 arm carries `status: "rejected"`, `reason`, and optional `suggestions[]`, with no
 products, proposals, errors, or envelope-level adcp_error.
