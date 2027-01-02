@@ -10,7 +10,8 @@
       "dated_share_windows": "Windows do not overlap, and each lies inside the purchase's flight.",
       "dated_share_amounts": "The purchase carries a budget, and the amounts add up to no more than budget plus canceled_amount.",
       "canceled_amounts": "The windows' canceled_amount values add up to no more than the policy's own canceled_amount.",
-      "fee_step_floor": "The top-level cancellation_fee is never lower than any fee_steps[] entry's fee, wherever the two are comparable (same type, or either side 'none' or 'full_commitment')."
+      "fee_step_floor": "The top-level cancellation_fee is never lower than any fee_steps[] entry's fee, wherever the two are comparable (same type, or either side 'none' or 'full_commitment').",
+      "dated_shares_notice": "notice_measured_to is not 'flight_start' when dated_shares is present."
     }
   },
   "properties": {
@@ -25,13 +26,13 @@
         "type": {
           "type": "string",
           "enum": ["percent_remaining", "percent_commitment", "full_commitment", "fixed_fee", "none"],
-          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'percent_commitment': percentage of the full committed budget (budget plus canceled_amount), whatever has already been delivered — unlike 'percent_remaining', delivery to date does not reduce the base. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
+          "description": "Fee calculation method. 'percent_remaining': percentage of remaining committed spend, which is the booked budget not yet delivered. 'percent_commitment': percentage of the committed budget being cancelled, whatever has already been delivered — unlike 'percent_remaining', delivery to date does not reduce the base; when only part of the commitment is cancelled, the rate applies to that part, not the whole purchase. 'full_commitment': buyer owes the full committed budget regardless of delivery; when only part is cancelled, that part is still owed in full. 'fixed_fee': flat monetary amount. 'none': no financial fee (cancellation with notice is free)."
         },
         "rate": {
           "type": "number",
           "minimum": 0,
           "maximum": 1,
-          "description": "Fee rate as a decimal proportion. Required when type is 'percent_remaining' or 'percent_commitment' (e.g., 0.5 means 50%). For 'percent_remaining' it applies to the undelivered budget being cancelled, not to all of the remaining spend, when only part of the commitment is cancelled. For 'percent_commitment' it applies to the full committed budget regardless of delivery."
+          "description": "Fee rate as a decimal proportion. Required when type is 'percent_remaining' or 'percent_commitment' (e.g., 0.5 means 50%). For 'percent_remaining' it applies to the undelivered budget being cancelled, not to all of the remaining spend, when only part of the commitment is cancelled. For 'percent_commitment' it applies to the part of the committed budget being cancelled, regardless of delivery — the whole purchase only when the whole purchase is cancelled."
         },
         "amount": {
           "type": "number",
@@ -65,7 +66,7 @@
       "enum": ["effective", "flight_start"],
       "default": "effective",
       "x-added-in": "4.0.0",
-      "description": "What notice_period and fee_steps[].min_notice count back from. 'effective' (the default, and the meaning notice_period already had): notice given before the cancellation takes effect. 'flight_start': notice given before the purchase's own start, regardless of when the cancellation takes effect. Once the flight has started, notice measured to flight_start is zero."
+      "description": "What notice_period and fee_steps[].min_notice count back from. 'effective' (the default, and the meaning notice_period already had): notice given before the cancellation takes effect. 'flight_start': notice given before the purchase's own start, regardless of when the cancellation takes effect. Once the flight has started, notice measured to flight_start is zero. A policy with dated_shares can't use flight_start, since each window already counts its own notice back to window.start under effective."
     },
     "fee_steps": {
       "type": "array",
@@ -177,6 +178,18 @@
         "not": { "required": ["fee_steps"] }
       },
       "then": { "required": ["notice_period"] }
+    },
+    {
+      "$comment": "flight_start is zero once the flight has started; dated_shares already counts notice back to each window's own start under effective, so flight_start is redundant and wrong there (#9934 review).",
+      "if": {
+        "required": ["dated_shares"]
+      },
+      "then": {
+        "not": {
+          "properties": { "notice_measured_to": { "const": "flight_start" } },
+          "required": ["notice_measured_to"]
+        }
+      }
     }
   ],
   "additionalProperties": true
