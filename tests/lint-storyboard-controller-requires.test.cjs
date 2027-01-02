@@ -495,6 +495,29 @@ test('sync_accounts may only provision sandbox accounts', () => {
   assert.deepEqual(send('sync_accounts', { accounts: [entry], delete_missing: false }), []);
 });
 
+test('a reference check may only use a control list the storyboard created', () => {
+  const check = (deniedListId, output = { name: 'other_list_id', path: 'list.list_id' }, task = 'create_property_list') =>
+    ungatedRules((d) => {
+      const request = { account: ACCOUNT_REF, name: 'List', idempotency_key: '$generate:uuid_v4#list' };
+      d.phases[2].steps.push(
+        { id: 'other', task, sample_request: request, context_outputs: [output] },
+        {
+          id: 'shared',
+          task: 'create_property_list',
+          sample_request: request,
+          validations: [{ check: 'property_list_reference', denied_list_id: deniedListId }],
+        },
+      );
+    }).map((v) => v.rule);
+  const rule = 'reference_control_list_not_created';
+  assert.deepEqual(check('$context.other_list_id'), []);
+  assert.deepEqual(check('pl_production'), [rule]);
+  assert.deepEqual(check(undefined), [rule]);
+  assert.deepEqual(check('$context.undeclared'), [rule]);
+  assert.deepEqual(check('$context.other_list_id', { name: 'other_list_id', path: 'list.name' }), [rule]);
+  assert.deepEqual(check('$context.other_list_id', undefined, 'update_property_list'), [rule]);
+});
+
 test('requiring the controller too waives the gating rules, not the account rules', () => {
   const withController = (edit) => ungatedRules((d) => { d.requires.push('controller'); edit(d); }).map((v) => v.rule);
   assert.deepEqual(withController((d) => {

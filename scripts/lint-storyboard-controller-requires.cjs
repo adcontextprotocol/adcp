@@ -47,6 +47,9 @@
  *       define does not count.
  *   account_multi_agent
  *       Steps are routed to more than one agent. An `account_id` belongs to one.
+ *   reference_control_list_not_created
+ *       A `property_list_reference` check names a control list that no earlier
+ *       `create_property_list` step in the storyboard returned.
  *   sandbox_bypass_hint
  *       A request asks the seller to leave its sandbox.
  *   controller_account_not_sandbox
@@ -147,6 +150,10 @@ const RULE_MESSAGES = {
   account_multi_agent: () =>
     'an account binding belongs to one agent. Remove `default_agent`, step ' +
     '`agent` and `multi_agent`, or seed the accounts and require `controller`.',
+  reference_control_list_not_created: () =>
+    '`denied_list_id` must be a `$context` value captured from `list.list_id` of an ' +
+    'earlier `create_property_list` step. The check reads that list without naming ' +
+    'an account, so it has to be one this storyboard created in a sandbox account.',
   sandbox_bypass_hint: () =>
     '`ext.adcp.disable_sandbox` asks the seller to leave its sandbox. Remove it.',
   controller_account_not_sandbox: () =>
@@ -404,8 +411,29 @@ function sentRequests({ step, at }, rootContext) {
   return requests;
 }
 
-function accountViolations(doc, steps) {
+/** A reference check names no account, so both its lists must come from this storyboard. */
+function referenceCheckViolations(steps) {
   const violations = [];
+  const created = new Set();
+  for (const { step, at } of steps) {
+    (Array.isArray(step.validations) ? step.validations : []).forEach((validation, v) => {
+      if (validation?.check !== 'property_list_reference') return;
+      const name = String(validation.denied_list_id).match(/^\$context\.([A-Za-z0-9_]+)$/)?.[1];
+      if (!created.has(name)) {
+        violations.push({ rule: 'reference_control_list_not_created', at: `${at}.validations[${v}]` });
+      }
+    });
+    for (const output of Array.isArray(step.context_outputs) ? step.context_outputs : []) {
+      const key = output?.key ?? output?.name;
+      if (step.task === 'create_property_list' && output?.path === 'list.list_id') created.add(key);
+      else created.delete(key);
+    }
+  }
+  return violations;
+}
+
+function accountViolations(doc, steps) {
+  const violations = referenceCheckViolations(steps);
   const accounts = Array.isArray(doc.fixtures?.accounts) ? doc.fixtures.accounts : [];
   const rootContext = isObject(doc.context) ? doc.context : {};
   // Values the storyboard root declares are known now. The sandbox account

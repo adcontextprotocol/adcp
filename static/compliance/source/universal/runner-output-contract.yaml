@@ -334,6 +334,10 @@ property_list_reference_check:
     selects another advertised AdCP task transport, use its normal envelope
     with the same credential isolation; MCP remains the required baseline.
 
+    An issued token equal to a credential the runner already holds for the agent
+    fails the check, and the runner MUST NOT send it: it carries the owner's
+    access, not access to one list.
+
     Call get_property_list with list_id, resolve:true, and
     pagination.max_results=page_size. Follow every returned cursor to the
     terminal page using the same token. Validate each response against
@@ -502,6 +506,22 @@ sandbox_account_guard:
       storyboard-schema.yaml > "Requests in a storyboard that requires
       fixture_account_resolution_runner". list_accounts, sync_accounts and
       comply_test_controller are governed by their own rules below instead.
+    issued_list_credential: |
+      A property_list_reference check proves that a list resolves without an
+      account, so its requests omit one. The runner may send them only when:
+        - the issued list and the denied_list_id list were both returned by
+          successful create_property_list responses in this storyboard run. Each
+          of those requests named a confirmed account;
+        - the session carries only the credential issued for the list, as
+          property_list_reference_check requires; and
+        - each request is get_property_list with only list_id, resolve and
+          pagination, or update_property_list with only list_id, name and
+          idempotency_key.
+      The runner applies response_account and the lists condition before it opens
+      the session. When either rules the check out, it sends nothing for the
+      check. A list the run did not create is graded as a blocked request, with
+      that list ID as `expected`. response_account and account_evidence apply to
+      every response in the session.
     confirmed_reference: |
       Every account reference in any request, except the list_accounts filter
       described below, MUST be { account_id } for a confirmed account or, for a

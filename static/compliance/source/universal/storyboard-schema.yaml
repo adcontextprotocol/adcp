@@ -832,6 +832,9 @@
 #             `list_transformers`;
 #           `preview_creative` that carries each `creative_manifest` and no
 #             `creative_id` or `variant_id`, which name stored data;
+#           the requests a `property_list_reference` check sends for lists this
+#             storyboard created (runner-output-contract.yaml >
+#             sandbox_account_guard > issued_list_credential);
 #           `list_accounts`, `sync_accounts` and `comply_test_controller`, which
 #             have their own rules below.
 #         A catalog read or preview that uses a stored catalog cannot omit it:
@@ -2529,7 +2532,9 @@
 #     list_id_path: list.list_id     # path in the current task response
 #     auth_token_path: auth_token    # path in the current task response
 #     denied_list_id: $context.other_list_id
-#                                   # existing list from a prior owner call
+#                                   # existing list from a prior owner call. With
+#                                   # fixture_account_resolution_runner, one that
+#                                   # a prior create_property_list step returned
 #     page_size: 2                  # positive integer; max_results on each call
 #     max_pages: 3                  # positive traversal bound
 #     expected_identifiers:         # exact unordered aggregate of (type,value)
