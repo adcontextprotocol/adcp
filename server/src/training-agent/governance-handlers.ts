@@ -576,8 +576,8 @@ interface CheckPayload {
     targeting_overlay?: { geo_regions?: unknown };
   }>;
   new_packages?: Array<{ budget?: number }>;
-  budget?: number | { total?: number };
-  total_budget?: number | { amount?: number };
+  budget?: number | { total?: number; currency?: string };
+  total_budget?: number | { amount?: number; currency?: string };
   geo?: { countries?: string[]; regions?: unknown };
   targeting?: { countries?: string[]; geo_regions?: unknown };
   targeting_overlay?: { geo_regions?: unknown };
@@ -2315,19 +2315,36 @@ async function evaluateCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
       // Spend-approval limit. 4.x compares the owner's aggregated committed
       // spend, with this commit; 3.x compares this commit alone.
       const aggregates = appliesSpendApprovalRules(governanceServedVersion(ctx));
-      const overLimit = aggregates
-        ? payloadBudget > 0
-          && !plan.budget.reallocationUnlimited
-          && exceedsBound(
-            aggregatedCommittedSpend(session, plan.ownerAgentUrl) + payloadBudget,
-            plan.budget.reallocationThreshold,
-          )
-        : payloadBudget > plan.budget.reallocationThreshold;
+      let overLimit = !aggregates && payloadBudget > plan.budget.reallocationThreshold;
+      let noRateReason: string | undefined;
+      if (aggregates && payloadBudget > 0 && !plan.budget.reallocationUnlimited) {
+        const { currency } = plan.budget;
+        const spend = aggregatedCommittedSpend(session, plan.ownerAgentUrl, currency);
+        const incomingCurrency = req.proposed_commitment?.currency ?? extractBudget(policyPayload)?.currency ?? currency;
+        const unconverted = incomingCurrency === currency
+          ? spend.unconverted
+          : [...spend.unconverted, { amount: payloadBudget, currency: incomingCurrency }];
+        if (unconverted.length > 0) {
+          const missing = [...new Set(unconverted.map(item => item.currency ?? '(not recorded)'))].sort();
+          noRateReason = `No rate for currency ${missing.join(', ')}, so reallocation_threshold of ${plan.budget.reallocationThreshold} ${currency} counts as exceeded.`;
+          overLimit = true;
+          categoriesEvaluated.push('currency_conversion');
+          // The audit entry keeps each original amount and currency.
+          findings.push({
+            categoryId: 'currency_conversion',
+            severity: 'info',
+            explanation: noRateReason,
+            auditDetails: { threshold_currency: currency, amounts_without_rate: unconverted },
+          });
+        } else {
+          overLimit = exceedsBound(spend.total + payloadBudget, plan.budget.reallocationThreshold);
+        }
+      }
       if (overLimit && !hasHumanApproval) {
         humanReviewRequired = true;
-        humanReviewReason = aggregates
+        humanReviewReason = noRateReason ?? (aggregates
           ? `Committed spend, including this commit, exceeds reallocation_threshold of $${plan.budget.reallocationThreshold} over the trailing window.`
-          : `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`;
+          : `Budget commitment exceeds reallocation_threshold of $${plan.budget.reallocationThreshold}.`);
       }
     }
 
@@ -2888,6 +2905,9 @@ async function evaluateCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
     : binding === 'committed'
       ? originalIntentCheck?.authorizedCurrency
       : plan.budget.currency;
+  const statedCurrency = binding === 'committed'
+    ? plannedDelivery?.currency ?? req.execution_commitment?.currency
+    : req.proposed_commitment?.currency ?? (payload ? extractBudget(payload)?.currency : undefined);
 
   // Emit a compact JWS `governance_context` only on approved outcomes; the
   // spec requires a fresh signature on
@@ -2952,6 +2972,9 @@ async function evaluateCheckGovernance(args: ToolArgs, ctx: TrainingContext) {
     ...(status === 'approved' && authorizedBudget !== undefined ? { authorizedBudget } : {}),
     ...(status === 'approved' && authorizedCurrency !== undefined
       ? { authorizedCurrency }
+      : {}),
+    ...(status === 'approved' && statedCurrency !== undefined && statedCurrency !== plan.budget.currency
+      ? { statedCurrency }
       : {}),
     ...(status === 'approved' && authorizedFlight ? { authorizedFlight } : {}),
     ...(budgetPeriodId ? { budgetPeriodId } : {}),
@@ -3320,6 +3343,7 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
   };
 
   let committedBudget = 0;
+  let committedCurrency: string | undefined;
   let reportedCommittedBudget: number | undefined;
   // Flight of the settled action; places its commitment in a budget period.
   let settledFlight: GovernanceActionFlight | undefined;
@@ -3529,6 +3553,10 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
       : undefined;
     const authoritativeBudget = executionAuthorization?.authorizedBudget
       ?? authorizationCheck?.authorizedBudget;
+    committedCurrency = executionAuthorization?.statedCurrency
+      ?? intentAuthorization?.statedCurrency
+      ?? executionAuthorization?.authorizedCurrency
+      ?? authorizationCheck?.authorizedCurrency;
 
     if (authoritativeBudget === undefined) {
       if ((reportedCommittedBudget ?? 0) > 0) {
@@ -3616,6 +3644,7 @@ export async function handleReportPlanOutcome(args: ToolArgs, ctx: TrainingConte
     sellerReference: sellerResponse?.seller_reference?.slice(0, 255),
     outcomeType: outcome,
     committedBudget,
+    ...(committedCurrency ? { committedCurrency } : {}),
     ...(settledFlight ? { flight: settledFlight } : {}),
     ...(settledMediaBuyId ? { mediaBuyId: settledMediaBuyId.slice(0, 255) } : {}),
     ...(reportedCommittedBudget !== undefined ? { reportedCommittedBudget } : {}),
@@ -4371,6 +4400,7 @@ export async function handleGetPlanAuditLogs(args: ToolArgs, ctx: TrainingContex
             explanation: f.explanation,
             ...(f.policyId && { policy_id: f.policyId }),
             ...(f.confidence !== undefined && { confidence: f.confidence }),
+            ...(f.auditDetails && { details: f.auditDetails }),
           })),
           ...(check.deliveryStatement && {
             delivery_statement: {
@@ -4537,17 +4567,23 @@ function extractProposalRegionScopes(proposal: GovernanceCanonicalProposal): Reg
   return scopes.length > 0 ? scopes : [{ field: 'proposal.commercial_terms.purchases', regions: [] }];
 }
 
-function extractBudget(payload: CheckPayload): { amount: number; fieldPath: string } | undefined {
+function extractBudget(payload: CheckPayload): { amount: number; fieldPath: string; currency?: string } | undefined {
   // Try total_budget.amount first, then total_budget as bare number
   if (payload.total_budget !== undefined) {
     if (typeof payload.total_budget === 'number') return { amount: payload.total_budget, fieldPath: 'total_budget' };
-    if (payload.total_budget.amount !== undefined) return { amount: payload.total_budget.amount, fieldPath: 'total_budget.amount' };
+    if (payload.total_budget.amount !== undefined) {
+      const { amount, currency } = payload.total_budget;
+      return { amount, fieldPath: 'total_budget.amount', ...(typeof currency === 'string' && { currency }) };
+    }
   }
 
   // Try budget.total (common simplified format) or budget as number
   if (payload.budget !== undefined) {
     if (typeof payload.budget === 'number') return { amount: payload.budget, fieldPath: 'budget' };
-    if (payload.budget.total !== undefined) return { amount: payload.budget.total, fieldPath: 'budget.total' };
+    if (payload.budget.total !== undefined) {
+      const { total, currency } = payload.budget;
+      return { amount: total, fieldPath: 'budget.total', ...(typeof currency === 'string' && { currency }) };
+    }
   }
 
   // Sum package budgets

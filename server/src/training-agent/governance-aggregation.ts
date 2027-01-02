@@ -6,8 +6,13 @@
  * plan. This sandbox treats each training session as its own governance
  * deployment, so the aggregate is computed inside one session: many visitors
  * share the public test credential, and one visitor's spend must not escalate
- * another's. Amounts are summed as numbers; currency conversion is not
- * modelled.
+ * another's.
+ *
+ * Each threshold is compared in its own currency, the plan's `budget.currency`.
+ * This agent has no exchange rates, so a commit in another currency, or with no
+ * recorded currency, is never added to the sum. It is listed instead, and the
+ * caller treats the threshold as exceeded, as the specification requires when
+ * there is no rate.
  */
 
 import { getPool, isDatabaseInitialized } from '../db/client.js';
@@ -46,6 +51,20 @@ function sellerChecksExecutionOnline(audience: string | undefined, task: string 
   return task === 'create_media_buy' && audience === `${getCanonicalBase()}/sales`;
 }
 
+/** An amount with no rate to the threshold's currency. */
+export interface UnconvertedAmount {
+  amount: number;
+  /** Absent when no record says which currency the amount is in. */
+  currency?: string;
+}
+
+export interface CommittedSpend {
+  /** Sum of the commits in the threshold's currency. */
+  total: number;
+  /** Commits that count in the window but cannot be added to `total`. */
+  unconverted: UnconvertedAmount[];
+}
+
 /** What one approved intent contributes to the aggregate at `now`. */
 function contribution(
   intent: GovernanceCheckState,
@@ -81,16 +100,33 @@ function contribution(
 }
 
 /**
+ * The currency of a commit: the one the action stated when it differs from the
+ * plan's, else the one authorized at approval. A record saved with neither takes
+ * the plan's currency while the plan is known, and is otherwise unknown.
+ */
+function commitCurrency(
+  session: SessionState,
+  ownerAgentUrl: string,
+  planId: string,
+  recorded: string | undefined,
+): string | undefined {
+  return recorded ?? [...session.governancePlans.values()]
+    .find(plan => plan.ownerAgentUrl === ownerAgentUrl && plan.planId === planId)
+    ?.budget.currency;
+}
+
+/**
  * Committed spend for one owner principal inside the trailing window: settled
  * commits plus approved checks that are neither settled nor released. Each
  * action counts once, dated when its intent was approved. Verified
- * decommitments do not reduce it.
+ * decommitments do not reduce it. `currency` is the threshold's currency.
  */
 export function aggregatedCommittedSpend(
   session: SessionState,
   ownerAgentUrl: string,
+  currency: string,
   now: number = Date.now(),
-): number {
+): CommittedSpend {
   const completed = new Map<string, GovernanceOutcomeState>();
   const failed = new Map<string, GovernanceOutcomeState>();
   for (const outcome of session.governanceOutcomes.values()) {
@@ -113,18 +149,41 @@ export function aggregatedCommittedSpend(
     else executions.set(check.governanceBindingId, [check]);
   }
 
+  const spend: CommittedSpend = { total: 0, unconverted: [] };
+  const count = (amount: number, recorded: string | undefined, planId: string): void => {
+    if (amount === 0) return;
+    const stated = commitCurrency(session, ownerAgentUrl, planId, recorded);
+    if (stated === currency) spend.total += amount;
+    else spend.unconverted.push({ amount, ...(stated !== undefined && { currency: stated }) });
+  };
+
   const windowStart = now - WINDOW_MS;
-  let total = 0;
   for (const [action, intent] of intents) {
     if (Date.parse(intent.timestamp) <= windowStart) continue;
-    total += contribution(intent, executions.get(action) ?? [], completed.get(action), failed.get(action), now);
+    const checks = executions.get(action) ?? [];
+    const settled = completed.get(action);
+    const amount = contribution(intent, checks, settled, failed.get(action), now);
+    // An execution that a non-enforcing mode approved in another currency is the
+    // commit until the action settles.
+    const foreign = settled || amount === 0
+      ? undefined
+      : checks.find(check => check.status === 'approved'
+        && check.statedCurrency !== undefined && check.statedCurrency !== currency);
+    if (foreign) count(foreign.authorizedBudget ?? amount, foreign.statedCurrency, intent.planId);
+    else {
+      count(
+        amount,
+        settled?.committedCurrency ?? intent.statedCurrency ?? intent.authorizedCurrency,
+        intent.planId,
+      );
+    }
   }
   // Settled commits whose intent this session no longer holds still count.
   for (const [action, outcome] of completed) {
     if (intents.has(action) || Date.parse(outcome.timestamp) <= windowStart) continue;
-    total += outcome.committedBudget;
+    count(outcome.committedBudget, outcome.committedCurrency, outcome.planId);
   }
-  return total;
+  return spend;
 }
 
 const LOCK_NAME = 'training-governance-aggregation';

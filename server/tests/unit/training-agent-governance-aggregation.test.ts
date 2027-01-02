@@ -10,13 +10,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../src/training-agent/task-handlers.js';
 import {
   handleCheckGovernance,
+  handleGetPlanAuditLogs,
   handleReportPlanOutcome,
   handleSyncPlans,
 } from '../../src/training-agent/governance-handlers.js';
-import { GOVERNANCE_AGGREGATION_WINDOW_DAYS } from '../../src/training-agent/governance-aggregation.js';
+import {
+  aggregatedCommittedSpend,
+  GOVERNANCE_AGGREGATION_WINDOW_DAYS,
+} from '../../src/training-agent/governance-aggregation.js';
 import { getCanonicalBase } from '../../src/training-agent/canonical-base.js';
 import { clearSessions, flushDirtySessions, runWithSessionContext } from '../../src/training-agent/state.js';
-import type { TrainingContext } from '../../src/training-agent/types.js';
+import type { SessionState, TrainingContext } from '../../src/training-agent/types.js';
 
 const OWNER_A = 'https://buyer-a.example';
 const OWNER_B = 'https://buyer-b.example';
@@ -42,6 +46,7 @@ async function syncPlan(
   planId: string,
   threshold: number | 'unlimited',
   owner = OWNER_A,
+  currency = 'USD',
 ): Promise<void> {
   const result = await request(() => handleSyncPlans({
     plans: [{
@@ -50,7 +55,7 @@ async function syncPlan(
       objectives: 'Aggregated spend conformance.',
       budget: {
         total: 1_000_000,
-        currency: 'USD',
+        currency,
         ...(threshold === 'unlimited'
           ? { reallocation_unlimited: true }
           : { reallocation_threshold: threshold }),
@@ -62,20 +67,32 @@ async function syncPlan(
   expect(result.errors, JSON.stringify(result)).toBeUndefined();
 }
 
-function intent(planId: string, amount: number, seller: string, owner = OWNER_A): Promise<Result> {
+function intent(
+  planId: string,
+  amount: number,
+  seller: string,
+  owner = OWNER_A,
+  currency = 'USD',
+): Promise<Result> {
   return request(() => handleCheckGovernance({
     plan_id: planId,
     caller: owner,
     target_agent: seller,
     tool: 'create_media_buy',
     purchase_type: 'media_buy',
-    proposed_commitment: { amount, currency: 'USD' },
-    payload: { total_budget: { amount, currency: 'USD' } },
+    proposed_commitment: { amount, currency },
+    payload: { total_budget: { amount, currency } },
   }, ctx(owner)));
 }
 
-async function approved(planId: string, amount: number, seller: string, owner = OWNER_A): Promise<Result> {
-  const check = await intent(planId, amount, seller, owner);
+async function approved(
+  planId: string,
+  amount: number,
+  seller: string,
+  owner = OWNER_A,
+  currency = 'USD',
+): Promise<Result> {
+  const check = await intent(planId, amount, seller, owner, currency);
   expect(check.verdict, JSON.stringify(check)).toBe('approved');
   return check;
 }
@@ -111,8 +128,14 @@ async function report(
 }
 
 /** A settled commit: approved intent, then a completed outcome. */
-async function committed(planId: string, amount: number, seller: string, owner = OWNER_A): Promise<void> {
-  const check = await approved(planId, amount, seller, owner);
+async function committed(
+  planId: string,
+  amount: number,
+  seller: string,
+  owner = OWNER_A,
+  currency = 'USD',
+): Promise<void> {
+  const check = await approved(planId, amount, seller, owner, currency);
   await report(planId, check, 'completed', owner);
 }
 
@@ -313,6 +336,183 @@ describe('aggregated committed spend (adcp#9083)', () => {
         if (settleFirst) await report('plan-1', atA, 'completed');
         expected(await intent('plan-1', amount, SELLER_2));
       }
+    });
+  });
+
+  describe('each threshold is compared in its own currency', () => {
+    const NO_RATE_FOR_EUR = 'No rate for currency EUR, so reallocation_threshold of 10000 USD counts as exceeded.';
+
+    beforeEach(async () => {
+      await syncPlan('usd', 10_000);
+      await syncPlan('eur', 10_000, OWNER_A, 'EUR');
+    });
+
+    const currencyFinding = (check: Result): Result | undefined =>
+      check.findings?.find((f: Result) => f.category_id === 'currency_conversion');
+
+    /** A create intent that states its amount only in the payload. */
+    const payloadOnly = (
+      currency: string,
+      served = '4.0',
+      extra: Record<string, unknown> = {},
+    ): Promise<Result> => request(() => handleCheckGovernance({
+      plan_id: 'usd',
+      caller: OWNER_A,
+      target_agent: SELLER_1,
+      tool: 'create_media_buy',
+      purchase_type: 'media_buy',
+      payload: { total_budget: { amount: 500, currency } },
+      ...extra,
+    }, ctx(OWNER_A, served)));
+
+    it('escalates a small commit after an earlier one in another currency, and records it in the audit entry', async () => {
+      await committed('eur', 1_000, SELLER_1, OWNER_A, 'EUR');
+      const check = await intent('usd', 500, SELLER_2);
+
+      escalates(check);
+      expect(currencyFinding(check)).toEqual({
+        category_id: 'currency_conversion',
+        severity: 'info',
+        explanation: NO_RATE_FOR_EUR,
+      });
+      expect(check.explanation).toContain('No rate for currency EUR');
+
+      const audit = await request(() => handleGetPlanAuditLogs(
+        { plan_ids: ['usd'], include_entries: true },
+        ctx(OWNER_A),
+      ));
+      const entry = audit.plans[0].entries.find((e: Result) => e.id === check.check_id);
+      expect(currencyFinding(entry)?.details).toEqual({
+        threshold_currency: 'USD',
+        amounts_without_rate: [{ amount: 1_000, currency: 'EUR' }],
+      });
+    });
+
+    it('counts an unsettled hold in another currency', async () => {
+      await approved('eur', 1_000, SELLER_1, OWNER_A, 'EUR');
+      const check = await intent('usd', 500, SELLER_2);
+      escalates(check);
+      expect(currencyFinding(check)?.explanation).toBe(NO_RATE_FOR_EUR);
+    });
+
+    it('sums commits in the threshold\'s currency as before', async () => {
+      await committed('eur', 4_000, SELLER_1, OWNER_A, 'EUR');
+      const under = await intent('eur', 2_500, SELLER_2, OWNER_A, 'EUR');
+      passes(under);
+      expect(currencyFinding(under)).toBeUndefined();
+
+      const over = await intent('eur', 4_000, SELLER_3, OWNER_A, 'EUR');
+      escalates(over);
+      expect(currencyFinding(over)).toBeUndefined();
+      expect(over.explanation).toContain('Committed spend, including this commit, exceeds');
+    });
+
+    it('treats an incoming commit stated in another currency as exceeded, then counts it in that currency', async () => {
+      const denied = await payloadOnly('EUR');
+      escalates(denied);
+      expect(currencyFinding(denied)?.explanation).toBe(NO_RATE_FOR_EUR);
+
+      passes(await payloadOnly('EUR', '4.0', {
+        human_approval: {
+          approved_by: 'human-reviewer-1',
+          approved_at: start.toISOString(),
+          approval_reference: denied.check_id,
+        },
+      }));
+      escalates(await intent('usd', 500, SELLER_2));
+    });
+
+    it.each([
+      { name: 'released by a failed outcome', seller: SELLER_1, release: async (check: Result) => { await report('eur', check, 'failed'); } },
+      { name: 'released at token expiry', seller: ONLINE_SELLER, release: async () => { vi.setSystemTime(minutesAfter(start, 20)); } },
+      {
+        name: 'outside the window',
+        // This seller's holds do not end at token expiry, so only the window applies.
+        seller: SELLER_1,
+        release: async () => {
+          vi.setSystemTime(new Date(start.getTime() + GOVERNANCE_AGGREGATION_WINDOW_DAYS * 86_400_000));
+        },
+      },
+    ])('does not escalate on another-currency hold that is $name', async ({ seller, release }) => {
+      const hold = await approved('eur', 1_000, seller, OWNER_A, 'EUR');
+      await release(hold);
+      const check = await intent('usd', 500, SELLER_2);
+      passes(check);
+      expect(currencyFinding(check)).toBeUndefined();
+    });
+
+    for (const served of ['3.3', '3.2']) {
+      it(`ignores currencies for a caller served ${served}`, async () => {
+        await committed('eur', 1_000, SELLER_1, OWNER_A, 'EUR');
+        for (const currency of ['USD', 'EUR']) {
+          const check = await payloadOnly(currency, served);
+          passes(check);
+          expect(currencyFinding(check)).toBeUndefined();
+        }
+      });
+    }
+  });
+
+  describe('the currency of a recorded commit', () => {
+    const base = { planId: 'plan-1', planOwnerAgentUrl: OWNER_A, governanceBindingId: 'gb-1' };
+    const intentRecord = {
+      ...base,
+      checkId: 'chk-1',
+      binding: 'proposed',
+      status: 'approved',
+      authorizedBudget: 1_000,
+      timestamp: start.toISOString(),
+    };
+    const session = (
+      planCurrency: string | undefined,
+      checks: Array<Record<string, unknown>> = [intentRecord],
+      outcomes: Array<Record<string, unknown>> = [],
+    ): SessionState => ({
+      governancePlans: new Map(planCurrency === undefined ? [] : [[
+        'plan-1',
+        { planId: 'plan-1', ownerAgentUrl: OWNER_A, budget: { currency: planCurrency } },
+      ]]),
+      governanceChecks: new Map(checks.map((check, i) => [String(i), check])),
+      governanceOutcomes: new Map(outcomes.map((outcome, i) => [String(i), outcome])),
+    }) as unknown as SessionState;
+    const spend = (state: SessionState) => aggregatedCommittedSpend(state, OWNER_A, 'USD', start.getTime());
+    const settled = {
+      ...base,
+      outcomeId: 'out-1',
+      outcomeType: 'completed',
+      committedBudget: 1_000,
+      timestamp: start.toISOString(),
+    };
+
+    it('takes the plan\'s currency when none is stored', () => {
+      expect(spend(session('USD'))).toEqual({ total: 1_000, unconverted: [] });
+      expect(spend(session('EUR'))).toEqual({ total: 0, unconverted: [{ amount: 1_000, currency: 'EUR' }] });
+    });
+
+    it('is unknown, so never summed, when none is stored and the plan is gone', () => {
+      expect(spend(session(undefined))).toEqual({ total: 0, unconverted: [{ amount: 1_000 }] });
+      expect(spend(session(undefined, [], [settled]))).toEqual({ total: 0, unconverted: [{ amount: 1_000 }] });
+    });
+
+    it('prefers the stored currency to the plan\'s current one', () => {
+      expect(spend(session('USD', [{ ...intentRecord, authorizedCurrency: 'EUR' }])))
+        .toEqual({ total: 0, unconverted: [{ amount: 1_000, currency: 'EUR' }] });
+      expect(spend(session('USD', [], [{ ...settled, committedCurrency: 'EUR' }])))
+        .toEqual({ total: 0, unconverted: [{ amount: 1_000, currency: 'EUR' }] });
+    });
+
+    it('lists an approved execution in another currency in place of the intent', () => {
+      const execution = {
+        ...base,
+        checkId: 'chk-2',
+        binding: 'committed',
+        status: 'approved',
+        authorizedBudget: 900,
+        statedCurrency: 'EUR',
+        timestamp: start.toISOString(),
+      };
+      expect(spend(session('USD', [intentRecord, execution])))
+        .toEqual({ total: 0, unconverted: [{ amount: 900, currency: 'EUR' }] });
     });
   });
 });
