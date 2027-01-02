@@ -933,6 +933,7 @@
               "indicator_types_evaluated": {
                 "items": {
                   "enum": [
+                    "pacing_risk",
                     "budget_constrained",
                     "flight_extension_opportunity",
                     "scale_budget_opportunity"
@@ -944,6 +945,7 @@
                   "properties": {
                     "type": {
                       "enum": [
+                        "pacing_risk",
                         "budget_constrained",
                         "flight_extension_opportunity",
                         "scale_budget_opportunity"
