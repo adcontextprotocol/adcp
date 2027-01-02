@@ -60,13 +60,13 @@ describe('get_media_buy_delivery by_package at the served release', () => {
   });
 
   it.each([
-    ['a canceled buy', { status: 'canceled', packages: [{ package_id: 'pkg_1', budget: 1000 }] }, {}],
-    ['a canceled package', { packages: [{ package_id: 'pkg_1', budget: 1000, canceled: true }] }, {}],
-    ['a paused package', { packages: [{ package_id: 'pkg_1', budget: 1000, paused: true }] }, {}],
-    ['a metric-filtered read', { packages: [{ package_id: 'pkg_1', budget: 1000 }] }, { requested_metrics: ['clicks'] }],
-  ])('returns a package row that satisfies the 4.0 schema for %s', async (_name, fixture, extra) => {
-    await seed('mb_with_package', { status: 'active', currency: 'USD', ...fixture });
-    const response = await read('mb_with_package', '4.0', extra);
+    ['a canceled buy', 'mb_canceled', { status: 'canceled', packages: [{ package_id: 'pkg_1', budget: 1000 }] }, {}],
+    ['a canceled package', 'mb_canceled_package', { packages: [{ package_id: 'pkg_1', budget: 1000, canceled: true }] }, {}],
+    ['a paused package', 'mb_paused_package', { packages: [{ package_id: 'pkg_1', budget: 1000, paused: true }] }, {}],
+    ['a metric-filtered read', 'mb_filtered', { packages: [{ package_id: 'pkg_1', budget: 1000 }] }, { requested_metrics: ['clicks'] }],
+  ])('returns a package row that satisfies the 4.0 schema for %s', async (_name, mediaBuyId, fixture, extra) => {
+    await seed(mediaBuyId, { status: 'active', currency: 'USD', ...fixture });
+    const response = await read(mediaBuyId, '4.0', extra);
     expect(rows(response)[0].by_package).toEqual([expect.objectContaining({ package_id: 'pkg_1' })]);
     const validation = validateSourceSchema('media-buy/get-media-buy-delivery-response.json', {
       status: 'completed',
