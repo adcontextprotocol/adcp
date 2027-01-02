@@ -1,0 +1,277 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/notification-config.json",
+  "title": "Notification Config",
+  "description": "Account-level webhook subscription for notifications whose lifecycle outlives any single media buy — creative state changes, library purges, account status changes, wholesale feed and collection card change webhooks, and future account-anchored resource events after those event types are added to this schema. This is distinct from `push-notification-config.json`, which anchors at a per-resource operation (a single task or media buy). The one-shot `sync_accounts.push_notification_config` channel may report the first async result of a provisioning request, while durable account lifecycle events such as later `payment_required` or `suspended` transitions use `account.status_changed` here. An account MAY register multiple notification configs to fan a single seller's events out to multiple buyer-side endpoints; each entry filters by `event_types`. As with push-notification-config, the default signing scheme is the AdCP RFC 9421 webhook profile against the seller's brand.json `agents[]` JWKS. AdCP 4.0 removes the legacy `authentication` block, which opted into Bearer or HMAC-SHA256 (#8662); a seller serving 3.x callers keeps accepting it from them and never echoes its credentials. Sellers MUST verify endpoint control before activating a new or changed active account-level notification config; delivery-time SSRF validation still applies to every fire.",
+  "type": "object",
+  "properties": {
+    "subscriber_id": {
+      "type": "string",
+      "description": "Buyer-supplied identifier for this subscription endpoint. This is the stable logical key within one account's notification_configs[] set: re-sending the same subscriber_id for the same account replaces that subscriber's URL, event_types, reporting_filter, signing_profile, and active flag rather than creating a duplicate. Echoed on every webhook payload and on every `webhook_activity[]` record fired against this config so the buyer can attribute fires across multiple endpoints. MUST be unique within the account's `notification_configs[]`. Sending two entries with the same `subscriber_id` in a single `sync_accounts` request array is rejected as a per-account validation failure with `INVALID_REQUEST` or `VALIDATION_ERROR`, and `error.field` MUST point at the duplicate entry. `subscriber_id` is the stable match key for the per-account declarative-replace diff. Always required (even with a single subscriber) so the SDK contract is uniform — no conditional required-when-multiple rules to trip up implementations. Format is opaque — recommended values are short kebab-case slugs (`buyer-primary`, `audit-bus`, `dx-team`).",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[A-Za-z0-9_.:-]{1,64}$"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Webhook endpoint URL. Same wire contract as `push-notification-config.url` — `format: \"uri\"`, no destination-port allowlist enforced by the protocol, SSRF protection via the IP-range check defined in docs/building/by-layer/L1/security.mdx#webhook-url-validation-ssrf. Sellers MUST validate URL syntax, HTTPS usage, hostname normalization, and reserved-range rejection when writing any config, including `active: false` configs. Sellers MUST complete an activation challenge or equivalent proof-of-control before treating a new or changed active subscriber as active."
+    },
+    "event_types": {
+      "type": "array",
+      "description": "Account-anchored notification types this subscriber wishes to receive on the registered `url`. The seller MUST NOT fire other types against this endpoint, and MUST NOT silently widen the filter when new account-anchored types are added. Creative lifecycle, assignment, indicator, account status, wholesale feed, collection card (collection_card.* and collection_catalog.bulk_change, experimental: register them only with a seller that lists them in wholesale_feed_webhooks.event_types), reporting.delivery_ready, reporting.status_changed, reporting.ledger_changed, and experimental proposal.created events are valid here; media-buy-anchored types (`scheduled`, `final`, `delayed`, `adjusted`, `window_update`, `impairment`) and agent-anchored types (`capabilities.changed`) are schema-invalid on this surface and sellers MUST reject those entries as per-account validation failures with `INVALID_REQUEST` or `VALIDATION_ERROR` and `error.field` pointing at the invalid `event_types` entry rather than silently dropping them.",
+      "items": {
+        "type": "string",
+        "enum": [
+          "creative.status_changed",
+          "creative.assignment_changed",
+          "indicators.changed",
+          "creative.purged",
+          "creative.staged_update_changed",
+          "account.status_changed",
+          "account.change_recorded",
+          "product.created",
+          "product.updated",
+          "product.priced",
+          "product.removed",
+          "signal.created",
+          "signal.updated",
+          "signal.priced",
+          "signal.removed",
+          "wholesale_feed.bulk_change",
+          "collection_card.updated",
+          "collection_card.removed",
+          "collection_catalog.bulk_change",
+          "reporting.delivery_ready",
+          "reporting.status_changed",
+          "reporting.ledger_changed",
+          "proposal.created",
+          "proposal.offered"
+        ]
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "reporting_filter": {
+      "type": "object",
+      "x-status": "experimental",
+      "description": "Optional feed selection for reporting.* events only. Valid only when event_types includes a reporting event. Omit to receive all feeds for the selected event types. Sellers MUST NOT send a reporting event unless at least one affected feed owned by the authenticated caller that registered this notification config matches every supplied selector. delivery_config_ids matches exact caller-owned IDs, feed_purposes matches purpose, and period_durations matches the configuration schedule's exact ISO 8601 period duration. Values within each list are alternatives. Other event types are unaffected.",
+      "properties": {
+        "delivery_config_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9_.:-]{1,64}$",
+            "x-entity": "reporting_delivery_config"
+          },
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "feed_purposes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "pacing",
+              "analytics",
+              "billing"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "period_durations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^P(?=.*[1-9])(?=\\d|T)(?:\\d+Y)?(?:\\d+M)?(?:\\d+D)?(?:T(?=\\d)(?:\\d+H)?(?:\\d+M)?(?:\\d+S)?)?$",
+            "maxLength": 64,
+            "description": "ISO 8601 duration matched exactly against the offering's schedule.period_duration."
+          },
+          "minItems": 1,
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "delivery_config_ids"
+          ]
+        },
+        {
+          "required": [
+            "feed_purposes"
+          ]
+        },
+        {
+          "required": [
+            "period_durations"
+          ]
+        }
+      ],
+      "x-adcp-validation": {
+        "verifier_constraints": {
+          "caller_scope": "Evaluate every selector only against affected reporting delivery configurations owned by the authenticated caller that registered the notification config for this account. A seller MUST NOT resolve IDs or selector matches against another caller's configurations.",
+          "application": "A seller that applies reporting_filter MUST echo the unchanged filter in the applied notification_configs returned by sync_accounts and list_accounts. A seller that recognizes reporting_filter but cannot apply it MUST reject the account entry and leave the previous notification configuration set unchanged. A buyer that does not see its filter echoed MUST assume the filter is not applied.",
+          "unknown_delivery_config_ids": "A seller MUST accept a syntactically valid delivery_config_ids value that does not yet identify a caller-owned configuration for the account. It matches no feed until that caller creates the configuration, after which it participates in matching without requiring the notification config to be replaced."
+        },
+        "spec": "docs/accounts/tasks/sync_accounts.mdx#select-reporting-feeds"
+      },
+      "additionalProperties": true
+    },
+    "product_payload_view": {
+      "type": "string",
+      "enum": [
+        "canonical",
+        "legacy"
+      ],
+      "description": "Product webhook representation selected by this subscriber. Use canonical with lifecycle_tools.list_products; legacy is for 3.x get_products consumers. When absent, sellers emit the legacy representation. Sellers emit exactly canonical_product/canonical_pricing_options or product/pricing_options accordingly. Valid only when event_types includes a product.* event. The default is stated here rather than as a schema default so serializers that materialize defaults do not add the field to configs without a product.* event. Sellers echoing configs on sync_accounts or list_accounts MUST NOT add product_payload_view to a config whose event_types includes no product.* event."
+    },
+    "signing_profile": {
+      "x-status": "experimental",
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/enums/webhook-signing-profile.json",
+      "description": "Webhook-signing profile the seller uses for every delivery to this `url`. When it is omitted, the seller signs with `adcp/webhook-signing/v1`. A seller whose `webhook_signing.profiles` does not list it rejects the entry as a per-account validation failure with `INVALID_REQUEST` or `VALIDATION_ERROR` and `error.field` pointing at it.",
+      "x-added-in": "3.3.0"
+    },
+    "active": {
+      "type": "boolean",
+      "default": true,
+      "description": "When false, the seller persists the configuration but suppresses fires. Use to pause a noisy subscriber without losing the registration. Sellers MUST NOT skip persisting the entry when `active: false` — the buyer's next `sync_accounts` MUST observe the same array, otherwise the buyer cannot distinguish pause from drop. Paused configs may skip only the outbound proof challenge while inactive; sellers MUST still enforce URL parsing, HTTPS, hostname normalization, and reserved-range rejection at write time. Reactivation requires full SSRF validation with connect pinning plus proof-of-control for any tuple without current valid proof."
+    },
+    "ext": {
+      "$ref": "https://adcontextprotocol.org/schemas/4.0.0-beta.2/core/ext.json"
+    }
+  },
+  "required": [
+    "subscriber_id",
+    "url",
+    "event_types"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "reporting_filter"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event_types": {
+            "contains": {
+              "pattern": "^reporting\\."
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "product_payload_view"
+        ]
+      },
+      "then": {
+        "properties": {
+          "event_types": {
+            "contains": {
+              "enum": [
+                "product.created",
+                "product.updated",
+                "product.priced",
+                "product.removed"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "additionalProperties": true,
+  "examples": [
+    {
+      "subscriber_id": "daily-analytics",
+      "url": "https://buyer.example/webhooks/reporting",
+      "event_types": [
+        "reporting.ledger_changed",
+        "reporting.status_changed"
+      ],
+      "reporting_filter": {
+        "delivery_config_ids": [
+          "analytics-daily"
+        ],
+        "feed_purposes": [
+          "analytics"
+        ],
+        "period_durations": [
+          "P1D"
+        ]
+      }
+    },
+    {
+      "subscriber_id": "buyer-primary",
+      "url": "https://buyer.example/webhooks/adcp/creative",
+      "event_types": [
+        "creative.status_changed",
+        "creative.purged"
+      ],
+      "active": true
+    },
+    {
+      "subscriber_id": "audit-bus",
+      "url": "https://audit.buyer.example/adcp/ingest",
+      "event_types": [
+        "creative.status_changed",
+        "creative.purged"
+      ],
+      "active": true
+    },
+    {
+      "subscriber_id": "account-lifecycle",
+      "url": "https://buyer.example/webhooks/adcp/accounts",
+      "event_types": [
+        "account.status_changed"
+      ],
+      "active": true
+    },
+    {
+      "subscriber_id": "wholesale-feed-sync",
+      "url": "https://buyer.example/webhooks/adcp/wholesale-feed",
+      "event_types": [
+        "product.created",
+        "product.updated",
+        "product.priced",
+        "product.removed",
+        "signal.created",
+        "signal.updated",
+        "signal.priced",
+        "signal.removed",
+        "wholesale_feed.bulk_change"
+      ],
+      "product_payload_view": "canonical",
+      "active": true
+    },
+    {
+      "subscriber_id": "card-mirror",
+      "url": "https://buyer.example/webhooks/adcp/collection-cards",
+      "event_types": [
+        "collection_card.updated",
+        "collection_card.removed",
+        "collection_catalog.bulk_change"
+      ],
+      "active": true
+    },
+    {
+      "subscriber_id": "buyer-primary",
+      "url": "https://buyer.example/webhooks/adcp",
+      "event_types": [
+        "creative.status_changed"
+      ],
+      "active": true
+    }
+  ]
+}
