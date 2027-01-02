@@ -1,3 +1,5 @@
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { handleCreateMediaBuy, handleSyncCreatives, handleValidateInput } from '../../src/training-agent/task-handlers.js';
 import { buildCatalog } from '../../src/training-agent/product-factory.js';
