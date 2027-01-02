@@ -221,7 +221,7 @@ function doohResponder(storyboard: Storyboard, broken?: string): Respond {
       } };
       case 'get_media_buy_delivery': return { success: true, data: {
         reporting_period: { start: '2026-10-01T00:00:00Z', end: '2026-10-02T00:00:00Z' },
-        media_buy_deliveries: [{ media_buy_id: 'dooh-buy', status: 'active', totals: metrics,
+        media_buy_deliveries: [{ media_buy_id: 'dooh-buy', media_buy_status: 'active', totals: metrics,
           by_package: [{ package_id: 'dooh-package', spend: 5000, pricing_model: 'flat_rate', rate: 5000, currency: 'USD', ...metrics }],
         }], context,
       } };
