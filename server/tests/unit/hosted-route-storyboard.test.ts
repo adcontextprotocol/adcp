@@ -1,11 +1,12 @@
 /**
- * The hosted `comply()` routeStoryboard hook.
+ * Hosted `comply()` routing and declared test kits.
  *
- * - #7772: a storyboard whose declared test kit is a live-mode principal
- *   (`comply_controller_mode_gate`) must send its `from_test_kit` steps with
- *   that kit's key, not the owner's grading credential the hosted run copies
- *   into the run-level test kit. Proven through the real SDK `comply()`
- *   against a loopback seller that implements the gate.
+ * - #7772 / #8929: a storyboard whose declared test kit is a live-mode
+ *   principal (`comply_controller_mode_gate`) must send its `from_test_kit`
+ *   steps with that kit's key, not the owner's grading credential. Hosted runs
+ *   now send that credential as `test_kit_auth`, which the SDK lays over
+ *   sandbox kits only. Proven through the real SDK `comply()` against a
+ *   loopback seller that implements the gate.
  * - #7758: `requires: [multi_agent]` storyboards are routed with minted
  *   per-run credentials (collected for redaction), or skipped with a reason.
  */
@@ -16,18 +17,14 @@ import { resolve } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import YAML from 'yaml';
-import { comply, loadStoryboardFile, type Storyboard } from '@adcp/sdk/testing';
+import { comply, loadStoryboardFile } from '@adcp/sdk/testing';
 
 vi.hoisted(() => {
   process.env.TRAINING_GOVERNANCE_CREDENTIAL_SECRET = require('node:crypto').randomBytes(32).toString('hex') as string;
 });
 
-import {
-  LIVE_MODE_AGENT_KEY,
-  createHostedRouteStoryboard,
-  liveModeTestKitRoute,
-} from '../../src/compliance/hosted-route-storyboard.js';
-import type { TestKit } from '../../src/services/storyboards.js';
+import { createHostedRouteStoryboard } from '../../src/compliance/hosted-route-storyboard.js';
+import { withHostedTestKitAuth } from '../../src/compliance/hosted-run-test-kit.js';
 
 const REPO = resolve(__dirname, '../../..');
 const SOURCE = resolve(REPO, 'static/compliance/source');
@@ -37,63 +34,37 @@ const BUNDLE_SCHEMAS = resolve(REPO, 'dist/schemas/3.2.0-rc.7');
 const SELLER_URL = 'https://seller.route-hook.example/mcp';
 const OWNER_TOKEN = 'owner-grading-credential-0123456789';
 
-function loadKit(file: string): TestKit {
-  return YAML.parse(readFileSync(resolve(SOURCE, 'test-kits', file), 'utf8')) as TestKit;
-}
-
-const LIVE_KIT = loadKit('acme-outdoor-live.yaml');
-const SANDBOX_KIT = loadKit('acme-outdoor.yaml');
+const LIVE_KIT = YAML.parse(readFileSync(resolve(BUNDLE, 'test-kits/acme-outdoor-live.yaml'), 'utf8')) as {
+  sandbox?: boolean;
+  auth?: { api_key?: string };
+};
 const MODE_GATE = loadStoryboardFile(resolve(SOURCE, 'universal/comply-controller-mode-gate.yaml'));
 const GOVERNANCE_APPROVED = loadStoryboardFile(resolve(SOURCE, 'protocols/media-buy/scenarios/governance_approved.yaml'));
 
-function hook(resolveTestKit: (id: string) => TestKit | undefined = () => undefined, secrets = new Set<string>()) {
+function hook(secrets = new Set<string>()) {
   return createHostedRouteStoryboard({
     auth: { type: 'bearer', token: OWNER_TOKEN },
-    resolveTestKit,
     secrets,
   });
 }
 
 const context = (agentUrl = SELLER_URL) => ({ agent_url: agentUrl, profile: {} as never });
 
-describe('liveModeTestKitRoute (#7772)', () => {
-  it('runs every from_test_kit step with the declared live-mode kit key, only against the agent under test', () => {
-    const route = liveModeTestKitRoute(MODE_GATE, SELLER_URL, LIVE_KIT);
-    if (!route || !('agents' in route)) throw new Error('expected a route');
-    expect(route.default_agent).toBe(LIVE_MODE_AGENT_KEY);
-    expect(route.agents).toEqual({ [LIVE_MODE_AGENT_KEY]: { url: SELLER_URL } });
-    const steps = route.storyboard!.phases.flatMap(p => p.steps);
-    expect(steps.map(s => s.auth)).toEqual([{ type: 'api_key', value: 'demo-acme-outdoor-live-v1' }]);
-    // The loaded storyboard is not mutated.
-    expect(MODE_GATE.phases[0].steps[0].auth).toEqual({ type: 'api_key', from_test_kit: true });
-  });
-
-  it('leaves sandbox kits, kits without a key, and mixed-auth storyboards alone', () => {
-    expect(liveModeTestKitRoute(MODE_GATE, SELLER_URL, SANDBOX_KIT)).toBeUndefined();
-    expect(liveModeTestKitRoute(MODE_GATE, SELLER_URL, undefined)).toBeUndefined();
-    expect(liveModeTestKitRoute(MODE_GATE, SELLER_URL, { ...LIVE_KIT, auth: {} })).toBeUndefined();
-    const mixed = structuredClone(MODE_GATE) as Storyboard;
-    mixed.phases[0].steps.push({ ...mixed.phases[0].steps[0], id: 'sandbox_step', auth: undefined } as never);
-    expect(liveModeTestKitRoute(mixed, SELLER_URL, LIVE_KIT)).toBeUndefined();
-  });
-});
-
 describe('createHostedRouteStoryboard', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it('routes live-mode kit storyboards and leaves ordinary storyboards to comply()', async () => {
-    const route = hook(id => (id === MODE_GATE.id ? LIVE_KIT : SANDBOX_KIT));
-    const live = await route(MODE_GATE, context());
-    expect(live && 'agents' in live && live.default_agent).toBe(LIVE_MODE_AGENT_KEY);
+  it('leaves live-mode kit storyboards and ordinary storyboards to comply()', async () => {
+    const route = hook();
+    expect(await route(MODE_GATE, context())).toBeUndefined();
     const ordinary = loadStoryboardFile(resolve(SOURCE, 'protocols/media-buy/scenarios/governance_agent_binding_acceptance.yaml'));
     expect(await route(ordinary, context())).toBeUndefined();
   });
 
   it('routes multi_agent governance storyboards with minted per-run credentials and collects them for redaction', async () => {
     const secrets = new Set<string>();
-    const result = await hook(() => undefined, secrets)(GOVERNANCE_APPROVED, context());
+    const result = await hook(secrets)(GOVERNANCE_APPROVED, context());
     if (!result || !('agents' in result)) throw new Error(`expected a route: ${JSON.stringify(result)}`);
     expect(Object.keys(result.agents).sort()).toEqual(['governance', 'sales']);
     expect(result.agents.sales).toEqual({ url: SELLER_URL, auth: { type: 'bearer', token: OWNER_TOKEN } });
@@ -107,7 +78,7 @@ describe('createHostedRouteStoryboard', () => {
   it('skips multi_agent storyboards with a reason when hosted governance is not enabled', async () => {
     vi.stubEnv('TRAINING_GOVERNANCE_CREDENTIAL_SECRET', '');
     const secrets = new Set<string>();
-    const result = await hook(() => undefined, secrets)(GOVERNANCE_APPROVED, context());
+    const result = await hook(secrets)(GOVERNANCE_APPROVED, context());
     expect(result).toEqual({ skip: expect.stringContaining('not enabled') });
     expect(secrets.size).toBe(0);
   });
@@ -197,31 +168,36 @@ function stepTotals(result: Awaited<ReturnType<typeof comply>>) {
   return { total: summary.total_steps, passed: summary.steps_passed, failed: summary.steps_failed };
 }
 
-describe('hosted suite runs grade comply_controller_mode_gate with the live-mode principal (#7772)', () => {
-  async function run(withHook: boolean) {
+describe('hosted suite runs grade comply_controller_mode_gate with the live-mode principal (#7772, #8929)', () => {
+  // The run-level kit withHostedAuthTestKit builds on every hosted suite run.
+  const RUN_KIT = { auth: { api_key: OWNER_TOKEN, probe_task: 'list_creatives' } };
+
+  async function run(asOverlay: boolean) {
     const seller = await startGatedSeller();
     servers.push(seller.server);
+    const kitOptions = asOverlay ? withHostedTestKitAuth({ test_kit: RUN_KIT }, undefined) : { test_kit: RUN_KIT };
     const result = await comply(seller.url, {
       storyboards: ['comply_controller_mode_gate'],
       complianceDir: BUNDLE,
       schemaRoot: BUNDLE_SCHEMAS,
       auth: { type: 'bearer', token: OWNER_TOKEN },
-      // What withHostedAuthTestKit does on every hosted suite run.
-      test_kit: { auth: { api_key: OWNER_TOKEN, probe_task: 'list_creatives' } },
+      ...kitOptions,
       allow_http: true,
       transport: { allowPrivateIp: true },
-      ...(withHook && {
-        routeStoryboard: createHostedRouteStoryboard({
-          auth: { type: 'bearer', token: OWNER_TOKEN },
-          resolveTestKit: id => (id === 'comply_controller_mode_gate' ? LIVE_KIT : undefined),
-          secrets: new Set(),
-        }),
+      routeStoryboard: createHostedRouteStoryboard({
+        auth: { type: 'bearer', token: OWNER_TOKEN },
+        secrets: new Set(),
       }),
     } as Parameters<typeof comply>[1]);
     return { result, seller };
   }
 
-  it('reproduces the bug without the hook: the gate probe is sent as the owner sandbox principal', async () => {
+  it('declares the live key in a kit that sets sandbox: false', () => {
+    expect(LIVE_KIT.sandbox).toBe(false);
+    expect(LIVE_KIT.auth?.api_key).toBe(LIVE_KEY);
+  });
+
+  it('reproduces the bug with a run-level kit: the gate probe is sent as the owner sandbox principal', async () => {
     const { result, seller } = await run(false);
     const probe = seller.seen.find(s => s.scenario === 'force_creative_status');
     expect(probe?.authorization).toBe(`Bearer ${OWNER_TOKEN}`);
@@ -230,7 +206,7 @@ describe('hosted suite runs grade comply_controller_mode_gate with the live-mode
     expect(stepTotals(result).passed).toBe(0);
   }, 60_000);
 
-  it('sends the gate probe with the live-mode kit key and passes against a correct seller', async () => {
+  it('sends the gate probe with the live-mode kit key under test_kit_auth and passes against a correct seller', async () => {
     const { result, seller } = await run(true);
     const probes = seller.seen.filter(s => s.scenario === 'force_creative_status');
     expect(probes.length).toBe(1);

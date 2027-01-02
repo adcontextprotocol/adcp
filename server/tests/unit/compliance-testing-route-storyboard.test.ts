@@ -1,6 +1,6 @@
 /**
  * The hosted comply() wrapper hands the SDK a per-storyboard routing hook
- * (#7758, #7772) and scrubs every credential that hook minted from the
+ * (#7758) and scrubs every credential that hook minted from the
  * result before any caller (heartbeat, evaluate_agent_quality, registry
  * refresh) stores, renders, or logs it.
  */
@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => {
   return {
     sdkComply: vi.fn(),
     discovery: vi.fn(),
-    getTestKitForStoryboard: vi.fn(),
     target: {
       requested: '3.2',
       version: '3.2.0-rc.7',
@@ -49,10 +48,6 @@ vi.mock('../../src/services/hosted-compliance-version.js', () => ({
   selectHostedComplianceTargetForProfile: () => mocks.target,
   withHostedComplianceRunOptions: (options: Record<string, unknown>) => options,
   withHostedTestOptions: (options: Record<string, unknown>) => options,
-}));
-
-vi.mock('../../src/services/storyboards.js', () => ({
-  getTestKitForStoryboard: mocks.getTestKitForStoryboard,
 }));
 
 import { loadStoryboardFile } from '@adcp/sdk/testing';
@@ -93,18 +88,16 @@ describe('hosted comply() routing hook', () => {
     expect(serialized).toContain('[redacted]');
   });
 
-  it('resolves declared test kits from the bundle the run grades against', async () => {
+  it('leaves declared test-kit storyboards to comply(), which loads the declared kit (#8929)', async () => {
     mocks.discovery.mockResolvedValue({ profile: { tools: [] }, steps: [] });
     const modeGate = loadStoryboardFile(resolve(SOURCE, 'universal/comply-controller-mode-gate.yaml'));
+    let routed: unknown = 'not called';
     mocks.sdkComply.mockImplementation(async (agentUrl: string, options: { routeStoryboard?: (...args: unknown[]) => unknown }) => {
-      await options.routeStoryboard!(modeGate, { agent_url: agentUrl, profile: {} });
+      routed = await options.routeStoryboard!(modeGate, { agent_url: agentUrl, profile: {} });
       return { agent_profile: {} };
     });
     await comply(SELLER_URL, {}, mocks.target as never);
-    expect(mocks.getTestKitForStoryboard).toHaveBeenCalledWith(
-      modeGate.id,
-      expect.objectContaining({ complianceDir: mocks.target.complianceDir }),
-    );
+    expect(routed).toBeUndefined();
   });
 
   it('keeps a caller-supplied routeStoryboard', async () => {
