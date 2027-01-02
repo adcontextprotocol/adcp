@@ -316,9 +316,17 @@
                     },
                     "by_creative": {
                       "type": "array",
-                      "description": "Metrics broken down by creative within this package. Available when the seller supports creative-level reporting.",
+                      "description": "Metrics broken down by creative within this package, one row per creative_id. Available when the seller supports creative-level reporting. Populated when by_creative_grouped_by is creative_id (the default); when it is creative_name, by_creative_name is populated instead and this is absent.",
                       "items": {
                         "$ref": "/schemas/core/creative-delivery-metrics.json"
+                      }
+                    },
+                    "by_creative_name": {
+                      "type": "array",
+                      "x-added-in": "4.0.0",
+                      "description": "Metrics broken down by creative, combining rows that share the same creative_name (reporting_dimensions.creative.group_by: creative_name) into one row — an ad reused across ad sets, placements or flights under different creative_id values reports once. Populated instead of by_creative when by_creative_grouped_by is creative_name.",
+                      "items": {
+                        "$ref": "/schemas/core/creative-delivery-metrics-by-name.json"
                       }
                     },
                     "by_format": {
@@ -359,15 +367,21 @@
                     },
                     "by_creative_truncated": {
                       "type": "boolean",
-                      "description": "Whether by_creative was truncated due to the requested limit or a seller-imposed maximum. Sellers MUST return this flag whenever by_creative is present and the request included reporting_dimensions.creative (false means the list is complete). When the breakdown was returned automatically without a request key, the flag is RECOMMENDED but not required — automatic rows carry no completeness contract."
+                      "description": "Whether by_creative or by_creative_name (whichever is present) was truncated due to the requested limit or a seller-imposed maximum. Sellers MUST return this flag whenever by_creative or by_creative_name is present and the request included reporting_dimensions.creative (false means the list is complete). When the breakdown was returned automatically without a request key, the flag is RECOMMENDED but not required — automatic rows carry no completeness contract."
                     },
                     "by_creative_sorted_by": {
                       "$ref": "/schemas/enums/sort-metric.json",
-                      "description": "The metric actually used to order by_creative rows. Sellers MUST return this field whenever by_creative is present and the request included reporting_dimensions.creative. When the seller cannot sort by the requested sort_by metric it falls back to 'spend'; this echo makes the fallback visible instead of silently returning rows the buyer will misread as ordered by the requested metric. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
+                      "description": "The metric actually used to order by_creative or by_creative_name (whichever is present). Sellers MUST return this field whenever by_creative or by_creative_name is present and the request included reporting_dimensions.creative. When the seller cannot sort by the requested sort_by metric it falls back to 'spend'; this echo makes the fallback visible instead of silently returning rows the buyer will misread as ordered by the requested metric. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
                     },
                     "by_creative_sort_direction": {
                       "$ref": "/schemas/enums/sort-direction.json",
-                      "description": "The direction actually applied to by_creative ordering. Sellers MUST return this field whenever by_creative is present and the request included reporting_dimensions.creative, alongside by_creative_sorted_by. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
+                      "description": "The direction actually applied to ordering by_creative or by_creative_name (whichever is present). Sellers MUST return this field whenever by_creative or by_creative_name is present and the request included reporting_dimensions.creative, alongside by_creative_sorted_by. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
+                    },
+                    "by_creative_grouped_by": {
+                      "type": "string",
+                      "enum": ["creative_id", "creative_name"],
+                      "x-added-in": "4.0.0",
+                      "description": "The row grain actually applied, echoing the request's reporting_dimensions.creative.group_by, and which of by_creative ('creative_id') or by_creative_name ('creative_name') is present. Sellers MUST return this field whenever by_creative or by_creative_name is present and the request included reporting_dimensions.creative.group_by. A seller that does not support 'creative_name' grouping returns 'creative_id' here even when the buyer requested 'creative_name'. When the breakdown was returned automatically without a request key, the field is RECOMMENDED but not required — automatic rows carry no completeness contract."
                     },
                     "by_keyword": {
                       "type": "array",
