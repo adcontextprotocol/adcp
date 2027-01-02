@@ -1,0 +1,178 @@
+---
+title: register_interest
+description: "register_interest lets a seller's agent introduce itself to a buying agent that accepts introductions. The call is signed, carries no authority and creates no relationship."
+"og:title": "AdCP — register_interest"
+testable: false
+---
+
+`register_interest` lets an agent introduce itself to an agent it has not worked with. A buying agent MAY serve it. A seller's agent signs the call and says what role it plays and where it lives. The buyer then evaluates the seller exactly as it would one it had found itself.
+
+The call is a hint about where to look. It carries no authority, creates no relationship and promises no answer.
+
+<Note>
+**Experimental.** [`register_interest`](/docs/protocol/register_interest) is part of the experimental `account.agent_onboarding` surface ([#9330](https://github.com/adcontextprotocol/adcp/issues/9330)) and may change between releases with at least 6 weeks' notice. It is optional. A buying agent that declares nothing receives nothing, and a caller that never uses the task loses nothing. The task is defined for the buyer side only.
+</Note>
+
+{/* Schema links use /schemas/latest/ because these schemas are not yet in any released version; update to the version alias after the next release. */}
+
+**Request schema:** [`protocol/register-interest-request.json`](https://adcontextprotocol.org/schemas/latest/protocol/register-interest-request.json)
+**Response schema:** [`protocol/register-interest-response.json`](https://adcontextprotocol.org/schemas/latest/protocol/register-interest-response.json)
+
+## Declaration
+
+A buying agent declares the task with `interest` in its [buyer onboarding posture](https://adcontextprotocol.org/schemas/v3/core/buyer-onboarding-posture.json), which it publishes in [trust.json](/docs/reference/trust-json) at `profiles.adcp.onboarding`:
+
+```json
+{
+  "$schema": "/schemas/latest/core/buyer-onboarding-posture.json",
+  "mode": "open",
+  "requirements": [{ "kind": "aao_verified", "role": "media-buy" }],
+  "interest": { "supported": true }
+}
+```
+
+- The task is served at the agent's endpoint, which a caller locates from the entry's `url` as for any AdCP agent. A record-level default posture applies to each agent entry it covers.
+- An agent that declares `interest.supported: true` serves two tasks: `register_interest` and [`get_adcp_capabilities`](/docs/protocol/get_adcp_capabilities), which [every AdCP agent implements](/docs/protocol/required-tasks#shared).
+- It MUST list `register_interest` in MCP `tools/list` or in its A2A Agent Card.
+- A buyer SHOULD NOT declare `interest` when its mode is `invite_only`.
+
+The capabilities response carries what a caller needs before it calls:
+
+- `adcp.idempotency`: the replay window for `idempotency_key`;
+- `request_signing`: `web-bot-auth` in `profiles`, and `register_interest` in `required_for` and `supported_for`;
+- `experimental_features`: `signing.web_bot_auth`, because the agent accepts that signing profile, and `account.agent_onboarding`, which covers the buyer posture and this task.
+
+`register_interest` belongs to no protocol in `supported_protocols`, so serving it adds no value to that list. A buyer that serves only these two tasks sends an [empty list](/docs/protocol/get_adcp_capabilities#supported_protocols), and only callers on 4.1 or later can read its response:
+
+```json
+{
+  "$schema": "/schemas/latest/protocol/get-adcp-capabilities-response.json",
+  "status": "completed",
+  "adcp_version": "4.1",
+  "adcp": {
+    "supported_versions": ["4.1"],
+    "idempotency": { "supported": true, "replay_ttl_seconds": 86400 }
+  },
+  "supported_protocols": [],
+  "request_signing": {
+    "supported": true,
+    "covers_content_digest": "required",
+    "profiles": ["web-bot-auth"],
+    "required_for": ["register_interest"],
+    "supported_for": ["register_interest"]
+  },
+  "experimental_features": ["signing.web_bot_auth", "account.agent_onboarding"]
+}
+```
+
+## Request
+
+```json
+{
+  "$schema": "/schemas/latest/protocol/register-interest-request.json",
+  "idempotency_key": "0f4d6c2e-8a51-4a57-9a53-0c1d2b7e9f10",
+  "role": "adcp:sales",
+  "organization": { "name": "StreamHaus", "domain": "streamhaus.example" },
+  "agent_url": "https://sales.streamhaus.example/mcp",
+  "contact": { "name": "Partnerships", "email": "partnerships@streamhaus.example" },
+  "message": "CTV and online video in DE and AT. We pass the media-buy storyboards on 3.3."
+}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `idempotency_key` | Yes | Makes a retry safe, as on [every state-mutating task](/docs/building/by-layer/L1/security#idempotency). |
+| `role` | Yes | The role in which the caller approaches, as a [trust.json](/docs/reference/trust-json) role token. For a buyer's posture toward sellers this is `adcp:sales`. A receiver MAY accept other roles, such as `adcp:signals`. |
+| `organization` | Yes | `name` (required) and `domain` (optional, a registrable domain). |
+| `agent_url` | No | The caller's agent endpoint. |
+| `contact` | No | `name` and `email` of a team to reply to. |
+| `message` | No | Free text, at most 1,000 characters. |
+
+The standard envelope fields (`context`, `ext` and the version fields) apply as on other tasks.
+
+Before it calls, the caller's operator publishes a trust.json record that lists the calling agent with this role. [Rule 2](#rules-for-the-receiver) checks it.
+
+## Response
+
+```json
+{
+  "$schema": "/schemas/latest/protocol/register-interest-response.json",
+  "status": "completed",
+  "message": "We review new sellers weekly.",
+  "url": "https://buyer.example/partners"
+}
+```
+
+`status: "completed"` means that the call was received, and nothing more. `status` and `message` are the standard envelope fields. `message` and `url` are optional and static: they are the same for every caller. The caller treats both as untrusted: it surfaces `url` to a person and never fetches or executes it.
+
+There is no read task, no status to poll and no webhook. The answer to an introduction is the receiver's ordinary behavior: it calls the caller's agent, or it does not.
+
+## Signing
+
+The call MUST be signed under the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile). [Which URL a signature covers](/docs/building/by-layer/L1/wba-profile#which-url-a-signature-covers) says which address the caller signs and the receiver compares.
+
+The receiver MUST answer `403`, without `Accept-Signature`, when the host of the request is not one of its own public hosts. Without this check, another receiver can forward an introduction that was signed for it. When a proxy rewrites the host, the signing profile says which URL to use.
+
+The signature is required from every caller. A receiver that also accepts other credentials, such as a bearer token, MUST configure them to refuse this task, as [the strict posture](/docs/building/by-layer/L1/security#composition-with-fallback-authenticators) describes for signing that is unconditional. Without a signer there is no origin, and rule 2 has nothing to check.
+
+An unsigned call gets the profile's `403` with `Accept-Signature`, whatever other signing profiles the receiver advertises. A call signed only under another profile, such as the AdCP RFC 9421 profile, gets the same answer. An AdCP error body, when sent, carries [`AUTH_MISSING`](/docs/building/verification/compliance-catalog#error-code-auth-missing).
+
+## Rules for the receiver
+
+These rules are normative for an agent that implements the task.
+
+1. **No authority.** Receiving a call MUST NOT create or change a principal, a relationship, an account, a grant or any access decision. The receiver evaluates the caller exactly as it would a counterparty it found itself: capabilities, registry evidence, trust.json, and its own published requirements.
+
+2. **What a signature proves.** It proves the signer's origin. The receiver MUST derive the caller's trust record from that origin and check that the record lists the agent with the claimed `role`, as [Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities) describes. When the record does not list the agent or lacks the role, the receiver answers [`PERMISSION_DENIED`](/docs/building/verification/compliance-catalog#error-code-permission-denied) with no `details`. The record is public and belongs to the caller, so this answer shows nothing about the receiver's opinion. The check runs after the signature verifies, never on the signature path. An `agent_url` whose [canonical origin](/docs/reference/url-canonicalization#canonical-origin) is not the signer's origin is a claim, and so is an `organization.domain` other than the signer's registrable domain. The signature proves nothing about `organization.name` or `contact`.
+
+3. **Text is data.** Every value in the request is untrusted input: `message`, `organization.name` and `contact`, and also `context`, `ext` and any member that the schema does not define. A receiver MUST NOT treat it as instructions to a model. It surfaces a URL in the request to a person, or hands it to its normal discovery with that path's [SSRF protections](/docs/building/by-layer/L1/security#webhook-url-validation-ssrf). It MUST NOT fetch one, or send a message to `contact`, as a side effect of the call: the caller can enter an address that is not its own. Verifying the caller fetches only the signer's well-known files (key directory, trust.json with its one `authoritative_location` hop, revocation list), with the same SSRF protections, behind a limit per client that applies before verification.
+
+4. **One acknowledgement for everyone.** For a request the receiver accepts, the response MUST NOT vary with whether the receiver already knows the caller, what it thinks of it, or what it will do next. For the same reason, the receiver MUST NOT refuse a call because it already knows the caller, because of what it thinks of the caller, or because of what it will do next. A refusal for a cause that says nothing about the caller, such as an unsupported version or a storage failure, stays possible.
+
+5. **Modes.** Under `open` the call is a hint about where to look. Under `application` it replaces first contact only: the rest of the application still happens at the posture's `url`. A caller SHOULD NOT call the task when the mode is `invite_only`.
+
+6. **Limits.** Receivers SHOULD rate-limit per operator domain, the registrable domain of the signer's origin. A signer controls its subdomains and its keys, so a limit per origin or per key does not hold. The receiver MUST bound the replay cache that verification fills, with a share per operator domain. When the cache is full, the receiver MUST refuse the call and MUST NOT evict live nonces. Both refusals carry [`RATE_LIMITED`](/docs/building/verification/compliance-catalog#error-code-rate-limited) with `retry_after` and no `Accept-Signature`: the caller must wait, and a new signature does not help. A replayed `idempotency_key` with the same payload returns the original acknowledgement. Keys are scoped to the signer's origin, because this caller has no account and no principal.
+
+7. **Personal data.** `contact.email` SHOULD be a team mailbox. Retention is the receiver's decision.
+
+8. **Checking before keeping.** A receiver MAY discard a call from a caller that fails one of the receiver's own published requirements, when it can check that requirement without calling the caller. Requirements backed by registry evidence, such as `aao_verified` and `storyboard`, are of this kind. The receiver looks the caller up by the signer's own entry in the trust record, never by `agent_url`. The receiver MUST NOT call the caller's agent as a side effect of the call, and it returns the same acknowledgement either way. It checks the remaining requirements in its normal evaluation.
+
+9. **One parse decides and runs.** A receiver that requires a signature only for this task MUST decide that a call is `register_interest` from the same parsed request that it runs. When two parsers read one body differently, the task runs unsigned. [Operation resolution](/docs/building/by-layer/L1/security#operation-resolution-over-a2a) states the general rule, for MCP `tools/call` too.
+
+10. **Records that cannot be read.** The answers below apply after the signature verifies. They extend to this task what [Transport revocation](/docs/building/by-layer/L1/security#transport-revocation) and [Web Bot Auth identities](/docs/building/by-layer/L1/security#web-bot-auth-identities) state for operations that commit spend.
+
+    | What the receiver finds | Answer |
+    |---|---|
+    | It has never read the signer's revocation list and cannot read it now | It accepts the call. The identity is established, and only operations that commit spend need the list. |
+    | It has read the list before, its copy is stale past the grace window, and it cannot read the list now | [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable), which the caller may retry. A list that existed and can no longer be read can hide a revocation. |
+    | The fetch of the signer's trust.json fails (a timeout or a server error) | It uses the last record that it read, while it can still use that record. With no such record, `SERVICE_UNAVAILABLE`. |
+    | The signer has no trust.json (`404`), or serves one that does not validate or does not list the agent exactly once | `PERMISSION_DENIED` with no `details`, as for an agent that the record does not list. A retryable answer would never tell the caller that it must publish a record. |
+
+    A key directory that cannot be read stays under the signing profile: the caller is unverified, and the answer is `403` with `Accept-Signature`.
+
+## Errors
+
+Every code exists in the [error catalog](/docs/building/by-layer/L3/error-handling#standard-error-codes).
+
+| Case | Answer |
+|---|---|
+| The call is not signed, or is signed only under another profile | `403` with `Accept-Signature`; [`AUTH_MISSING`](/docs/building/verification/compliance-catalog#error-code-auth-missing) in an AdCP error body, when sent |
+| The host is not one of the receiver's own public hosts | `403`, without `Accept-Signature` |
+| The signature does not verify | The status that the [Web Bot Auth profile](/docs/building/by-layer/L1/wba-profile#error-responses) gives |
+| The signing key is revoked | [`AUTH_INVALID`](/docs/building/verification/compliance-catalog#error-code-auth-invalid), without `Accept-Signature` |
+| The caller has no trust record, the record does not list it, or the listing lacks the claimed `role` | [`PERMISSION_DENIED`](/docs/building/verification/compliance-catalog#error-code-permission-denied) with no `details` |
+| The receiver does not accept the `role`, or the input is invalid | [`INVALID_REQUEST`](/docs/building/verification/compliance-catalog#error-code-invalid-request) |
+| The `idempotency_key` was used before with a different payload | [`IDEMPOTENCY_CONFLICT`](/docs/building/verification/compliance-catalog#error-code-idempotency-conflict), and the other [idempotency](/docs/building/by-layer/L1/security#idempotency) answers as on every task |
+| The call pins a version that the receiver does not support | [`VERSION_UNSUPPORTED`](/docs/building/verification/compliance-catalog#error-code-version-unsupported), as on every task |
+| The request does not resolve to exactly one operation (rule 9) | The answer in [Operation resolution](/docs/building/by-layer/L1/security#operation-resolution-over-a2a) |
+| The caller is over a limit, or the replay cache is full | [`RATE_LIMITED`](/docs/building/verification/compliance-catalog#error-code-rate-limited) with `retry_after`, without `Accept-Signature` |
+| A record that the receiver needs cannot be read, and it holds no copy that it can still use (rule 10); or the receiver itself has a temporary failure | [`SERVICE_UNAVAILABLE`](/docs/building/verification/compliance-catalog#error-code-service-unavailable) |
+
+An MCP receiver MAY answer a schema failure with the transport's own validation error in place of `INVALID_REQUEST`, because an MCP server can validate the input before the tool runs.
+
+## Related reference
+
+- [trust.json](/docs/reference/trust-json): the record that carries the posture and the roles
+- [A buyer agent onboards itself](/docs/accounts/buyer-agent-self-onboarding): the opposite direction, a buyer that makes first contact with a seller
+- [Required tasks by protocol](/docs/protocol/required-tasks)
+- [Experimental status](/docs/reference/experimental-status)

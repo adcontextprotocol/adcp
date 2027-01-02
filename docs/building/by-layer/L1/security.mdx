@@ -1487,16 +1487,16 @@ Each SDK ships a CLI for dev-loop debugging — `npx @adcp/sdk@latest resolve <u
 
 Discovery failures and key removal follow WBA §6.10. A request the verifier cannot attribute to `O` is unverified, and what the verifier does with it is local policy under the draft: it handles the request as an anonymous caller's, or answers `403` with `Accept-Signature`.
 
-There is no capabilities fetch and no brand.json lookup, and verification creates no principal. A verified origin the seller has not bound is *identity-established*: it gets what an anonymous caller gets.
+There is no capabilities fetch and no brand.json lookup, and verification creates no principal. A verified origin the seller has not bound is *identity-established*: it gets what an anonymous caller gets, plus the experimental [`register_interest`](/docs/protocol/register_interest) task where the receiver serves it.
 
-**Evaluating the trust record.** The operator's trust record is evaluated when something is gated on it: binding a principal, evaluating a grant ([Grants in trust records](/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental)), or `open` onboarding. It is never evaluated on the request-signature path. For a JWS artifact, step 1 derives it to select the profile, as the JWS artifacts rule under Coexistence below says.
+**Evaluating the trust record.** The operator's trust record is evaluated when something is gated on it: binding a principal, evaluating a grant ([Grants in trust records](/docs/building/by-layer/L2/accounts-and-agents#grants-in-trust-records-experimental)), `open` onboarding, or accepting an introduction through the experimental [`register_interest`](/docs/protocol/register_interest) task, where a failed match only refuses the call. It is never evaluated on the request-signature path. For a JWS artifact, step 1 derives it to select the profile, as the JWS artifacts rule under Coexistence below says.
 
 1. **Derive it.** `R = https://{eTLD+1(host(O))}/.well-known/trust.json`, using the Public Suffix List as step 3 of [Discovering an agent's signing keys](#discovering-an-agents-signing-keys-via-brand_json_url) requires.
    - An `O` whose host is an IP literal or a public suffix, or has no defined eTLD+1, has no trust record.
    - Fetch `R` under the [Webhook URL validation](#webhook-url-validation-ssrf) rules, with a 2 MiB streaming body cap and strict parsing (duplicate keys rejected, nesting depth 32).
    - Follow at most one `authoritative_location` hop, with zero HTTP redirects. A hop target that itself carries `authoritative_location` is rejected.
    - The **operator** is `eTLD+1(host(O))`: never a value inside the document, and never the host of a hop target.
-2. **Match.** Exactly one `agents[]` entry has a canonical origin equal to `O` and carries the role the gate requires (`adcp:buying` for a buyer).
+2. **Match.** Exactly one `agents[]` entry has a canonical origin equal to `O` and carries the role the gate requires (`adcp:buying` for a buyer; the `role` the caller claims for [`register_interest`](/docs/protocol/register_interest)).
 3. **Failure.** A failed derivation or match is an authorization outcome. It returns `PERMISSION_DENIED` with no `details`, one externally visible code, under the cross-tenant oracle clamp. The cause goes to logs only.
 
 **Freshness and operator revocation.**

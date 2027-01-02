@@ -41,7 +41,7 @@ Decisions: [DR-0023](https://github.com/adcontextprotocol/adcp/blob/main/governa
 
 **Identity** (signer setup steps 1–3). A seller can verify which origin is calling. A verified origin the seller has not bound is identity-established and gets what an anonymous caller gets.
 
-**To be bound by a seller** (signer setup steps 4–5: the revocation list and the trust.json listing). A seller reads your trust.json listing only when it binds a principal or applies an `open` onboarding mode. Where a seller already has a principal for your agent, also get its explicit out-of-band approval to bind the new origin onto it (see **Existing seller relationships** below).
+**To be bound by a seller** (signer setup steps 4–5: the revocation list and the trust.json listing). A seller reads your trust.json listing only when it binds a principal or applies an `open` onboarding mode. (A buying agent that serves the experimental [`register_interest`](/docs/protocol/register_interest) task, which is not in 3.3, reads the listing of each caller.) Where a seller already has a principal for your agent, also get its explicit out-of-band approval to bind the new origin onto it (see **Existing seller relationships** below).
 
 **To move authority off brand.json.** Optional through 3.x, while `authorized_operators[]` stays valid for a brand whose parent organization has never published a trust.json. Ask your advertisers to publish grants in their parent organizations' trust.json records (see "Agency or operator" below).
 

@@ -97,6 +97,7 @@ export const MUTATING_TOOLS: ReadonlySet<string> = new Set([
   'decline_proposals',
   'log_event',
   'provide_performance_feedback',
+  'register_interest',
   'request_proposals',
   'refine_proposals',
   'report_media_buy_issue',

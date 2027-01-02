@@ -74,6 +74,17 @@ The two nonce encodings are the two the WBA drafts use. The architecture draft's
 
 The 300-second ceiling on `expires` is provisional. WBA section 5.2 recommends no more than 24 hours for general automated traffic, and the RFC asks the working group to confirm the shorter value for spend-committing traffic.
 
+### Which URL a signature covers
+
+The signature covers the public URL of the endpoint that the signer calls: `@target-uri` and `@authority` name that URL. They do not name the address that a receiver sees behind a load balancer or a proxy. `@target-uri` also carries the scheme, which is `https`, and the path and query of the request.
+
+- The receiver takes the host from the request as it arrived at the public endpoint: the `:authority` pseudo-header, or the `Host` header in HTTP/1.1. When both are present, they must agree, as the [AdCP RFC 9421 profile](/docs/building/by-layer/L1/security#adcp-rfc-9421-profile) states.
+- The receiver SHOULD answer `403` when that host is not one of its own public hosts. For [`register_interest`](/docs/protocol/register_interest#signing) this is a MUST. The signed URL is not sent: the receiver rebuilds it from the request. Without this check, a receiver that gets a signed request can forward it to another receiver, where the signature still verifies. The receiver does this check when it rebuilds the URL, before verification. The answer carries no `Accept-Signature`, because a new signature for the same URL does not help.
+- When a proxy rewrites the host, the receiver rebuilds the signed URL from a fixed, configured public URL instead. This is safe only when the proxy sends that receiver the traffic of that one public host.
+- A receiver MUST NOT take the value from a forwarded header, such as `Forwarded` or `X-Forwarded-Host`: a client can set it.
+
+This applies to every receiver of a Web Bot Auth signature: a seller that receives a request, a buyer that receives a webhook, and an agent that receives [`register_interest`](/docs/protocol/register_interest).
+
 ### A signed request
 
 A buyer agent at `buyer-7k3q.com` sends `create_media_buy` to a seller over MCP. The domains are placeholders that resolve to nothing, and long lines are wrapped per RFC 8792.
@@ -144,7 +155,7 @@ Signature: key1=:QJeeYQ9E5OXMbEy89f1YjQNCB5NjRxN+ck/V+4sRoVNtF5S/446uVIECNC\
 
 ## Verification
 
-A verifier applies the following procedure to a request that carries `Signature-Input`.
+A verifier applies the following procedure to a request that carries `Signature-Input`. The receiver checks the host first, as [Which URL a signature covers](#which-url-a-signature-covers) says.
 
 1. Parse `Signature`, `Signature-Input`, and `Signature-Agent` as Structured Fields. Every `Signature` member value is a Byte Sequence and every `Signature-Input` member value is an Inner List (RFC 9421 sections 4.1 and 4.2), whatever the member's tag. If any header fails to parse, answer `400` (section 5.4).
 2. Read the one `Signature-Input` member whose `tag` is `web-bot-auth` and the `Signature-Agent` member with the same label. The verifier does not read members with other tags. A request that carries more than one `web-bot-auth` member or more than one `Signature-Agent` member is rejected with `403`. If the `Signature-Agent` member is absent, or the signature does not cover `"signature-agent";key=<label>`, reject the signature. An uncovered member is a claim the verifier must not attach policy to (section 4.1).
@@ -161,7 +172,7 @@ When a deployment verifies at the edge, Appendix C.10 applies: the edge "can ins
 
 ## Onboarding
 
-A verified identity gets account access only after the seller binds it to a principal, under rule R5 of [Agent identity and buyer self-onboarding](https://github.com/adcontextprotocol/adcp/blob/main/specs/agent-identity-3-3.md). Until then it gets what an anonymous caller gets, reads included. After binding, the principal resolves to its accounts, and every later signed request from the identity is authenticated without a bearer token.
+A verified identity gets account access only after the seller binds it to a principal, under rule R5 of [Agent identity and buyer self-onboarding](https://github.com/adcontextprotocol/adcp/blob/main/specs/agent-identity-3-3.md). Until then it gets what an anonymous caller gets, reads included, plus the tasks that [First contact and binding](/docs/building/by-layer/L2/accounts-and-agents#first-contact-and-binding) names. After binding, the principal resolves to its accounts, and every later signed request from the identity is authenticated without a bearer token.
 
 A seller approves an identity from a domain allowlist, from a commercial agreement, or with one click in its admin interface. For one-click approval, the seller records the identity for review and rejects the request with an AdCP authorization error. It never runs a queued request later, because the request's signature expires within minutes; after approval, the buyer sends the request again. A seller limits how many identities one origin or one network address can submit for review.
 
@@ -187,11 +198,11 @@ The profile reports signature failures with HTTP status codes, as WBA does (sect
 | `403` | The signature failed verification or a profile rule. Sign again under the profile rules. | Section 5.3 |
 | `429` | The signature or its nonce was used before. Sign again with a fresh `nonce`. | Section 5.3; RFC 9421 section 7.2.2 |
 
-On a `403` or `429`, the AdCP layer SHOULD add an `Accept-Signature` field that names the components and parameters the profile requires. [AdCP checks after Web Bot Auth verification](/docs/building/by-layer/L1/security#adcp-checks-after-web-bot-auth-verification) states its contents. The conformance vectors grade the status, not that field.
+On a `403` or `429`, the AdCP layer SHOULD add an `Accept-Signature` field that names the components and parameters the profile requires. [AdCP checks after Web Bot Auth verification](/docs/building/by-layer/L1/security#adcp-checks-after-web-bot-auth-verification) states its contents. The conformance vectors grade the status, not that field. A refusal that a new signature cannot change carries no `Accept-Signature`: a host that is not the receiver's own ([Which URL a signature covers](#which-url-a-signature-covers)), or a rate limit.
 
 A request signed with a revoked key gets the error that [Transport revocation](/docs/building/by-layer/L1/security#transport-revocation) states. An identity without the needed onboarding entry gets an AdCP authorization error, without `Accept-Signature`. Those errors use the AdCP error envelope and codes, not the transport status codes in the table.
 
-An unsigned request to an operation in `required_for`, from a caller with no other credential the verifier accepts, gets an answer that depends on what the verifier advertises. A verifier that advertises only `web-bot-auth` answers `403`. A verifier that also advertises the AdCP RFC 9421 profile answers as that profile does: `401` with `request_signature_required`. In both cases the AdCP layer SHOULD add `Accept-Signature` for this profile.
+An unsigned request to an operation in `required_for`, from a caller with no other credential the verifier accepts, gets an answer that depends on what the verifier advertises. A verifier that advertises only `web-bot-auth` answers `403`. A verifier that also advertises the AdCP RFC 9421 profile answers as that profile does: `401` with `request_signature_required`. The one exception is [`register_interest`](/docs/protocol/register_interest#signing), which accepts this profile only and always gets `403`. In every case the AdCP layer SHOULD add `Accept-Signature` for this profile.
 
 ## Webhooks
 
@@ -256,7 +267,7 @@ The library also does not enforce one WBA MUST yet: section 5.2.1 requires an `h
 
 ## Conformance vectors
 
-The vectors live at `static/compliance/source/test-vectors/wba-profile/` and are served at `/compliance/latest/test-vectors/wba-profile/`. They grade the rules on this page, and each states its expected outcome in the status-code vocabulary of [Error responses](#error-responses).
+The vectors live at `static/compliance/source/test-vectors/wba-profile/` and are served at `/compliance/latest/test-vectors/wba-profile/`. They grade the rules on this page, except the check that the host is the receiver's own ([Which URL a signature covers](#which-url-a-signature-covers)), because the harness gives a verifier no list of its hosts. Each vector states its expected outcome in the status-code vocabulary of [Error responses](#error-responses).
 
 - `positive/001-single-signer-request`: the request on this page, signed by `https://buyer-7k3q.com`.
 - `positive/002-signed-directory-response`: the directory response on this page, signed per Appendix B.1.

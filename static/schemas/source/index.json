@@ -2885,6 +2885,16 @@
             "$ref": "/schemas/protocol/get-principal-response.json",
             "description": "Current credential-free caller-scoped connection configuration with retained destination generations"
           }
+        },
+        "register-interest": {
+          "request": {
+            "$ref": "/schemas/protocol/register-interest-request.json",
+            "description": "Experimental: introduce the calling agent to an agent that accepts introductions, with a signed call that carries no authority"
+          },
+          "response": {
+            "$ref": "/schemas/protocol/register-interest-response.json",
+            "description": "Acknowledgement that the call was received, and nothing more"
+          }
         }
       }
     },

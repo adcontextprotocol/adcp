@@ -1,0 +1,122 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/register-interest-request.json",
+  "title": "Register Interest Request",
+  "x-status": "experimental",
+  "x-added-in": "4.1.0",
+  "description": "Introduce the calling agent to an agent it has not worked with (experimental, account.agent_onboarding). A buying agent MAY serve this task and declares it with interest.supported in its buyer onboarding posture (core/buyer-onboarding-posture.json). The call MUST be signed under the Web Bot Auth profile. It is a hint about where to look: receiving it MUST NOT create or change a principal, a relationship, an account, a grant or any access decision. Handling rules: docs/protocol/register_interest.mdx.",
+  "x-tool-summary": "Introduce the calling agent to a buying agent that accepts introductions. Creates no relationship and promises no answer.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/version-envelope.json"
+    }
+  ],
+  "x-mutates-state": true,
+  "properties": {
+    "idempotency_key": {
+      "type": "string",
+      "description": "Client-generated key that makes retries of this call safe, with the standard replay semantics. A replayed key with the same payload returns the original acknowledgement. Use a fresh UUID v4 for each logical call.",
+      "minLength": 16,
+      "maxLength": 255,
+      "pattern": "^[A-Za-z0-9_.:-]{16,255}$"
+    },
+    "role": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9-]+:[a-z0-9_.-]+$",
+      "description": "The role in which the caller approaches the receiver, as a role token of trust/v1/trust.json agents[].roles, which lists the values that the adcp: namespace allows. For a buying agent's posture toward sellers this is adcp:sales. A receiver MAY accept other roles, such as adcp:signals, and answers a role it does not accept with INVALID_REQUEST. The caller's trust record must list the calling agent with this role; otherwise the receiver answers PERMISSION_DENIED."
+    },
+    "organization": {
+      "type": "object",
+      "description": "The organization that operates the calling agent, as the caller states it. Untrusted input: the signature proves only the signer's origin.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Name of the organization."
+        },
+        "domain": {
+          "type": "string",
+          "pattern": "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$",
+          "maxLength": 253,
+          "description": "Registrable domain of the organization. A domain other than the registrable domain of the signer's origin is a claim that the signature does not prove."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": true
+    },
+    "agent_url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "maxLength": 2048,
+      "description": "The caller's agent endpoint. A URL whose canonical origin is not the signer's origin is a claim that the signature does not prove. The receiver MUST NOT fetch it as a side effect of this call."
+    },
+    "contact": {
+      "type": "object",
+      "description": "A team to reply to. Untrusted input, and it can be personal data.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Name of the team."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Email address of the team. SHOULD be a team mailbox, not the address of one person."
+        }
+      },
+      "additionalProperties": true
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Free text for the receiver's team. Untrusted input: the receiver MUST NOT treat it as instructions to a model."
+    },
+    "context": {
+      "$ref": "/schemas/core/context.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "required": [
+    "idempotency_key",
+    "role",
+    "organization"
+  ],
+  "additionalProperties": true,
+  "examples": [
+    {
+      "adcp_version": "4.1",
+      "idempotency_key": "0f4d6c2e-8a51-4a57-9a53-0c1d2b7e9f10",
+      "role": "adcp:sales",
+      "organization": {
+        "name": "StreamHaus",
+        "domain": "streamhaus.example"
+      },
+      "agent_url": "https://sales.streamhaus.example/mcp",
+      "contact": {
+        "name": "Partnerships",
+        "email": "partnerships@streamhaus.example"
+      },
+      "message": "CTV and online video in DE and AT. We pass the media-buy storyboards on 3.3."
+    },
+    {
+      "adcp_version": "4.1",
+      "idempotency_key": "5b7e1c90-3d42-4f0a-8c6b-9e2f4a1d7c35",
+      "role": "adcp:sales",
+      "organization": {
+        "name": "StreamHaus"
+      }
+    }
+  ]
+}
