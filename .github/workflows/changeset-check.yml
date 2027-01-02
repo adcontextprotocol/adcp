@@ -56,16 +56,16 @@ jobs:
           # The release-audit/ and changeset-release/ exemptions trust the branch
           # name, so a fork head gets none.
           CHANGESET_SCOPE_HEAD_REF: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref || '' }}
-        run: node scripts/check-changeset-protocol-scope.cjs origin/${{ github.base_ref }}
+        run: node scripts/check-changeset-protocol-scope.cjs "origin/${GITHUB_BASE_REF}"
 
       - name: Check for changeset
         run: |
-          if node scripts/check-changeset-protocol-scope.cjs origin/${{ github.base_ref }} --is-status-exempt-maintenance; then
+          if node scripts/check-changeset-protocol-scope.cjs "origin/${GITHUB_BASE_REF}" --is-status-exempt-maintenance; then
             echo "Skipping changesets status for changeset policy maintenance."
             exit 0
           fi
-          if ! node scripts/check-changeset-protocol-scope.cjs origin/${{ github.base_ref }} --has-protocol-scoped-changes; then
+          if ! node scripts/check-changeset-protocol-scope.cjs "origin/${GITHUB_BASE_REF}" --has-protocol-scoped-changes; then
             echo "Skipping changesets status because this PR does not touch the protocol release surface."
             exit 0
           fi
-          npx --yes @changesets/cli@^3.0.0 status --since=origin/${{ github.base_ref }}
+          npx --yes @changesets/cli@^3.0.0 status "--since=origin/${GITHUB_BASE_REF}"

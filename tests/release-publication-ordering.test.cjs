@@ -818,7 +818,7 @@ test("workflow wiring binds tested SHA, approval, exact recovery, and publicatio
       steps.indexOf(artifactCredentials) <
         steps.indexOf(step("Publish release artifacts to R2")),
   );
-  assert.equal(artifactCredentials.uses, "actions/checkout@v7.0.1");
+  assert.equal(artifactCredentials.uses, "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1");
   assert.equal(
     artifactCredentials.with.ref,
     "${{ github.sha }}",
