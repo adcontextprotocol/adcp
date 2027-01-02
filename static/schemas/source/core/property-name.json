@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/property-name.json",
+  "title": "Property Name",
+  "description": "Name of a property that a schema declares. The position that uses it names that schema and states what a receiver does with a name it doesn't recognize.",
+  "type": "string",
+  "x-concept": "property-name",
+  "pattern": "^[a-z][a-z0-9_]*$"
+}

@@ -126,6 +126,12 @@ describe('reporting subscriptions: registration and readback', () => {
     expect(page.reporting_subscription_page).toMatchObject({ list: 'prior_versions', pagination: { has_more: false, total_count: 1 } });
   });
 
+  it('rejects a page of a list it does not page with INVALID_REQUEST', async () => {
+    await sync([daily()]);
+    expect((await readPrincipal({ reporting_subscription_page: { subscription_id: 'analytics-daily', list: 'issues' } })).result)
+      .toMatchObject({ kind: 'failed', errors: [{ code: 'INVALID_REQUEST', field: 'reporting_subscription_page.list' }] });
+  });
+
   it('rejects a reused version with new semantics, duplicates, and an unknown destination', async () => {
     await sync([daily()]);
     expect((await sync([daily({ selector: { feed_purpose: 'pacing', period_duration: 'PT1H', required_finality: 'snapshot' } })])).result)

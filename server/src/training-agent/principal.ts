@@ -39,6 +39,7 @@ import { loadSandbox } from './account-sandbox.js';
 import { deliveryConfigIdsForPrincipal } from './reporting-reliability.js';
 import {
   applySubscriptions,
+  isSubscriptionPageList,
   SubscriptionRejection,
   subscriptionPage,
   subscriptionsChanged,
@@ -73,10 +74,17 @@ const MAX_GENERATION_REFS = 32;
 const SELLER_ASYNC_EXPERIMENTAL_FEATURES: readonly string[] = ['protocol.principal'];
 /** Algorithms the seller signs webhooks with; also advertised in `webhook_signing`. */
 export const SELLER_WEBHOOK_SIGNING_ALGORITHMS: readonly string[] = ['ed25519'];
-/** The members of core/principal-declarations.json. */
-const DECLARATION_AXES = ['async_adcp_versions', 'webhook_signing_algorithms', 'experimental_features'] as const;
 const SELLER_ASYNC_ADCP_VERSIONS: readonly string[] = TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS
   .filter(version => /^\d+\.\d+$/.test(version));
+/** The declarations (properties of core/principal-declarations.json) this
+ * seller reads, with the values it supports and the reason it gives for an
+ * exclusion. A declaration it doesn't read is ignored. */
+const DECLARATION_SUPPORT: ReadonlyArray<readonly [string, readonly string[], string]> = [
+  ['async_adcp_versions', SELLER_ASYNC_ADCP_VERSIONS, 'not an AdCP minor version this seller emits asynchronous payloads for'],
+  ['webhook_signing_algorithms', SELLER_WEBHOOK_SIGNING_ALGORITHMS, 'not a webhook signing algorithm this seller supports'],
+  ['experimental_features', SELLER_ASYNC_EXPERIMENTAL_FEATURES, 'not an experimental feature this seller emits in asynchronous payloads'],
+];
+const DECLARATION_AXES = DECLARATION_SUPPORT.map(([axis]) => axis);
 
 /** Objective offering advertised in `adcp.principal`. */
 export const PRINCIPAL_CAPABILITY = {
@@ -362,12 +370,7 @@ function selectedVersion(versions: string[]): string | undefined {
 function declarationsState(declared: Json): Json {
   const accepted: Json = {};
   const exclusions: Array<{ axis: string; value: string; reason: string }> = [];
-  const axes: Array<[string, readonly string[], string]> = [
-    ['async_adcp_versions', SELLER_ASYNC_ADCP_VERSIONS, 'not an AdCP minor version this seller emits asynchronous payloads for'],
-    ['webhook_signing_algorithms', SELLER_WEBHOOK_SIGNING_ALGORITHMS, 'not a webhook signing algorithm this seller supports'],
-    ['experimental_features', SELLER_ASYNC_EXPERIMENTAL_FEATURES, 'not an experimental feature this seller emits in asynchronous payloads'],
-  ];
-  for (const [axis, supported, reason] of axes) {
+  for (const [axis, supported, reason] of DECLARATION_SUPPORT) {
     const values = declared[axis] as string[] | undefined;
     if (!values) continue;
     const kept = values.filter(value => supported.includes(value));
@@ -478,7 +481,7 @@ export async function getPrincipalLegacy(
   const { document } = await load(trainingCtx, caller);
   const pageRequest = (args as { reporting_subscription_page?: {
     subscription_id: string;
-    list: 'accounts_with_exceptions' | 'accounts_unauthorized' | 'prior_versions';
+    list: string;
     pagination?: { max_results?: number; cursor?: string };
   } }).reporting_subscription_page;
   if (pageRequest !== undefined && !supportsAccountSurfaces33(trainingCtx.servedAdcpVersion)) {
@@ -487,6 +490,15 @@ export async function getPrincipalLegacy(
       message: 'reporting_subscription_page is an experimental AdCP 3.3 field',
       recovery: 'correctable',
       field: 'reporting_subscription_page',
+    }]);
+  }
+  const pageList = pageRequest?.list;
+  if (pageList !== undefined && !isSubscriptionPageList(pageList)) {
+    return failed([{
+      code: 'INVALID_REQUEST',
+      message: 'reporting_subscription_page.list names a list this seller does not page',
+      recovery: 'correctable',
+      field: 'reporting_subscription_page.list',
     }]);
   }
   if (!document) {
@@ -500,7 +512,7 @@ export async function getPrincipalLegacy(
   }
   const extras = await subscriptionExtras(trainingCtx);
   let page: Json | undefined;
-  if (pageRequest) {
+  if (pageRequest && pageList !== undefined) {
     const record = (document.subscriptions ?? []).find(candidate => candidate.subscription_id === pageRequest.subscription_id);
     if (!record) {
       return failed([{ code: 'NOT_FOUND', message: 'No such reporting subscription', recovery: 'correctable', field: 'reporting_subscription_page.subscription_id' }]);
@@ -508,7 +520,7 @@ export async function getPrincipalLegacy(
     page = subscriptionPage(
       record,
       extras?.get(record.subscription_id) ?? { accounts_with_exceptions: [], accounts_unauthorized: [] },
-      pageRequest.list,
+      pageList,
       pageRequest.pagination,
     );
   }

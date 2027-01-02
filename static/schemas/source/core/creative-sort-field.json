@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/creative-sort-field.json",
+  "title": "Creative Sort Field",
+  "description": "Field that a creative library listing is sorted by: a property of each creatives item of /schemas/creative/list-creatives-response.json, such as created_at, updated_at, name or status, or assignment_count, which the seller computes. A seller rejects a field it can't sort by with INVALID_REQUEST.",
+  "anyOf": [
+    { "$ref": "/schemas/core/property-name.json" },
+    {
+      "const": "assignment_count",
+      "description": "Number of package assignments. The seller computes it; it is not a property of a creative."
+    }
+  ]
+}

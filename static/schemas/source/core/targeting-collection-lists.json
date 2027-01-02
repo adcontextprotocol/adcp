@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/targeting-collection-lists.json",
+  "title": "Targeting Collection Lists",
+  "description": "Experimental. Several collection list references; the property that uses them states how they combine.",
+  "x-status": "experimental",
+  "x-added-in": "3.3.0",
+  "x-adcp-validation": {
+    "spec": "docs/governance/collection/index.mdx#combining-several-collection-lists-experimental",
+    "unique_items": [
+      {
+        "key": [
+          "agent_url",
+          "list_id"
+        ]
+      }
+    ]
+  },
+  "type": "array",
+  "items": {
+    "$ref": "/schemas/core/collection-list-ref.json"
+  },
+  "minItems": 1,
+  "uniqueItems": true
+}

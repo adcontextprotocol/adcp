@@ -1,0 +1,26 @@
+{
+  "description": "Field-selection requests (4.0). fields is a list of property names of the schema the task names; a receiver ignores a name it does not recognize. Each vector is one list_products request and whether media-buy/list-products-request.json accepts it.",
+  "schema": "/schemas/media-buy/list-products-request.json",
+  "vectors": [
+    {
+      "id": "unknown_name_accepted",
+      "name": "A well-formed name that no release declares is valid; the seller ignores it",
+      "valid": true,
+      "request": {
+        "account": { "account_id": "acct_example" },
+        "fields": ["product_id", "name", "not_a_declared_product_property"],
+        "max_results": 1
+      }
+    },
+    {
+      "id": "non_string_item_rejected",
+      "name": "An item that is not a string is invalid",
+      "valid": false,
+      "request": {
+        "account": { "account_id": "acct_example" },
+        "fields": ["product_id", 7],
+        "max_results": 1
+      }
+    }
+  ]
+}

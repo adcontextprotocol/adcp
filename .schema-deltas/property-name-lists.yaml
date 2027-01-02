@@ -1,0 +1,661 @@
+# Delta manifest (format: scripts/schema-equivalence/README.md, "Delta manifest").
+title: Lists of property names name their target schema (core/property-name.json); failed catalog availability results are
+  closed objects
+changes:
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - max_impressions
+  - per
+  - suppress
+  - window
+  direction: loosen
+  side: both
+  note: 'The closed list goes. frequency-cap mutable_fields: any property name of core/frequency-cap.json; a buyer ignores
+    one it does not recognize.'
+- location: core/property-name.json#
+  keyword: pattern
+  new: ^[a-z][a-z0-9_]*$
+  direction: none
+  side: both
+  note: 'Masked by the removed enums: every name the old lists held matches it.'
+- location: core/property-name.json#
+  keyword: type
+  new:
+  - string
+  direction: none
+  side: both
+  note: 'Masked by the removed enums: every name the old lists held matches it.'
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - created_at
+  - protocol
+  - status
+  - task_type
+  - updated_at
+  direction: loosen
+  side: both
+  note: 'The closed list goes. tasks/list and list_tasks sort.field (core/task-sort-field.json): any property name of a task;
+    a seller rejects a field it cannot sort by with INVALID_REQUEST.'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: required
+  old:
+  - errors
+  new:
+  - catalog_generation
+  - catalog_id
+  - errors
+  - item_id
+  - request_index
+  - status
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: type
+  new:
+  - object
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: additionalProperties
+  new: false
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: not
+  old:
+    anyOf:
+    - required:
+      - availability
+    - required:
+      - expires_at
+    - required:
+      - overlay_revision
+    - required:
+      - updated_at
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: properties
+  new:
+    catalog_generation:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    catalog_id:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    errors:
+      minItems: 1
+      type:
+      - array
+      items:
+        required:
+        - code
+        - message
+        type:
+        - object
+        dependencies:
+          buyer_reason:
+          - recovery
+        if:
+          required:
+          - code
+          properties:
+            code:
+              $at: core/catalog-item-availability-error.json#/allOf/1/if/properties/code
+        properties:
+          buyer_reason:
+            required:
+            - code
+            - message
+            type:
+            - object
+            properties:
+              code:
+                $at: core/open-error-code.json#
+              message:
+                $at: core/buyer-reason-message.json#
+          code:
+            maxLength: 64
+            minLength: 1
+            type:
+            - string
+          details:
+            type:
+            - object
+          field:
+            type:
+            - string
+          issues:
+            type:
+            - array
+            items:
+              $at: core/error.json#/properties/issues/items
+          message:
+            type:
+            - string
+          mutation_outcome:
+            maxLength: 32
+            minLength: 1
+            type:
+            - string
+          recovery:
+            enum:
+            - correctable
+            - terminal
+            - transient
+          retry_after:
+            maximum: 3600
+            minimum: 1
+            type:
+            - number
+          sdk_id:
+            type:
+            - string
+          source:
+            enum:
+            - producer
+            - sdk
+          suggestion:
+            type:
+            - string
+        then:
+          required:
+          - code
+          - message
+          - recovery
+          type:
+          - object
+          additionalProperties: false
+          properties:
+            code:
+              $at: core/open-error-code.json#
+            message:
+              $at: core/error-message.json#
+            recovery:
+              $at: enums/error-recovery.json#
+    item_id:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    request_index:
+      minimum: 0
+      type:
+      - integer
+    status:
+      const: failed
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-state-failure.json#
+  keyword: propertyNames
+  old:
+    enum:
+    - catalog_generation
+    - catalog_id
+    - errors
+    - item_id
+    - request_index
+    - status
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: required
+  old:
+  - errors
+  new:
+  - action
+  - catalog_generation
+  - catalog_id
+  - errors
+  - item_id
+  - request_index
+  - status
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: type
+  new:
+  - object
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: additionalProperties
+  new: false
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: not
+  old:
+    anyOf:
+    - required:
+      - applied_at
+    - required:
+      - availability
+    - required:
+      - expires_at
+    - required:
+      - overlay_revision
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: properties
+  new:
+    action:
+      enum:
+      - restore
+      - suppress
+    catalog_generation:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    catalog_id:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    errors:
+      minItems: 1
+      type:
+      - array
+      items:
+        required:
+        - code
+        - message
+        type:
+        - object
+        dependencies:
+          buyer_reason:
+          - recovery
+        if:
+          required:
+          - code
+          properties:
+            code:
+              $at: core/catalog-item-availability-error.json#/allOf/1/if/properties/code
+        properties:
+          buyer_reason:
+            required:
+            - code
+            - message
+            type:
+            - object
+            properties:
+              code:
+                $at: core/open-error-code.json#
+              message:
+                $at: core/buyer-reason-message.json#
+          code:
+            maxLength: 64
+            minLength: 1
+            type:
+            - string
+          details:
+            type:
+            - object
+          field:
+            type:
+            - string
+          issues:
+            type:
+            - array
+            items:
+              $at: core/error.json#/properties/issues/items
+          message:
+            type:
+            - string
+          mutation_outcome:
+            maxLength: 32
+            minLength: 1
+            type:
+            - string
+          recovery:
+            enum:
+            - correctable
+            - terminal
+            - transient
+          retry_after:
+            maximum: 3600
+            minimum: 1
+            type:
+            - number
+          sdk_id:
+            type:
+            - string
+          source:
+            enum:
+            - producer
+            - sdk
+          suggestion:
+            type:
+            - string
+        then:
+          required:
+          - code
+          - message
+          - recovery
+          type:
+          - object
+          additionalProperties: false
+          properties:
+            code:
+              $at: core/open-error-code.json#
+            message:
+              $at: core/error-message.json#
+            recovery:
+              $at: enums/error-recovery.json#
+    item_id:
+      maxLength: 255
+      minLength: 1
+      type:
+      - string
+    request_index:
+      minimum: 0
+      type:
+      - integer
+    status:
+      const: failed
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/catalog-item-availability-update-failure.json#
+  keyword: propertyNames
+  old:
+    enum:
+    - action
+    - catalog_generation
+    - catalog_id
+    - errors
+    - item_id
+    - request_index
+    - status
+  direction: none
+  side: response
+  note: 'The failed branch now references this closed object instead of stating required, a propertyNames list and a list
+    of forbidden properties. Together the lines accept exactly what the branch accepted: the same properties, the same types
+    (the parent object declares them too), status failed, errors required, and nothing else (#6594).'
+- location: core/creative-sort-field.json#
+  keyword: enum
+  old:
+  - assignment_count
+  - created_at
+  - name
+  - status
+  - updated_at
+  direction: loosen
+  side: both
+  note: 'list_creatives sort.field: any property name of a listed creative, or assignment_count, which stays a named value;
+    a seller rejects a field it cannot sort by with INVALID_REQUEST.'
+- location: core/creative-sort-field.json#
+  keyword: anyOf
+  new:
+  - pattern: ^[a-z][a-z0-9_]*$
+    type:
+    - string
+  - const: assignment_count
+  direction: none
+  side: both
+  note: 'Masked by the removed enum: every name the old list held matches a branch.'
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - async_adcp_versions
+  - experimental_features
+  - webhook_signing_algorithms
+  direction: loosen
+  side: response
+  note: 'The closed list goes. declarations readback exclusions[].axis: any property name of core/principal-declarations.json;
+    a buyer ignores an exclusion whose axis it does not recognize.'
+- location: enums/creative-sort-field.json#
+  keyword: (root)
+  old:
+    present: true
+  direction: none
+  side: none
+  note: The enum file goes; every position that referenced it now references core/property-name.json, directly or through
+    a named core schema.
+- location: enums/frequency-cap-mutable-field.json#
+  keyword: (root)
+  old:
+    present: true
+  direction: none
+  side: none
+  note: The enum file goes; every position that referenced it now references core/property-name.json, directly or through
+    a named core schema.
+- location: enums/reporting-subscription-page-list.json#
+  keyword: (root)
+  old:
+    present: true
+  direction: none
+  side: none
+  note: The enum file goes; every position that referenced it now references core/property-name.json, directly or through
+    a named core schema.
+- location: enums/task-sort-field.json#
+  keyword: (root)
+  old:
+    present: true
+  direction: none
+  side: none
+  note: The enum file goes; every position that referenced it now references core/property-name.json, directly or through
+    a named core schema.
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - billing
+  - billing_entity
+  - countries
+  - currency
+  - operator_unit
+  - payment_terms
+  - timezone
+  direction: loosen
+  side: response
+  note: 'The closed list goes. account.requests.changeable_attributes: any property name of request_account or its brand;
+    a buyer ignores one it does not recognize.'
+  witness:
+    root: /schemas/protocol/get-adcp-capabilities-response.json
+    instance:
+      $schema: https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json
+      status: completed
+      adcp:
+        supported_versions:
+        - '3.2'
+        idempotency:
+          supported: true
+          replay_ttl_seconds: 86400
+        capability_changes:
+          capabilities_version: streamhaus-2026-09-01
+          cache_ttl_seconds: 300
+          notifications:
+            supported: true
+            registration_task: sync_principal
+            event_types:
+            - capabilities.changed
+        principal:
+          supported: true
+          sync_task: sync_principal
+          read_task: get_principal
+          supported_sections:
+          - notification_configs
+          - reporting_destinations
+          - declarations
+          caller_event_types:
+          - capabilities.changed
+          - principal.changed
+          max_reporting_destinations: 16
+          reporting_destination_offerings:
+          - pattern: file_transfer
+            transports:
+            - s3
+            - gcs
+            formats:
+            - parquet
+            - csv
+            verification_profiles:
+            - manifest_checksums
+            - canonical_digest
+          suspension_interval_seconds: 300
+          optimistic_concurrency: true
+      supported_protocols:
+      - media_buy
+      experimental_features:
+      - protocol.principal
+      - media_buy.reporting_delivery
+      - account.requests
+      account:
+        supported_billing:
+        - operator
+        requests:
+          supported: true
+          request_task: request_account
+          read_task: list_accounts
+          changeable_attributes:
+          - countries
+          - not_a_listed_attribute
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - declarations
+  - notification_configs
+  - reporting_destinations
+  - reporting_subscriptions
+  direction: loosen
+  side: response
+  note: 'The closed list goes. adcp.principal.supported_sections: any section name of the sync_principal configuration; a
+    buyer ignores one it does not recognize.'
+  witness:
+    root: /schemas/protocol/get-adcp-capabilities-response.json
+    instance:
+      $schema: https://adcontextprotocol.org/schemas/v3/protocol/get-adcp-capabilities-response.json
+      status: completed
+      adcp:
+        supported_versions:
+        - '3.2'
+        idempotency:
+          supported: true
+          replay_ttl_seconds: 86400
+        capability_changes:
+          capabilities_version: streamhaus-2026-09-01
+          cache_ttl_seconds: 300
+          notifications:
+            supported: true
+            registration_task: sync_principal
+            event_types:
+            - capabilities.changed
+        principal:
+          supported: true
+          sync_task: sync_principal
+          read_task: get_principal
+          supported_sections:
+          - notification_configs
+          - reporting_destinations
+          - declarations
+          - not_a_listed_section
+          caller_event_types:
+          - capabilities.changed
+          - principal.changed
+          max_reporting_destinations: 16
+          reporting_destination_offerings:
+          - pattern: file_transfer
+            transports:
+            - s3
+            - gcs
+            formats:
+            - parquet
+            - csv
+            verification_profiles:
+            - manifest_checksums
+            - canonical_digest
+          suspension_interval_seconds: 300
+          optimistic_concurrency: true
+      supported_protocols:
+      - media_buy
+      experimental_features:
+      - protocol.principal
+      - media_buy.reporting_delivery
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - accounts_unauthorized
+  - accounts_with_exceptions
+  - prior_versions
+  direction: loosen
+  side: both
+  note: 'The closed list goes. get_principal reporting_subscription_page.list and its response echo: any array property name
+    of core/reporting-subscription-state.json; a seller rejects one it does not page with INVALID_REQUEST.'
+- location: core/property-name.json#
+  keyword: enum
+  old:
+  - email
+  - locale
+  - name
+  - phone
+  - shipping_address
+  direction: loosen
+  side: request
+  note: 'The closed list goes. SI identity consent_scope: any property name of its user; a brand agent ignores one it does
+    not recognize.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/account/properties/requests/oneOf/0/properties/changeable_attributes
+  keyword: maxItems
+  new: 32
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: with uniqueItems, the closed list allowed at most 7 items.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections
+  keyword: maxItems
+  new: 16
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: with uniqueItems, the closed list allowed at most 4 items.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/account/properties/requests/oneOf/0/properties/changeable_attributes/items
+  keyword: maxLength
+  new: 64
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: every name the closed changeable_attributes list held is shorter. Bounds each advertised
+    name, as the capabilities structural-bounds check requires.'
+- location: protocol/get-adcp-capabilities-response.json#/properties/adcp/properties/principal/properties/supported_sections/items
+  keyword: maxLength
+  new: 64
+  direction: none
+  side: response
+  note: 'Masked by the removed enum: every name the closed supported_sections list held is shorter. Bounds each advertised
+    name, as the capabilities structural-bounds check requires.'

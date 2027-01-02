@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/catalog-item-availability-update-failure.json",
+  "title": "Catalog Item Availability Update Failure",
+  "description": "A failed catalog item availability update result: the request's reference, the failed status, and the errors. The shape is closed, so a failure carries no state and reveals nothing beyond the reference it echoes.",
+  "type": "object",
+  "properties": {
+    "request_index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Zero-based index of the corresponding item_availability_updates entry."
+    },
+    "catalog_id": {
+      "$ref": "/schemas/core/catalog-id.json",
+      "description": "Catalog ID from the request.",
+      "x-entity": "catalog"
+    },
+    "catalog_generation": {
+      "$ref": "/schemas/core/catalog-generation.json",
+      "description": "Catalog generation from the request."
+    },
+    "item_id": {
+      "$ref": "/schemas/core/catalog-item-id.json",
+      "description": "Item ID from the request.",
+      "x-entity": "catalog_item"
+    },
+    "action": {
+      "$ref": "/schemas/enums/catalog-item-availability-action.json",
+      "description": "Action from the request."
+    },
+    "status": {
+      "type": "string",
+      "const": "failed",
+      "description": "No transition was applied."
+    },
+    "errors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "/schemas/core/catalog-item-availability-error.json"
+      },
+      "description": "Why this item update failed."
+    }
+  },
+  "required": ["request_index", "catalog_id", "catalog_generation", "item_id", "action", "status", "errors"],
+  "additionalProperties": false
+}

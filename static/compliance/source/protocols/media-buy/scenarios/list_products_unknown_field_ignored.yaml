@@ -1,0 +1,83 @@
+id: media_buy_seller/list_products_unknown_field_ignored
+version: "1.0.0"
+introduced_in: "4.0"
+title: "list_products ignores a fields name it does not recognize"
+category: media_buy_seller
+summary: "Verifies that a list_products request whose fields list names a property the seller does not recognize is answered with a product page rather than rejected."
+track: media_buy
+requires:
+  - controller
+
+required_tools:
+  - list_products
+
+narrative: |
+  fields is a list of property names of the compact product. A later release
+  can add a product property that this seller does not know yet, so a seller
+  ignores a name it does not recognize and never rejects the request for it.
+  The buyer asks for product_id, name, and a well-formed name that no release
+  declares. The seller answers with a product page. No products need to be
+  seeded; an empty product page passes.
+
+agent:
+  interaction_model: media_buy_seller
+  capabilities: [sells_media]
+caller:
+  role: buyer_agent
+  example: "Pinnacle Agency (buyer)"
+prerequisites:
+  controller_seeding: true
+  description: "Seed the fixture account. No products need to be seeded; an empty product page passes."
+  test_kit: "test-kits/acme-outdoor.yaml"
+
+fixtures:
+  accounts:
+    - account_id: "acct_acmeoutdoor_example_sandbox_99fb4568059b"
+      fixture:
+        brand:
+          domain: "acmeoutdoor.example"
+        operator: "pinnacle-agency.example"
+        operator_unit:
+          id: "compliance-media_buy_seller_list_products_unkno-7c32feb1"
+        billing: "operator"
+        status: "active"
+        sandbox: true
+
+phases:
+  - id: list_with_unknown_field
+    title: "List products with an unrecognized fields name"
+    steps:
+      - id: list_products_with_unknown_field
+        title: "list_products with fields naming an unknown property"
+        task: list_products
+        schema_ref: "media-buy/list-products-request.json"
+        response_schema_ref: "media-buy/list-products-response.json"
+        doc_ref: "/media-buy/task-reference/list_products"
+        stateful: false
+        expected: |
+          Return outcome listed. The unrecognized name is ignored: no
+          INVALID_REQUEST or VALIDATION_ERROR error.
+
+        sample_request:
+          account:
+            brand:
+              domain: "acmeoutdoor.example"
+            operator: "pinnacle-agency.example"
+            operator_unit:
+              id: "compliance-media_buy_seller_list_products_unkno-7c32feb1"
+            sandbox: true
+          fields: ["product_id", "name", "not_a_declared_product_property"]
+          max_results: 1
+          context:
+            correlation_id: "list_products_unknown_field_ignored--list"
+        validations:
+          - check: response_schema
+            description: "Response matches list-products-response.json schema"
+          - check: field_value
+            path: "outcome"
+            value: "listed"
+            description: "The seller answers with a product page instead of rejecting the unrecognized name"
+          - check: field_value
+            path: "context.correlation_id"
+            value: "list_products_unknown_field_ignored--list"
+            description: "Context correlation_id returned unchanged"

@@ -161,7 +161,8 @@ test('account_request.changed is a caller-anchored event type', () => {
   assert.ok(read('enums/notification-type.json').enum.includes('account_request.changed'));
   const accountAnchored = read('core/agent-notification-config.json').if.properties.event_types.contains.enum;
   assert.equal(accountAnchored.includes('account_request.changed'), false, 'no all_authorized_accounts acknowledgment needed');
-  const accountLevel = read('core/notification-config.json').properties.event_types.items.enum;
+  const accountLevelRef = read('core/notification-config.json').properties.event_types.items.$ref;
+  const accountLevel = read(accountLevelRef.slice('/schemas/'.length)).enum;
   assert.equal(accountLevel.includes('account_request.changed'), false, 'not an account-level subscription');
 
   const v = validate('/schemas/core/agent-notification-config.json');
@@ -355,7 +356,8 @@ test('money changes carry effective_at; a separate account lists what did not ca
 
 test('timezone is changeable only where changeable_attributes lists it', () => {
   const caps = read('protocol/get-adcp-capabilities-response.json').properties.account.properties.requests.oneOf[0].properties.changeable_attributes;
-  assert.ok(caps.items.enum.includes('timezone'));
+  assert.equal(caps.items.allOf[0].$ref, '/schemas/core/property-name.json');
+  assert.ok(read('account/request-account-request.json').properties.timezone, 'timezone is a request_account property a seller can list');
   assert.match(caps.description, /a seller that changes an account's timezone through request_account MUST list timezone/);
   assert.match(read('account/request-account-request.json').description, /currency and timezone change only on sellers that list them in account\.requests\.changeable_attributes/);
   const doc = fs.readFileSync(path.join(ROOT, 'docs/accounts/tasks/request_account.mdx'), 'utf8');

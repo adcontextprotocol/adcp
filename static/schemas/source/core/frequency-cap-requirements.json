@@ -7,8 +7,8 @@
   "properties": {
     "mutable_fields": {
       "type": "array",
-      "description": "Require each listed logical field to be mutable after creation. Matches a product whose mutable_fields contains every listed value, or a product that omits mutable_fields, or legacy frequency_cap: true. A product declaring mutable_fields: [] is create-only and never matches a non-empty list.",
-      "items": { "$ref": "/schemas/enums/frequency-cap-mutable-field.json" },
+      "description": "Require each listed cap field to be mutable after creation. Each name is a property of /schemas/core/frequency-cap.json; suppress also covers the deprecated suppress_minutes alias. Matches a product whose mutable_fields contains every listed name, or a product that omits mutable_fields, or legacy frequency_cap: true. A product declaring mutable_fields: [] is create-only and never matches a non-empty list. The same rule applies to a name the seller doesn't recognize: only a product that lists it, omits mutable_fields, or declares frequency_cap: true matches.",
+      "items": { "$ref": "/schemas/core/property-name.json" },
       "minItems": 1,
       "uniqueItems": true
     },

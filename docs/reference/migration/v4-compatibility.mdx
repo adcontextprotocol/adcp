@@ -234,6 +234,21 @@ The working group decided to bound list sizes and string lengths across the prot
 | Cursors, tokens, consent strings | 4,096 characters |
 | Long bodies (asset content, briefs, preview markup) | 100,000 characters |
 
+4.0 states each bound once, on the named schema for its concept, so every site of a concept carries the same bound ([#8536](https://github.com/adcontextprotocol/adcp/pull/8536)). A domain name (`core/domain-name.json`) is at most 253 characters, and each label at most 63, the RFC 1035 limits. A timezone identifier (`core/iana-timezone.json`) is 1 to 64 characters and must resolve in the implementation's IANA Time Zone Database. A concept that 3.x bounded at some sites, such as `proposal_id`, `account_id`, `media_buy_id`, `package_id`, or a webhook `token`, carries that bound at every site, and `governance_context` is printable ASCII on every request.
+
+4.0 also states bounds that no earlier published text sets, so that each concept has one contract ([#9202](https://github.com/adcontextprotocol/adcp/pull/9202)). Each rejects only a value that no conforming peer sends:
+
+- **An account setup message is at most 1,000 characters**, on the account, on `sync_accounts` results, and in the account status webhook. The pending action for the same onboarding step already caps its message at 1,000 characters.
+- **A color role lists at most 16 hex colors.** A role names the few colors a brand uses for one purpose; every published palette sends one color per role.
+- **An artifact webhook counts at least 1 batch and no negative artifacts.** The payload that carries `total_batches` is itself batch 1 or later, and `total_artifacts` is a count.
+- **Compact audience evidence lists at most 10 attestation digests**, in `attestation_digests` and `verified_attestation_digests`. Each digest stands for one of the snapshot's attestation references, which the full evidence caps at 10, and repeats are rejected.
+- **An audience ID is non-empty.** It is the buyer's key for the audience `sync_audiences` upserts; an empty string names no audience.
+- **A provenance declarant's `agent_url` is an `https` URL**, as every AdCP agent is reached over HTTPS.
+- **A creative listing's applied sort names its field and direction.** A seller that sorted did so by some field in some direction, as the task listing's applied sort already requires.
+- **Daypart days are unique.** A day listed twice adds no window.
+- **An open-ended numeric range states at least one end**: the audience characteristic range and the capabilities `matching_latency_hours`. A range with neither end states no interval.
+- **A `report_plan_outcome` plan summary carries the full plan budget summary**, the nine fields `report_plan_adjustment` already requires. This surface is experimental (`governance.campaign`).
+
 The limits are proposals until the owning working groups confirm them. The same release moves property and collection lists out of band: they are passed by reference (`agent_url` and `list_id`) and never inline.
 
 **Fix:** keep lists and strings inside these limits, and send property and collection lists by reference. The per-field inventory and the reasoning are in [the proposal](https://github.com/adcontextprotocol/adcp/blob/main/specs/collection-bounds-proposal.md).
@@ -571,6 +586,40 @@ A 3.x buyer may still send `authentication`, and a 3.x agent may still advertise
 | The `RATE_LIMITED` scope `global` (`error-details/rate-limited.json`) | `all` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
+
+### Field selection
+
+In 4.0, `fields` on `list_products`, `get_products`, `list_creatives`, `get_signals` and `get_brand_identity` is an open list of property names: each name is a property of the schema the task names, and a receiver ignores a name it doesn't recognize instead of rejecting the request ([Field selection](/docs/building/concepts/managing-response-size#field-selection), [#9820](https://github.com/adcontextprotocol/adcp/issues/9820)). 3.x closes each list, so a 3.x receiver rejects a name its release doesn't list.
+
+| Removed | Use instead | Issue |
+|---|---|---|
+| The `concept` value of `list_creatives` `fields`, which returned `concept_id` and `concept_name`. 3.x did not mark it `x-removed-in`, so the registry does not list it. | `concept_id` and `concept_name` | [#9820](https://github.com/adcontextprotocol/adcp/issues/9820) |
+
+A 3.x buyer may still send `concept`. A 4.0 receiver ignores it as an unknown name, so the buyer gets neither concept property unless it also names them.
+
+### Property-name lists
+
+In 4.0, the other lists of property names are open in the same way: each item is a property name (`core/property-name.json`), and the list's description names the schema that declares the names. What happens to a name the receiver doesn't recognize depends on the list:
+
+| List | Names properties of | Unknown name |
+|---|---|---|
+| `tasks/list` and `list_tasks` `sort.field` | a task (`core/tasks-get-response.json`) | The seller rejects it with `INVALID_REQUEST`. |
+| `list_creatives` `sort.field` | a listed creative, or `assignment_count`, which the seller computes | The seller rejects it with `INVALID_REQUEST`. |
+| `get_principal` `reporting_subscription_page.list` | `core/reporting-subscription-state.json` (its arrays) | The seller rejects it with `INVALID_REQUEST`. |
+| `frequency_cap_constraints.mutable_fields` and `frequency_cap_support.mutable_fields` | `core/frequency-cap.json` | The buyer ignores it. A requirement still matches only a product that lists it, omits `mutable_fields`, or declares `frequency_cap: true`. |
+| `account.requests.changeable_attributes` | `request_account`, or its `brand` (`countries`) | The buyer ignores it. |
+| `adcp.principal.supported_sections` | the `sync_principal` `configuration` | The buyer ignores it. |
+| The declarations readback's `exclusions[].axis` | `core/principal-declarations.json` | The buyer ignores the exclusion. |
+| SI identity `consent_scope` | the identity's `user` | The brand agent ignores it. |
+
+3.x closes each list, so a 3.x receiver rejects a name its release doesn't list. A 4.0 buyer that reads a capability or readback ignores a name it doesn't recognize, instead of failing validation. `changeable_attributes` and `supported_sections` hold at most 32 and 16 names of at most 64 characters, so the capabilities document stays within its [structural bounds](#capabilities-stay-within-their-structural-bounds).
+
+| Removed | Use instead |
+|---|---|
+| `enums/task-sort-field.json` | `core/task-sort-field.json` |
+| `enums/creative-sort-field.json` | `core/creative-sort-field.json` |
+| `enums/frequency-cap-mutable-field.json` | `core/property-name.json`, as the items of `mutable_fields` |
+| `enums/reporting-subscription-page-list.json` | `core/property-name.json`, as `reporting_subscription_page.list` |
 
 ## Adding a check
 

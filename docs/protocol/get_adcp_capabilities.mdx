@@ -244,7 +244,7 @@ Declares support for authenticated caller-scoped connection configuration. This 
 | `supported` | boolean | Always `true` when the block is present. |
 | `sync_task` | string | Always `sync_principal`. |
 | `read_task` | string | Always `get_principal`. Side-effect-free read of caller-scoped state and version. |
-| `supported_sections` | string[] | Any of `notification_configs`, `reporting_destinations`, `declarations`, and `reporting_subscriptions`. `reporting_subscriptions` (experimental, 3.3) requires `media_buy.reporting_delivery.subscriptions` and `media_buy.reporting_subscriptions` in `experimental_features`. |
+| `supported_sections` | string[] | Sections of the `sync_principal` `configuration` this seller accepts, by property name, such as `reporting_destinations` or `declarations`. A buyer ignores a name it doesn't recognize. `reporting_subscriptions` (experimental, 3.3) requires `media_buy.reporting_delivery.subscriptions` and `media_buy.reporting_subscriptions` in `experimental_features`. |
 | `max_reporting_destinations` | integer | Required when reporting destinations are supported. Portable schema maximum is 64; a seller may advertise a lower limit. |
 | `reporting_destination_offerings` | object[] | Required when reporting destinations are supported. Objective per-pattern offering — transports, file formats, dataset-share access modes, and verification profiles — so buyers select compatible destinations without submit-and-reject probing. |
 | `suspension_interval_seconds` | integer | Required when reporting destinations are supported. Upper bound between a committed destination suspension or revocation and the halt of new deliveries to every generation of that destination. |
@@ -666,7 +666,7 @@ advertising `supported: true` MUST also list `account.requests` in
 
 `event_type` is present only when the seller fires `account_request.changed`; a seller that declares it also declares `adcp.capability_changes.notifications.supported: true`, because buyers subscribe through the caller-scoped `notification_configs`. Without it, buyers poll `list_accounts` with `request_ids`.
 
-`changeable_attributes` lists the attributes the seller accepts in `request_account` change requests (`account_id` plus fields); absent or empty means the seller supports opening accounts only. `currency` and `timezone` change only when listed: a seller that changes an account's timezone through `request_account` lists `timezone`, and refuses an unlisted `currency` or `timezone` change with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature).
+`changeable_attributes` lists the attributes the seller accepts in `request_account` change requests (`account_id` plus fields). Each name is a property of the request or of its `brand`, such as `countries`, and a buyer ignores a name it doesn't recognize. Absent or empty means the seller supports opening accounts only. `currency` and `timezone` change only when listed: a seller that changes an account's timezone through `request_account` lists `timezone`, and refuses an unlisted `currency` or `timezone` change with [`UNSUPPORTED_FEATURE`](/docs/building/verification/compliance-catalog#error-code-unsupported-feature).
 
 `pending_action_kinds` is advisory: it lets buyers prepare the people who will
 act. Sellers may issue other kinds, and buyers handle unknown kinds through the

@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/task-sort-field.json",
+  "title": "Task Sort Field",
+  "description": "Field that a task list is sorted by: a property of a task as /schemas/core/tasks-get-response.json returns it, such as created_at, updated_at, status, task_type or protocol. A seller rejects a field it can't sort by with INVALID_REQUEST.",
+  "allOf": [{ "$ref": "/schemas/core/property-name.json" }]
+}

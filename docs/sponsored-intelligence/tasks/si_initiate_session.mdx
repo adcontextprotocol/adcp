@@ -93,7 +93,7 @@ When `consent_granted` is `true`:
 |-------|------|----------|-------------|
 | `consent_granted` | boolean | Yes | Must be `true` |
 | `consent_timestamp` | string | Yes | ISO 8601 timestamp of consent |
-| `consent_scope` | array | Yes | Fields the user agreed to share |
+| `consent_scope` | array | Yes | Names of the `user` properties the user agreed to share. A brand agent ignores a name it doesn't recognize. |
 | `privacy_policy_acknowledged` | object | No | Brand policy user accepted |
 | `user` | object | Yes | User's PII |
 

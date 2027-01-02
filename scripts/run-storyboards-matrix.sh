@@ -345,6 +345,7 @@ REQUIRED_EXACT_CURRENT_SALES=(
   "media_buy_seller/governance_agent_binding_acceptance:5:0"
   "media_buy_seller/external_audience_source_binding:9:0"
   "media_buy_seller/get_products_async:11:0"
+  "media_buy_seller/list_products_unknown_field_ignored:2:0"
   # requires: [multi_agent] storyboards routed to the governance tenant
   # (multiAgentRoutingForStoryboard). Exact counts prove the governed calls
   # executed; a routing regression collapses them to a skipped row.

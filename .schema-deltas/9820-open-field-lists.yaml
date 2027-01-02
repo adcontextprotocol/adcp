@@ -1,0 +1,238 @@
+# Delta manifest for #9820 (format: scripts/schema-equivalence/README.md, "Delta manifest").
+title: >-
+  #9820: field-selection lists are open lists of property names (core/property-name.json)
+changes:
+  - location: core/property-name.json#
+    keyword: enum
+    old:
+      - assets
+      - collections
+      - colors
+      - description
+      - fonts
+      - industries
+      - keller_type
+      - logos
+      - prohibited_terms
+      - rights
+      - tagline
+      - tone
+      - visual_guidelines
+      - voice_synthesis
+    direction: loosen
+    side: both
+    note: >-
+      The closed list of names goes; any lowercase snake_case name is accepted and an unknown name is ignored.
+  - location: core/property-name.json#
+    keyword: pattern
+    new: ^[a-z][a-z0-9_]*$
+    direction: none
+    side: both
+    note: >-
+      Masked by the removed enum: every name the old list held matches it.
+  - location: core/property-name.json#
+    keyword: type
+    new:
+      - string
+    direction: none
+    side: both
+    note: >-
+      Masked by the removed enum: every name the old list held matches it.
+  - location: core/property-name.json#
+    keyword: enum
+    old:
+      - assets
+      - assignments
+      - concept
+      - created_at
+      - creative_id
+      - format_id
+      - format_kind
+      - format_option_ref
+      - items
+      - localization
+      - localization_unavailable
+      - name
+      - pricing_options
+      - provenance
+      - rights
+      - rights_attestation_evaluations
+      - snapshot
+      - staged_update
+      - status
+      - tags
+      - updated_at
+      - variables
+    direction: loosen
+    side: request
+    note: >-
+      The closed list of names goes; any lowercase snake_case name is accepted and an unknown name is ignored.
+  - location: enums/brand-identity-field.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: >-
+      A document the stack named, never on main, with no users left.
+  - location: core/property-name.json#
+    keyword: enum
+    old:
+      - acceptance_policy_profile_ids
+      - allowed_actions
+      - audience_evidence
+      - audience_evidence_selections
+      - audio_distribution_types
+      - brief_relevance
+      - cancellation_policy
+      - catalog_match
+      - catalog_types
+      - channels
+      - collection_targeting_allowed
+      - collections
+      - conversion_tracking
+      - creative_policy
+      - data_provider_signals
+      - delivery_measurement
+      - delivery_type
+      - demographic_targeting
+      - description
+      - enforced_policies
+      - exclusivity
+      - execution_requirements
+      - expires_at
+      - forecast
+      - format_ids
+      - format_options
+      - identity
+      - included_signals
+      - installments
+      - is_custom
+      - list_applications
+      - max_optimization_goals
+      - measurement_terms
+      - media_buy_support
+      - metric_optimization
+      - name
+      - outcome_measurement
+      - overlay_support
+      - performance_standards
+      - placements
+      - pricing_options
+      - product_card
+      - product_card_detailed
+      - product_id
+      - publisher_properties
+      - reporting_capabilities
+      - signal_targeting_allowed
+      - signal_targeting_options
+      - signal_targeting_rules
+      - social_placement_surfaces
+      - sponsored_placement_types
+      - targeting_resolution
+      - trusted_match
+      - video_placement_types
+    direction: loosen
+    side: request
+    note: >-
+      The closed list of names goes; any lowercase snake_case name is accepted and an unknown name is ignored.
+  - location: core/property-name.json#
+    keyword: enum
+    old:
+      - acceptance_policy_profile_ids
+      - allowed_actions
+      - audience_evidence
+      - audience_evidence_selections
+      - audio_distribution_types
+      - brief_relevance
+      - cancellation_policy
+      - catalog_match
+      - catalog_types
+      - channels
+      - collection_targeting_allowed
+      - collections
+      - creative_policy
+      - delivery_type
+      - demographic_targeting
+      - description
+      - exclusivity
+      - execution_requirements
+      - expires_at
+      - forecast
+      - format_options
+      - identity
+      - installments
+      - list_applications
+      - max_optimization_goals
+      - measurement_terms
+      - media_buy_support
+      - name
+      - overlay_support
+      - performance_standards
+      - placements
+      - pricing_options
+      - product_card
+      - product_card_detailed
+      - product_id
+      - publisher_properties
+      - reporting_capabilities
+      - signal_targeting_allowed
+      - signal_targeting_rules
+      - social_placement_surfaces
+      - sponsored_placement_types
+      - targeting_resolution
+      - video_placement_types
+    direction: loosen
+    side: request
+    note: >-
+      The closed list of names goes; any lowercase snake_case name is accepted and an unknown name is ignored.
+  - location: media-buy/product-field.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: >-
+      A document the stack named, never on main, with no users left.
+  - location: core/property-name.json#
+    keyword: enum
+    old:
+      - age_determination_bases
+      - art9_basis
+      - audience_expansion
+      - categories
+      - consent_basis
+      - countries
+      - coverage_percentage
+      - criteria_url
+      - data_provider
+      - data_sources
+      - data_subject_rights
+      - demographic_predicate
+      - deployments
+      - description
+      - device_expansion
+      - last_updated
+      - lookback_window
+      - methodology
+      - modeling
+      - name
+      - onboarder
+      - policy_categories
+      - pricing_options
+      - range
+      - refresh_cadence
+      - restricted_attributes
+      - segmentation_criteria
+      - signal_agent_segment_id
+      - signal_id
+      - signal_ref
+      - signal_status
+      - signal_type
+      - source_audience_id
+      - taxonomy
+      - value_type
+    direction: loosen
+    side: request
+    note: >-
+      The closed list of names goes; any lowercase snake_case name is accepted and an unknown name is ignored.
