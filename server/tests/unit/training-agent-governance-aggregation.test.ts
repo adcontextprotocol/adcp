@@ -17,6 +17,7 @@ import {
 import {
   aggregatedCommittedSpend,
   GOVERNANCE_AGGREGATION_WINDOW_DAYS,
+  withAggregationLock,
 } from '../../src/training-agent/governance-aggregation.js';
 import { getCanonicalBase } from '../../src/training-agent/canonical-base.js';
 import { clearSessions, flushDirtySessions, runWithSessionContext } from '../../src/training-agent/state.js';
@@ -514,5 +515,25 @@ describe('aggregated committed spend (adcp#9083)', () => {
       expect(spend(session('USD', [intentRecord, execution])))
         .toEqual({ total: 0, unconverted: [{ amount: 900, currency: 'EUR' }] });
     });
+  });
+});
+
+describe('one governance check at a time', () => {
+  it('reports a stuck check to the next caller and still keeps the order', async () => {
+    const events: string[] = [];
+    let finish!: () => void;
+    const stuck = withAggregationLock(async () => {
+      events.push('first starts');
+      await new Promise<void>(resolve => { finish = resolve; });
+      events.push('first ends');
+    });
+    await expect(withAggregationLock(async () => { events.push('second'); }, 20))
+      .rejects.toThrow('Retry this check');
+    const third = withAggregationLock(async () => { events.push('third'); });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(events).toEqual(['first starts']);
+    finish();
+    await Promise.all([stuck, third]);
+    expect(events).toEqual(['first starts', 'first ends', 'third']);
   });
 });

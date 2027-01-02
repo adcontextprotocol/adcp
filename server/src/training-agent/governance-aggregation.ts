@@ -15,6 +15,7 @@
  * there is no rate.
  */
 
+import type { PoolClient } from 'pg';
 import { getPool, isDatabaseInitialized } from '../db/client.js';
 import { getCanonicalBase } from './canonical-base.js';
 import {
@@ -187,29 +188,78 @@ export function aggregatedCommittedSpend(
 }
 
 const LOCK_NAME = 'training-governance-aggregation';
+const LOCK_WAIT_MS = 20_000;
 let lockQueue: Promise<unknown> = Promise.resolve();
+
+function lockWaitExceeded(cause?: unknown): Error {
+  return new Error(
+    'Another governance check is still being recorded. Retry this check.',
+    cause === undefined ? undefined : { cause },
+  );
+}
+
+async function waitForTurn(turn: Promise<unknown>, waitMs: number): Promise<void> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      turn,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(lockWaitExceeded()), waitMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Take the session-level advisory lock. SET LOCAL ends with the transaction, so
+ * the pooled connection keeps its own lock_timeout; the lock outlives it.
+ */
+async function acquireLock(client: PoolClient, waitMs: number): Promise<void> {
+  await client.query('BEGIN');
+  await client.query("SELECT set_config('lock_timeout', $1, true)", [`${waitMs}ms`]);
+  try {
+    await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [LOCK_NAME]);
+  } catch (error) {
+    // 55P03: lock_not_available, raised when lock_timeout passes.
+    throw (error as { code?: string }).code === '55P03' ? lockWaitExceeded(error) : error;
+  }
+  await client.query('COMMIT');
+}
 
 /**
  * Run one intent check at a time, so that reading the aggregate, deciding and
  * recording the hold are one step for every aggregation key. One lock for all
  * keys is enough at sandbox volume. The queue covers this process and the
  * advisory lock covers other machines sharing the session store.
+ *
+ * A check that can't start within `waitMs` fails without evaluating, so a stuck
+ * check is reported to the callers behind it instead of stalling them.
  */
-export function withAggregationLock<T>(evaluate: () => Promise<T>): Promise<T> {
-  const run = lockQueue.then(async () => {
+export function withAggregationLock<T>(evaluate: () => Promise<T>, waitMs = LOCK_WAIT_MS): Promise<T> {
+  const turn = lockQueue;
+  const deadline = Date.now() + waitMs;
+  const run = (async () => {
+    await waitForTurn(turn, waitMs);
     if (!isDatabaseInitialized()) return evaluate();
     const client = await getPool().connect();
+    let reusable = false;
     try {
-      await client.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [LOCK_NAME]);
+      await acquireLock(client, Math.max(1, deadline - Date.now()));
       try {
         return await evaluate();
       } finally {
         await client.query('SELECT pg_advisory_unlock(hashtextextended($1, 0))', [LOCK_NAME]);
+        reusable = true;
       }
     } finally {
-      client.release();
+      // Closing the connection ends an open transaction and drops a lock that
+      // could not be released.
+      client.release(!reusable);
     }
-  });
-  lockQueue = run.catch(() => {});
+  })();
+  // A check that gave up does not let later checks pass the one still running.
+  lockQueue = Promise.allSettled([turn, run]);
   return run;
 }

@@ -8,8 +8,9 @@ import { once } from 'node:events';
 import { createInterface } from 'node:readline';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { closeDatabase, initializeDatabase } from '../../src/db/client.js';
+import { closeDatabase, getPool, initializeDatabase } from '../../src/db/client.js';
 import { runMigrations } from '../../src/db/migrate.js';
+import { withAggregationLock } from '../../src/training-agent/governance-aggregation.js';
 
 const testUrl = process.env.DATABASE_URL;
 const runId = randomUUID();
@@ -171,4 +172,27 @@ describe.skipIf(!testUrl)('aggregated committed spend across real PostgreSQL pro
     const over = await first!.call('check', intent(1, 'https://seller-one.example/mcp'));
     expect(over.verdict, JSON.stringify(over)).toBe('denied');
   }, 150_000);
+
+  it('stops waiting when another process keeps the lock, then recovers', async () => {
+    const holder = await pool.connect();
+    const key = 'hashtextextended(\'training-governance-aggregation\', 0)';
+    let evaluated = false;
+    try {
+      await holder.query(`SELECT pg_advisory_lock(${key})`);
+      await expect(withAggregationLock(async () => { evaluated = true; }, 300))
+        .rejects.toThrow('Another governance check is still being recorded');
+      expect(evaluated).toBe(false);
+    } finally {
+      await holder.query(`SELECT pg_advisory_unlock(${key})`);
+      holder.release();
+    }
+    await expect(withAggregationLock(async () => 'ran')).resolves.toBe('ran');
+    // The lock is free again and the wait limit did not stay on the connection.
+    const free = await pool.query<{ acquired: boolean }>(
+      `SELECT pg_try_advisory_xact_lock(${key}) AS acquired`,
+    );
+    expect(free.rows[0]!.acquired).toBe(true);
+    const limits = await getPool().query<{ lock_timeout: string }>('SHOW lock_timeout');
+    expect(limits.rows[0]!.lock_timeout).toBe('0');
+  }, 30_000);
 });
