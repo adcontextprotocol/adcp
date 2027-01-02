@@ -1,5 +1,5 @@
 id: buyer_discovery
-version: "0.1.2"
+version: "0.1.3"
 title: "Buyer agent product discovery and candidate selection"
 protocol: media-buy
 category: buyer_discovery
@@ -174,16 +174,16 @@ phases:
           The buyer agent:
           1. Sends adcp_version matching a value from supported_versions
           2. Includes a brief string or structured filters derived from the campaign brief
-          3. Includes account identification (brand domain and operator)
+          3. Identifies the buyer: top-level brand while the account is not
+             provisioned (accounts/overview: buyers omit unprovisioned keys),
+             or account once it is
           4. Receives and parses the product response correctly
         sample_request:
           idempotency_key: "$generate:uuid_v4#buyer_discovery_discover_products"
           buying_mode: "brief"
           brief: "CTV and display inventory for outdoor lifestyle brand. Q4 flight, $50K budget. Adults 25-54, US."
-          account:
-            brand:
-              domain: "acmeoutdoor.example"
-            operator: "pinnacle-agency.example"
+          brand:
+            domain: "acmeoutdoor.example"
           context:
             correlation_id: "buyer_discovery--discover_products"
         validations:
@@ -194,9 +194,9 @@ phases:
             path: "adcp_version"
             allowed: ["3.2-beta.11", "3.1"]
             description: "Buyer uses a version the seller advertises"
-          - check: request_field_present
-            path: "account"
-            description: "Buyer includes account identification"
+          - check: request_any_field_present
+            paths: ["account", "brand"]
+            description: "Buyer identifies itself with account or, before the account is provisioned, top-level brand"
 
   - id: candidate_selection
     title: "Candidate shortlist assembly"

@@ -190,6 +190,16 @@ buyer_check_kinds:
       path: "JSON path to the field (dot-notation or bracket)"
     grading: "pass if field is present and not null/undefined; fail otherwise"
 
+  request_any_field_present:
+    description: |
+      Asserts at least one of several fields exists in the buyer's request
+      payload. Use it where the spec lets the buyer identify itself in more
+      than one way, such as `account` or top-level `brand` on a discovery
+      task before the account is provisioned.
+    parameters:
+      paths: "Array of JSON paths (dot-notation or bracket); at least two"
+    grading: "pass if any path resolves to a value that is not null/undefined; fail if none does"
+
   request_field_in:
     description: "Asserts a request field's value is in an allowed set."
     parameters:
