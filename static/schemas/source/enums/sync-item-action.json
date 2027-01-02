@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/sync-item-action.json",
+  "title": "Sync Item Action",
+  "description": "What a sync did to one item: created, updated, unchanged, failed or deleted.",
+  "type": "string",
+  "enum": [
+    "created",
+    "updated",
+    "unchanged",
+    "failed",
+    "deleted"
+  ]
+}

@@ -11,6 +11,8 @@
  * docs/contributing/x-entity-annotation.md and
  * static/schemas/source/core/x-entity-types.json). It is silent on fields
  * without annotations — partial rollout is safe. Only explicit mismatches flag.
+ * A step with `expect_error: true` is a negative step: its job is to send the
+ * wrong value, so the lint doesn't check what it consumes.
  *
  * Rules:
  *   entity_mismatch    — capture and consume sites carry different x-entity values
@@ -409,7 +411,8 @@ function lintDoc(doc) {
       // evaluated against the capture state as it stood when the step began.
       const requestRef = step?.schema_ref;
       const sampleRequest = step?.sample_request;
-      if (requestRef && sampleRequest && typeof sampleRequest === 'object') {
+      const negativeStep = step?.expect_error === true;
+      if (!negativeStep && requestRef && sampleRequest && typeof sampleRequest === 'object') {
         const requestSchema = loadSchema(requestRef);
         if (requestSchema) {
           walkContextRefs(sampleRequest, [], (captureName, consumePath) => {

@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/warning-message.json",
+  "title": "Warning Message",
+  "description": "Short human-readable explanation of a non-blocking warning on a successful operation.",
+  "type": "string",
+  "x-concept": "warning-message",
+  "minLength": 1,
+  "maxLength": 2000
+}

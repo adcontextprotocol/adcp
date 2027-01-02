@@ -9,10 +9,10 @@
   ],
   "properties": {
     "outcome": { "type": "string", "enum": ["proposed", "rejected"] },
-    "reason": { "type": "string", "minLength": 1 },
+    "reason": { "$ref": "/schemas/core/brief-rejection-reason.json" },
     "suggestions": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 },
+      "items": { "$ref": "/schemas/core/seller-suggestion.json" },
       "minItems": 1
     },
     "proposals": {
@@ -49,14 +49,7 @@
       "description": "Usable partial discovery result retained from the established get_products response. Absence means the source response did not declare an incomplete scope; it does not authorize an adapter to infer missing proposal terms.",
       "minItems": 1,
       "items": {
-        "type": "object",
-        "properties": {
-          "scope": { "type": "string", "enum": ["products", "pricing", "forecast", "proposals", "wholesale_feed"] },
-          "description": { "type": "string", "minLength": 1 },
-          "estimated_wait": { "$ref": "/schemas/core/duration.json" }
-        },
-        "required": ["scope", "description"],
-        "additionalProperties": true
+        "$ref": "/schemas/core/incomplete-scope-entry.json"
       }
     },
     "targeting_resolution": {
@@ -78,8 +71,8 @@
   "anyOf": [
     {
       "properties": {
-        "outcome": { "type": "string", "const": "proposed" },
-        "status": { "type": "string", "const": "completed" }
+        "outcome": { "type": "string", "const": "proposed", "default": "proposed" },
+        "status": { "type": "string", "const": "completed", "default": "completed" }
       },
       "required": ["outcome", "proposals", "products"],
       "not": {
@@ -92,8 +85,8 @@
     },
     {
       "properties": {
-        "outcome": { "type": "string", "const": "rejected" },
-        "status": { "type": "string", "const": "completed" }
+        "outcome": { "type": "string", "const": "rejected", "default": "rejected" },
+        "status": { "type": "string", "const": "completed", "default": "completed" }
       },
       "required": ["outcome", "reason"],
       "not": {
