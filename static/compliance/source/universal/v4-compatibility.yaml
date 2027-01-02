@@ -485,6 +485,24 @@ checks:
           against, and a run cannot make a seller's delivery fall short of a
           cap or a target.
 
+  - id: human_review_downgrade_override_required_in_4_0
+    issue: 9068
+    change: new_requirement
+    applies_to: [governance_agents, buyers]
+    detection: "A governance agent accepts a sync_plans that changes a stored plan from human review required to not required without a human_override."
+    fix: >-
+      Governance agents: reject such a sync with VALIDATION_ERROR and leave
+      the plan unchanged, whether the re-sync sends false or omits the flag,
+      and whether the stored true was set or derived. Buyers: send
+      human_override as an object with reason and approver when lowering a
+      plan out of human review.
+    observed_by:
+      none:
+        reason: >-
+          No 3.x storyboard step syncs a regulated plan and then lowers it
+          out of human review, and the checks add no new calls and no new
+          ways to fail, so a 3.x run cannot observe this check.
+
 # Schema nodes marked for 4.0 removal that no check covers yet. `change` names
 # the removal, `issue` is its 4.0 tracking issue (required), and `reason` says
 # why a 3.x agent is not graded on it.

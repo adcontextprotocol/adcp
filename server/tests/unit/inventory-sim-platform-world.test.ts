@@ -2,6 +2,8 @@
  * The inventory platform reads the season of the caller's market: a caller's
  * stored world where it has one, the tenant's own season otherwise.
  */
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import fs from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { parse as parseYaml } from 'yaml';

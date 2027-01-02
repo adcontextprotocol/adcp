@@ -180,7 +180,7 @@ See [Billing authority](/docs/media-buy/advanced-topics/billing-authority) for t
 
 ### Currency and cross-buy aggregation
 
-4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` rollup, which 3.2 deprecated ([#8379](https://github.com/adcontextprotocol/adcp/issues/8379)). One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority. Sellers report totals per media buy, and a buyer that needs a cross-buy total computes it as described below.
+4.0 removes the response-wide `currency` and the cross-buy `aggregated_totals` rollup, which 3.2 deprecated ([#8379](https://github.com/adcontextprotocol/adcp/issues/8379)). One response can contain media buys in different currencies, and AdCP does not define exchange rates, conversion timestamps, or an FX authority for delivery reporting. Sellers report totals per media buy, and a buyer that needs a cross-buy total computes it as described below.
 
 Sellers SHOULD populate `media_buy_deliveries[].currency` whenever a row has one denomination. It denominates that row's monetary `totals` and every package monetary value. For an AdCP-authored buy, every `by_package[].currency` MUST equal the row currency and the media-buy currency. For a legacy or externally created mixed-currency buy, sellers omit row currency, `daily_breakdown`, and all monetary or money-derived values from row and window totals. They report those values only on package rows (including window package rows) with each package's own currency.
 

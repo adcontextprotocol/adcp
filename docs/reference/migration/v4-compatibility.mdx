@@ -41,6 +41,7 @@ In raw runner output, a check observed by a validation appears as a `validation_
 | [`capabilities_structural_bounds_required_in_4_0`](#capabilities_structural_bounds_required_in_4_0) | [#8198](https://github.com/adcontextprotocol/adcp/issues/8198) | All agents | Not observable |
 | [`purchase_target_audiences_required_in_4_0`](#purchase_target_audiences_required_in_4_0) | [#8125](https://github.com/adcontextprotocol/adcp/issues/8125) | Sellers | Not observable in 3.x |
 | [`seller_held_change_terms_required_in_4_0`](#seller_held_change_terms_required_in_4_0) | [#8087](https://github.com/adcontextprotocol/adcp/issues/8087) | Sellers | Not observable in 3.x |
+| [`human_review_downgrade_override_required_in_4_0`](#human_review_downgrade_override_required_in_4_0) | [#9068](https://github.com/adcontextprotocol/adcp/issues/9068) | Governance agents, buyers | Not observable in 3.x |
 | [`canonical_counting_mechanisms_required_in_4_0`](#canonical_counting_mechanisms_required_in_4_0) | [#6878](https://github.com/adcontextprotocol/adcp/issues/6878) | Sellers | Not observable in 3.x |
 | [`video_duration_ms_required_in_4_0`](#video_duration_ms_required_in_4_0) | [#5668](https://github.com/adcontextprotocol/adcp/issues/5668) | Sellers, buyers, creative agents | Not graded |
 | [`seller_optimized_pacing_basis_required_in_4_0`](#seller_optimized_pacing_basis_required_in_4_0) | [#9247](https://github.com/adcontextprotocol/adcp/issues/9247) | Sellers | Not observable |
@@ -358,6 +359,17 @@ In 3.3 a seller-initiated change to a signed buy is always a [seller offer](/doc
 
 **Fix:** until 4.0, send a seller offer for every seller-initiated change to a signed buy. A 3.x run cannot observe this check, so it reports as not observable.
 
+<a id="human_review_downgrade_override_required_in_4_0"></a>
+### Lowering a plan out of human review needs a human_override
+
+**Check id:** `human_review_downgrade_override_required_in_4_0` · **Change:** new requirement
+
+**Detects:** a governance agent accepts a `sync_plans` that changes a stored plan from human review required to not required without a `human_override`.
+
+The 3.3 specification states no such rule: its "Human review required" section does not mention lowering the flag on a re-sync, and the 3.3 plan item does not declare `human_override`. In 4.0 the campaign governance specification requires the override: without it the governance agent MUST reject the sync with `VALIDATION_ERROR` and leave the plan unchanged, whether the re-sync sends `false` or omits the flag, and whether the stored `true` was set by the caller or derived from policy. The 4.0 storyboard that grades the rule, `governance/human_review_downgrade`, is `introduced_in: "4.0"`, so a 3.x run never reaches it, and no 3.x storyboard step syncs a regulated plan and then lowers it.
+
+**Fix:** governance agents: reject such a sync with `VALIDATION_ERROR` and leave the plan unchanged, whether the re-sync sends `false` or omits the flag, and whether the stored `true` was set or derived. Buyers: send `human_override` as an object with `reason` and `approver` when lowering a plan out of human review. A 3.x run cannot observe this check, so it reports as not observable.
+
 <a id="purchase_target_audiences_required_in_4_0"></a>
 ### Purchases carry target audiences
 
@@ -453,6 +465,7 @@ A check is added once its 4.0 change is decided. These changes are still proposa
 - a present `media_buy.buying_modes` is the full list of accepted modes: a buyer can no longer assume briefs are accepted when it is present without `brief`, and a seller that answers briefs must list it. 3.x treats `brief` as implicit ([Protocol capabilities](/docs/protocol/get_adcp_capabilities), [#8776](https://github.com/adcontextprotocol/adcp/issues/8776)); decided, with no check yet
 - at least one `by_package` row on each `get_media_buy_delivery` media buy (`minItems: 1`) ([#8973](https://github.com/adcontextprotocol/adcp/issues/8973))
 - `buy_products` and `accept_proposal` book everything or nothing: a seller that refuses one purchase books none, a refused acceptance leaves the proposal and any running buy as they were, and a same-key resend after an undo uses a new downstream key for the undone call, where 3.x describes both tasks as atomic but states no rule ([`buy_products`](/docs/media-buy/task-reference/buy_products#all-or-nothing), [`accept_proposal`](/docs/media-buy/task-reference/accept_proposal#all-or-nothing), [#9743](https://github.com/adcontextprotocol/adcp/issues/9743)); decided, with no check yet
+- a campaign-governance threshold is compared with aggregated committed spend in the currency of that threshold. A commit in another currency is converted at the rate in force when the governance agent approved its intent, and the agent records the original amount, its currency, and the rate. With no rate for an amount, the agent treats the threshold as exceeded. 3.x gives no rule for commits in different currencies ([Aggregated-spend evaluation](/docs/governance/campaign/specification#aggregated-spend-evaluation-fragmentation-defense), [#9083](https://github.com/adcontextprotocol/adcp/issues/9083)); decided, with no check yet
 - `get_adcp_capabilities` served without credentials, a SHOULD in 3.3 that becomes a MUST in 4.0 ([Authentication](/docs/building/by-layer/L2/authentication)); decided, with no check yet
 - every timestamp in UTC with a `Z` offset (`core/timestamp.json`), a SHOULD in 3.3 that becomes a MUST in 4.0: a numeric offset such as `-04:00` or `+00:00` is rejected ([Timestamp format](/docs/building/by-layer/L1/security#timestamp-format), [#9122](https://github.com/adcontextprotocol/adcp/pull/9122)); decided, with no check yet
 - declining a committed proposal releases its inventory hold: a ranked hold behind it moves up and the hold stops counting toward concurrent-hold limits when the seller returns `declined`, where 3.x says nothing and a seller may keep the hold until `expires_at` ([`decline_proposals`](/docs/media-buy/task-reference/decline_proposals), [#9412](https://github.com/adcontextprotocol/adcp/issues/9412)); decided, with no check yet ([#9760](https://github.com/adcontextprotocol/adcp/issues/9760))
