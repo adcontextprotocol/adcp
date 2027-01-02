@@ -1,0 +1,9 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/audience-dimension-key.json",
+  "title": "Audience Dimension Key",
+  "description": "Key of an audience distribution index, written as dimension:value.",
+  "type": "string",
+  "maxLength": 255,
+  "pattern": "^[a-z_]+:.+$"
+}

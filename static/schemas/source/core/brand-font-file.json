@@ -6,35 +6,24 @@
   "description": "A font file with weight, style, and variable font metadata",
   "properties": {
     "url": {
-      "type": "string",
-      "format": "uri",
-      "pattern": "^https://",
+      "$ref": "/schemas/core/https-url.json",
       "description": "HTTPS URL to the font file (WOFF2, TTF, or OTF)"
     },
     "weight": {
-      "type": "integer",
-      "minimum": 100,
-      "maximum": 900,
+      "$ref": "/schemas/core/font-weight.json",
       "description": "CSS numeric font-weight for static fonts (100-900)"
     },
     "weight_range": {
       "type": "array",
       "items": {
-        "type": "integer",
-        "minimum": 100,
-        "maximum": 900
+        "$ref": "/schemas/core/font-weight.json"
       },
       "minItems": 2,
       "maxItems": 2,
       "description": "Variable font weight axis range as [min, max] (e.g., [100, 900]). Use instead of weight for variable fonts."
     },
     "style": {
-      "type": "string",
-      "enum": [
-        "normal",
-        "italic",
-        "oblique"
-      ],
+      "$ref": "/schemas/enums/font-style.json",
       "description": "CSS font-style"
     }
   },

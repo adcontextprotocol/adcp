@@ -820,6 +820,7 @@ jobs:
             "media_buy_seller/governance_agent_binding_acceptance:5:0"
             "media_buy_seller/external_audience_source_binding:9:0"
             "media_buy_seller/get_products_async:11:0"
+            "media_buy_seller/list_products_unknown_field_ignored:2:0"
             # Seller-optimized shared budgets: the tenant declares the core
             # contract and every enforced package control, so the three
             # scenarios run end to end. The 9 skips are the cost-cap and

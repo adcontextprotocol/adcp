@@ -94,9 +94,6 @@ test('sync response and list_creatives carry staged_update beside the serving st
   const list = schema('creative/list-creatives-response.json');
   const row = list.properties.creatives.items.properties;
   assert.equal(row.live_updates, undefined, 'the per-creative live_updates readback is dropped; dry_run answers for one change');
-  const fields = schema('creative/list-creatives-request.json').properties.fields.items.enum;
-  assert.ok(fields.includes('staged_update'));
-  assert.ok(!fields.includes('live_updates'));
   assert.equal(row.staged_update.$ref, '/schemas/core/creative-staged-update.json');
   assert.equal(typeof listResponse, 'function');
 });
@@ -154,7 +151,8 @@ test('creative.staged_update_changed is a separate experimental event that subsc
   );
   assert.equal(validate({ ...base, notification_type: 'creative.status_changed' }), false);
 
-  for (const file of ['core/notification-config.json', 'core/agent-notification-config.json']) {
+  const accountLevelTypes = schema('core/notification-config.json').properties.event_types.items.$ref.slice('/schemas/'.length);
+  for (const file of [accountLevelTypes, 'core/agent-notification-config.json']) {
     assert.ok(
       JSON.stringify(schema(file)).includes('creative.staged_update_changed'),
       `${file} accepts the new event type on a subscription`

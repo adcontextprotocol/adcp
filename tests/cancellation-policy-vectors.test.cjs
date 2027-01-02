@@ -115,10 +115,6 @@ describe('schema', () => {
     assert.equal(valid({ max_share: 0.25 }), false);
   });
 
-  it('lets list_products request the policy', () => {
-    assert.ok(readSchema('/schemas/media-buy/product-fields.json').items.enum.includes('cancellation_policy'));
-  });
-
   it('gives percent_remaining one definition', () => {
     const { type, rate } = readSchema('/schemas/core/cancellation-policy.json').properties.cancellation_fee.properties;
     assert.match(type.description, /remaining committed spend/);

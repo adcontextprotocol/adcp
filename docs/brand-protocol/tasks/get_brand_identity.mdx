@@ -159,10 +159,10 @@ If a request includes `fields` that require authorization the caller does not ha
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `brand_id` | string | Yes | Brand identifier from the agent's brand.json brands array |
-| `fields` | string[] | No | Optional sections to include (e.g., `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`). Omit for all authorized sections. Core fields (`brand_id`, `house`, `names`) are always returned and do not need to be requested. |
+| `fields` | string[] | No | Names of response sections to include (e.g., `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`); the [field selection](/docs/building/concepts/managing-response-size#field-selection) rules apply. Omit for all authorized sections. The required `brand_id`, `house`, and `names` are always returned. |
 | `use_case` | string | No | Intended use case (e.g., "endorsement", "voice_synthesis", "likeness"). Agent tailors content within the returned sections — a "likeness" use case returns action photos, a "voice_synthesis" use case returns voice configs. Does not override `fields`. |
 
-Valid `fields` values: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental), `prohibited_terms`
+Selectable sections: `description`, `industries`, `keller_type`, `logos`, `colors`, `fonts`, `visual_guidelines`, `tone`, `tagline`, `voice_synthesis`, `assets`, `rights`, `collections` (experimental), `prohibited_terms`. A brand agent ignores a name it doesn't recognize.
 
 Recommended `use_case` values:
 

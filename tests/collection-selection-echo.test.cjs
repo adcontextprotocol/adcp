@@ -133,8 +133,4 @@ test('canonical products expose collection composition for compact-lifecycle sel
   const legacy = JSON.parse(fs.readFileSync(schemaPathFromId('/schemas/core/product.json'), 'utf8'));
   assert.deepEqual(canonical.properties.collections.items, legacy.properties.collections.items);
   assert.equal(canonical.properties.collection_targeting_allowed.default, false);
-  const fields = JSON.parse(fs.readFileSync(schemaPathFromId('/schemas/media-buy/product-fields.json'), 'utf8'));
-  for (const field of ['collections', 'collection_targeting_allowed']) {
-    assert.ok(fields.items.enum.includes(field), `list_products fields must project ${field}`);
-  }
 });

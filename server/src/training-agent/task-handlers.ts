@@ -8513,6 +8513,17 @@ function compactReportingCapabilityFields(): ReadonlySet<string> {
   return canonicalReportingCapabilityFields;
 }
 
+let canonicalProductFields: ReadonlySet<string> | undefined;
+
+/** `fields` names properties of the canonical product; any other name is
+ * ignored rather than projected or rejected. */
+function canonicalProductPropertyNames(): ReadonlySet<string> {
+  canonicalProductFields ??= new Set(Object.keys(
+    (loadSourceSchema(CANONICAL_PRODUCT_SCHEMA).properties ?? {}) as Record<string, unknown>,
+  ));
+  return canonicalProductFields;
+}
+
 let canonicalFormatOptionFields: ReadonlySet<string> | undefined;
 
 /** Keep binding creative metadata as the closed compact schema evolves,
@@ -8544,7 +8555,7 @@ export function compactLifecycleProduct(
     ? new Set<string>()
     : propertiesAddedAfterRelease(CANONICAL_PRODUCT_SCHEMA, servedAdcpVersion);
   const selectedFields = new Set([...(requestedFields
-    ? ['product_id', 'name', ...requestedFields, ...requiredFields]
+    ? ['product_id', 'name', ...[...requestedFields].filter(field => canonicalProductPropertyNames().has(field)), ...requiredFields]
     : COMPACT_PRODUCT_FIELDS)].filter(field => !withheldFields.has(field)));
   const projected = pickCompactFields(product, selectedFields);
   // A returned overlay_support.collection_list is only schema-valid alongside
@@ -11549,11 +11560,8 @@ const TOOLS = [
         webhook_activity_limit: { type: 'integer', minimum: 1, maximum: 200 },
         fields: {
           type: 'array',
-          description: 'Optional sparse field selection. Response-required identity and lifecycle fields are always retained.',
-          items: {
-            type: 'string',
-            enum: ['creative_id', 'name', 'format_id', 'assets', 'status', 'created_at', 'updated_at', 'tags', 'assignments', 'snapshot', 'items', 'variables', 'concept', 'pricing_options'],
-          },
+          description: 'Optional sparse field selection: names of creative properties. Response-required identity and lifecycle fields are always retained, and unknown names are ignored.',
+          items: { type: 'string', pattern: '^[a-z][a-z0-9_]*$' },
           minItems: 1,
         },
         filters: {
@@ -25985,6 +25993,19 @@ const HANDLER_MAP: Record<string, ToolHandler> = {
   comply_test_controller: handleComplyTestController,
 };
 
+/** A `fields` value is a non-empty array of property names. Names that are
+ * well formed but unknown are ignored by the projection, never rejected. */
+function productFieldNamesError(fields: unknown): { message: string; field: string } | undefined {
+  if (fields === undefined) return undefined;
+  if (!Array.isArray(fields) || fields.length === 0) {
+    return { message: 'fields must be a non-empty array of property names', field: 'fields' };
+  }
+  const index = fields.findIndex(field => !validateSourceSchema('core/property-name.json', field).valid);
+  return index === -1
+    ? undefined
+    : { message: 'fields items must be property names', field: `fields.${index}` };
+}
+
 function validateIdempotencyProtectedInput(
   toolName: string,
   args: Record<string, unknown>,
@@ -26034,20 +26055,16 @@ function validateIdempotencyProtectedInput(
   // before normalization. All public get_products shapes continue through the
   // SDK parser, whose schema intentionally does not expose the internal action.
   if (!compactDecline) {
-    // Product.identity is a 3.2 experimental response field. The generated
-    // SDK parser is pinned to the preceding field enum, so validate the rest
-    // of a sparse request against that parser while retaining identity for the
-    // source-schema-driven compact projection below.
-    const requestedFields = Array.isArray(args.fields) ? args.fields : undefined;
-    const legacySchemaFields = requestedFields?.filter(field => field !== 'identity');
-    let schemaArgs = requestedFields?.includes('identity')
-      ? {
-        ...args,
-        fields: legacySchemaFields && legacySchemaFields.length > 0
-          ? legacySchemaFields
-          : ['product_id'],
-      }
-      : args;
+    // `fields` is an open list of core/product.json property names. Check it
+    // against the source rule here and keep it out of the generated parser,
+    // whose schema still carries a closed list of names.
+    const fieldsError = productFieldNamesError(args.fields);
+    if (fieldsError) return fieldsError;
+    let schemaArgs: Record<string, unknown> = args;
+    if (args.fields !== undefined) {
+      const { fields: _fields, ...withoutFields } = args;
+      schemaArgs = withoutFields;
+    }
     const overlay = isRecord(args.targeting_overlay) ? args.targeting_overlay : undefined;
     const demographics = isRecord(overlay?.demographics) ? overlay.demographics : undefined;
     if (demographics?.gender !== undefined) {

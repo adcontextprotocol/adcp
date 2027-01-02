@@ -74,18 +74,13 @@ This gives you a stateless HTTP endpoint at `/mcp`. For production, add authenti
 Implement `get_brand_identity` to serve brand data from your DAM or brand portal.
 
 ```typescript
-const FIELDS_ENUM = [
-  "description", "industries", "keller_type", "logos", "colors",
-  "fonts", "visual_guidelines", "tone", "tagline",
-  "voice_synthesis", "assets", "rights",
-] as const;
-
 server.tool(
   "get_brand_identity",
   "Returns brand identity data. Core fields are always public.",
   {
     brand_id: z.string().describe("Brand identifier"),
-    fields: z.array(z.enum(FIELDS_ENUM)).optional()
+    // Names of response properties. Unknown names are ignored, never rejected.
+    fields: z.array(z.string().regex(/^[a-z][a-z0-9_]*$/)).min(1).optional()
       .describe("Sections to include. Omit for all authorized sections."),
     use_case: z.string().optional()
       .describe("Intended use case — agent tailors content accordingly"),
@@ -679,7 +674,7 @@ The `exclusivity_status.existing_exclusives` field in `get_rights` responses des
 
 ## Field selection and use case
 
-The `fields` parameter lets callers request only the sections they need. Implement this efficiently — avoid loading expensive data (asset catalogs, voice configs) when not requested:
+The `fields` parameter lets callers request only the sections they need, under the shared [field selection](/docs/building/concepts/managing-response-size#field-selection) rules: ignore a name you don't recognize. Implement this efficiently — avoid loading expensive data (asset catalogs, voice configs) when not requested:
 
 ```typescript
 async function loadBrandData(brand_id, fields) {

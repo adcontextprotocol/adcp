@@ -53,10 +53,10 @@ const matchers = {
     && FORMAT_PARAMETERS.every(key => wanted[key] === undefined || actual[key] === wanted[key]),
 };
 
-// Compact product-fields, read from the schema so the intersection defect
-// tracks the real enum.
-const compactFields = new Set(JSON.parse(fs.readFileSync(
-  path.join(root, 'static/schemas/source/media-buy/product-fields.json'), 'utf8')).items.enum);
+// Compact product-fields name properties of the canonical product, read from
+// the schema so the intersection defect tracks the real property set.
+const compactFields = new Set(Object.keys(JSON.parse(fs.readFileSync(
+  path.join(root, 'static/schemas/source/core/canonical-product.json'), 'utf8')).properties));
 // Required by the served product schema, including its format_ids/format_options anyOf.
 const MANDATORY = ['product_id', 'name', 'description', 'publisher_properties', 'delivery_type', 'pricing_options', 'reporting_capabilities', 'format_ids', 'format_options'];
 
