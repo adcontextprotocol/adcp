@@ -1,0 +1,1712 @@
+title: Open commercial terms, restore the 4.0 commercial features, and bound package IDs (#9497)
+changes:
+- location: core/account-change.json#
+  keyword: properties
+  new:
+    pattern: ^[A-Za-z0-9_.:-]+$
+    type:
+    - string
+  direction: tighten
+  side: response
+- location: account/list-account-changes-response.json#/properties/changes/items
+  keyword: allOf
+  new:
+    if:
+      required:
+      - term_id
+    then:
+      required:
+      - reason
+      properties:
+        origin:
+          properties:
+            kind:
+              $at: core/account-change.json#/allOf/0/then/properties/origin/properties/kind
+        resource:
+          properties:
+            type:
+              $at: core/account-change.json#/allOf/0/then/properties/resource/properties/type
+  direction: tighten
+  side: response
+- location: core/notification-config.json#/properties/event_types/items
+  keyword: enum
+  old:
+  - account.change_recorded
+  - account.status_changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - indicators.changed
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - reporting.delivery_ready
+  - reporting.ledger_changed
+  - reporting.status_changed
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  new:
+  - account.change_recorded
+  - account.status_changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - indicators.changed
+  - media_buy.allowance_applied
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - reporting.delivery_ready
+  - reporting.ledger_changed
+  - reporting.status_changed
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  direction: loosen
+  side: both
+- location: enums/notification-type.json#
+  keyword: enum
+  old:
+  - account.change_recorded
+  - account.status_changed
+  - account_request.changed
+  - adjusted
+  - capabilities.changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - delayed
+  - final
+  - impairment
+  - indicators.changed
+  - principal.changed
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - reporting.delivery_ready
+  - reporting.ledger_changed
+  - reporting.status_changed
+  - scheduled
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  - window_update
+  new:
+  - account.change_recorded
+  - account.status_changed
+  - account_request.changed
+  - adjusted
+  - capabilities.changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - delayed
+  - final
+  - impairment
+  - indicators.changed
+  - media_buy.allowance_applied
+  - principal.changed
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - reporting.delivery_ready
+  - reporting.ledger_changed
+  - reporting.status_changed
+  - scheduled
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  - window_update
+  direction: loosen
+  side: both
+- location: enums/right-use.json#
+  keyword: enum
+  old:
+  - ai_generated_image
+  - background_music
+  - catchphrase
+  - commercial
+  - editorial
+  - endorsement
+  - likeness
+  - motion_capture
+  - name
+  - signature
+  - sync
+  - voice
+  new:
+  - ai_generated_image
+  - background_music
+  - catchphrase
+  - commercial
+  - content_reuse
+  - editorial
+  - endorsement
+  - likeness
+  - motion_capture
+  - name
+  - paid_amplification
+  - signature
+  - sync
+  - voice
+  direction: loosen
+  side: both
+  note: New rights uses paid_amplification and content_reuse.
+- location: brand/rights-scope.json#/properties/uses
+  keyword: minItems
+  new: 1
+  direction: tighten
+  side: response
+- location: compliance/comply-test-controller-request.json#/properties/params
+  keyword: properties
+  new:
+    enum:
+    - cosmetic
+    - material
+  direction: tighten
+  side: request
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
+- location: compliance/comply-test-controller-request.json#/properties/params/properties/operation
+  keyword: enum
+  old:
+  - advance_past_escalation
+  - advance_past_status_deadline
+  - advance_time
+  - advance_within_retention
+  - expire_proposal
+  - omit_obligation
+  - prepare
+  - probe_scheduler_dst
+  - publish_adjustment
+  - publish_nonempty
+  - publish_official_adjustment
+  - publish_zero_row
+  - query_eligibility
+  - recreate_catalog
+  - reduce_grant
+  - regrant
+  - restate_after_received
+  - restate_snapshot
+  - revoke_access
+  - revoke_grant
+  - seed_inaccessible_item
+  - set_account_timezone
+  - suppress_readiness
+  new:
+  - advance_past_escalation
+  - advance_past_status_deadline
+  - advance_time
+  - advance_within_retention
+  - expire_proposal
+  - mutate_definition
+  - omit_obligation
+  - prepare
+  - probe_scheduler_dst
+  - publish_adjustment
+  - publish_nonempty
+  - publish_official_adjustment
+  - publish_zero_row
+  - query_eligibility
+  - recreate_catalog
+  - reduce_grant
+  - regrant
+  - restate_after_received
+  - restate_snapshot
+  - revoke_access
+  - revoke_grant
+  - seed_inaccessible_item
+  - set_account_timezone
+  - suppress_readiness
+  direction: loosen
+  side: request
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
+- location: compliance/comply-test-controller-request.json#/properties/params
+  keyword: properties
+  new:
+    enum:
+    - data_provider_signal
+    - publisher_collection
+    - publisher_format_option
+    - publisher_placement
+  direction: tighten
+  side: request
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
+- location: core/sla-window.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/sla-window.json#
+  keyword: not
+  new:
+    anyOf:
+    - required:
+      - business_calendar_id
+    - required:
+      - clock
+  direction: none
+  side: both
+- location: core/sla-window.json#
+  keyword: (schema)
+  old: false
+  new:
+    allOf:
+    - false
+    - pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+      type:
+      - string
+  direction: none
+  side: both
+- location: core/sla-window.json#
+  keyword: allOf
+  new:
+    type:
+    - string
+  direction: none
+  side: both
+- location: core/sla-window.json#
+  keyword: allOf
+  new:
+    pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+  direction: none
+  side: both
+- location: core/sla-window.json#
+  keyword: allOf
+  old:
+    additionalProperties: false
+    properties:
+      completion_max:
+        pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+        type:
+        - string
+      response_max:
+        pattern: ^P(?!$)(\d+Y)?(\d+M)?(\d+D)?(T(\d+H)?(\d+M)?(\d+S)?)?$
+        type:
+        - string
+  direction: none
+  side: both
+- location: core/bidding-policy.json#/allOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/bidding-policy.json#/properties/cost_per
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/bidding-policy.json#/properties/roas
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#/oneOf/1
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#/oneOf/1/anyOf/3
+  keyword: required
+  old:
+  - minimum_notice
+  new:
+  - min_notice
+  direction: both
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/1
+  keyword: properties
+  new:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: none
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound. The branch opens in the same change, so declaring min_notice changes no verdict on its own.
+- location: media-buy/change-term-constraints.json#/oneOf/1
+  keyword: properties
+  old:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: loosen
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/2
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#/oneOf/3
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#/oneOf/3/anyOf/0
+  keyword: required
+  old:
+  - minimum_notice
+  new:
+  - min_notice
+  direction: both
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/3
+  keyword: properties
+  new:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: none
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound. The branch opens in the same change, so declaring min_notice changes no verdict on its own.
+- location: media-buy/change-term-constraints.json#/oneOf/3
+  keyword: properties
+  old:
+    required:
+    - interval
+    - unit
+    type:
+    - object
+    properties:
+      interval:
+        minimum: 1
+        type:
+        - integer
+      unit:
+        enum:
+        - campaign
+        - days
+        - hours
+        - minutes
+        - seconds
+  direction: loosen
+  side: both
+  note: minimum_notice is renamed min_notice in 4.0, the spelling the property-name registry gives a lower bound.
+- location: media-buy/change-term-constraints.json#/oneOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/money.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#
+  keyword: oneOf
+  new:
+    required:
+    - kind
+    type:
+    - object
+    anyOf:
+    - required:
+      - max_result_impressions
+    - required:
+      - min_result_impressions
+    properties:
+      kind:
+        const: volume
+      max_result_impressions:
+        minimum: 0
+        type:
+        - number
+      min_result_impressions:
+        minimum: 0
+        type:
+        - number
+  direction: loosen
+  side: both
+- location: media-buy/change-term-constraints.json#
+  keyword: oneOf
+  new:
+    required:
+    - alternates
+    - kind
+    type:
+    - object
+    properties:
+      alternates:
+        maxItems: 50
+        minItems: 1
+        type:
+        - array
+        items:
+          required:
+          - targeting_overlay
+          type:
+          - object
+          properties:
+            label:
+              $at: media-buy/change-term-constraints.json#/oneOf/5/properties/alternates/items/properties/label
+            targeting_overlay:
+              $at: media-buy/change-term-constraints.json#/oneOf/5/properties/alternates/items/properties/targeting_overlay
+      kind:
+        const: alternates
+      min_notice:
+        required:
+        - interval
+        - unit
+        type:
+        - object
+        properties:
+          interval:
+            minimum: 1
+            type:
+            - integer
+          unit:
+            enum:
+            - campaign
+            - days
+            - hours
+            - minutes
+            - seconds
+  direction: loosen
+  side: both
+- location: compliance/comply-test-controller-request.json#
+  keyword: allOf
+  new:
+    if:
+      required:
+      - scenario
+      properties:
+        scenario:
+          const: definition_pin_probe
+    then:
+      required:
+      - params
+      properties:
+        params:
+          allOf:
+          - $at: compliance/comply-test-controller-request.json#/allOf/35/then/properties/params/allOf/0
+          - $at: compliance/comply-test-controller-request.json#/allOf/35/then/properties/params/allOf/0
+          - $at: compliance/comply-test-controller-request.json#/allOf/35/then/properties/params/allOf/1
+  direction: tighten
+  side: request
+  note: The definition_pin_probe controller scenario adds an operation value, new params members and an if/then for the scenario together.
+- location: core/account-change.json#
+  keyword: allOf
+  new:
+    if:
+      required:
+      - term_id
+    then:
+      required:
+      - reason
+      properties:
+        origin:
+          properties:
+            kind:
+              $at: core/account-change.json#/allOf/0/then/properties/origin/properties/kind
+        resource:
+          properties:
+            type:
+              $at: core/account-change.json#/allOf/0/then/properties/resource/properties/type
+  direction: tighten
+  side: none
+- location: core/agent-notification-config.json#/if/properties/event_types/contains
+  keyword: enum
+  old:
+  - account.change_recorded
+  - account.status_changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - indicators.changed
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  new:
+  - account.change_recorded
+  - account.status_changed
+  - collection_card.removed
+  - collection_card.updated
+  - collection_catalog.bulk_change
+  - creative.assignment_changed
+  - creative.purged
+  - creative.staged_update_changed
+  - creative.status_changed
+  - indicators.changed
+  - media_buy.allowance_applied
+  - product.created
+  - product.priced
+  - product.removed
+  - product.updated
+  - proposal.created
+  - proposal.offered
+  - signal.created
+  - signal.priced
+  - signal.removed
+  - signal.updated
+  - wholesale_feed.bulk_change
+  direction: none
+  side: both
+- location: core/canonical-measurement-terms.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-measurement-terms.json#/properties/billing_measurement
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-measurement-terms.json#/properties/makegood_policy
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-performance-standard.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-pricing-option.json#/allOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/commercial-terms.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-budget-allocation.json#/oneOf/1
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-budget-allocation.json#/oneOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/commercial-terms.json#/properties/cancellation_terms
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term.json#
+  keyword: required
+  old:
+  - action
+  - service_mode
+  - term_id
+  new:
+  - action
+  - term_id
+  direction: loosen
+  side: both
+  note: service_mode is optional on a change term. Restores docs/media-buy/product-discovery/proposal-negotiation.mdx:581.
+- location: media-buy/change-term.json#/allOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/change-term.json#
+  keyword: not
+  new:
+    required:
+    - review_sla
+  direction: none
+  side: both
+- location: media-buy/change-term.json#
+  keyword: properties
+  new:
+    enum:
+    - buyer
+    - seller
+  direction: none
+  side: both
+- location: media-buy/change-term.json#
+  keyword: properties
+  new:
+    minimum: 0
+    type:
+    - integer
+  direction: none
+  side: both
+- location: media-buy/commercial-terms.json#/properties/change_terms/items
+  keyword: allOf
+  new:
+    else:
+      required:
+      - service_mode
+      properties:
+        constraints:
+          not:
+            $at: media-buy/change-term.json#/allOf/0/else/properties/constraints/not
+    if:
+      required:
+      - holder
+      properties:
+        holder:
+          const: seller
+    then:
+      required:
+      - constraints
+      - purchase_index
+      not:
+        anyOf:
+        - $at: media-buy/change-term.json#/allOf/0/then/not/anyOf/0
+        - $at: media-buy/change-term.json#/allOf/0/then/not/anyOf/1
+      properties:
+        action:
+          enum:
+          - decrease_budget
+          - update_flight_dates
+          - update_impression_goal
+          - update_targeting
+  direction: none
+  side: both
+- location: media-buy/commercial-terms.json#/properties/change_terms/items
+  keyword: allOf
+  new:
+    if:
+      required:
+      - holder
+      properties:
+        holder:
+          const: seller
+    then:
+      allOf:
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/0/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/0/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/1/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/1/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/2/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/2/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/3/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/3/then
+  direction: none
+  side: both
+- location: media-buy/commercial-terms.json#
+  keyword: properties
+  new:
+    minItems: 1
+    type:
+    - array
+    items:
+      required:
+      - content_digest
+      - ref_kind
+      - reference
+      type:
+      - object
+      oneOf:
+      - required:
+        - ref_kind
+        properties:
+          ref_kind:
+            $at: core/definition-pin.json#/oneOf/0/properties/ref_kind
+          reference:
+            $at: core/definition-pin.json#/oneOf/0/properties/reference
+      - required:
+        - ref_kind
+        properties:
+          ref_kind:
+            $at: core/definition-pin.json#/oneOf/1/properties/ref_kind
+          reference:
+            $at: core/definition-pin.json#/oneOf/1/properties/reference
+      - required:
+        - ref_kind
+        properties:
+          ref_kind:
+            $at: core/definition-pin.json#/oneOf/2/properties/ref_kind
+          reference:
+            $at: core/definition-pin.json#/oneOf/2/properties/reference
+      - required:
+        - ref_kind
+        properties:
+          ref_kind:
+            $at: core/definition-pin.json#/oneOf/3/properties/ref_kind
+          reference:
+            $at: core/definition-pin.json#/oneOf/3/properties/reference
+      properties:
+        content_digest:
+          pattern: ^[a-f0-9]{64}$
+          type:
+          - string
+        ref_kind:
+          enum:
+          - data_provider_signal
+          - publisher_collection
+          - publisher_format_option
+          - publisher_placement
+        reference:
+          type:
+          - object
+        source_version:
+          maxLength: 255
+          minLength: 1
+          type:
+          - string
+  direction: none
+  side: both
+- location: media-buy/product-purchase.json#
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+  note: purchases open. Restores the installment and purchase-rights examples in collections-and-installments.mdx:794 and proposal-negotiation.mdx:468.
+- location: media-buy/product-purchase.json#
+  keyword: properties
+  new:
+    maxItems: 500
+    minItems: 1
+    type:
+    - array
+    uniqueItems: true
+    items:
+      required:
+      - collection_ref
+      - installment_id
+      type:
+      - object
+      additionalProperties: false
+      properties:
+        collection_ref:
+          required:
+          - collection_id
+          - publisher_domain
+          type:
+          - object
+          additionalProperties: false
+          properties:
+            collection_id:
+              $at: core/canonical-installment-ref.json#/properties/collection_ref/properties/collection_id
+            publisher_domain:
+              $at: core/canonical-installment-ref.json#/properties/collection_ref/properties/publisher_domain
+        installment_id:
+          maxLength: 255
+          minLength: 1
+          type:
+          - string
+  direction: none
+  side: both
+- location: media-buy/product-purchase.json#
+  keyword: properties
+  new:
+    maxItems: 100
+    minItems: 1
+    type:
+    - array
+    items:
+      required:
+      - uses
+      type:
+      - object
+      properties:
+        end_date:
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          type:
+          - string
+        exclusivity:
+          type:
+          - object
+          properties:
+            countries:
+              $at: brand/rights-scope.json#/properties/exclusivity/properties/countries
+            scope:
+              $at: brand/rights-scope.json#/properties/exclusivity/properties/scope
+        start_date:
+          format: date
+          pattern: ^\d{4}-\d{2}-\d{2}$
+          type:
+          - string
+        uses:
+          maxItems: 32
+          minItems: 1
+          type:
+          - array
+          items:
+            $at: enums/right-use.json#
+  direction: none
+  side: both
+- location: media-buy/commercial-terms.json#/properties/reporting_commitments/items
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-reporting-commitment.json#/oneOf/1
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: core/canonical-reporting-commitment.json#/oneOf/0
+  keyword: additionalProperties
+  old: false
+  direction: loosen
+  side: both
+- location: media-buy/commercial-terms.json#
+  keyword: properties
+  new:
+    allOf:
+    - contains:
+        const: brand
+    - contains:
+        const: end_time
+    - contains:
+        const: purchases
+    - contains:
+        const: start_time
+    - maxItems: 64
+      minItems: 4
+      type:
+      - array
+      uniqueItems: true
+      items:
+        maxLength: 64
+        pattern: ^[a-z][a-z0-9_]*$
+        type:
+        - string
+        not:
+          $at: media-buy/commercial-terms.json#/properties/signed_fields/items/not
+  direction: none
+  side: both
+- location: core/canonical-proposal.json#/allOf/10/then/properties/commercial_terms
+  keyword: not
+  new:
+    required:
+    - definition_pins
+  direction: none
+  side: both
+- location: core/canonical-proposal.json#/allOf/10/then/properties/commercial_terms
+  keyword: properties
+  new:
+    change_terms:
+      items:
+        not:
+          required:
+          - holder
+          properties:
+            holder:
+              $at: core/canonical-proposal.json#/allOf/10/then/properties/commercial_terms/properties/change_terms/items/not/properties/holder
+  direction: none
+  side: both
+- location: media-buy/refine-proposals-response.json#/properties/results/items
+  keyword: properties
+  new:
+    minItems: 1
+    type:
+    - array
+    items:
+      required:
+      - pin
+      type:
+      - object
+      properties:
+        current_content_digest:
+          pattern: ^[a-f0-9]{64}$
+          type:
+          - string
+        pin:
+          required:
+          - content_digest
+          - ref_kind
+          - reference
+          type:
+          - object
+          oneOf:
+          - $at: core/definition-pin.json#/oneOf/0
+          - $at: core/definition-pin.json#/oneOf/1
+          - $at: core/definition-pin.json#/oneOf/2
+          - $at: core/definition-pin.json#/oneOf/3
+          properties:
+            content_digest:
+              $at: core/definition-pin.json#/properties/content_digest
+            ref_kind:
+              $at: enums/definition-pin-ref-kind.json#
+            reference:
+              $at: core/definition-pin.json#/properties/reference
+            source_version:
+              $at: core/definition-pin.json#/properties/source_version
+  direction: none
+  side: response
+  note: 'drifted_pins on a refinement result, restored with definition pins. No payload changes verdict because of this line alone: main rejects any result that carries drifted_pins, since its reason_code definition_changed is a new enum value, and otherwise the new else branch rejects drifted_pins.'
+- location: enums/proposal-refinement-reason.json#
+  keyword: enum
+  old:
+  - alternatives_unavailable
+  - batch_aborted
+  - commercially_declined
+  - constraint_unsatisfiable
+  - hold_unavailable
+  - source_unavailable
+  - uninterpreted
+  - unsupported_dimension
+  new:
+  - alternatives_unavailable
+  - batch_aborted
+  - commercially_declined
+  - constraint_unsatisfiable
+  - definition_changed
+  - hold_unavailable
+  - source_unavailable
+  - uninterpreted
+  - unsupported_dimension
+  direction: loosen
+  side: response
+- location: media-buy/refine-proposals-response.json#/properties/results/items
+  keyword: allOf
+  new:
+    else:
+      not:
+        required:
+        - drifted_pins
+    if:
+      required:
+      - reason_code
+      properties:
+        reason_code:
+          const: definition_changed
+    then:
+      required:
+      - drifted_pins
+      properties:
+        outcome:
+          const: unable
+  direction: tighten
+  side: response
+  note: drifted_pins only with outcome revised or finalized; see the drifted_pins property line.
+- location: enums/offer-reason.json#
+  keyword: enum
+  old:
+  - installment_cancelled
+  - installment_postponed
+  - preemption
+  - seller_request
+  - under_delivery
+  new:
+  - installment_cancelled
+  - installment_postponed
+  - preemption
+  - seller_request
+  - term_applied
+  - under_delivery
+  direction: loosen
+  side: response
+- location: core/proposal-offered-webhook.json#/allOf/0/properties/offer_reason
+  keyword: not
+  new:
+    const: term_applied
+  direction: none
+  side: none
+- location: core/x-entity-types.json#
+  keyword: enum
+  old:
+  - acceptance_policy_profile
+  - acceptance_policy_rule
+  - account
+  - advertiser_brand
+  - attestation_credential
+  - audience
+  - audience_evidence
+  - audience_evidence_snapshot
+  - build_variant
+  - business_calendar
+  - catalog
+  - catalog_generation
+  - catalog_item
+  - collection
+  - collection_list
+  - content_standards
+  - creative
+  - creative_evaluation
+  - creative_format
+  - creative_locale_variant
+  - creative_representation
+  - creative_revision
+  - creative_seller_revision
+  - demographic_interval_id
+  - evaluator
+  - event_source
+  - governance_adjustment
+  - governance_adjustment_evidence
+  - governance_budget_period
+  - governance_check
+  - governance_delivery_observation
+  - governance_delivery_statement
+  - governance_inline_policy
+  - governance_outcome
+  - governance_plan
+  - governance_policy_category
+  - governance_policy_category_facet
+  - governance_registry_policy
+  - identity_relying_party
+  - impairment
+  - installment
+  - macro_declaration
+  - media_buy
+  - media_buy_change_term
+  - media_buy_issue
+  - media_plan
+  - offering
+  - operator
+  - operator_unit
+  - opportunity
+  - package
+  - placement
+  - product
+  - product_pricing_option
+  - property
+  - property_list
+  - proposal
+  - reporting_adjustment
+  - reporting_consumer_status
+  - reporting_definition
+  - reporting_delivery_config
+  - reporting_destination
+  - reporting_materialization
+  - reporting_obligation
+  - reporting_offering
+  - reporting_receipt
+  - reporting_resource
+  - reporting_revision
+  - reporting_subscription
+  - rights_grant
+  - rights_holder_brand
+  - seller_adjustment
+  - served_variant
+  - si_session
+  - signal
+  - signal_activation_id
+  - spot_airing
+  - task
+  - tracker_execution_selector
+  - transformer
+  - vendor_metric
+  - vendor_pricing_option
+  new:
+  - acceptance_policy_profile
+  - acceptance_policy_rule
+  - account
+  - advertiser_brand
+  - applied_seller_adjustment
+  - attestation_credential
+  - audience
+  - audience_evidence
+  - audience_evidence_snapshot
+  - build_variant
+  - business_calendar
+  - catalog
+  - catalog_generation
+  - catalog_item
+  - collection
+  - collection_list
+  - content_standards
+  - creative
+  - creative_evaluation
+  - creative_format
+  - creative_locale_variant
+  - creative_representation
+  - creative_revision
+  - creative_seller_revision
+  - demographic_interval_id
+  - evaluator
+  - event_source
+  - governance_adjustment
+  - governance_adjustment_evidence
+  - governance_budget_period
+  - governance_check
+  - governance_delivery_observation
+  - governance_delivery_statement
+  - governance_inline_policy
+  - governance_outcome
+  - governance_plan
+  - governance_policy_category
+  - governance_policy_category_facet
+  - governance_registry_policy
+  - identity_relying_party
+  - impairment
+  - installment
+  - macro_declaration
+  - media_buy
+  - media_buy_change_term
+  - media_buy_issue
+  - media_plan
+  - offering
+  - operator
+  - operator_unit
+  - opportunity
+  - package
+  - placement
+  - product
+  - product_pricing_option
+  - property
+  - property_list
+  - proposal
+  - reporting_adjustment
+  - reporting_consumer_status
+  - reporting_definition
+  - reporting_delivery_config
+  - reporting_destination
+  - reporting_materialization
+  - reporting_obligation
+  - reporting_offering
+  - reporting_receipt
+  - reporting_resource
+  - reporting_revision
+  - reporting_subscription
+  - rights_grant
+  - rights_holder_brand
+  - seller_adjustment
+  - served_variant
+  - si_session
+  - signal
+  - signal_activation_id
+  - spot_airing
+  - task
+  - tracker_execution_selector
+  - transformer
+  - vendor_metric
+  - vendor_pricing_option
+  direction: loosen
+  side: none
+- location: enums/error-code.json#
+  keyword: enum
+  old:
+  - ACCOUNT_AMBIGUOUS
+  - ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT
+  - ACCOUNT_IDENTITY_CONFLICT
+  - ACCOUNT_MOVED
+  - ACCOUNT_NOT_FOUND
+  - ACCOUNT_PAYMENT_REQUIRED
+  - ACCOUNT_REQUIRED
+  - ACCOUNT_SETUP_REQUIRED
+  - ACCOUNT_SUSPENDED
+  - ACTION_NOT_ALLOWED
+  - AGENT_BLOCKED
+  - AGENT_SUSPENDED
+  - AMBIGUOUS_BIDDING_POLICY
+  - AUDIENCE_TOO_SMALL
+  - AUTHORIZATION_REQUIRED
+  - AUTH_INVALID
+  - AUTH_MISSING
+  - AUTH_REQUIRED
+  - BIDDING_PLACEMENT_CONFLICT
+  - BILLING_NOT_PERMITTED_FOR_AGENT
+  - BILLING_NOT_SUPPORTED
+  - BILLING_OUT_OF_BAND
+  - BRAND_REQUIRED
+  - BUDGET_CAP_REACHED
+  - BUDGET_EXCEEDED
+  - BUDGET_EXHAUSTED
+  - BUDGET_TOO_LOW
+  - CAMPAIGN_SUSPENDED
+  - CATALOG_LIMIT_EXCEEDED
+  - COMMITTED_RESOURCE_PURGED
+  - COMPLIANCE_UNSATISFIED
+  - CONFIGURATION_ERROR
+  - CONFLICT
+  - CONFLICTING_SELECTORS
+  - CREATIVE_DEADLINE_EXCEEDED
+  - CREATIVE_INACCESSIBLE
+  - CREATIVE_LIVE_UPDATE_UNSUPPORTED
+  - CREATIVE_LOCALE_NOT_ACCEPTED
+  - CREATIVE_MERGE_REJECTED
+  - CREATIVE_MISSING_CLICK_URL
+  - CREATIVE_NOT_FOUND
+  - CREATIVE_REJECTED
+  - CREATIVE_REPRESENTATION_UNRESOLVED
+  - CREATIVE_REVISION_CONTENT_MISMATCH
+  - CREATIVE_SIZE_MISMATCH
+  - CREATIVE_VALIDATION_FAILED_GENERIC
+  - CREATIVE_VALUE_NOT_ALLOWED
+  - CREDENTIAL_IN_ARGS
+  - CURSOR_EXPIRED
+  - EVALUATOR_AGENT_NOT_ACCEPTED
+  - FEED_FETCH_FAILED
+  - FIELD_NOT_PERMITTED
+  - FORMAT_DECLARATION_DIVERGENT
+  - FORMAT_DECLARATION_V1_AMBIGUOUS
+  - FORMAT_DECLARATION_V1_LOSSY_MULTI_SIZE
+  - FORMAT_NOT_SUPPORTED
+  - FORMAT_OPTION_UNRESOLVED
+  - FORMAT_PROJECTION_FAILED
+  - FORMAT_SHAPE_PROMOTED
+  - GOVERNANCE_AGENT_NOT_ACCEPTED
+  - GOVERNANCE_DENIED
+  - GOVERNANCE_UNAVAILABLE
+  - IDEMPOTENCY_CONFLICT
+  - IDEMPOTENCY_EXPIRED
+  - IDEMPOTENCY_IN_FLIGHT
+  - INVALID_FEED_FORMAT
+  - INVALID_PRICING_OPTION
+  - INVALID_REQUEST
+  - INVALID_STATE
+  - INVALID_USAGE_DATA
+  - IO_REQUIRED
+  - ITEM_VALIDATION_FAILED
+  - MACRO_RESOLUTION_FAILED
+  - MEDIA_BUY_NOT_FOUND
+  - MULTI_FINALIZE_UNSUPPORTED
+  - NOT_CANCELLABLE
+  - PACKAGE_NOT_FOUND
+  - PAYMENT_TERMS_NOT_SUPPORTED
+  - PERMISSION_DENIED
+  - PIXEL_TRACKER_LOSSY_DOWNGRADE
+  - PIXEL_TRACKER_UPGRADE_INFERRED
+  - PLACE_TARGET_UNAVAILABLE
+  - PLAN_NOT_FOUND
+  - POLICY_VIOLATION
+  - PRIVATE_FIELD_IN_PUBLIC_PLACEMENT
+  - PRODUCT_EXPIRED
+  - PRODUCT_NOT_FOUND
+  - PRODUCT_UNAVAILABLE
+  - PROPOSAL_EXPIRED
+  - PROPOSAL_NOT_COMMITTED
+  - PROPOSAL_NOT_FOUND
+  - PROPOSAL_TERMS_CHANGED
+  - PROVENANCE_CLAIM_CONTRADICTED
+  - PROVENANCE_DIGITAL_SOURCE_TYPE_MISSING
+  - PROVENANCE_DISCLOSURE_MISSING
+  - PROVENANCE_EMBEDDED_MISSING
+  - PROVENANCE_REQUIRED
+  - PROVENANCE_SYNTHETIC_DEPICTION_MISSING
+  - PROVENANCE_VERIFIER_NOT_ACCEPTED
+  - RATE_LIMITED
+  - READ_ONLY_SCOPE
+  - REFERENCE_NOT_FOUND
+  - REQUOTE_REQUIRED
+  - RIGHTS_CHANNEL_VIOLATION
+  - SCOPE_INSUFFICIENT
+  - SERVICE_UNAVAILABLE
+  - SESSION_NOT_FOUND
+  - SESSION_TERMINATED
+  - SIGNAL_NOT_FOUND
+  - SIGNAL_TARGETING_INCOMPATIBLE
+  - SIGNED_RESPONSE_ENVELOPE_EXPIRED
+  - SIGNED_RESPONSE_REQUEST_HASH_MISMATCH
+  - SIGNED_RESPONSE_TENANT_MISMATCH
+  - SOURCE_ACCESS_FAILED
+  - STALE_RESPONSE
+  - TERMS_REJECTED
+  - UNPRICEABLE_OUTPUT
+  - UNRECOGNIZED_TERMS
+  - UNSUPPORTED_FEATURE
+  - UNSUPPORTED_GRANULARITY
+  - UNSUPPORTED_PROVISIONING
+  - VALIDATION_ERROR
+  - VAST_PARSE_FAILED
+  - VAST_VERSION_MISMATCH
+  - VAST_WRAPPER_DEPTH_EXCEEDED
+  - VERSION_UNSUPPORTED
+  new:
+  - ACCOUNT_AMBIGUOUS
+  - ACCOUNT_CHANGE_REQUIRES_NEW_ACCOUNT
+  - ACCOUNT_IDENTITY_CONFLICT
+  - ACCOUNT_MOVED
+  - ACCOUNT_NOT_FOUND
+  - ACCOUNT_PAYMENT_REQUIRED
+  - ACCOUNT_REQUIRED
+  - ACCOUNT_SETUP_REQUIRED
+  - ACCOUNT_SUSPENDED
+  - ACTION_NOT_ALLOWED
+  - AGENT_BLOCKED
+  - AGENT_SUSPENDED
+  - AMBIGUOUS_BIDDING_POLICY
+  - AUDIENCE_TOO_SMALL
+  - AUTHORIZATION_REQUIRED
+  - AUTH_INVALID
+  - AUTH_MISSING
+  - AUTH_REQUIRED
+  - BIDDING_PLACEMENT_CONFLICT
+  - BILLING_NOT_PERMITTED_FOR_AGENT
+  - BILLING_NOT_SUPPORTED
+  - BILLING_OUT_OF_BAND
+  - BRAND_REQUIRED
+  - BUDGET_CAP_REACHED
+  - BUDGET_EXCEEDED
+  - BUDGET_EXHAUSTED
+  - BUDGET_TOO_LOW
+  - CAMPAIGN_SUSPENDED
+  - CATALOG_LIMIT_EXCEEDED
+  - COMMITTED_RESOURCE_PURGED
+  - COMPLIANCE_UNSATISFIED
+  - CONFIGURATION_ERROR
+  - CONFLICT
+  - CONFLICTING_SELECTORS
+  - CREATIVE_DEADLINE_EXCEEDED
+  - CREATIVE_INACCESSIBLE
+  - CREATIVE_LIVE_UPDATE_UNSUPPORTED
+  - CREATIVE_LOCALE_NOT_ACCEPTED
+  - CREATIVE_MERGE_REJECTED
+  - CREATIVE_MISSING_CLICK_URL
+  - CREATIVE_NOT_FOUND
+  - CREATIVE_REJECTED
+  - CREATIVE_REPRESENTATION_UNRESOLVED
+  - CREATIVE_REVISION_CONTENT_MISMATCH
+  - CREATIVE_SIZE_MISMATCH
+  - CREATIVE_VALIDATION_FAILED_GENERIC
+  - CREATIVE_VALUE_NOT_ALLOWED
+  - CREDENTIAL_IN_ARGS
+  - CURSOR_EXPIRED
+  - EVALUATOR_AGENT_NOT_ACCEPTED
+  - FEED_FETCH_FAILED
+  - FIELD_NOT_PERMITTED
+  - FORMAT_DECLARATION_DIVERGENT
+  - FORMAT_DECLARATION_V1_AMBIGUOUS
+  - FORMAT_DECLARATION_V1_LOSSY_MULTI_SIZE
+  - FORMAT_NOT_SUPPORTED
+  - FORMAT_OPTION_UNRESOLVED
+  - FORMAT_PROJECTION_FAILED
+  - FORMAT_SHAPE_PROMOTED
+  - GOVERNANCE_AGENT_NOT_ACCEPTED
+  - GOVERNANCE_DENIED
+  - GOVERNANCE_UNAVAILABLE
+  - IDEMPOTENCY_CONFLICT
+  - IDEMPOTENCY_EXPIRED
+  - IDEMPOTENCY_IN_FLIGHT
+  - INVALID_FEED_FORMAT
+  - INVALID_PRICING_OPTION
+  - INVALID_REQUEST
+  - INVALID_STATE
+  - INVALID_USAGE_DATA
+  - IO_REQUIRED
+  - ITEM_VALIDATION_FAILED
+  - MACRO_RESOLUTION_FAILED
+  - MEDIA_BUY_NOT_FOUND
+  - MULTI_FINALIZE_UNSUPPORTED
+  - NOT_CANCELLABLE
+  - PACKAGE_NOT_FOUND
+  - PAYMENT_TERMS_NOT_SUPPORTED
+  - PERMISSION_DENIED
+  - PIXEL_TRACKER_LOSSY_DOWNGRADE
+  - PIXEL_TRACKER_UPGRADE_INFERRED
+  - PLACE_TARGET_UNAVAILABLE
+  - PLAN_NOT_FOUND
+  - POLICY_VIOLATION
+  - PRIVATE_FIELD_IN_PUBLIC_PLACEMENT
+  - PRODUCT_EXPIRED
+  - PRODUCT_NOT_FOUND
+  - PRODUCT_UNAVAILABLE
+  - PROPOSAL_EXPIRED
+  - PROPOSAL_NOT_COMMITTED
+  - PROPOSAL_NOT_FOUND
+  - PROPOSAL_TERMS_CHANGED
+  - PROVENANCE_CLAIM_CONTRADICTED
+  - PROVENANCE_DIGITAL_SOURCE_TYPE_MISSING
+  - PROVENANCE_DISCLOSURE_MISSING
+  - PROVENANCE_EMBEDDED_MISSING
+  - PROVENANCE_REQUIRED
+  - PROVENANCE_SYNTHETIC_DEPICTION_MISSING
+  - PROVENANCE_VERIFIER_NOT_ACCEPTED
+  - RATE_LIMITED
+  - READ_ONLY_SCOPE
+  - REFERENCE_DEFINITION_CHANGED
+  - REFERENCE_NOT_FOUND
+  - REQUOTE_REQUIRED
+  - RIGHTS_CHANNEL_VIOLATION
+  - SCOPE_INSUFFICIENT
+  - SERVICE_UNAVAILABLE
+  - SESSION_NOT_FOUND
+  - SESSION_TERMINATED
+  - SIGNAL_NOT_FOUND
+  - SIGNAL_TARGETING_INCOMPATIBLE
+  - SIGNED_RESPONSE_ENVELOPE_EXPIRED
+  - SIGNED_RESPONSE_REQUEST_HASH_MISMATCH
+  - SIGNED_RESPONSE_TENANT_MISMATCH
+  - SOURCE_ACCESS_FAILED
+  - STALE_RESPONSE
+  - TERMS_REJECTED
+  - UNPRICEABLE_OUTPUT
+  - UNRECOGNIZED_TERMS
+  - UNSUPPORTED_FEATURE
+  - UNSUPPORTED_GRANULARITY
+  - UNSUPPORTED_PROVISIONING
+  - VALIDATION_ERROR
+  - VAST_PARSE_FAILED
+  - VAST_VERSION_MISMATCH
+  - VAST_WRAPPER_DEPTH_EXCEEDED
+  - VERSION_UNSUPPORTED
+  direction: loosen
+  side: none
+- location: media-buy/change-term.json#
+  keyword: allOf
+  new:
+    else:
+      required:
+      - service_mode
+      properties:
+        constraints:
+          not:
+            $at: media-buy/change-term.json#/allOf/0/else/properties/constraints/not
+    if:
+      required:
+      - holder
+      properties:
+        holder:
+          const: seller
+    then:
+      required:
+      - constraints
+      - purchase_index
+      not:
+        anyOf:
+        - $at: media-buy/change-term.json#/allOf/0/then/not/anyOf/0
+        - $at: media-buy/change-term.json#/allOf/0/then/not/anyOf/1
+      properties:
+        action:
+          enum:
+          - decrease_budget
+          - update_flight_dates
+          - update_impression_goal
+          - update_targeting
+  direction: none
+  side: none
+- location: media-buy/change-term.json#
+  keyword: allOf
+  new:
+    if:
+      required:
+      - holder
+      properties:
+        holder:
+          const: seller
+    then:
+      allOf:
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/0/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/0/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/1/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/1/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/2/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/2/then
+      - if:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/3/if
+        then:
+          $at: media-buy/change-term.json#/allOf/1/then/allOf/3/then
+  direction: none
+  side: none
+- location: media-buy/get-media-buys-response.json#/properties/media_buys/items
+  keyword: properties
+  new:
+    maxItems: 100
+    minItems: 1
+    type:
+    - array
+    items:
+      allOf:
+      - else:
+          $at: core/applied-seller-adjustment.json#/allOf/2/else
+        if:
+          $at: core/applied-seller-adjustment.json#/allOf/2/if
+        then:
+          $at: core/applied-seller-adjustment.json#/allOf/2/then
+      - if:
+          $at: core/applied-seller-adjustment.json#/allOf/0/if
+        then:
+          $at: core/applied-seller-adjustment.json#/allOf/0/then
+      - if:
+          $at: core/applied-seller-adjustment.json#/allOf/1/if
+        then:
+          $at: core/applied-seller-adjustment.json#/allOf/1/then
+      - required:
+        - accepted_proposal_id
+        - action
+        - adjustment_id
+        - applied_at
+        - previous_value
+        - purchase_index
+        - reason
+        - revision
+        - term_id
+        - value
+        type:
+        - object
+        properties:
+          accepted_proposal_id:
+            $at: core/applied-seller-adjustment.json#/properties/accepted_proposal_id
+          action:
+            $at: core/applied-seller-adjustment.json#
+          adjustment_id:
+            $at: core/applied-seller-adjustment-id.json#
+          alternate_index:
+            $at: core/applied-seller-adjustment.json#/properties/alternate_index
+          applied_at:
+            $at: core/timestamp.json#
+          ext:
+            $at: core/ext.json#
+          package_id:
+            $at: core/package-id.json#
+          previous_value: true
+          purchase_index:
+            $at: core/purchase-index.json#
+          reason:
+            $at: core/change-reason-code.json#
+          revision:
+            $at: core/applied-seller-adjustment.json#/properties/revision
+          skipped_alternates:
+            $at: core/applied-seller-adjustment.json#/properties/skipped_alternates
+          term_id:
+            $at: core/media-buy-change-term-id.json#
+          value: true
+  direction: tighten
+  side: response
+- location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items/allOf/0
+  keyword: if
+  new:
+    required:
+    - term_id
+  direction: tighten
+  side: response
+- location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items
+  keyword: properties
+  new:
+    maxLength: 100
+    pattern: ^[a-z][a-z0-9_.-]{0,99}$
+    type:
+    - string
+  direction: tighten
+  side: response
+- location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items
+  keyword: properties
+  new:
+    pattern: ^[A-Za-z0-9_.:-]+$
+    type:
+    - string
+  direction: tighten
+  side: response
+- location: media-buy/get-media-buys-response.json#/properties/media_buys/items/properties/history/items/allOf/0
+  keyword: then
+  new:
+    required:
+    - origin
+    - reason
+    properties:
+      origin:
+        properties:
+          kind:
+            enum:
+            - seller_operator
+            - seller_system
+  direction: tighten
+  side: response
+- location: media-buy/list-proposals-response.json#/properties/proposals/items
+  keyword: allOf
+  new:
+    if:
+      required:
+      - offer_reason
+      properties:
+        offer_reason:
+          const: term_applied
+    then:
+      properties:
+        disposition:
+          const: accepted
+        proposal:
+          properties:
+            proposal_kind:
+              $at: media-buy/list-proposals-response.json#/properties/proposals/items/allOf/0/then/properties/proposal/properties/proposal_kind
+            proposal_status:
+              $at: media-buy/list-proposals-response.json#/properties/proposals/items/allOf/0/then/properties/proposal/properties/proposal_status
+  direction: none
+  side: response

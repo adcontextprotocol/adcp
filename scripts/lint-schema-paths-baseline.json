@@ -43,7 +43,6 @@
     {"rule":"definitions-keyword","site":"core/verification-token-claims.json#/definitions"},
     {"rule":"definitions-keyword","site":"governance/reported-outcome-error.json#/definitions"},
     {"rule":"definitions-keyword","site":"manifest.schema.json#/definitions"},
-    {"rule":"definitions-keyword","site":"media-buy/change-term-constraints.json#/definitions"},
     {"rule":"definitions-keyword","site":"media-buy/get-reporting-status-request.json#/definitions"},
     {"rule":"definitions-keyword","site":"protocol/get-adcp-capabilities-response.json#/definitions"},
     {"rule":"definitions-keyword","site":"trust/v1/trust.json#/definitions"},

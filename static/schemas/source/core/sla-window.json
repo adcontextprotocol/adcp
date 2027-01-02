@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/core/sla-window.json",
   "title": "SLA Window",
-  "description": "Service-level commitment a seller declares for a given action. Optional throughout: absence means no commitment, not zero commitment — buyers querying SLA fields via #4425's `requires` predicate grammar MUST compose with `present` to avoid silently matching sellers who never declared one. Durations are ISO 8601 duration strings (e.g., `PT4H`, `PT24H`, `P1D`). Predicate evaluators that compare durations MUST normalize before comparison; `P1D` and `PT24H` are equal.",
+  "description": "Service-level commitment a seller declares for a given action. Optional throughout: absence means no commitment, not zero commitment — buyers querying SLA fields via #4425's `requires` predicate grammar MUST compose with `present` to avoid silently matching sellers who never declared one. Durations are ISO 8601 duration strings (e.g., `PT4H`, `PT24H`, `P1D`). Predicate evaluators that compare durations MUST normalize before comparison; `P1D` and `PT24H` are equal. Every SLA on this schema is elapsed time: only the creative review SLA (creative-review-sla.json) carries clock and business_calendar_id, so this schema rejects both.",
   "type": "object",
   "properties": {
     "response_max": {
@@ -18,5 +18,6 @@
       "examples": ["PT1H", "PT24H", "P2D"]
     }
   },
-  "additionalProperties": false
+  "not": { "anyOf": [{ "required": ["clock"] }, { "required": ["business_calendar_id"] }] },
+  "additionalProperties": true
 }

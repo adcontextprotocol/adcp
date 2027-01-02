@@ -36,7 +36,7 @@
         }
       },
       "required": ["amount", "strength"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     "roas": {
       "type": "object",
@@ -54,7 +54,7 @@
         }
       },
       "required": ["value", "strength"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   },
   "minProperties": 1,
@@ -74,5 +74,5 @@
       }
     }
   ],
-  "additionalProperties": false
+  "additionalProperties": true
 }

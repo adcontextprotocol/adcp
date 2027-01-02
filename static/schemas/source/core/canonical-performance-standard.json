@@ -11,5 +11,5 @@
     "vendor": { "$ref": "/schemas/core/brand-key.json" }
   },
   "required": ["metric", "threshold", "vendor"],
-  "additionalProperties": false
+  "additionalProperties": true
 }

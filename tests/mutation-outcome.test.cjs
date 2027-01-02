@@ -95,6 +95,11 @@ test('buyer decision vectors', () => {
   }
 });
 
+test('REFERENCE_DEFINITION_CHANGED is documented as a pre-commit rejection', () => {
+  const description = schema('enums/error-code.json').enumDescriptions.REFERENCE_DEFINITION_CHANGED;
+  assert.match(description, /mutation_outcome to not_applied/);
+});
+
 test('normative docs define pre-commit evidence and the async no-re-plan rule', () => {
   const errorHandling = fs.readFileSync(
     path.join(ROOT, 'docs/building/by-layer/L3/error-handling.mdx'),

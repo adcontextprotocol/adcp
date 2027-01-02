@@ -11,7 +11,7 @@
         "mode": { "type": "string", "const": "fixed" }
       },
       "required": ["mode"],
-      "additionalProperties": false
+      "additionalProperties": true
     },
     {
       "type": "object",
@@ -24,7 +24,7 @@
         }
       },
       "required": ["mode", "optimization_goals"],
-      "additionalProperties": false
+      "additionalProperties": true
     }
   ]
 }

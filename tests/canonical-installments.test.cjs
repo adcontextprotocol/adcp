@@ -12,9 +12,9 @@
  *   change and the legacy Product is not what the compact lifecycle reads;
  * - absence of Product.installments means run-of-collection, not "unknown".
  *
- * Naming the exact installments a purchase buys, and refining them, was merged
- * and then withdrawn to 4.0 (adcp#8501): commercial_terms is closed in 3.x.
- * tests/withdrawn-to-4-0.test.cjs pins that absence.
+ * Naming the exact installments a purchase buys was withdrawn from 3.3
+ * (adcp#8501) and returns in 4.0 as purchases[].installments (DR-0040);
+ * tests/installment-refinement.test.cjs pins it.
  */
 'use strict';
 
@@ -212,7 +212,7 @@ test('references covered by a digest or sent by a buyer use the closed canonical
   );
 });
 
-test('the documentation records the closed gap, the live boundaries, and the withdrawn selection', () => {
+test('the documentation records the closed gap, the live boundaries, and the restored selection', () => {
   const limitations = readDoc('reference/known-limitations.mdx');
   assert.ok(
     !/\*\*No `installments`\.\*\*/.test(limitations),
@@ -221,12 +221,12 @@ test('the documentation records the closed gap, the live boundaries, and the wit
   assert.match(limitations, /`installments` was the other absent member and shipped in 3\.3/);
   // The residual bounds are the point of the entry: they must survive edits
   // that tidy the closure notice.
-  assert.match(limitations, /A purchase buys the product as offered; it cannot name slots/);
+  assert.match(limitations, /Naming slots in a purchase is experimental/);
   assert.match(limitations, /canonical and legacy installment shapes will stay forked/);
 
   const experimental = readDoc('reference/experimental-status.mdx');
-  // The refinement row's prose may name the withdrawn id (adcp#8967); it must not be a row of its own.
-  assert.doesNotMatch(experimental, /^\| `media_buy\.installment_selection` \|/m, 'the withdrawn feature id has no registry row');
+  // 4.0 restores the signed selection under its own id (DR-0040).
+  assert.match(experimental, /^\| `media_buy\.installment_selection` \|/m, 'the restored feature id has a registry row');
 
   const guide = readDoc('media-buy/product-discovery/collections-and-installments.mdx');
   assert.match(guide, /## Installments in the compact lifecycle/);
