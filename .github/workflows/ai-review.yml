@@ -1,7 +1,7 @@
 name: AI PR Review (Ladon)
 
 # Ladon reviews every non-draft, non-dependabot PR. The engine lives in
-# adcontextprotocol/actions (ladon/), consumed here by floating major tag. This
+# adcontextprotocol/actions (ladon/), consumed here by immutable commit. This
 # workflow handles the pull_request_target security posture (trusted base-SHA
 # checkout only; the PR head is never fetched, checked out, or executed - setup
 # reads head content via the GitHub API), the review-workflow-modification gate,
@@ -9,6 +9,11 @@ name: AI PR Review (Ladon)
 #
 # pull_request_target (not pull_request) is required on a public repo so that PRs
 # from forks can access the App token and Anthropic key.
+#
+# Required secrets:
+#   SECRETARIAT_APP_ID           - organization secret
+#   SECRETARIAT_APP_PRIVATE_KEY  - in the `automation` environment
+#   ANTHROPIC_API_KEY            - in the `automation` environment
 
 on:
   pull_request_target:
@@ -21,6 +26,9 @@ jobs:
   code_review:
     if: github.actor != 'dependabot[bot]' && github.event.pull_request.draft == false
     runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
     timeout-minutes: 20
     permissions:
       contents: read
@@ -30,14 +38,14 @@ jobs:
       # Trusted base-SHA checkout. Never check out or execute PR-head code.
       # The PR head is never fetched: setup derives the diff/delta and changed
       # files entirely from the GitHub API.
-      - uses: actions/checkout@v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
 
       - name: Mint App token (for the workflow-mod gate comment)
         id: app-token
-        uses: actions/create-github-app-token@v3.2.0
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.SECRETARIAT_APP_ID }}
           private-key: ${{ secrets.SECRETARIAT_APP_PRIVATE_KEY }}
@@ -73,7 +81,7 @@ jobs:
 
       - name: Comment and skip when PR modifies review workflow
         if: steps.workflow-mod.outputs.modified == 'true'
-        uses: actions/github-script@v9.0.0
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MODIFIED_FILES: ${{ steps.workflow-mod.outputs.modified_files }}
         with:
@@ -90,7 +98,7 @@ jobs:
 
       - name: Run Ladon
         if: steps.workflow-mod.outputs.modified != 'true'
-        uses: adcontextprotocol/actions/ladon/review@ladon/review/v1
+        uses: adcontextprotocol/actions/ladon/review@1987bc92c7ce03deb01957a9270dc5f7e46a617d # ladon/review/v1.0.5
         with:
           anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
           app-id: ${{ secrets.SECRETARIAT_APP_ID }}

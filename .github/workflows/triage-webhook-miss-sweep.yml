@@ -26,6 +26,9 @@ jobs:
   sweep:
     name: Catch missed issues
     runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
     timeout-minutes: 10
     steps:
       - name: Find untriaged issues + fire routine
