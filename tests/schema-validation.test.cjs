@@ -3222,6 +3222,67 @@ async function runTests() {
   // Draft-07 `examples` holds instances, so each one is validated as written,
   // at the root and at every nested schema position, against the published
   // composition. A `{description, data}` wrapper is not an instance.
+  await test('cancellation-policy.json rejects flight_start notice measured against dated_shares', async () => {
+    const testAjv = new Ajv({
+      allErrors: true,
+      verbose: true,
+      strict: false,
+      discriminator: true,
+      loadSchema: loadExternalSchema
+    });
+    addFormats(testAjv);
+
+    const validate = await testAjv.compileAsync(
+      loadSchema(path.join(SCHEMA_BASE_DIR, 'core/cancellation-policy.json'))
+    );
+
+    const window = {
+      window: { start: '2027-01-01T00:00:00Z', end: '2027-03-31T23:59:59Z' },
+      amount: 800000,
+      max_share: 0.25
+    };
+
+    const flightStartWithDatedShares = {
+      cancellation_fee: { type: 'full_commitment' },
+      notice_period: { interval: 30, unit: 'days' },
+      notice_measured_to: 'flight_start',
+      max_share: 0.25,
+      dated_shares: [window]
+    };
+    if (validate(flightStartWithDatedShares)) {
+      return 'accepted notice_measured_to: flight_start alongside dated_shares, but each window already counts notice back to its own start';
+    }
+
+    const effectiveWithDatedShares = { ...flightStartWithDatedShares, notice_measured_to: 'effective' };
+    if (!validate(effectiveWithDatedShares)) {
+      const errors = validate.errors.map(error => `${error.instancePath} ${error.message}`).join('; ');
+      return `rejected effective notice measured alongside dated_shares: ${errors}`;
+    }
+
+    const absentWithDatedShares = {
+      cancellation_fee: { type: 'full_commitment' },
+      notice_period: { interval: 30, unit: 'days' },
+      max_share: 0.25,
+      dated_shares: [window]
+    };
+    if (!validate(absentWithDatedShares)) {
+      const errors = validate.errors.map(error => `${error.instancePath} ${error.message}`).join('; ');
+      return `rejected omitted notice_measured_to alongside dated_shares: ${errors}`;
+    }
+
+    const flightStartWithoutDatedShares = {
+      cancellation_fee: { type: 'full_commitment' },
+      notice_period: { interval: 30, unit: 'days' },
+      notice_measured_to: 'flight_start'
+    };
+    if (!validate(flightStartWithoutDatedShares)) {
+      const errors = validate.errors.map(error => `${error.instancePath} ${error.message}`).join('; ');
+      return `rejected flight_start with no dated_shares: ${errors}`;
+    }
+
+    return true;
+  });
+
   await test('Schema examples validate against their own schemas', async () => {
     const exampleAjv = new Ajv({
       allErrors: true,
