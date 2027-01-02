@@ -15,7 +15,7 @@ name: Claude Issue Triage
 # capped) — the routine's prompt treats anything inside the fence as
 # untrusted content.
 #
-# Required repo secrets:
+# Required secrets, in the `automation` environment:
 #   CLAUDE_ROUTINE_TRIAGE_URL    — full /fire URL including routine ID
 #   CLAUDE_ROUTINE_TRIAGE_TOKEN  — bearer token for that routine
 
@@ -40,6 +40,9 @@ jobs:
   fire-routine:
     name: Fire triage routine
     runs-on: ubuntu-latest
+    environment:
+      name: automation
+      deployment: false
     timeout-minutes: 3
     # Three trigger paths, each with its own gate:
     #   - issues.opened/reopened    → skip bot-opened issues
@@ -414,7 +417,7 @@ jobs:
 
       - name: React +1 on manual-nudge comment (success)
         if: steps.ctx.outputs.kind == 'manual' && success() && steps.ctx.outputs.comment_id != ''
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e9ce7558a3004160b6faead2e02f5b034f67f4ce # v5.0.2
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
@@ -423,7 +426,7 @@ jobs:
 
       - name: React -1 on manual-nudge comment (failure)
         if: steps.ctx.outputs.kind == 'manual' && failure() && steps.ctx.outputs.comment_id != ''
-        uses: peter-evans/create-or-update-comment@v5
+        uses: peter-evans/create-or-update-comment@e9ce7558a3004160b6faead2e02f5b034f67f4ce # v5.0.2
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
