@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/sandbox-flag.json",
+  "title": "Sandbox Flag",
+  "description": "When true, this response contains simulated data from sandbox mode.",
+  "type": "boolean",
+  "x-concept": "sandbox-flag"
+}

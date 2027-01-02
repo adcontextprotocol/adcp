@@ -23,8 +23,8 @@
  *                               response of a task registered in index.json
  *   same-schema-two-paths       two whole files define the same schema (equal once annotations
  *                               are removed; x- keywords such as x-entity are kept). A task's
- *                               registered messages are its own schemas and are not compared
- *                               with each other.
+ *                               registered messages, async payloads and status bodies are its
+ *                               own schemas and are not compared with each other.
  *   ref-relative                a $ref is a relative path
  *   ref-absolute-url            a $ref is an absolute URL (source refs are /schemas/<path>)
  *   ref-into-other-file         a $ref points inside another file (/schemas/<path>#/...);
@@ -55,6 +55,7 @@ const KEBAB = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION_SEGMENT = /^v\d+$/;
 const MESSAGE_FILE = /-(request|response)\.json$/;
 const ASYNC_MESSAGE_FILE = /^(.+)-async-response-[a-z0-9-]+\.json$/;
+const STATUS_BODY_FILE = /^(.+)-(completed|failed|rejected|canceled|auth-required|unknown)\.json$/;
 const ANNOTATIONS = new Set(['$id', '$schema', 'title', 'description', '$comment', 'examples', 'x-tool-summary']);
 const ALIAS_ANNOTATIONS = new Set(['$id', '$schema', 'title', 'description', '$comment']);
 
@@ -232,9 +233,12 @@ function collectFindings(registry) {
   }
 
   // Same schema at two paths.
+  // A task's status bodies (<task>-completed.json, <task>-failed.json, ...)
+  // are its own schemas as its async payloads are: the build generates the
+  // task's registered response from them (scripts/task-responses.cjs).
   const taskOf = (rel) => {
     if (messageFiles.has(rel)) return rel.replace(MESSAGE_FILE, '');
-    const m = path.posix.basename(rel).match(ASYNC_MESSAGE_FILE);
+    const m = path.posix.basename(rel).match(ASYNC_MESSAGE_FILE) || path.posix.basename(rel).match(STATUS_BODY_FILE);
     if (m) {
       const owner = `${path.posix.dirname(rel)}/${m[1]}`;
       if (messageFiles.has(`${owner}-request.json`)) return owner;

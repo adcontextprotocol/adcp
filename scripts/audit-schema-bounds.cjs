@@ -88,7 +88,7 @@ const OWNED_ELSEWHERE = {
 const SDK_GENERATION_EXCLUSIONS = {
   'core/targeting.json#/properties/collection_lists': 'the TypeScript SDK hoists the bounded array into a type alias and cannot restore its maxItems',
   'core/targeting.json#/properties/collection_lists_exclude': 'the TypeScript SDK hoists the bounded array into a type alias and cannot restore its maxItems',
-  'brand/update-rights-response.json#/oneOf/0/properties/generation_credentials': 'the Python SDK post-generation fix fix_update_rights_legacy_response_defaults matches the unbounded field text',
+  'brand/update-rights-completed.json#/oneOf/0/properties/generation_credentials': 'the Python SDK post-generation fix fix_update_rights_legacy_response_defaults matches the unbounded field text',
   'core/reporting-subscription-coverage.json#/properties/excluded/items/properties/package_ids': 'the TypeScript SDK reduces excluded[] items (an allOf of if/then rules) to z.object({}).passthrough(), so its maxItems post-process finds no ZodArray to bound',
   'trusted-match/context-match-response.json#/definitions/targeting_kvs': 'the TypeScript SDK post-process postProcessTrustedMatchResponseSchemas requires the generated TargetingKvsSchema to end in .passthrough()), which a .max() breaks',
   'trusted-match/provider-context-match-response.json#/definitions/targeting_kvs': 'the TypeScript SDK post-process postProcessTrustedMatchResponseSchemas requires the generated TargetingKvsSchema to end in .passthrough()), which a .max() breaks',
@@ -97,7 +97,7 @@ const SDK_GENERATION_EXCLUSIONS = {
 // 3.3 beta fields that the #8501 withdrawal PRs remove. They get no bound, so
 // this slice and those PRs merge in either order without editing the same lines.
 const WITHDRAWN = {
-  'compliance/comply-test-controller-response.json#/oneOf/3/properties/forced/properties/proposal_id': '#8765 (entry 1)',
+  'compliance/comply-test-controller-completed.json#/oneOf/3/properties/forced/properties/proposal_id': '#8765 (entry 1)',
   'core/sla-window.json#/properties/business_calendar_id': '#8762 (entries 11 and 12)',
   'creative/sync-creatives-request.json#/properties/assignments/items/properties/trackers': '#8758 (entry 21)',
   'media-buy/get-products-response.json#/properties/refinement_applied/items/oneOf/1/properties/result_product_id': '#8758 (entry 23)',
@@ -582,11 +582,11 @@ const ARRAY_FILE_OVERRIDES = {
   'trust/v1/trust.json#acknowledgements': ['array-large', 500, 'The description says a record may carry a few hundred inline acknowledgements before moving to a URL.'],
   'core/catalog.json#items': ['array-catalog', 10000, 'Inline catalog data; matches the 10,000 ceiling for records. Larger catalogs use url.'],
   'trusted-match/identity-match-request.json#package_ids': ['array-batch', 500, 'All-active mode sends every active package at the publisher, so Identity Match cannot be correlated with Context Match; matches context-match-request package_ids (maxItems 500).'],
-  'governance/get-plan-audit-logs-response.json#entries': ['array-catalog', 10000, 'An audit trail grows with the plan and the endpoint has no pagination; matches the 10,000 ceiling for records and events.'],
+  'governance/get-plan-audit-logs-completed.json#entries': ['array-catalog', 10000, 'An audit trail grows with the plan and the endpoint has no pagination; matches the 10,000 ceiling for records and events.'],
   'core/product-identity.json#match_keys': ['array-small', 64, 'Per-product override of media_buy.supported_match_keys (maxItems 64); every entry must be covered by a seller-wide one, so the product cap matches the seller-wide cap.'],
   'trusted-match/provider-registration.json#match_keys': ['array-small', 64, 'Same match-key shape and comparison rule as media_buy.supported_match_keys (maxItems 64), so the same cap.'],
-  'property/get-property-list-response.json#identifiers': ['array-catalog', 10000, 'Resolved page of a property list read by reference; matches the 10,000 ceiling for records.'],
-  'collection/get-collection-list-response.json#identifiers': ['array-catalog', 10000, 'Resolved page of a collection list read by reference; matches the 10,000 ceiling for records.'],
+  'property/get-property-list-completed.json#identifiers': ['array-catalog', 10000, 'Resolved page of a property list read by reference; matches the 10,000 ceiling for records.'],
+  'collection/get-collection-list-completed.json#identifiers': ['array-catalog', 10000, 'Resolved page of a collection list read by reference; matches the 10,000 ceiling for records.'],
 };
 
 function proposeArray(node, file, pointer, side, docs, markedPaged) {
@@ -710,11 +710,29 @@ const INLINE_LIST_FILE_FIELDS = {
 };
 
 // The resolved page of a list read by reference is the by-reference data plane, not an inline list.
-const INLINE_LIST_EXEMPT = new Set(['collection/get-collection-list-response.json#collections']);
+const INLINE_LIST_EXEMPT = new Set(['collection/get-collection-list-completed.json#collections']);
+
+// A document whose root is a list a property names (core/... or a status
+// body's shared member) takes that property's name, when every reference to
+// it uses the same one: naming a property's schema does not change its kind.
+const ROOT_NAMES = new Map();
+function setRootNames(inbound) {
+  ROOT_NAMES.clear();
+  const names = new Map();
+  for (const [key, refs] of inbound) {
+    if (!key.endsWith('#')) continue;
+    const file = key.slice(0, -1);
+    for (const { from } of refs) {
+      if (!names.has(file)) names.set(file, new Set());
+      names.get(file).add(nameOf(from.pointer));
+    }
+  }
+  for (const [file, set] of names) if (set.size === 1 && [...set][0]) ROOT_NAMES.set(file, [...set][0]);
+}
 
 function inlineListKind(node, file, pointer) {
   if (!typeIncludes(node, 'array')) return null;
-  const name = nameOf(pointer);
+  const name = nameOf(pointer) || (pointer === '' ? ROOT_NAMES.get(file) || '' : '');
   if (INLINE_LIST_EXEMPT.has(`${file}#${name}`)) return null;
   if (INLINE_LIST_FILE_FIELDS[`${file}#${name}`]) return INLINE_LIST_FILE_FIELDS[`${file}#${name}`];
   for (const [kind, re] of Object.entries(INLINE_LIST_NAMES)) if (re.test(name)) return kind;
@@ -738,12 +756,27 @@ function loadDocs(dir) {
   return docs;
 }
 
-function build({ sourceDir = SOURCE_DIR, distDir = DIST_DIR } = {}) {
+/**
+ * The source tree as the release publishes it: the files on disk plus every
+ * task's generated `<task>-response.json` (scripts/task-responses.cjs). The
+ * generated responses are the task response roots, so side tracing and the
+ * wire-path check against the last stable release start from the same
+ * documents the release published.
+ */
+function loadSourceTree(sourceDir) {
+  const { generatedSchemaDocuments } = require('./task-responses.cjs');
   const docs = loadDocs(sourceDir);
+  for (const [rel, schema] of generatedSchemaDocuments(sourceDir)) if (!docs.has(rel)) docs.set(rel, schema);
+  return docs;
+}
+
+function build({ sourceDir = SOURCE_DIR, distDir = DIST_DIR } = {}) {
+  const docs = loadSourceTree(sourceDir);
   const lastStable = lastStableRelease(distDir);
   const lastStableDocs = lastStable ? loadDocs(path.join(distDir, lastStable)) : new Map();
   const { reached, unresolved } = traceSides(docs);
   const inbound = buildInboundIndex(docs);
+  setRootNames(inbound);
   const wireMemo = new Map();
   // A node reachable from a file another workstream owns shares that file's size budget,
   // so a bound on it changes the owner's documented figures.

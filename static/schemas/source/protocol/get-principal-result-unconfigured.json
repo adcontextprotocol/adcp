@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/get-principal-result-unconfigured.json",
+  "title": "Get Principal Result Unconfigured",
+  "description": "Unconfigured principal.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string",
+      "const": "unconfigured"
+    },
+    "relationship": {
+      "$ref": "/schemas/core/principal-relationship.json",
+      "x-status": "experimental",
+      "x-added-in": "3.3.0",
+      "description": "The seller's commercial relationship with this caller, or its application in progress. Omitted when there is neither."
+    }
+  },
+  "required": [
+    "kind"
+  ],
+  "additionalProperties": false
+}

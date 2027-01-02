@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-materializations.json",
+  "title": "Get Reporting Status Materializations",
+  "description": "Materializations of the evaluated reporting obligations: where and how each delivered report is stored.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-materialization.json"
+  }
+}

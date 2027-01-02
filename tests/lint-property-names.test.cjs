@@ -115,3 +115,40 @@ test('an absolute $ref on the schema origin resolves', () => {
 test('an absolute $ref on a host that only starts with the schema origin does not resolve', () => {
   assert.deepEqual(travelTimeTypes('https://adcontextprotocol.org.evil.example/core/c.json'), []);
 });
+
+// A task's status bodies together declare one wire response (the build
+// generates <task>-response.json from them), so a field they declare alike
+// is one field, judged once, at the completed body.
+const statusBodies = (completed, failed) => ({
+  'media-buy/demo-task-completed.json': { $id: '/schemas/media-buy/demo-task-completed.json', type: 'object', properties: completed },
+  'media-buy/demo-task-failed.json': { $id: '/schemas/media-buy/demo-task-failed.json', type: 'object', properties: failed },
+});
+
+test('a field two status bodies of one task declare alike is one finding, at the first body', () => {
+  const coverage = { type: 'array', items: { type: 'string' } };
+  assert.deepEqual(
+    findingsOf(runOnFixture(SCRIPT, statusBodies({ source_coverage: coverage }, { source_coverage: { ...coverage, description: 'Same field.' } })).output),
+    ['singular-array media-buy/demo-task-completed.json#/properties/source_coverage'],
+  );
+  const shared = { $ref: '/schemas/core/coverage-list.json' };
+  assert.deepEqual(
+    findingsOf(runOnFixture(SCRIPT, {
+      ...statusBodies({ source_coverage: shared }, { source_coverage: shared }),
+      'core/coverage-list.json': { $id: '/schemas/core/coverage-list.json', type: 'array', items: { type: 'string' } },
+    }).output),
+    ['singular-array media-buy/demo-task-completed.json#/properties/source_coverage'],
+  );
+});
+
+test('a field whose schema differs between status bodies is reported in each body', () => {
+  assert.deepEqual(
+    findingsOf(runOnFixture(SCRIPT, statusBodies(
+      { source_coverage: { type: 'array', items: { type: 'string' } } },
+      { source_coverage: { type: 'array', items: { type: 'string' }, minItems: 1 } },
+    )).output).sort(),
+    [
+      'singular-array media-buy/demo-task-completed.json#/properties/source_coverage',
+      'singular-array media-buy/demo-task-failed.json#/properties/source_coverage',
+    ],
+  );
+});

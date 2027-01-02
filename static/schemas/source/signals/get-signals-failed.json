@@ -1,0 +1,71 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/signals/get-signals-failed.json",
+  "title": "Get Signals - Failed",
+  "description": "Body of a failed get_signals response: errors, with the completed body's fields declared by reference. A wholesale unchanged response carries the feed version and cache scope instead of errors.",
+  "type": "object",
+  "properties": {
+    "signals": {
+      "$ref": "/schemas/signals/get-signals-signals.json"
+    },
+    "signal_pricing_group_rules": {
+      "$ref": "/schemas/signals/get-signals-signal-pricing-group-rules.json"
+    },
+    "errors": {
+      "$ref": "/schemas/core/task-errors.json"
+    },
+    "incomplete": {
+      "$ref": "/schemas/signals/get-signals-incomplete.json"
+    },
+    "wholesale_feed_version": {
+      "$ref": "/schemas/signals/get-signals-wholesale-feed-version.json"
+    },
+    "pricing_version": {
+      "$ref": "/schemas/core/wholesale-pricing-version.json"
+    },
+    "cache_scope": {
+      "$ref": "/schemas/enums/cache-scope.json"
+    },
+    "unchanged": {
+      "$ref": "/schemas/core/wholesale-feed-unchanged.json"
+    },
+    "pagination": {
+      "$ref": "/schemas/core/pagination-response.json"
+    },
+    "sandbox": {
+      "$ref": "/schemas/core/sandbox-flag.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "if": {
+    "properties": {
+      "unchanged": {
+        "const": true
+      }
+    },
+    "required": [
+      "unchanged"
+    ]
+  },
+  "then": {
+    "description": "Wholesale-feed unchanged response: signals MUST be omitted; wholesale_feed_version and cache_scope MUST be present (echoed from the cached version).",
+    "required": [
+      "wholesale_feed_version",
+      "cache_scope"
+    ],
+    "not": {
+      "required": [
+        "signals"
+      ]
+    }
+  },
+  "else": {
+    "description": "Failed response: errors[] carries the terminal failure details; signals[] and cache_scope are not required because no signal result was produced.",
+    "required": [
+      "errors"
+    ]
+  },
+  "additionalProperties": true
+}

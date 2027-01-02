@@ -33,11 +33,16 @@
 
 'use strict';
 
-const fs = require('node:fs');
 const path = require('node:path');
+const { readSourceSchemaDocument } = require('./task-responses.cjs');
 
 const SOURCE = path.join(__dirname, '..', 'static', 'schemas', 'source');
+// The task response the build generates (scripts/task-responses.cjs): the
+// completed body plus the protocol envelope it composes at its root, so the
+// document measured is the one on the wire.
 const ROOT_FILE = 'protocol/get-adcp-capabilities-response.json';
+// The completed body, which declares the capabilities members.
+const BODY_FILE = 'protocol/get-adcp-capabilities-completed.json';
 /** Receiver backstop (deployment guidance), not a design target or a protocol limit. */
 const MAX_CAPABILITIES_BYTES = 65_536;
 
@@ -151,7 +156,7 @@ function patternMaxLength(pattern) {
 
 const docCache = new Map();
 function load(file) {
-  if (!docCache.has(file)) docCache.set(file, JSON.parse(fs.readFileSync(path.join(SOURCE, file), 'utf8')));
+  if (!docCache.has(file)) docCache.set(file, readSourceSchemaDocument(path.join(SOURCE, file), SOURCE));
   return docCache.get(file);
 }
 
@@ -410,13 +415,28 @@ function worstCase(mode, rootFile = ROOT_FILE) {
   }
 
   const root = load(rootFile);
-  const perBlock = {};
-  const members = collectMembers(root, rootFile, { props: {}, maps: [] });
-  let total = 2;
-  for (const [name, entries] of Object.entries(members.props)) {
-    const best = Math.min(...entries.map(({ sub, file }) => size(sub, file, `#/properties/${name}`)));
-    perBlock[name] = best;
-    total += JSON.stringify(name).length + 1 + best + 1;
+  // The generated task response dispatches on `status`: a document is the
+  // envelope the root composes plus one status branch, and the worst case
+  // is the widest branch. A branch that composes one body through `anyOf`
+  // composes it as surely as through `allOf`.
+  const views = (root.oneOf || []).map((branch) => ({
+    allOf: [root, { ...branch, allOf: [...(branch.allOf || []), ...((branch.anyOf || []).length === 1 ? branch.anyOf : [])] }],
+  }));
+  let total = -Infinity;
+  let perBlock = {};
+  for (const [i, view] of (views.length ? views : [root]).entries()) {
+    const members = collectMembers(view, rootFile, { props: {}, maps: [] });
+    const blocks = {};
+    let viewTotal = 2;
+    for (const [name, entries] of Object.entries(members.props)) {
+      // A branch's own declarations (its `status` const) are distinct
+      // positions of the response, one per branch.
+      const at = (file) => (file === rootFile && views.length ? `#/oneOf/${i}/properties/${name}` : `#/properties/${name}`);
+      const best = Math.min(...entries.map(({ sub, file }) => size(sub, file, at(file))));
+      blocks[name] = best;
+      viewTotal += JSON.stringify(name).length + 1 + best + 1;
+    }
+    if (viewTotal > total) [total, perBlock] = [viewTotal, blocks];
   }
   return { total, perBlock, sizes: memo, openPositions: open.size, unboundedPositions: [...unbounded] };
 }
@@ -444,6 +464,7 @@ if (require.main === module) main();
 
 module.exports = {
   ANNOTATION,
+  BODY_FILE,
   FORMAT_MAX_LENGTH,
   MAX_CAPABILITIES_BYTES,
   ROOT_FILE,

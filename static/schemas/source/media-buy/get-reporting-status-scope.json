@@ -1,0 +1,129 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-scope.json",
+  "title": "Get Reporting Status Scope",
+  "description": "Exact denominator evaluated for summary or periods health. complete is valid only when scope_closed is true.",
+  "type": "object",
+  "properties": {
+    "period_start": {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "period_end": {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "scope_closed": {
+      "type": "boolean",
+      "description": "True only when no new obligation can enter this evaluated scope."
+    },
+    "media_buy_ids": {
+      "type": "array",
+      "maxItems": 1000,
+      "items": {
+        "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId"
+      },
+      "uniqueItems": true
+    },
+    "all_accessible_media_buys": {
+      "type": "boolean",
+      "description": "True when media_buy_ids was omitted and the scope covers all caller-accessible account buys."
+    },
+    "delivery_config_generations": {
+      "type": "array",
+      "maxItems": 1000,
+      "description": "Exact independently reconciled configuration generations in the denominator. A generation derived from a reporting subscription is listed once per resolved offering, with offering_id, because one subscription version can resolve several offerings (match all, different products, or a resolution change).",
+      "items": {
+        "type": "object",
+        "properties": {
+          "delivery_config_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "x-entity": "reporting_delivery_config"
+          },
+          "delivery_config_version": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "feed_purpose": {
+            "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose"
+          },
+          "offering_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9_.:-]{1,128}$",
+            "x-entity": "reporting_offering",
+            "x-status": "experimental",
+            "x-added-in": "3.3.0",
+            "description": "Present when and only when the generation is derived from a reporting subscription (media_buy.reporting_subscriptions): the offering its obligations in this entry resolved."
+          }
+        },
+        "required": [
+          "delivery_config_id",
+          "delivery_config_version",
+          "feed_purpose"
+        ],
+        "additionalProperties": true
+      },
+      "uniqueItems": true
+    },
+    "feed_purposes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose"
+      },
+      "uniqueItems": true
+    },
+    "finality": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "$ref": "/schemas/enums/reporting-finality.json"
+      },
+      "uniqueItems": true
+    },
+    "ledger_retained_from": {
+      "$ref": "/schemas/core/timestamp.json",
+      "description": "Earliest period boundary for which anti-entropy metadata is retained for every selected configuration generation."
+    },
+    "coverage_complete": {
+      "type": "boolean",
+      "description": "Whether the requested horizon is fully inside retained ledger coverage. False means health cannot prove completeness for the whole requested horizon."
+    }
+  },
+  "required": [
+    "period_start",
+    "period_end",
+    "scope_closed",
+    "all_accessible_media_buys",
+    "delivery_config_generations",
+    "feed_purposes",
+    "finality",
+    "ledger_retained_from",
+    "coverage_complete"
+  ],
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "all_accessible_media_buys": {
+            "const": false
+          }
+        },
+        "required": [
+          "all_accessible_media_buys"
+        ]
+      },
+      "then": {
+        "required": [
+          "media_buy_ids"
+        ],
+        "properties": {
+          "media_buy_ids": {}
+        }
+      }
+    }
+  ],
+  "additionalProperties": true
+}

@@ -1,17 +1,15 @@
-const fs = require("fs");
 const path = require("path");
 const Ajv = require("ajv");
 const addFormats = require("ajv-formats");
 const { describe, it, before } = require("node:test");
 const assert = require("node:assert/strict");
+const { readSchemaFile } = require('../scripts/task-responses.cjs');
 
 const SCHEMA_ROOT = path.join(__dirname, "..", "static", "schemas", "source");
 
 function readSchema(uri) {
   assert.match(uri, /^\/schemas\//);
-  return JSON.parse(
-    fs.readFileSync(path.join(SCHEMA_ROOT, uri.slice("/schemas/".length)), "utf8")
-  );
+  return readSchemaFile(path.join(SCHEMA_ROOT, uri.slice("/schemas/".length)));
 }
 
 async function compile(schema) {
@@ -304,7 +302,7 @@ describe("metric identity coherence", () => {
 
   it("drops the cross-buy metric_aggregates example with aggregated_totals in 4.0 (#8379)", () => {
     const response = readSchema(
-      "/schemas/media-buy/get-media-buy-delivery-response.json"
+      "/schemas/media-buy/get-media-buy-delivery-completed.json"
     );
     assert.equal(response.properties.aggregated_totals, undefined);
   });

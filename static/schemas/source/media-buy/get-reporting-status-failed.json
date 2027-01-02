@@ -1,0 +1,202 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-failed.json",
+  "title": "Get Reporting Status - Failed",
+  "x-status": "experimental",
+  "description": "Body of a failed get_reporting_status response. failure_kind discriminates the two failure kinds. lookup_unavailable is identical for unknown and unauthorized identifiers: one NOT_FOUND error, the fixed message, and an adcp_error that carries the same code and message. operational covers every other failure and MUST NOT be used for identifier resolution or authorization failures. Neither kind carries a ledger result.",
+  "type": "object",
+  "properties": {
+    "changes_checkpoint": {
+      "$ref": "/schemas/media-buy/get-reporting-status-changes-checkpoint.json"
+    },
+    "scope": {
+      "$ref": "/schemas/media-buy/get-reporting-status-scope.json"
+    },
+    "health": {
+      "$ref": "/schemas/enums/reporting-health.json"
+    },
+    "coverage": {
+      "$ref": "/schemas/core/reporting-coverage.json"
+    },
+    "data_through": {
+      "$ref": "/schemas/media-buy/get-reporting-status-data-through.json"
+    },
+    "next_expected_at": {
+      "$ref": "/schemas/core/timestamp.json"
+    },
+    "obligation_counts": {
+      "$ref": "/schemas/media-buy/get-reporting-status-obligation-counts.json"
+    },
+    "issues": {
+      "$ref": "/schemas/media-buy/get-reporting-status-issues.json"
+    },
+    "periods": {
+      "$ref": "/schemas/media-buy/get-reporting-status-periods.json"
+    },
+    "revisions": {
+      "$ref": "/schemas/media-buy/get-reporting-status-revisions.json"
+    },
+    "adjustments": {
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustments.json"
+    },
+    "consumer_statuses": {
+      "$ref": "/schemas/media-buy/get-reporting-status-consumer-statuses.json"
+    },
+    "adjustment_receipts": {
+      "$ref": "/schemas/media-buy/get-reporting-status-adjustment-receipts.json"
+    },
+    "pagination": {
+      "$ref": "/schemas/core/pagination-response.json"
+    },
+    "revision": {
+      "$ref": "/schemas/core/reporting-revision.json"
+    },
+    "materializations": {
+      "$ref": "/schemas/media-buy/get-reporting-status-materializations.json"
+    },
+    "receipts": {
+      "$ref": "/schemas/media-buy/get-reporting-status-receipts.json"
+    },
+    "subscription_coverage": {
+      "$ref": "/schemas/media-buy/get-reporting-status-subscription-coverage.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "oneOf": [
+    {
+      "description": "Every unknown or unauthorized identifier returns this one shape: its message and error are constants, its error objects are closed, and it names no ledger snapshot, ledger time or account.",
+      "title": "Unavailable lookup",
+      "type": "object",
+      "properties": {
+        "view": {
+          "enum": [
+            "summary",
+            "periods",
+            "revision"
+          ]
+        },
+        "failure_kind": {
+          "type": "string",
+          "const": "lookup_unavailable"
+        },
+        "message": {
+          "const": "Reporting status resource is unavailable."
+        },
+        "adcp_error": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "const": "NOT_FOUND"
+            },
+            "message": {
+              "const": "Reporting status resource is unavailable."
+            }
+          },
+          "required": [
+            "code",
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "errors": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "const": "NOT_FOUND"
+              },
+              "message": {
+                "const": "Reporting status resource is unavailable."
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "view",
+        "failure_kind",
+        "errors"
+      ],
+      "additionalProperties": true,
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "ledger_snapshot_id"
+            ]
+          },
+          {
+            "required": [
+              "ledger_as_of"
+            ]
+          },
+          {
+            "required": [
+              "account_id"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "title": "Operational failure",
+      "type": "object",
+      "properties": {
+        "view": {
+          "enum": [
+            "summary",
+            "periods",
+            "revision"
+          ]
+        },
+        "failure_kind": {
+          "type": "string",
+          "const": "operational"
+        },
+        "errors": {
+          "type": "array",
+          "maxItems": 100,
+          "items": {
+            "$ref": "/schemas/core/error.json"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "view",
+        "failure_kind",
+        "errors"
+      ],
+      "additionalProperties": true,
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "ledger_snapshot_id"
+            ]
+          },
+          {
+            "required": [
+              "ledger_as_of"
+            ]
+          },
+          {
+            "required": [
+              "account_id"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

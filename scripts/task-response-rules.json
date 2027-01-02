@@ -1,0 +1,208 @@
+{
+  "description": "Rules a task response states about envelope fields for one status. The protocol envelope is composed only at the root of each generated <task>-response.json, so a rule that names an envelope field (adcp_error, task_id, governance_context, adcp_version) lives here, not in the status body. Keys are <protocol>/<task>, then the status of the body the rule goes with. scripts/task-responses.cjs conjoins each rule with that body wherever the generated response composes it: in the status's own branch, and in any branch that composes the body as content. A rule is a JSON Schema using only required, not, if, then and else (a then or else may also constrain body fields through properties). It names an envelope field, and outside an `if` and outside properties it requires or excludes only envelope fields; the generator checks this.",
+  "rules": {
+    "account/list-account-changes": {
+      "completed": {
+        "not": {
+          "required": [
+            "adcp_error"
+          ]
+        }
+      },
+      "failed": {
+        "required": [
+          "adcp_error"
+        ]
+      }
+    },
+    "account/request-account": {
+      "completed": {
+        "not": {
+          "required": [
+            "adcp_error"
+          ]
+        }
+      },
+      "failed": {
+        "required": [
+          "adcp_error"
+        ]
+      }
+    },
+    "creative/sync-creatives": {
+      "completed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      },
+      "failed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      }
+    },
+    "governance/check-governance": {
+      "completed": {
+        "if": {
+          "required": [
+            "check_type"
+          ]
+        },
+        "then": {
+          "if": {
+            "properties": {
+              "verdict": {
+                "const": "approved"
+              }
+            },
+            "required": [
+              "verdict"
+            ]
+          },
+          "then": {
+            "required": [
+              "governance_context"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "governance_context"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "media-buy/decline-proposals": {
+      "completed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      }
+    },
+    "media-buy/get-products": {
+      "rejected": {
+        "not": {
+          "required": [
+            "adcp_error"
+          ]
+        }
+      }
+    },
+    "media-buy/refine-proposals": {
+      "completed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      }
+    },
+    "media-buy/request-proposals": {
+      "completed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      }
+    },
+    "media-buy/sync-audiences": {
+      "completed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      },
+      "failed": {
+        "not": {
+          "required": [
+            "task_id"
+          ]
+        }
+      }
+    },
+    "protocol/get-adcp-capabilities": {
+      "completed": {
+        "if": {
+          "allOf": [
+            {
+              "properties": {
+                "request_signing": {
+                  "properties": {
+                    "supported": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "supported"
+                  ]
+                }
+              },
+              "required": [
+                "request_signing"
+              ]
+            },
+            {
+              "anyOf": [
+                {
+                  "properties": {
+                    "adcp_version": {
+                      "type": "string",
+                      "pattern": "^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$"
+                    }
+                  },
+                  "required": [
+                    "adcp_version"
+                  ]
+                },
+                {
+                  "properties": {
+                    "adcp": {
+                      "properties": {
+                        "supported_versions": {
+                          "contains": {
+                            "type": "string",
+                            "pattern": "^(?:3\\.(?:[2-9]|[1-9][0-9]+)|(?:[4-9]|[1-9][0-9]+)\\.\\d+)(?:-[a-zA-Z0-9.-]+)?$"
+                          }
+                        }
+                      },
+                      "required": [
+                        "supported_versions"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "adcp"
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "then": {
+          "properties": {
+            "request_signing": {
+              "properties": {
+                "covers_content_digest": {
+                  "const": "required"
+                }
+              },
+              "required": [
+                "covers_content_digest"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

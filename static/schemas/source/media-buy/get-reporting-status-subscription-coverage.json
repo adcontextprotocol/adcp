@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-subscription-coverage.json",
+  "title": "Get Reporting Status Subscription Coverage",
+  "description": "Summary and periods views (experimental, media_buy.reporting_subscriptions): coverage exceptions, one entry per caller reporting subscription whose scope includes this account, including inactive subscriptions with retained obligations, which carry status inactive, and subscriptions the account was removed from in place while its excluded_by_buyer entry is retained. Omitted when the seller does not advertise subscriptions.",
+  "type": "array",
+  "maxItems": 1000,
+  "x-status": "experimental",
+  "x-added-in": "3.3.0",
+  "items": {
+    "$ref": "/schemas/core/reporting-subscription-coverage.json"
+  }
+}

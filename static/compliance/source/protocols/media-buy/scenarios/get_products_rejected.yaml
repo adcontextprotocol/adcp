@@ -121,7 +121,7 @@ phases:
         title: "Call get_products and observe the rejected outcome"
         task: get_products
         schema_ref: "media-buy/get-products-request.json"
-        response_schema_ref: "media-buy/get-products-rejected.json"
+        response_schema_ref: "media-buy/get-products-response.json"
         doc_ref: "/media-buy/task-reference/get_products"
         stateful: true
         expect_error: false
@@ -146,7 +146,7 @@ phases:
             correlation_id: "get_products_rejected--request"
         validations:
           - check: response_schema
-            description: "Response matches get-products-rejected.json"
+            description: "Response matches the rejected branch of get-products-response.json"
           - check: field_value
             path: "status"
             value: "rejected"

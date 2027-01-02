@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/request-proposals-suggestions.json",
+  "title": "Request Proposals Suggestions",
+  "description": "Buyer-facing suggestions that accompany a rejection.",
+  "type": "array",
+  "items": {
+    "type": "string",
+    "minLength": 1
+  },
+  "minItems": 1
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-products-catalog-applied.json",
+  "title": "Get Products Catalog Applied",
+  "description": "Whether the seller filtered results based on the provided catalog. True if the seller matched catalog items against its inventory. Absent or false if no catalog was provided or the seller does not support catalog matching.",
+  "type": "boolean",
+  "x-concept": "get-products-catalog-applied"
+}

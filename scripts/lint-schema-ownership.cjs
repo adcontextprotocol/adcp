@@ -123,6 +123,16 @@ function loadSchemaRegistry(schemasDir = DEFAULT_SCHEMAS_DIR) {
       idErrors.push(`${relativePath}: $id ${schema.$id} does not match the file path`);
     }
   }
+  // The build also publishes each task's `<task>-response.json`, generated
+  // from its status bodies (scripts/task-responses.cjs); index.json and other
+  // schemas refer to it, so it belongs to the tree.
+  const { generatedSchemaDocuments } = require('./task-responses.cjs');
+  for (const [relativePath, schema] of generatedSchemaDocuments(schemasDir)) {
+    if (byKey.has(relativePath)) continue;
+    const document = { relativePath, schema };
+    documents.push(document);
+    byKey.set(relativePath, document);
+  }
   return { documents, byKey, parseErrors, idErrors };
 }
 

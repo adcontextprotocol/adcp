@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-reporting-status-revisions.json",
+  "title": "Get Reporting Status Revisions",
+  "description": "Revision ledger records on this page. Pagination is over the flat union of obligations, revisions, adjustments, materializations, consumer status statements, revision receipts, and adjustment receipts, avoiding unbounded nested history.",
+  "type": "array",
+  "maxItems": 1000,
+  "items": {
+    "$ref": "/schemas/core/reporting-revision.json"
+  }
+}

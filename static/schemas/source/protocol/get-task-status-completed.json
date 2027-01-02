@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/protocol/get-task-status-completed.json",
+  "title": "Get Task Status - Completed",
+  "description": "Response from the get_task_status AdCP tool, a 3.x protocol-namespace alias for legacy AdCP tasks/get. Contains AdCP application-layer task status, task metadata, and optional conversation history or terminal result payload; distinct from transport-native MCP/A2A task responses. The body is the tasks/get response, so both names validate the same payloads.",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/tasks-get-response.json"
+    }
+  ]
+}

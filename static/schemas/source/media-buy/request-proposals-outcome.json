@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/request-proposals-outcome.json",
+  "title": "Request Proposals Outcome",
+  "description": "Outcome of a request_proposals call: proposed or rejected.",
+  "type": "string",
+  "enum": [
+    "proposed",
+    "rejected"
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/get-products-failed.json",
+  "title": "Get Products - Failed",
+  "description": "Body of a failed get_products response: errors, with the completed body's fields declared by reference. A wholesale unchanged response carries the feed version and cache scope instead of errors.",
+  "type": "object",
+  "properties": {
+    "products": {
+      "$ref": "/schemas/media-buy/get-products-products.json"
+    },
+    "targeting_resolution": {
+      "$ref": "/schemas/media-buy/get-products-targeting-resolution.json"
+    },
+    "extensions": {
+      "$ref": "/schemas/media-buy/get-products-extensions.json"
+    },
+    "proposals": {
+      "$ref": "/schemas/media-buy/get-products-proposals.json"
+    },
+    "errors": {
+      "$ref": "/schemas/core/task-errors.json"
+    },
+    "property_list_applied": {
+      "$ref": "/schemas/media-buy/get-products-property-list-applied.json"
+    },
+    "catalog_applied": {
+      "$ref": "/schemas/media-buy/get-products-catalog-applied.json"
+    },
+    "refinement_applied": {
+      "$ref": "/schemas/media-buy/get-products-refinement-applied.json"
+    },
+    "incomplete": {
+      "$ref": "/schemas/media-buy/get-products-incomplete.json"
+    },
+    "filter_diagnostics": {
+      "$ref": "/schemas/media-buy/get-products-filter-diagnostics.json"
+    },
+    "pagination": {
+      "$ref": "/schemas/core/pagination-response.json"
+    },
+    "wholesale_feed_version": {
+      "$ref": "/schemas/media-buy/get-products-wholesale-feed-version.json"
+    },
+    "pricing_version": {
+      "$ref": "/schemas/core/wholesale-pricing-version.json"
+    },
+    "cache_scope": {
+      "$ref": "/schemas/enums/cache-scope.json"
+    },
+    "unchanged": {
+      "$ref": "/schemas/core/wholesale-feed-unchanged.json"
+    },
+    "sandbox": {
+      "$ref": "/schemas/core/sandbox-flag.json"
+    },
+    "ext": {
+      "$ref": "/schemas/core/ext.json"
+    }
+  },
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "reason"
+        ]
+      },
+      {
+        "required": [
+          "suggestions"
+        ]
+      }
+    ]
+  },
+  "if": {
+    "properties": {
+      "unchanged": {
+        "const": true
+      }
+    },
+    "required": [
+      "unchanged"
+    ]
+  },
+  "then": {
+    "description": "Wholesale-feed unchanged response: products MUST be omitted; wholesale_feed_version and cache_scope MUST be present (echoed from the cached version).",
+    "required": [
+      "wholesale_feed_version",
+      "cache_scope"
+    ],
+    "not": {
+      "required": [
+        "products"
+      ]
+    }
+  },
+  "else": {
+    "description": "Failed response: errors[] carries the terminal failure details; products[] and cache_scope are not required because no product result was produced.",
+    "required": [
+      "errors"
+    ]
+  },
+  "additionalProperties": true
+}

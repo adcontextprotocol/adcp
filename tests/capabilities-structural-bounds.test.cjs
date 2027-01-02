@@ -117,7 +117,7 @@ describe('capabilities structural bounds (#8198)', () => {
   });
 
   it('keeps the earlier counterparty-asserted list bounds consistent', () => {
-    const response = bounds.load(bounds.ROOT_FILE);
+    const response = bounds.load(bounds.BODY_FILE);
     for (const node of [
       response.properties.media_buy.properties.portfolio.properties.publisher_domains,
       response.properties.signals.properties.data_provider_domains,
@@ -274,7 +274,7 @@ describe('what the decision changes in the docs', () => {
     assert.match(security, /\*\*Key material and key pointers do not belong in capabilities\.\*\*/);
     assert.match(security, /No new path reads keys, or a pointer to keys, from `get_adcp_capabilities`/);
     assert.match(security, /MUST NOT be added to the capabilities response/);
-    const response = bounds.load(bounds.ROOT_FILE);
+    const response = bounds.load(bounds.BODY_FILE);
     assert.match(response.properties.identity.properties.brand_json_url.description, /No new path reads key material or a key pointer from capabilities/);
     assert.match(read('docs/building/by-layer/L1/wba-profile.mdx'), /never fetches `get_adcp_capabilities` for keys/);
   });

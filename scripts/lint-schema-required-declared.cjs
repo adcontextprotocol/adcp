@@ -100,13 +100,22 @@ function listSchemaFiles(dir, out = []) {
   return out;
 }
 
+/**
+ * The tree as the release publishes it: each file as the build publishes it
+ * (with the envelope-field rules attached where it composes a status body),
+ * plus the documents the build generates (every task's
+ * `<task>-response.json`, whose status branches carry those rules next to
+ * the envelope the response composes). scripts/task-responses.cjs builds both.
+ */
 function loadSchemas(schemaDir) {
+  const { generatedSchemaDocuments, readSourceSchemaDocument } = require('./task-responses.cjs');
   const docs = new Map(); // relFile -> doc
   for (const abs of listSchemaFiles(schemaDir)) {
     try {
-      docs.set(path.relative(schemaDir, abs).split(path.sep).join('/'), JSON.parse(fs.readFileSync(abs, 'utf8')));
+      docs.set(path.relative(schemaDir, abs).split(path.sep).join('/'), readSourceSchemaDocument(abs, schemaDir));
     } catch { /* skip malformed; other tests report it */ }
   }
+  for (const [rel, schema] of generatedSchemaDocuments(schemaDir)) if (!docs.has(rel)) docs.set(rel, schema);
   return docs;
 }
 

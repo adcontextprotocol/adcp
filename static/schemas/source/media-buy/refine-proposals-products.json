@@ -1,0 +1,10 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/media-buy/refine-proposals-products.json",
+  "title": "Refine Proposals Products",
+  "description": "Canonical products needed to evaluate the resulting terms. For revised or partial results whose effective criteria contain property or collection lists, each affected product MUST carry fresh list_applications receipts from the revision's product reevaluation. Finalization changes no terms and MAY repeat the receipts already bound to the source proposal rather than reevaluating them.",
+  "type": "array",
+  "items": {
+    "$ref": "/schemas/core/canonical-product.json"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/account/list-account-changes-has-more.json",
+  "title": "List Account Changes Has More",
+  "description": "True when more retained matching changes were available at generation time. False means caught up to seller ingestion, not necessarily to an unavailable or delayed connected source.",
+  "type": "boolean",
+  "x-concept": "list-account-changes-has-more"
+}
