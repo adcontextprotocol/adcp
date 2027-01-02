@@ -31,6 +31,7 @@
       "description": "Exact reference/evaluation pairs used in the decision. The reference MUST be one of the selected evidence snapshot's attestation_refs, evaluation.reference_digest MUST equal the digest of that same reference, reference.subject.content_digest and evaluation.action_binding.action_digest MUST equal this selection's content_digest, evaluation.action_binding.action_id MUST equal snapshot_id, and action_type MUST be https://adcontextprotocol.org/actions/audience-evidence-evaluation.",
       "items": {
         "type": "object",
+        "title": "Evidence Attestation Evaluation",
         "properties": {
           "reference": { "$ref": "/schemas/core/attestation-reference.json" },
           "evaluation": {
