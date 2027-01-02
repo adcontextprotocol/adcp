@@ -976,7 +976,7 @@ async function runTests() {
       // creative-asset.json: format_id OR format_kind is required (v1 OR v2 path) — checked separately below
       // product.json: 4.0 removes format_ids (#7629), so format_options is required outright
       'product.json': ['product_id', 'name', 'description', 'format_options', 'delivery_type'],
-      'media-buy.json': ['media_buy_id', 'status', 'confirmed_at', 'revision', 'total_budget', 'packages'],
+      'media-buy.json': ['media_buy_id', 'media_buy_status', 'confirmed_at', 'revision', 'total_budget', 'packages'],
       'package.json': ['package_id'],
       'creative-asset.json': ['creative_id', 'name', 'assets'],
       'error.json': ['code', 'message']
