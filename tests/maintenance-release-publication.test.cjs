@@ -541,7 +541,7 @@ test('maintenance workflow keeps Node22 and storyboards, emits PR-only generatio
   assert.equal(release.concurrency['cancel-in-progress'], false);
   assert.equal(release.concurrency.queue, 'max');
   const generation = step('Create Release Pull Request');
-  assert.equal(generation.uses, 'changesets/action@v1');
+  assert.equal(generation.uses, 'changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d');
   assert.equal(generation.with.publish, undefined);
   assert.equal(generation.with.createGithubReleases, false);
   assert.ok(steps.indexOf(step('Require current branch before Changesets generation')) < steps.indexOf(generation));
