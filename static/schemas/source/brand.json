@@ -152,6 +152,7 @@
     },
     "logo": {
       "type": "object",
+      "title": "Brand Logo Asset",
       "description": "Brand logo asset with structured fields for orientation, background compatibility, and variant type",
       "properties": {
         "id": {

@@ -9,6 +9,7 @@
   ],
   "anyOf": [
     {
+      "title": "Decline Proposals Completed",
       "properties": { "status": { "type": "string", "const": "completed" } },
       "required": ["results"],
       "not": { "required": ["task_id"] }

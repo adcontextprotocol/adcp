@@ -150,6 +150,7 @@
             "type": "array",
             "description": "Metrics broken down by package.",
             "items": {
+              "title": "Webhook Delivery Package Metrics",
               "allOf": [
                 {
                   "$ref": "/schemas/core/delivery-metrics.json"

@@ -263,6 +263,7 @@
             "description": "Revision history entries, most recent first. Only present when include_history > 0 in the request. Each entry represents a state change or update to the media buy. Entries are append-only: sellers MUST NOT modify or delete previously emitted history entries. Callers MAY cache entries by revision number. Returns min(N, available entries) when include_history exceeds the total.",
             "items": {
               "type": "object",
+              "title": "Media Buy History Entry",
               "properties": {
                 "revision": {
                   "type": "integer",
