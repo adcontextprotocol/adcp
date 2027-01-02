@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/search-term-delivery-metrics.json",
+  "title": "Search Term Delivery Metrics",
+  "description": "Delivery metrics row for one search term, keyword, match type, and delivered match type combination within a package. One row per (search_term, keyword, match_type, delivered_match_type) tuple — the same search term matching two keywords gives two rows.",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/delivery-metrics.json"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "search_term": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "The search query a person actually typed, in the caller's own words."
+        },
+        "keyword": {
+          "type": "string",
+          "description": "The targeted keyword this search term matched. Omitted when no keyword was involved, for example when the platform matched the search to a page on the advertiser's site rather than a keyword."
+        },
+        "match_type": {
+          "$ref": "/schemas/enums/match-type.json",
+          "description": "The targeted keyword's match type. Omitted alongside keyword when no keyword was involved."
+        },
+        "delivered_match_type": {
+          "$ref": "/schemas/enums/match-type.json",
+          "description": "How the search actually matched the targeted keyword, which can differ from the keyword's own declared match_type (e.g., a broad-match keyword delivered as a phrase match)."
+        }
+      },
+      "required": [
+        "search_term",
+        "spend"
+      ]
+    }
+  ]
+}
