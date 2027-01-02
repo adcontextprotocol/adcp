@@ -196,7 +196,7 @@
               },
               "qualifier": {
                 "type": "object",
-                "description": "Disambiguator — same shape as on the response-side `committed_metrics`. Required when the buyer wants to pin a specific measurement path: `viewability_standard` for MRC vs GroupM viewability; `completion_source` for seller- vs vendor-attested `completion_rate`; `attribution_methodology` for how attribution was computed (deterministic_purchase, probabilistic, panel_based, modeled); `attribution_window` for the time window over which outcomes are attributed. See response-side description for full semantics.",
+                "description": "Disambiguator — same shape as on the response-side `committed_metrics`. Required when the buyer wants to pin a specific measurement path: `viewability_standard` for MRC vs GroupM viewability; `completion_source` for seller- vs vendor-attested `completion_rate`; `attribution_methodology` for how attribution was computed (deterministic_purchase, probabilistic, panel_based, modeled); `attribution_window` for the time window over which outcomes are attributed; `ivt_filtration` for the invalid-traffic filtration level of the count. See response-side description for full semantics.",
                 "properties": {
                   "viewability_standard": {
                     "$ref": "/schemas/enums/viewability-standard.json"
@@ -212,6 +212,10 @@
                   },
                   "lift_dimension": {
                     "$ref": "/schemas/enums/lift-dimension.json"
+                  },
+                  "ivt_filtration": {
+                    "$ref": "/schemas/enums/ivt-filtration.json",
+                    "x-added-in": "4.0.0"
                   }
                 },
                 "additionalProperties": false
@@ -257,6 +261,10 @@
                   },
                   "lift_dimension": {
                     "$ref": "/schemas/enums/lift-dimension.json"
+                  },
+                  "ivt_filtration": {
+                    "$ref": "/schemas/enums/ivt-filtration.json",
+                    "x-added-in": "4.0.0"
                   }
                 },
                 "additionalProperties": false

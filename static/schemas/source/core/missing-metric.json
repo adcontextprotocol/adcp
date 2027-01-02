@@ -45,6 +45,10 @@
             },
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json"
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0"
             }
           },
           "additionalProperties": false
@@ -87,6 +91,10 @@
             },
             "lift_dimension": {
               "$ref": "/schemas/enums/lift-dimension.json"
+            },
+            "ivt_filtration": {
+              "$ref": "/schemas/enums/ivt-filtration.json",
+              "x-added-in": "4.0.0"
             }
           },
           "additionalProperties": false

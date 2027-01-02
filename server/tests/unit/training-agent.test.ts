@@ -1734,6 +1734,29 @@ describe('createTrainingAgentServer', () => {
     });
   });
 
+  it('accepts performance feedback on a metric at a named IVT filtration level', async () => {
+    await runWithSessionContext(async () => {
+      const session = await getSession('open:default');
+      session.mediaBuys.set('mb_feedback_ivt', {} as any);
+      await flushDirtySessions();
+      const server = createTrainingAgentServer(DEFAULT_CTX);
+
+      for (const level of ['unfiltered', 'givt_filtered', 'sivt_filtered']) {
+        const { result } = await simulateCallTool(server, 'provide_performance_feedback', {
+          idempotency_key: `feedback-ivt-${randomUUID()}`,
+          media_buy_id: 'mb_feedback_ivt',
+          measurement_period: {
+            start: '2026-07-01T00:00:00Z',
+            end: '2026-07-31T23:59:59Z',
+          },
+          performance_index: 1.1,
+          metric: { scope: 'standard', metric_id: 'impressions', qualifier: { ivt_filtration: level } },
+        });
+        expect(result.success, JSON.stringify(result)).toBe(true);
+      }
+    });
+  });
+
   it('rejects malformed compact performance feedback fields', async () => {
     const server = createTrainingAgentServer(DEFAULT_CTX);
     const base = {
@@ -1749,6 +1772,7 @@ describe('createTrainingAgentServer', () => {
     for (const invalid of [
       { baseline: 'secret_scale' },
       { metric: { scope: 'vendor', metric_id: 'attention_score' } },
+      { metric: { scope: 'standard', metric_id: 'impressions', qualifier: { ivt_filtration: 'net' } } },
       { evidence: { sample_size: 0 } },
       { methodology: 'geo_incrementality' },
     ]) {

@@ -9,7 +9,12 @@
     "completion_source": { "$ref": "/schemas/enums/completion-source.json" },
     "attribution_methodology": { "$ref": "/schemas/enums/attribution-methodology.json" },
     "attribution_window": { "$ref": "/schemas/core/duration.json" },
-    "lift_dimension": { "$ref": "/schemas/enums/lift-dimension.json" }
+    "lift_dimension": { "$ref": "/schemas/enums/lift-dimension.json" },
+    "ivt_filtration": {
+      "$ref": "/schemas/enums/ivt-filtration.json",
+      "x-added-in": "4.0.0",
+      "description": "Invalid-traffic filtration level of this row's count, or of both counts of a ratio. Every copy of this key follows these rules. (1) Producers MAY set it, and SHOULD set it when a package reports one metric at more than one level, or at a level other than the one its `measurement_window` implies. (2) Rows with the same `metric_id` and different `ivt_filtration` MUST NOT be summed, averaged, or compared as one metric. (3) When the key is absent, the level is the one the package's `measurement_window` implies, if any; otherwise it is unknown, except that a flat value beside an `unfiltered` row is at least GIVT-filtered. (4) On a standard-scope row, `sivt_filtered` is set only when the seller is the SIVT measurer; a vendor's SIVT-filtered count (the traffic left after filtering, not the traffic removed) goes on a vendor-scope row. (5) `sivt_filtered` MUST NOT appear on breakdown rows, or at a finer grain than the measurer discloses SIVT at. (6) It applies only to counts and to ratios of two counts at one level; it does not apply to `spend` or to ratios of `spend`. (7) `measurement_window`, `billing_measurement`, and `performance_standards` keep their meaning."
+    }
   },
   "additionalProperties": false
 }

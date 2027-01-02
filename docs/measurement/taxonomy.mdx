@@ -130,6 +130,7 @@ Several fields answer different questions about one number. They are not interch
 | What was observed to build the count? | `vendor_metric_provenance[].mechanisms[]` (experimental) | [`collection-mechanism`](https://adcontextprotocol.org/schemas/v3/enums/collection-mechanism.json): `set_top_box`, `acr`, `panel`, `server_logs`, `client_tracker`, `sdk` | Vendor metric rows |
 | How mature is the data? | `measurement_window` | A product-declared window id (`live`, `c7`, `post_ivt`) | Measurement terms, delivery rows |
 | How was an outcome attributed? | `qualifier.attribution_methodology` | `deterministic_purchase`, `probabilistic`, `panel_based`, `modeled` | Metric qualifiers |
+| Was invalid traffic removed? | `qualifier.ivt_filtration` | `unfiltered`, `givt_filtered`, `sivt_filtered` | Metric qualifiers |
 | Who attested the event? | `qualifier.completion_source` | `seller_attested`, `vendor_attested` | Metric qualifiers |
 
 Broadcast as-run logs and station affidavits are airing evidence (proof that a spot ran), not a collection mechanism; they travel in `by_spot[]`.

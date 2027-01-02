@@ -319,6 +319,7 @@ const METRIC_QUALIFIER_SCHEMA = {
       additionalProperties: false,
     },
     lift_dimension: { type: 'string', enum: ['awareness', 'consideration', 'favorability', 'purchase_intent', 'ad_recall'] },
+    ivt_filtration: { type: 'string', enum: ['unfiltered', 'givt_filtered', 'sivt_filtered'] },
   },
   additionalProperties: false,
 };
@@ -542,13 +543,14 @@ function validateMetricQualifier(value: unknown): boolean {
   if (!isRecord(value)) return false;
   const allowed = new Set([
     'viewability_standard', 'completion_source', 'attribution_methodology',
-    'attribution_window', 'lift_dimension',
+    'attribution_window', 'lift_dimension', 'ivt_filtration',
   ]);
   if (!hasOnlyKeys(value, allowed)) return false;
   if (value.viewability_standard !== undefined && !['mrc', 'groupm'].includes(value.viewability_standard as string)) return false;
   if (value.completion_source !== undefined && !['seller_attested', 'vendor_attested'].includes(value.completion_source as string)) return false;
   if (value.attribution_methodology !== undefined && !['deterministic_purchase', 'probabilistic', 'panel_based', 'modeled'].includes(value.attribution_methodology as string)) return false;
   if (value.lift_dimension !== undefined && !['awareness', 'consideration', 'favorability', 'purchase_intent', 'ad_recall'].includes(value.lift_dimension as string)) return false;
+  if (value.ivt_filtration !== undefined && !['unfiltered', 'givt_filtered', 'sivt_filtered'].includes(value.ivt_filtration as string)) return false;
   if (value.attribution_window !== undefined) {
     const window = value.attribution_window;
     if (!isRecord(window) || !hasOnlyKeys(window, new Set(['interval', 'unit']))) return false;
