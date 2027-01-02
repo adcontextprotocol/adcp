@@ -134,6 +134,25 @@ checks:
     removed_schema_sites:
       - "core/product.json#/properties/format_ids"
 
+  - id: url_type_required_in_4_0
+    issue: 2986
+    change: new_requirement
+    applies_to: [all_agents]
+    detection: "A URL asset has no url_type."
+    fix: >-
+      Send url_type on every URL asset: clickthrough, ad_request,
+      tracker_pixel, tracker_script or file, chosen by what the receiver does
+      with the URL. file is new in 4.0, so omit url_type on a file URL sent
+      to a 3.x peer. Keep accepting URL assets without it from 3.x senders.
+    observed_by:
+      none:
+        reason: >-
+          Not graded. A run could see URL assets an agent returns
+          (build_creative, list_creatives, product card reference assets), but
+          no check kind can require url_type on only the entries whose
+          asset_type is url, and buyers send most URL assets, which a seller
+          run cannot observe.
+
   - id: major_versions_removed_in_4_0
     issue: 3572
     change: removal
@@ -162,6 +181,25 @@ checks:
       validation:
         storyboard: version_negotiation
         steps: [get_capabilities_with_version]
+
+  - id: portable_brand_domain_required_in_4_0
+    issue: 7443
+    change: new_requirement
+    applies_to: [all_agents]
+    detection: "A BrandRef or BrandKey domain is a single label, with no dot."
+    fix: >-
+      Send and store dotted brand domains only: the brand's real domain in
+      production, or a reserved name such as acme.example for test data. Keep
+      each label within 63 characters and the domain within 253. 4.0 rejects
+      a single label such as localhost, intranet or acme.
+    observed_by:
+      none:
+        reason: >-
+          Not graded. The domain is mostly sent by the buyer, and the suite
+          sends only dotted domains, so a brand reference a seller echoes back
+          is dotted too. A brand reference an agent writes itself could be
+          inspected where a response carries one, but the suite does not
+          check it.
 
   - id: signed_requests_specialism_deprecated
     issue: 3078
@@ -201,7 +239,7 @@ checks:
       validation:
         storyboard: capability_discovery
         steps: [get_capabilities]
-    schema_sites:
+    removed_schema_sites:
       - "protocol/get-adcp-capabilities-response.json#/properties/webhook_signing/properties/legacy_hmac_fallback"
 
   - id: schema_bounds_required_in_4_0
@@ -409,6 +447,24 @@ checks:
           The canonical performance standard is closed in 3.x and 3.3 has no
           wire form for the field after rc.0, so a 3.x run cannot observe it.
 
+  - id: video_duration_ms_required_in_4_0
+    issue: 5668
+    change: new_requirement
+    applies_to: [sellers, buyers, creative_agents]
+    detection: "A hosted video asset (asset_type video), including one inside a card, a product card reference asset, an offering asset group or proposal presentation media, has no duration_ms."
+    fix: >-
+      Send duration_ms, the file's measured length in milliseconds, on every
+      hosted video asset. 3.x already accepts the field. Read it from the file;
+      do not copy a format's duration constraint. vast assets and hosted audio
+      are unchanged.
+    observed_by:
+      none:
+        reason: >-
+          The suite does not grade it. A 3.x run can show hosted video assets,
+          for example in product cards, proposal media and build_creative
+          output, but no check kind can require a field on every video asset
+          wherever it is nested.
+
 # Schema nodes marked for 4.0 removal that no check covers yet. `change` names
 # the removal, `issue` is its 4.0 tracking issue (required), and `reason` says
 # why a 3.x agent is not graded on it.
@@ -466,8 +522,10 @@ schema_removals_not_checked:
     issue: 4205
     reason: >-
       Buyer-sent webhook registration. The seller-side dependency is graded by
-      legacy_hmac_fallback_removed_in_4_0.
-    sites:
+      legacy_hmac_fallback_removed_in_4_0. 4.0 also drops condition (b) of
+      request_signature_required and conformance vector 027, which exist only
+      for this block (#8662).
+    removed_sites:
       - "core/agent-notification-config.json#/properties/authentication"
       - "core/notification-config.json#/properties/authentication"
       - "core/push-notification-config.json#/properties/authentication"

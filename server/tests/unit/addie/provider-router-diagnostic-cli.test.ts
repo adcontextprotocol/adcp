@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
+import { EVAL_PRICING_TEST_NOW, fixedClockEnv } from '../../helpers/fixed-clock.js';
 
 describe('provider router diagnostic CLI', () => {
   it('validates the dated cohort before credentials or provider construction', () => {
@@ -9,7 +10,7 @@ describe('provider router diagnostic CLI', () => {
     ], {
       cwd: process.cwd(),
       encoding: 'utf8',
-      env: { ...process.env, OPENAI_API_KEY: '' },
+      env: { ...process.env, ...fixedClockEnv(EVAL_PRICING_TEST_NOW), OPENAI_API_KEY: '' },
     });
     const diagnostic = result.split('\n').map((line) => {
       try { return JSON.parse(line) as Record<string, unknown>; } catch { return null; }
@@ -27,7 +28,7 @@ describe('provider router diagnostic CLI', () => {
     ], {
       cwd: process.cwd(),
       encoding: 'utf8',
-      env: { ...process.env, ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
+      env: { ...process.env, ...fixedClockEnv(EVAL_PRICING_TEST_NOW), ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GEMINI_API_KEY: '' },
     });
     const diagnostic = result.split('\n').map((line) => {
       try { return JSON.parse(line) as Record<string, unknown>; } catch { return null; }

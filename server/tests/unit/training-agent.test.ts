@@ -1,3 +1,5 @@
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildCatalog, buildProposals } from '../../src/training-agent/product-factory.js';
 import { buildFormats, FORMAT_CHANNEL_MAP } from '../../src/training-agent/formats.js';
@@ -23,6 +25,7 @@ import {
   createTrainingAgentServer,
   deriveStatus,
   executeTrainingAgentTool,
+  handleValidateInput,
   handleGetAdcpCapabilities,
   handleBuildCreative,
   handleCreateMediaBuy,
@@ -3022,7 +3025,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'display_tag',
         assets: {
-          tag_url: { asset_type: 'url', url: 'javascript:alert(1)' },
+          tag_url: { asset_type: 'url', url_type: 'ad_request', url: 'javascript:alert(1)' },
         },
       },
       targets: [{ kind: 'canonical', id: 'display_tag' }],
@@ -3036,6 +3039,24 @@ describe('validate_input handler', () => {
         field: 'assets.tag_url.url',
       }),
     ]));
+  });
+
+  it.each([
+    [undefined, 'validated_pass'],
+    ['3.2', 'validated_pass'],
+    ['3.3', 'validated_pass'],
+    ['4.0', 'validated_fail'],
+  ])('requires url_type on a URL asset only from 4.0 (served %s)', async (servedAdcpVersion, expected) => {
+    // Called on the handler: no 4.x release is negotiable over MCP yet.
+    const result = await handleValidateInput({
+      manifest: {
+        format_kind: 'display_tag',
+        assets: { tag_url: { asset_type: 'url', url: 'https://tags.acme.example/display.js' } },
+      },
+      targets: [{ kind: 'canonical', id: 'display_tag' }],
+    }, { ...DEFAULT_CTX, ...(servedAdcpVersion && { servedAdcpVersion }) }) as { results: Array<Record<string, unknown>> };
+
+    expect(result.results[0].result_kind).toBe(expected);
   });
 
   it.each([
@@ -3113,6 +3134,7 @@ describe('validate_input handler', () => {
               },
               landing_page_url: {
                 asset_type: 'url',
+                url_type: 'clickthrough',
                 url: 'http://127.0.0.1/click',
               },
             },
@@ -3353,7 +3375,7 @@ describe('validate_input handler', () => {
           { asset_type: 'text', content: 'Durable gear for fictional trips.' },
           { asset_type: 'text', content: 'Shop fictional outdoor essentials.' },
         ],
-        landing_page_url: { asset_type: 'url', url: 'https://acme.example/responsive' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/responsive' },
       },
     };
 
@@ -3414,7 +3436,7 @@ describe('validate_input handler', () => {
             width: 320,
             height: 50,
           }],
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'canonical', id: 'seller_rendered_stateful_display' }],
@@ -3536,7 +3558,7 @@ describe('validate_input handler', () => {
       format_kind: 'seller_rendered_stateful_display',
       assets: {
         state_canvases: canvases,
-        landing_page_url: { asset_type: 'url', url: 'https://acme.example/launch' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/launch' },
       },
     };
     const valid = await simulateCallTool(server, 'validate_input', {
@@ -4684,7 +4706,7 @@ describe('validate_input handler', () => {
             width: 970,
             height: 250,
           }],
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_components_mode' }],
@@ -4716,7 +4738,7 @@ describe('validate_input handler', () => {
     const manifest = {
       format_kind: 'seller_rendered_stateful_display',
       assets: {
-        landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
       },
     };
     const valid = await simulateCallTool(server, 'validate_input', {
@@ -4773,7 +4795,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_fluid_breakpoint' }],
@@ -4806,7 +4828,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_undismissable' }],
@@ -4830,7 +4852,7 @@ describe('validate_input handler', () => {
     const manifest = {
       format_kind: 'seller_rendered_stateful_display',
       assets: {
-        landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+        landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
       },
     };
 
@@ -4895,7 +4917,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_scroll_linked_misuse' }],
@@ -4929,7 +4951,7 @@ describe('validate_input handler', () => {
 
     const manifest = {
       format_kind: 'seller_rendered_stateful_display',
-      assets: { landing_page_url: { asset_type: 'url', url: 'https://acme.example' } },
+      assets: { landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' } },
     };
     const ambiguous = await simulateCallTool(server, 'validate_input', {
       account,
@@ -4966,7 +4988,7 @@ describe('validate_input handler', () => {
     const account = { brand: { domain: 'srsd-graph-guards.example' }, operator: 'pinnacle-agency.example' };
     const manifest = {
       format_kind: 'seller_rendered_stateful_display',
-      assets: { landing_page_url: { asset_type: 'url', url: 'https://acme.example' } },
+      assets: { landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' } },
     };
     const baseParams = {
       initial_state_id: 'a',
@@ -5136,7 +5158,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_clickthrough_none' }],
@@ -5164,10 +5186,10 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
           state_click_urls: [
-            { asset_type: 'url', url: 'https://acme.example/a', state_id: 'a' },
-            { asset_type: 'url', url: 'https://acme.example/a-again', state_id: 'a' },
+            { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/a', state_id: 'a' },
+            { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/a-again', state_id: 'a' },
           ],
         },
       },
@@ -5202,7 +5224,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_media_event_no_video' }],
@@ -5237,7 +5259,7 @@ describe('validate_input handler', () => {
       manifest: {
         format_kind: 'seller_rendered_stateful_display',
         assets: {
-          landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+          landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
         },
       },
       targets: [{ kind: 'product', id: 'srsd_hover_transition' }],
@@ -5492,13 +5514,13 @@ describe('validate_input handler: CTV experience profiles', () => {
     native_in_feed: {
       title: { asset_type: 'text', content: 'Menu Hero' },
       advertiser_name: { asset_type: 'text', content: 'Acme' },
-      landing_page_url: { asset_type: 'url', url: 'https://acme.example' },
+      landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example' },
     },
     image: {
       image_main: { asset_type: 'image', url: 'https://cdn.acme.example/pause.png', width: 1920, height: 1080 },
     },
     video_hosted: {
-      video_main: { asset_type: 'video', url: 'https://cdn.acme.example/screensaver.mp4', width: 1920, height: 1080 },
+      video_main: { asset_type: 'video', url: 'https://cdn.acme.example/screensaver.mp4', width: 1920, height: 1080, duration_ms: 20000 },
     },
     sponsored_placement: {
       source_catalog: { asset_type: 'catalog', type: 'product' },
@@ -5726,7 +5748,7 @@ describe('validate_input handler: CTV experience profiles', () => {
       focus_behavior: 'autoplay_muted',
     });
     const result = await validateCtvProduct(server, 'native_in_feed', seeded, {
-      video: { asset_type: 'video', url: 'https://cdn.acme.example/menu-hero.mp4', width: 1920, height: 1080 },
+      video: { asset_type: 'video', url: 'https://cdn.acme.example/menu-hero.mp4', width: 1920, height: 1080, duration_ms: 15000 },
     });
 
     const results = result.results as Array<Record<string, unknown>>;
@@ -11253,7 +11275,7 @@ describe('list_creatives handler', () => {
           name: 'Mixed published post',
           assets: {
             published_post: { asset_type: 'published_post', post_url: 'https://community.example/posts/1' },
-            landing_page_url: { asset_type: 'url', url: 'https://acme.example/landing' },
+            landing_page_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://acme.example/landing' },
           },
         },
         {

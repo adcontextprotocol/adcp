@@ -131,21 +131,21 @@ describe.skipIf(SKIP)('comparison: local vs live reference agent', () => {
       // Dict format for live agent
       liveAssets: {
         banner_image: { asset_type: 'image', url: 'https://placehold.co/300x250' },
-        click_url: { asset_type: 'url', url: 'https://example.com' },
+        click_url: { asset_type: 'url', url_type: 'clickthrough', url: 'https://example.com' },
       },
       // Array format for local agent
       localAssets: [
         { asset_id: 'banner_image', asset_type: 'image', url: 'https://placehold.co/300x250' },
-        { asset_id: 'click_url', asset_type: 'url', url: 'https://example.com' },
+        { asset_id: 'click_url', asset_type: 'url', url_type: 'clickthrough', url: 'https://example.com' },
       ],
     },
     {
       id: 'video_standard', label: 'video',
       liveAssets: {
-        video_file: { asset_type: 'video', url: 'https://example.com/video.mp4' },
+        video_file: { asset_type: 'video', url: 'https://example.com/video.mp4', duration_ms: 30000 },
       },
       localAssets: [
-        { asset_id: 'video_file', asset_type: 'video', url: 'https://example.com/video.mp4' },
+        { asset_id: 'video_file', asset_type: 'video', url: 'https://example.com/video.mp4', duration_ms: 30000 },
       ],
     },
     {
