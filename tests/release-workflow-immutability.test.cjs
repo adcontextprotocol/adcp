@@ -118,24 +118,21 @@ function createDocsSnapshotFixture(t) {
   return root;
 }
 
-function runDocsSnapshotFixture(root, version, event) {
-  const script = documentationSnapshotStep.run
-    .replaceAll('${{ steps.version.outputs.version }}', version)
-    .replaceAll('${{ github.event_name }}', event)
-    .replaceAll('${{ github.ref_name }}', `v${version}`);
+function runDocsSnapshotFixture(root, version) {
+  const script = documentationSnapshotStep.run;
   assert.ok(!script.includes('${{'), 'all workflow expressions must be resolved');
   return spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
     cwd: root,
     encoding: 'utf8',
-    env: { ...process.env, GITHUB_EVENT_NAME: event },
+    env: { ...process.env, VERSION: version },
   });
 }
 
-test('release and manual snapshots contain only the tagged tree and preserve live docs', t => {
+test('first and repeated snapshots contain only the tagged tree and preserve live docs', t => {
   const root = createDocsSnapshotFixture(t);
   const output = path.join(root, 'dist/docs/9.9.9');
-  for (const event of ['release', 'workflow_dispatch']) {
-    const result = runDocsSnapshotFixture(root, '9.9.9', event);
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const result = runDocsSnapshotFixture(root, '9.9.9');
     assert.strictEqual(result.status, 0, result.stderr);
     assert.deepStrictEqual(fs.readdirSync(output).sort(), ['.hidden.md', 'stable.md']);
     assert.strictEqual(fs.readFileSync(path.join(output, 'stable.md'), 'utf8'), 'Tagged release content\n');
@@ -148,7 +145,7 @@ test('release and manual snapshots contain only the tagged tree and preserve liv
 
 test('an invalid source tag fails without moving or overwriting live documentation', t => {
   const root = createDocsSnapshotFixture(t);
-  const result = runDocsSnapshotFixture(root, '9.9.8', 'workflow_dispatch');
+  const result = runDocsSnapshotFixture(root, '9.9.8');
   assert.notStrictEqual(result.status, 0);
   assert.strictEqual(fs.readFileSync(path.join(root, 'docs/stable.md'), 'utf8'), 'Current main content\n');
   assert.strictEqual(fs.readFileSync(path.join(root, 'docs/future-only.md'), 'utf8'), 'Future protocol guide\n');
