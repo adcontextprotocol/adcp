@@ -10,7 +10,10 @@
  * The first preview of a new minor line (for example `3.3-beta` while 3.2 is
  * the default) is cloned from another line's navigation, so the line's release
  * story pages (whats-new-in-X-Y, X-Y-beta, migration/X-(Y-1)-to-X-Y) are added
- * beside their predecessors. The line's public aliases (/X.Y, /X.Y/try|migrate|sdk
+ * beside their predecessors. The predecessor of a minor line is the previous
+ * minor (3.2 for 3.3); the predecessor of a new major's first line is the
+ * newest stable line of the previous major in the picker (3.3 for 4.0), so its
+ * migration guide is migration/3-3-to-4-0. The line's public aliases (/X.Y, /X.Y/try|migrate|sdk
  * and the clean /docs/reference routes) are retargeted to each new snapshot when
  * they already exist in docs.json; other lines' aliases are never touched.
  *
@@ -221,9 +224,24 @@ function lineSlug(line) {
   return line.replace('.', '-');
 }
 
-function previousLine(line) {
+/**
+ * The line a release line migrates from. Within a major it is the previous
+ * minor. The first line of a new major (X.0) has no X.-1, so its predecessor
+ * is the newest stable line of the previous major in the version picker: 3.3
+ * for 4.0. Preview selectors are not predecessors, and with no stable line of
+ * the previous major in the picker there is none.
+ */
+function previousLine(line, versions = []) {
   const [major, minor] = line.split('.').map(Number);
-  return minor > 0 ? `${major}.${minor - 1}` : undefined;
+  if (minor > 0) return `${major}.${minor - 1}`;
+  return versions
+    .map((entry) => STABLE_DOCS_LABEL_RE.exec(
+      String(entry?.version ?? '').replace(ARCHIVED_LABEL_SUFFIX_RE, '')
+    ))
+    .filter((match) => match && Number(match[1]) === major - 1)
+    .map((match) => `${match[1]}.${match[2]}`)
+    .sort(compareVersionLines)
+    .at(-1);
 }
 
 /**
@@ -234,9 +252,9 @@ function previousLine(line) {
  * are returned separately and rewritten only for a line at or above the
  * default (see updateReleaseStoryAliases).
  */
-function releaseStoryAliases(line) {
+function releaseStoryAliases(line, versions) {
   const slug = lineSlug(line);
-  const previous = previousLine(line);
+  const previous = previousLine(line, versions);
   return {
     short: [`/${line}`, `/${line}/try`, `/${line}/migrate`, `/${line}/sdk`],
     clean: [
@@ -248,10 +266,10 @@ function releaseStoryAliases(line) {
   };
 }
 
-function releaseStoryPages(line) {
+function releaseStoryPages(line, versions) {
   const slug = lineSlug(line);
-  const previous = previousLine(line);
-  const beforePrevious = previous ? previousLine(previous) : undefined;
+  const previous = previousLine(line, versions);
+  const beforePrevious = previous ? previousLine(previous, versions) : undefined;
   const overview = `reference/whats-new-in-${slug}`;
   const migration = previous ? `reference/migration/${lineSlug(previous)}-to-${slug}` : undefined;
   return [
@@ -315,19 +333,70 @@ function appendToGroupWith(node, siblingPattern, page) {
   return false;
 }
 
-function addReleaseStoryPages(groups, releaseVersion, line, snapshotHasPage) {
+function previewGroupName(line) {
+  return `${line} preview`;
+}
+
+function findGroupSlot(node, name) {
+  if (!Array.isArray(node)) return undefined;
+  for (let index = 0; index < node.length; index++) {
+    const item = node[index];
+    if (!item || typeof item !== 'object') continue;
+    if (item.group === name) return { siblings: node, index };
+    const found = findGroupSlot(item.pages, name);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * When the predecessor's story sits in its own `X.Y preview` group (as 3.3's
+ * does), the new line's pages go in a `<line> preview` group right after it
+ * rather than inside the predecessor's group. The group is created on the
+ * first page added, so a snapshot without story pages gets no empty group.
+ */
+function linePreviewGroup(groups, line, previous) {
+  const own = findGroupSlot(groups, previewGroupName(line));
+  if (own) return () => own.siblings[own.index];
+  const previousSlot = previous ? findGroupSlot(groups, previewGroupName(previous)) : undefined;
+  if (!previousSlot) return undefined;
+  let created;
+  return () => {
+    if (!created) {
+      created = { group: previewGroupName(line), pages: [] };
+      previousSlot.siblings.splice(previousSlot.index + 1, 0, created);
+    }
+    return created;
+  };
+}
+
+function addReleaseStoryPages(
+  groups,
+  releaseVersion,
+  line,
+  snapshotHasPage,
+  versions,
+  { previewGroup = false } = {}
+) {
   const present = new Set(collectStrings(groups));
   const added = [];
   const notInSnapshot = [];
   const noInsertionPoint = [];
-  for (const { page, after, siblings } of releaseStoryPages(line)) {
+  const previewTarget = previewGroup
+    ? linePreviewGroup(groups, line, previousLine(line, versions))
+    : undefined;
+  for (const { page, after, siblings } of releaseStoryPages(line, versions)) {
     const snapshotPage = `dist/docs/${releaseVersion}/${page}`;
     if (present.has(snapshotPage)) continue;
     if (!snapshotHasPage(snapshotPage)) {
       notInSnapshot.push(page);
       continue;
     }
-    if (
+    if (previewTarget) {
+      previewTarget().pages.push(snapshotPage);
+      present.add(snapshotPage);
+      added.push(page);
+    } else if (
       after.some((anchor) => insertAfterPage(groups, anchor, snapshotPage)) ||
       appendToGroupWith(groups, siblings, snapshotPage)
     ) {
@@ -394,7 +463,8 @@ function updateReleaseStoryAliases(config, releaseVersion, snapshotHasPage, { ad
     return;
   }
 
-  const { short, clean } = releaseStoryAliases(line);
+  const versions = config.navigation?.versions;
+  const { short, clean } = releaseStoryAliases(line, versions);
   const shortAliases = new Set(short);
   const aliases = new Set(short);
   // An older line's clean routes belong to the default line's snapshot, so a
@@ -434,7 +504,7 @@ function updateReleaseStoryAliases(config, releaseVersion, snapshotHasPage, { ad
   const redirectsBySource = new Map(
     config.redirects.map((redirect) => [redirect?.source, redirect])
   );
-  for (const { page } of releaseStoryPages(line)) {
+  for (const { page } of releaseStoryPages(line, versions)) {
     const snapshotPage = `dist/docs/${releaseVersion}/${page}`;
     if (!snapshotHasPage(snapshotPage)) continue;
     const source = `/docs/${page}`;
@@ -605,7 +675,8 @@ function promoteStableLine(config, releaseVersion, majorMinor, snapshotHasPage) 
       promotedGroups,
       releaseVersion,
       majorMinor,
-      snapshotHasPage
+      snapshotHasPage,
+      versions
     );
     warnings.push(...storyPageWarnings(story, majorMinor, majorMinor));
   }
@@ -727,7 +798,9 @@ export function updateDocsConfig(config, releaseVersion, majorMinor, options = {
       newEntry.groups,
       releaseVersion,
       targetLine,
-      snapshotHasPage
+      snapshotHasPage,
+      versions,
+      { previewGroup: true }
     );
     warnings.push(...storyPageWarnings(story, targetLine, majorMinor));
     result.storyPagesAdded = story.added;

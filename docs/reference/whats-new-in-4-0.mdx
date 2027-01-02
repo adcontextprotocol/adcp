@@ -1,0 +1,53 @@
+---
+title: What's new in AdCP 4.0
+sidebarTitle: What's new in 4.0
+description: "AdCP 4.0 is in beta. Its goal is to make AdCP easier to integrate, with one way to do each thing: it removes the duplicate paths 3.x accumulated, gives the schemas one structure, and fixes the rules for how 4.x can change. 3.3 stays supported for at least 12 months after 4.0 GA."
+"og:title": "AdCP 4.0 — One way to do each thing"
+---
+
+# What's new in AdCP 4.0
+
+**One way to do each thing.**
+
+AdCP 4.0 has one goal: make AdCP easier to integrate. Over the 3.x releases the protocol gained a second way to do many things, and every integration still carries both: two ways to buy, two creative format systems, two ways to name an audience signal, two agent identity models, and two ways to secure a webhook. 4.0 keeps one of each. You build less, you test less, and two agents that follow the spec have fewer ways to disagree. Most teams build on an SDK that already hides much of the duplication, so for them 4.0 mostly means fewer settings and fewer edge cases.
+
+4.0 is a cleanup release, not a feature release. New capability can ride along when it is ready, but it is not the point.
+
+<Warning>
+**This page is a work in progress.** AdCP 4.0 is in beta, and its scope is not final. Comments on the [4.0 RFC](https://github.com/adcontextprotocol/adcp/issues/8756) close on December 11, 2026, and scope freezes on January 4, 2027. Until then, the themes below describe the direction, not a final list of changes. Keep production integrations on 3.3, and use the 4.0 betas in development and staging only.
+</Warning>
+
+## The four themes
+
+| Theme | What it means for you |
+|---|---|
+| **Retire 3.x: one way to do each thing** | The duplicate paths that 3.x deprecated go, leaving one way to buy, describe a creative, identify a signal, and authenticate a webhook. A few deprecated fields, such as some in `brand.json`, are proposed to stay until 5.0, and whether request signing narrows to a single profile is decided at scope freeze. This is the core of 4.0. |
+| **One schema architecture** | One definition for each concept, named shapes instead of repeated anonymous ones, and schemas layered so that each layer depends only on the layers below it. Generated SDK types get cleaner, and each new feature touches fewer files. Most of this does not change what goes over the wire. |
+| **An evolution contract for all of 4.x** | The versioning rules apply from 4.0.0: a minor release only adds, a replacement deprecates the old path rather than removing it, and removals wait for the next major. Deprecations are machine-readable, experimental surfaces carry a clock to graduate or leave, and how schemas treat fields they do not define is decided at scope freeze. A 4.x upgrade should not break what you built against 4.0. |
+| **Transport alignment** | Where MCP or A2A already provide an equivalent, AdCP retires its own version of the same task-management operation. This theme is deliberately narrow. |
+
+Some ready, additive work, such as the broadcast and scheduled-TV booking set, may land during the 4.0 betas without holding up GA. A unified governance agent layer, a webhook redesign, and new trust requirements beyond removing the old profiles are out of scope for 4.0.0.
+
+The exact removals are decided at scope freeze and listed in [Migrating from 3.3 to 4.0](/docs/reference/migration/3-3-to-4-0).
+
+## Timeline
+
+| When | Milestone |
+|---|---|
+| December 11, 2026 | Comments on the [4.0 RFC](https://github.com/adcontextprotocol/adcp/issues/8756) close |
+| January 4, 2027 | Scope freeze: the removal list, signing, modules, schema dialect, and 3.1 and 3.2 support are decided |
+| Late January 2027 | First full beta (`4.0.0-beta.1`) with the mechanical removals; SDKs start adopting |
+| February 2027 | Remaining removals, the migration guide, and SDK adapters; release candidate around late February |
+| Mid-March 2027 (target) | 4.0.0 GA, once every maintained SDK passes the 4.0 storyboards and 3.x-to-4.0 test vectors are published |
+
+Earlier beta checkpoints are for protocol feedback; they are not SDK-backed.
+
+## 3.3 stays supported
+
+3.3 is the long-term-support 3.x line. It stays supported for at least 12 months after 4.0 GA, so you can move to 4.0 on your own schedule. See [Support window for previous major](/docs/reference/versioning#support-window-for-previous-major) and [Versions & Compatibility](/docs/reference/versions).
+
+## Get ready now
+
+- **Run the 4.0 compatibility checks.** From the 3.3 compliance bundles onward, the suite reports which 4.0 removals and new requirements a 3.x agent still depends on, with the fix for each. See [AdCP 4.0 compatibility checks](/docs/reference/migration/v4-compatibility).
+- **Read the migration guide as it fills in.** [Migrating from 3.3 to 4.0](/docs/reference/migration/3-3-to-4-0) gains each section as its scope is decided.
+- **Comment on the RFC.** The scope questions are open on [the 4.0 RFC](https://github.com/adcontextprotocol/adcp/issues/8756) until December 11, 2026.

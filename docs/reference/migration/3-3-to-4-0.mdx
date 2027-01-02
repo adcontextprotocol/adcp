@@ -1,0 +1,42 @@
+---
+title: Migrating from 3.3 to 4.0
+sidebarTitle: 3.3 to 4.0
+description: "Role-based migration guide for moving from AdCP 3.3 to 4.0. AdCP 4.0 is in beta: this guide gains each section as its scope is decided at the January 4, 2027 scope freeze."
+"og:title": "AdCP — Migrating from 3.3 to 4.0"
+---
+
+# Migrating from 3.3 to 4.0
+
+<Warning>
+**AdCP 4.0 is in beta, and this guide is a skeleton.** The removal list, signing, modules, schema dialect, and 3.1 and 3.2 support are decided at scope freeze on January 4, 2027. Each section below fills in as its part of the scope is decided. Keep production integrations on 3.3, which stays supported for at least 12 months after 4.0 GA.
+</Warning>
+
+4.0 is a major release over 3.3. Its goal is one way to do each thing: it removes the duplicate paths that 3.x deprecated, gives the schemas one structure, and sets the rules for how 4.x can change. For the overview, start with [What's new in AdCP 4.0](/docs/reference/whats-new-in-4-0).
+
+## Start now
+
+You don't have to wait for the scope freeze to find out what 4.0 will ask of you:
+
+- **Run the 4.0 compatibility checks.** From the 3.3 compliance bundles onward, the suite reports which 4.0 removals and new requirements a 3.x agent still depends on, with the fix for each. See [AdCP 4.0 compatibility checks](/docs/reference/migration/v4-compatibility).
+- **Stop adopting deprecated 3.x paths.** Anything marked deprecated in 3.x can be removed in 4.0. The [Deprecations section of the 3.2 to 3.3 guide](/docs/reference/migration/3-2-to-3-3#deprecations) lists the ones 3.3 added.
+- **Comment on the scope.** The open questions are on [the 4.0 RFC](https://github.com/adcontextprotocol/adcp/issues/8756) until December 11, 2026.
+
+## Removals
+
+To be decided at scope freeze. This section will list each removed field, enum value, and task, the 3.x path that replaces it, and the role that has to act.
+
+## Schema architecture
+
+To be decided at scope freeze. Most of the schema reorganization does not change what goes over the wire; this section will list the changes that alter generated SDK types.
+
+## Signing and webhook authentication
+
+To be decided at scope freeze.
+
+## Versioning and negotiation
+
+To be decided at scope freeze. This section will cover how 3.3 and 4.0 peers negotiate during the support window.
+
+## SDK and code-generator maintainers
+
+To be decided at scope freeze.
