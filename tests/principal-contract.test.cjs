@@ -524,6 +524,18 @@ describe('sync_principal contract', () => {
 
     assert.equal(validateReadResponse({
       status: 'completed',
+      result: {
+        kind: 'unconfigured',
+        relationship: {
+          status: 'sandbox',
+          expires_at: '2026-12-08T00:00:00Z',
+          setup: { message: 'Sandbox only. To buy live media, have your organization claim this agent.' },
+        },
+      },
+    }), true, JSON.stringify(validateReadResponse.errors));
+
+    assert.equal(validateReadResponse({
+      status: 'completed',
       result: { kind: 'unconfigured', relationship: { status: 'paused' } },
     }), false);
 
@@ -532,7 +544,7 @@ describe('sync_principal contract', () => {
     assert.equal(relationship['x-added-in'], '3.3.0');
     assert.equal(relationship.properties.status.$ref, '/schemas/enums/principal-relationship-status.json');
     assert.equal(relationshipStatus['x-added-in'], '3.3.0');
-    assert.deepEqual(relationshipStatus.enum, ['pending_approval', 'active', 'suspended', 'blocked']);
+    assert.deepEqual(relationshipStatus.enum, ['pending_approval', 'active', 'suspended', 'blocked', 'sandbox']);
 
     assert.equal(validateReadResponse({
       status: 'completed',
