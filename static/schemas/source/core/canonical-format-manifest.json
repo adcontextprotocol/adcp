@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/canonical-format-manifest.json",
+  "title": "Canonical Format Manifest",
+  "description": "Manifest declares which canonical format it targets via `format_kind` (e.g., `image`). This 3.1+ canonical-format path was introduced by RFC #3305. This document is the canonical-format branch of `creative-manifest.json`; it declares `format_kind` and carries the branch rule, and `creative-manifest-base.json` carries the fields both branches share. `creative-representation.json` composes the two directly.",
+  "properties": {
+    "format_kind": { "$ref": "/schemas/core/canonical-format-kind.json" }
+  },
+  "required": ["format_kind"],
+  "not": { "required": ["format_id"] }
+}

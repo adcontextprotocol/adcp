@@ -465,6 +465,10 @@
           "$ref": "/schemas/core/creative-manifest.json",
           "description": "Complete specification of a creative with all assets needed for rendering"
         },
+        "canonical-format-manifest": {
+          "$ref": "/schemas/core/canonical-format-manifest.json",
+          "description": "Canonical-format branch of the creative manifest: requires format_kind and forbids format_id"
+        },
         "creative-representation-set": {
           "$ref": "/schemas/core/creative-representation-set.json",
           "description": "Complete immutable creative revision containing equivalent pre-binding trafficking representations"
