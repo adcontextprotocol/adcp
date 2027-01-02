@@ -179,18 +179,18 @@ phases:
         expected: |
           Acknowledge governance registration for the account:
           - status: synced
-          - governance_agents[0].url echoes the configured governance agent
+          - governance_agent.url echoes the configured governance agent
         sample_request:
           accounts:
             - account:
                 brand:
                   domain: "summitfoods.example"
                 operator: "pinnacle-agency.example"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#sales_retail_media_account_setup_sync_governance"
           context:
             correlation_id: "sales_retail_media--sync_governance"

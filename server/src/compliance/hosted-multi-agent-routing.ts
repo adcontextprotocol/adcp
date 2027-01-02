@@ -258,14 +258,31 @@ function referencesTestKitAuth(value: unknown): boolean {
   return false;
 }
 
+type RegisteredGovernanceAgent = { url?: unknown; authentication?: { credentials?: unknown } };
+
 type SyncGovernanceAccount = {
   account?: { brand?: { domain?: unknown } };
-  governance_agents?: Array<{ url?: unknown; authentication?: { credentials?: unknown } }>;
+  /** 4.0 storyboards. */
+  governance_agent?: unknown;
+  /** 3.x storyboards. */
+  governance_agents?: unknown;
 };
 
 function syncGovernanceAccounts(request: unknown): SyncGovernanceAccount[] {
   const accounts = (request as { accounts?: unknown } | undefined)?.accounts;
   return Array.isArray(accounts) ? accounts.filter(a => a && typeof a === 'object') as SyncGovernanceAccount[] : [];
+}
+
+/**
+ * Every governance agent a sync_governance entry carries. Hosted grading runs
+ * 3.x and 4.0 storyboards, so both fields count, in either container: an agent
+ * missed here would keep its authored URL and never be checked against the
+ * hosted governance agent.
+ */
+function registeredGovernanceAgents(account: SyncGovernanceAccount): Array<RegisteredGovernanceAgent | null> {
+  return [account.governance_agent, account.governance_agents]
+    .filter(value => value !== undefined && value !== null)
+    .flat() as Array<RegisteredGovernanceAgent | null>;
 }
 
 /**
@@ -365,7 +382,7 @@ export function hostedMultiAgentRoutingForStoryboard<S extends HostedRoutableSto
     for (const step of phase.steps) {
       if (step.task !== 'sync_governance') continue;
       for (const account of syncGovernanceAccounts(step.sample_request)) {
-        for (const agent of account.governance_agents ?? []) {
+        for (const agent of registeredGovernanceAgents(account)) {
           const url = agent && typeof agent === 'object' ? agent.url : undefined;
           if (url !== '$context.governance_agent_url' && url !== pinnedGovernanceUrl) {
             return unroutable(
@@ -410,7 +427,7 @@ export function hostedMultiAgentRoutingForStoryboard<S extends HostedRoutableSto
         // The seller presents this credential on its execution checks; it
         // authenticates as exactly the agent under test, for this run only.
         for (const account of syncGovernanceAccounts(request)) {
-          for (const agent of account.governance_agents ?? []) {
+          for (const agent of registeredGovernanceAgents(account)) {
             if (!agent || typeof agent !== 'object') continue;
             agent.authentication = { ...(agent.authentication ?? {}), credentials: governance.sellerCredential };
           }

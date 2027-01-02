@@ -70,6 +70,7 @@ import {
   sandboxAccountRefForId,
   seedAccountFixture,
 } from './account-handlers.js';
+import { governanceAgentForServedRelease } from './served-field-renames.js';
 import { clearCatalogEventStoresForSession } from './catalog-event-handlers.js';
 import {
   canonicalizeAccountRef,
@@ -2567,8 +2568,10 @@ export async function handleComplyTestController(args: ToolArgs, ctx: TrainingCo
       success: true,
       simulated: {
         account: structuredClone(accountRef),
-        governance_agents: (await resolveGovernanceAgentsForAccount(sessionKey, ctx.principal, accountRef))
-          .map(agent => ({ url: agent.url })),
+        ...governanceAgentForServedRelease(
+          (await resolveGovernanceAgentsForAccount(sessionKey, ctx.principal, accountRef))[0],
+          ctx.servedAdcpVersion,
+        ),
       },
     };
   }

@@ -31,28 +31,23 @@
                   "synced",
                   "failed"
                 ],
-                "description": "Sync result. synced: governance agents persisted. failed: could not complete (see errors)."
+                "description": "Sync result. synced: governance agent persisted. failed: could not complete (see errors)."
               },
-              "governance_agents": {
-                "type": "array",
-                "description": "Governance agent now synced on this account. Reflects the persisted state after sync. Exactly one entry; the array shape mirrors the request schema and the one-agent-per-account invariant. See sync_governance request schema.",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "url": {
-                      "type": "string",
-                      "format": "uri",
-                      "pattern": "^https://",
-                      "description": "Governance agent endpoint URL."
-                    }
-                  },
-                  "required": [
-                    "url"
-                  ],
-                  "additionalProperties": true
+              "governance_agent": {
+                "type": "object",
+                "description": "Governance agent now synced on this account. Reflects the persisted state after sync. Authentication credentials are write-only and are never returned. See sync_governance request schema.",
+                "properties": {
+                  "url": {
+                    "type": "string",
+                    "format": "uri",
+                    "pattern": "^https://",
+                    "description": "Governance agent endpoint URL."
+                  }
                 },
-                "minItems": 1,
-                "maxItems": 1
+                "required": [
+                  "url"
+                ],
+                "additionalProperties": true
               },
               "errors": {
                 "type": "array",
@@ -71,7 +66,7 @@
               {
                 "if": { "properties": { "status": { "const": "synced" } }, "required": ["status"] },
                 "then": {
-                  "required": ["governance_agents"],
+                  "required": ["governance_agent"],
                   "not": { "required": ["errors"] }
                 }
               },
@@ -79,7 +74,7 @@
                 "if": { "properties": { "status": { "const": "failed" } }, "required": ["status"] },
                 "then": {
                   "required": ["errors"],
-                  "not": { "required": ["governance_agents"] }
+                  "not": { "required": ["governance_agent"] }
                 }
               }
             ],
@@ -143,22 +138,18 @@
             "account_id": "acct-social-001"
           },
           "status": "synced",
-          "governance_agents": [
-            {
-              "url": "https://governance.pinnacle-media.com"
-            }
-          ]
+          "governance_agent": {
+            "url": "https://governance.pinnacle-media.com"
+          }
         },
         {
           "account": {
             "account_id": "acct-social-002"
           },
           "status": "synced",
-          "governance_agents": [
-            {
-              "url": "https://governance.acme-buyer.com"
-            }
-          ]
+          "governance_agent": {
+            "url": "https://governance.acme-buyer.com"
+          }
         }
       ]
     },
@@ -170,11 +161,9 @@
             "account_id": "acct-social-001"
           },
           "status": "synced",
-          "governance_agents": [
-            {
-              "url": "https://governance.pinnacle-media.com"
-            }
-          ]
+          "governance_agent": {
+            "url": "https://governance.pinnacle-media.com"
+          }
         },
         {
           "account": {

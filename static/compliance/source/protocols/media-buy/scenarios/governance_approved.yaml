@@ -183,11 +183,11 @@ phases:
                 brand:
                   domain: "hosted-grader.adcontextprotocol.org"
                 operator: "pinnacle-agency.example"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "gov-token-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#media_buy_seller_governance_approved_seller_setup_sync_governance"
         validations:
           - check: response_schema

@@ -337,7 +337,7 @@ test('money changes carry effective_at; a separate account lists what did not ca
   const record = read('core/account-request-record.json');
   assert.equal(record.properties.effective_at['x-added-in'], '3.3.0');
   assert.equal(record.properties.not_carried_over['x-added-in'], '3.3.0');
-  assert.deepEqual(record.properties.not_carried_over.items.enum, ['notification_configs', 'reporting_delivery_configs', 'reporting_bucket', 'governance_agents', 'creatives', 'audiences', 'catalogs', 'event_sources']);
+  assert.deepEqual(record.properties.not_carried_over.items.enum, ['notification_configs', 'reporting_delivery_configs', 'reporting_bucket', 'governance_agent', 'creatives', 'audiences', 'catalogs', 'event_sources']);
   const v = validate('/schemas/core/account-request-record.json');
   const account = { account_id: 'acc_nova', name: 'Nova', status: 'active', revision: 8, payment_terms: 'net_60' };
   const money = { request_id: 'areq_money', requested: { account_id: 'acc_nova', revision: 7, payment_terms: 'net_60' }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z', state: 'resolved', account_id: 'acc_nova', resolution: 'updated', account };
@@ -348,7 +348,8 @@ test('money changes carry effective_at; a separate account lists what did not ca
   assert.equal(v({ ...countries, effective_at: '2026-11-01T00:00:00Z' }), false, 'effective_at only on money changes');
 
   const separate = { request_id: 'areq_sep', requested: { account_id: 'acc_nova', brand: { domain: 'nova-athletics.example', countries: ['NL'] } }, created_at: '2026-10-28T09:00:00Z', updated_at: '2026-10-28T09:00:00Z', state: 'resolved', account_id: 'acc_nova_nl', resolution: 'created', account: { account_id: 'acc_nova_nl', name: 'Nova NL', status: 'active' } };
-  assert.ok(v({ ...separate, not_carried_over: ['reporting_delivery_configs', 'governance_agents'] }), JSON.stringify(v.errors));
+  assert.ok(v({ ...separate, not_carried_over: ['reporting_delivery_configs', 'governance_agent'] }), JSON.stringify(v.errors));
+  assert.equal(v({ ...separate, not_carried_over: ['governance_agents'] }), false, '4.0 names the field governance_agent');
   assert.equal(v(separate), false, 'a separate account says what did not carry over');
   assert.equal(v({ ...separate, requested: { brand: { domain: 'nova-athletics.example' }, operator: 'pinnacle-media.example' }, not_carried_over: [] }), false, 'not on an open request');
 });

@@ -139,7 +139,7 @@
     },
     "invoice_recipient": {
       "$ref": "/schemas/core/business-entity.json",
-      "description": "Override the account's default billing entity for this specific buy. When provided, the seller invoices this entity instead. The seller MUST validate the invoice recipient is authorized for this account. When governance_agents are configured, the seller MUST include invoice_recipient in the check_governance request."
+      "description": "Override the account's default billing entity for this specific buy. When provided, the seller invoices this entity instead. The seller MUST validate the invoice recipient is authorized for this account. When the account has a governance_agent, the seller MUST include invoice_recipient in the check_governance request."
     },
     "io_acceptance": {
       "type": "object",

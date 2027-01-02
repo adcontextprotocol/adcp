@@ -2384,10 +2384,10 @@ test('governance binding recovery is graded without the optional controller read
   const acceptedUrl = storyboard.context.governance_agent_url;
   const respond = (task, request) => {
     if (task === 'sync_accounts') return { accounts: [{ account_id: 'acct_governance_binding' }] };
-    if (task === 'comply_test_controller') return { success: true, simulated: { governance_agents: [{ url: acceptedUrl }] } };
-    const url = request.accounts[0].governance_agents[0].url;
+    if (task === 'comply_test_controller') return { success: true, simulated: { governance_agent: { url: acceptedUrl } } };
+    const url = request.accounts[0].governance_agent.url;
     if (url !== acceptedUrl) return { accounts: [{ status: 'failed', errors: [{ code: 'GOVERNANCE_AGENT_NOT_ACCEPTED' }] }] };
-    return { accounts: [{ status: 'synced', governance_agents: [{ url }] }] };
+    return { accounts: [{ status: 'synced', governance_agent: { url } }] };
   };
   const setup = ['sync_accounts', 'sync_governance', 'sync_governance'];
 

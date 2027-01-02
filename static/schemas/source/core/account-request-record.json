@@ -65,11 +65,11 @@
       "x-added-in": "3.3.0",
       "items": {
         "type": "string",
-        "enum": ["notification_configs", "reporting_delivery_configs", "reporting_bucket", "governance_agents", "creatives", "audiences", "catalogs", "event_sources"]
+        "enum": ["notification_configs", "reporting_delivery_configs", "reporting_bucket", "governance_agent", "creatives", "audiences", "catalogs", "event_sources"]
       },
       "maxItems": 8,
       "uniqueItems": true,
-      "description": "Present when and only when a change request resolved as created, a separate new account: the named account's account-level configurations the new account does not have, so the buyer knows what to set up again. notification_configs, reporting_delivery_configs, reporting_bucket, and governance_agents are the account fields of the same names; creatives, audiences, catalogs, and event_sources are account-scoped libraries synced through their own tasks. [] means every one of them carried over. Principal-level configuration is unaffected: an all_authorized_accounts reporting subscription covers the new account from its authorization, while an account_ids subscription covers it only once the buyer adds it."
+      "description": "Present when and only when a change request resolved as created, a separate new account: the named account's account-level configurations the new account does not have, so the buyer knows what to set up again. notification_configs, reporting_delivery_configs, reporting_bucket, and governance_agent are the account fields of the same names; creatives, audiences, catalogs, and event_sources are account-scoped libraries synced through their own tasks. [] means every one of them carried over. Principal-level configuration is unaffected: an all_authorized_accounts reporting subscription covers the new account from its authorization, while an account_ids subscription covers it only once the buyer adds it."
     },
     "candidates": {
       "type": "array",

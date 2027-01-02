@@ -837,7 +837,7 @@ A seller that rejects a trade for its own content-standards or commercial reason
 
 ### Setup
 
-The buyer syncs governance agents via [`sync_governance`](/docs/accounts/tasks/sync_governance), pairing each account with the governance agent endpoints to call. Each agent includes authentication credentials so the governance agent can verify the seller's identity:
+The buyer syncs the governance agent via [`sync_governance`](/docs/accounts/tasks/sync_governance), pairing each account with the one governance agent to call. The agent object includes authentication credentials so the governance agent can verify the seller's identity:
 
 ```json
 {
@@ -850,22 +850,20 @@ The buyer syncs governance agents via [`sync_governance`](/docs/accounts/tasks/s
           "brand": { "domain": "acmecorp.com" },
           "operator": "pinnacle-media.com"
         },
-        "governance_agents": [
-          {
-            "url": "https://governance.pinnacle-media.com",
-            "authentication": {
-              "schemes": ["Bearer"],
-              "credentials": "gov_token_acme_pinnacle_2026_xyzxyzxyz..."
-            }
+        "governance_agent": {
+          "url": "https://governance.pinnacle-media.com",
+          "authentication": {
+            "schemes": ["Bearer"],
+            "credentials": "gov_token_acme_pinnacle_2026_xyzxyzxyz..."
           }
-        ]
+        }
       }
     ]
   }
 }
 ```
 
-The seller stores these endpoints and presents the credentials when calling `check_governance`. The governance agent MUST resolve the credential to the registered agent URL, require exact equality with `caller`, and use only the resolved URL for authorization, audit, and token issuance. It rejects unrecognized credentials, caller mismatches, and restricted-plan calls whose credential lacks an agent-URL mapping.
+The seller stores the endpoint and presents the credentials when calling `check_governance`. The governance agent MUST resolve the credential to the registered agent URL, require exact equality with `caller`, and use only the resolved URL for authorization, audit, and token issuance. It rejects unrecognized credentials, caller mismatches, and restricted-plan calls whose credential lacks an agent-URL mapping.
 
 ### Governance modes
 
@@ -997,7 +995,7 @@ The governance agent maintains all state and correlates service-side requests fr
 
 ### Purchase phase
 
-When the seller receives a `create_media_buy` request on an account with `governance_agents`:
+When the seller receives a `create_media_buy` request on an account with a `governance_agent`:
 
 1. The seller interprets the request and determines its `planned_delivery`.
 2. Before committing, the seller calls `check_governance` with `phase: "purchase"`, `governance_context`, and `planned_delivery`.
@@ -1158,15 +1156,15 @@ The `next_check` field signals that the governance agent expects delivery report
 
 ### Enforcement
 
-When `governance_agents` is present on the account, the seller MUST call `check_governance` before confirming any media buy. The buyer provided the endpoints specifically so that purchases are independently verified -- skipping it defeats the purpose.
+When `governance_agent` is present on the account, the seller MUST call `check_governance` before confirming any media buy. The buyer provided the endpoint specifically so that purchases are independently verified -- skipping it defeats the purpose.
 
-When `governance_agents` is absent, the seller processes media buy requests normally. The buyer-side governance loop (intent check -> execute -> `report_plan_outcome`) still applies, but there is no seller-side verification.
+When `governance_agent` is absent, the seller processes media buy requests normally. The buyer-side governance loop (intent check -> execute -> `report_plan_outcome`) still applies, but there is no seller-side verification.
 
-Sellers MUST NOT require governance checks as a prerequisite for all accounts. A seller that refuses to process media buys from accounts without `governance_agents` would break interoperability with buyers who do not use Campaign Governance.
+Sellers MUST NOT require governance checks as a prerequisite for all accounts. A seller that refuses to process media buys from accounts without a `governance_agent` would break interoperability with buyers who do not use Campaign Governance.
 
 The `delivery` phase is optional even when `purchase` phase governance is used. A seller MAY support purchase approval without ongoing delivery reporting. The governance agent indicates whether it expects delivery reports through the presence of `next_check` in the purchase response.
 
-If the governance agent is unreachable (timeout, network error), the seller MUST NOT proceed with the media buy. Governance checks are a prerequisite for confirming purchases on accounts with registered `governance_agents`. The seller SHOULD retry the check after a brief delay and reject the media buy with a `GOVERNANCE_UNAVAILABLE` error if the agent remains unreachable.
+If the governance agent is unreachable (timeout, network error), the seller MUST NOT proceed with the media buy. Governance checks are a prerequisite for confirming purchases on accounts with a registered `governance_agent`. The seller SHOULD retry the check after a brief delay and reject the media buy with a `GOVERNANCE_UNAVAILABLE` error if the agent remains unreachable.
 
 When the orchestrator receives `GOVERNANCE_UNAVAILABLE` from a seller, it SHOULD retry the `create_media_buy` after a delay. If the governance agent remains unavailable, the orchestrator SHOULD escalate to a human rather than attempting alternative sellers -- the governance outage affects all sellers on the same account. A prior intent check approval from the orchestrator does not substitute for the seller's execution check; the seller validates independently and cannot use the orchestrator's approval.
 
@@ -1176,11 +1174,11 @@ Governance agent implementations SHOULD respond to `check_governance` calls with
 
 ### Wire format
 
-The seller calls each governance agent at its registered URL using MCP over HTTP (Streamable HTTP transport). The request is an MCP `tools/call` invocation with tool name `check_governance` and the request arguments as the tool input. Authentication uses the Bearer token from the agent's `authentication.credentials` in the `Authorization` header.
+The seller calls the governance agent at its registered URL using MCP over HTTP (Streamable HTTP transport). The request is an MCP `tools/call` invocation with tool name `check_governance` and the request arguments as the tool input. Authentication uses the Bearer token from the agent's `authentication.credentials` in the `Authorization` header.
 
 ### One governance agent per account
 
-An account binds to exactly one governance agent per [`sync_governance`](/docs/accounts/tasks/sync_governance). Registration is single-agent by schema — `governance_agents` is an array because that is what 3.0 shipped with, constrained to `maxItems: 1` as a load-bearing invariant (not a staging post toward relaxation). The envelope carries a single `governance_context` token; all lifecycle calls route to that one agent. Loosening the cap would require a coordinated change across `sync_governance`, the protocol envelope, and every lifecycle task that threads the token — that change is not planned.
+An account binds to exactly one governance agent per [`sync_governance`](/docs/accounts/tasks/sync_governance). Registration is single-agent by schema: each account entry carries one `governance_agent` object, which 3.x carried as a one-item `governance_agents` array. The envelope carries a single `governance_context` token; all lifecycle calls route to that one agent. Allowing more than one agent would require a coordinated change across `sync_governance`, the protocol envelope, and every lifecycle task that threads the token — that change is not planned.
 
 This is deliberate. A governance plan is unitary — budget authority, delivery monitoring, brand safety, and regulatory compliance are not independent specialisms held by different authorities. They are phases and facets of the same evaluation against the same plan state:
 

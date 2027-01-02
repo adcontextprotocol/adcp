@@ -82,11 +82,11 @@ phases:
           accounts:
             - account:
                 account_id: "$context.governance_binding_account_id"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "test-governance-token-xxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "test-governance-token-xxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#governance_agent_binding_accepted"
         validations:
           - check: response_schema
@@ -96,7 +96,7 @@ phases:
             value: "synced"
             description: "The advertised endpoint is accepted"
           - check: field_value
-            path: "accounts[0].governance_agents[0].url"
+            path: "accounts[0].governance_agent.url"
             value: "$context.governance_agent_url"
             description: "The response reflects the persisted accepted binding"
 
@@ -111,11 +111,11 @@ phases:
           accounts:
             - account:
                 account_id: "$context.governance_binding_account_id"
-              governance_agents:
-                - url: "https://untrusted-governance.example/mcp"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "test-untrusted-token-xxxxxxxxxxxxx"
+              governance_agent:
+                url: "https://untrusted-governance.example/mcp"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "test-untrusted-token-xxxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#governance_agent_binding_rejected"
         validations:
           - check: response_schema
@@ -129,7 +129,7 @@ phases:
             value: "GOVERNANCE_AGENT_NOT_ACCEPTED"
             description: "The buyer can distinguish policy rejection from authentication failure"
           - check: field_absent
-            path: "accounts[0].governance_agents"
+            path: "accounts[0].governance_agent"
             description: "A failed response never represents the rejected endpoint as persisted"
 
   # comply_test_controller is optional for this storyboard. A
@@ -161,7 +161,7 @@ phases:
           - check: response_schema
             description: "Controller response matches comply-test-controller-response.json"
           - check: field_value
-            path: "simulated.governance_agents[0].url"
+            path: "simulated.governance_agent.url"
             value: "$context.governance_agent_url"
             description: "The rejected replacement did not erase or replace the accepted binding"
 
@@ -180,11 +180,11 @@ phases:
           accounts:
             - account:
                 account_id: "$context.governance_binding_account_id"
-              governance_agents:
-                - url: "$context.governance_agent_url"
-                  authentication:
-                    schemes: ["Bearer"]
-                    credentials: "test-governance-token-xxxxxxxxxxxx"
+              governance_agent:
+                url: "$context.governance_agent_url"
+                authentication:
+                  schemes: ["Bearer"]
+                  credentials: "test-governance-token-xxxxxxxxxxxx"
           idempotency_key: "$generate:uuid_v4#governance_agent_binding_recovery"
         validations:
           - check: response_schema
@@ -194,6 +194,6 @@ phases:
             value: "synced"
             description: "The rejected endpoint did not poison later valid binding"
           - check: field_value
-            path: "accounts[0].governance_agents[0].url"
+            path: "accounts[0].governance_agent.url"
             value: "$context.governance_agent_url"
             description: "Only the accepted endpoint is represented as persisted"

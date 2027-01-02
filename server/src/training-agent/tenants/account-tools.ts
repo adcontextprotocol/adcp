@@ -9,13 +9,57 @@ import {
 } from '../account-requests.js';
 import { resolveServedAdcpVersion } from '../task-handlers.js';
 import {
+  GOVERNANCE_AGENT_ARRAY_REMOVED_MESSAGE,
+  SERVES_GOVERNANCE_AGENT_OBJECT,
+  servesGovernanceAgentArray,
+} from '../served-field-renames.js';
+import {
   supportsAccountChangeFeed,
   supportsAccountSurfaces33,
   type TrainingContext,
   type ToolArgs,
 } from '../types.js';
 
-const SYNC_GOVERNANCE_SCHEMA = TOOL_REQUEST_SCHEMAS.sync_governance.shape;
+/**
+ * sync_governance input. The SDK's schema knows only the 3.x
+ * `governance_agents` array, and a process that serves no 4.x release uses it
+ * as is. One that does also lists the 4.0 `governance_agent` object, which has
+ * the same agent schema. Each call is validated on the field of its own release
+ * alone; the other is an unknown key and has no effect.
+ */
+function syncGovernanceSchema() {
+  const shape = TOOL_REQUEST_SCHEMAS.sync_governance.shape;
+  if (!SERVES_GOVERNANCE_AGENT_OBJECT) return shape;
+  const account = shape.accounts.element;
+  const agents = account.shape.governance_agents;
+  const agentFields = { governance_agents: agents, governance_agent: agents.element };
+  // Accepts anything here, so the other release's field cannot fail a call;
+  // the metadata keeps the field's schema in the tool listing.
+  const listedAs = (schema: z.ZodType) => {
+    const { $schema: _dialect, ...json } = z.toJSONSchema(schema, { io: 'input' });
+    return z.unknown().meta(json).optional();
+  };
+  const accounts = z.array(account.extend({
+    governance_agents: listedAs(agentFields.governance_agents),
+    governance_agent: listedAs(agentFields.governance_agent),
+  })).max(100);
+  return z.object({ ...shape, accounts }).superRefine((request, context) => {
+    const version = resolveServedAdcpVersion(request);
+    // An unsupported version is refused by version selection, after parsing.
+    if (!version.ok) return;
+    const field = servesGovernanceAgentArray(version.servedVersion) ? 'governance_agents' : 'governance_agent';
+    request.accounts.forEach((entry, index) => {
+      const at = (path: PropertyKey[], message: string) =>
+        context.addIssue({ code: 'custom', message, path: ['accounts', index, ...path] });
+      const result = agentFields[field].safeParse(entry[field]);
+      // zod messages describe the schema, never the value, which holds credentials.
+      for (const issue of result.error?.issues ?? []) at([field, ...issue.path], issue.message);
+      if (field === 'governance_agent' && entry.governance_agent === undefined && entry.governance_agents !== undefined) {
+        at(['governance_agents'], GOVERNANCE_AGENT_ARRAY_REMOVED_MESSAGE);
+      }
+    });
+  });
+}
 
 function listAccountsSchema(storyboardCompat?: TrainingContext['storyboardCompat']) {
   const { account, ...baseShape } = TOOL_REQUEST_SCHEMAS.list_accounts.shape;
@@ -136,7 +180,7 @@ export function syncGovernanceTool(storyboardCompat?: TrainingContext['storyboar
   return customToolFor(
     'sync_governance',
     'Register one governance agent endpoint on each account. Uses replace semantics and supplies the relationship used to require signed authorization before governed commitments.',
-    SYNC_GOVERNANCE_SCHEMA,
+    syncGovernanceSchema(),
     handleSyncGovernance,
     {
       annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },

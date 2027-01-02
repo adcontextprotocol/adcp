@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const { clearSessions, flushDirtySessions, runWithSessionContext } = await import('../../src/training-agent/state.js');
-const { clearAccountStore, handleListAccounts } = await import('../../src/training-agent/account-handlers.js');
+const { clearAccountStore, handleListAccounts, handleSyncGovernance } = await import('../../src/training-agent/account-handlers.js');
 const {
   accountRequestsForListAccounts,
   handleRequestAccount,
@@ -216,6 +216,33 @@ describe('request_account: changing', () => {
 
     const again = await request({ account_id: accountId, operator_unit: { id: 'seat-b' }, allow_separate_account: true });
     expect(again.request).toMatchObject({ resolution: 'matched', account_id: separate.request.account_id });
+  });
+
+  it('names the governance agent that did not carry over as the caller\'s release does', async () => {
+    const accountId = await openAccount({ operator_unit: { id: 'seat-a' } });
+    const governed = await inSession(() => handleSyncGovernance({
+      accounts: [{
+        account: { account_id: accountId },
+        governance_agents: [{
+          url: 'https://governance.example/mcp',
+          authentication: { schemes: ['Bearer'], credentials: 'gov-token-not-carried-over-0123456789' },
+        }],
+      }],
+    } as never, ctx())) as Json;
+    expect(governed.accounts[0].status, JSON.stringify(governed)).toBe('synced');
+
+    const change = { account_id: accountId, allow_separate_account: true };
+    const v3 = await request({ ...change, operator_unit: { id: 'seat-b' } });
+    expect(v3.request).toMatchObject({ resolution: 'created', not_carried_over: ['governance_agents'] });
+    const v4 = await request({ ...change, operator_unit: { id: 'seat-c' } }, ctx('static:buyer-a', '4.0'));
+    expect(v4.request).toMatchObject({ resolution: 'created', not_carried_over: ['governance_agent'] });
+
+    // The stored record is answered in the release of whoever reads it.
+    for (const [version, name] of [['3.3-beta.3', 'governance_agents'], ['4.0', 'governance_agent']] as const) {
+      const listed = await listRequests({ request_ids: [v3.request.request_id, v4.request.request_id] }, ctx('static:buyer-a', version));
+      expect(listed.account_requests.map((row: Json) => row.not_carried_over)).toEqual([[name], [name]]);
+      expect(JSON.stringify(listed)).not.toContain('gov-token-not-carried-over');
+    }
   });
 
   it('matches a change that would duplicate another account the caller holds', async () => {
