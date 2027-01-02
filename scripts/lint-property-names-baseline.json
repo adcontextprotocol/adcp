@@ -352,6 +352,7 @@
     {"rule":"singular-array","site":"creative/list-creatives-response.json#/properties/creatives/items/properties/webhook_activity"},
     {"rule":"singular-array","site":"creative/list-transformers-request.json#/properties/expand_pagination"},
     {"rule":"singular-array","site":"error-details/billing-not-supported.json#/properties/supported_billing"},
+    {"rule":"singular-array","site":"formats/canonical/_base.json#/properties/disclosure_capabilities/items/properties/persistence"},
     {"rule":"singular-array","site":"governance/attribute-definition.json#/properties/regulatory_basis"},
     {"rule":"singular-array","site":"governance/policy-entry.json#/properties/exemplars/properties/fail"},
     {"rule":"singular-array","site":"governance/policy-entry.json#/properties/exemplars/properties/pass"},
