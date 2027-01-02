@@ -7,15 +7,16 @@ on:
     types: [opened, synchronize, reopened]
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
   statuses: write
 
 # Concurrency is set per job, not per workflow.
 #
 # `check` (pull_request_target) only reads the ledger and posts the
-# `IPR Policy / Signature` status; it never writes. It gets a per-PR group so
-# a newer push cancels a superseded check, and unrelated PRs run in parallel.
+# `IPR Policy / Signature` status; it never writes, so it runs on the default
+# GITHUB_TOKEN. It gets a per-PR group so a newer push cancels a superseded
+# check, and unrelated PRs run in parallel.
 # It used to share the repo-wide write group, so every PR's check waited behind
 # every other PR's check *and* its runner wait. On 2026-10-15 that queue
 # completed one check every 20-45 minutes and blocked every merge for hours.
@@ -41,37 +42,21 @@ jobs:
       group: adcp-ipr-check-pr-${{ github.event.pull_request.number }}
       cancel-in-progress: true
     steps:
-      # The default GITHUB_TOKEN authenticates as github-actions[bot], which
-      # is not in the IPR-signatures ruleset bypass list — pushes to main get
-      # rejected by branch protection (GH013). The aao-ipr-bot App is in the
-      # bypass list, so we mint an installation token from it and use that
-      # for both the checkout's persisted credentials (git fetch/push) and the
-      # script's API calls. Same pattern as ipr-check-callable.yml.
-      - name: Mint AAO IPR Bot installation token
-        id: app-token
-        uses: actions/create-github-app-token@v3.2.0
-        with:
-          app-id: ${{ secrets.IPR_APP_ID }}
-          private-key: ${{ secrets.IPR_APP_PRIVATE_KEY }}
-          owner: adcontextprotocol
-          repositories: adcp
-
       - name: Checkout default branch
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 1
-          token: ${{ steps.app-token.outputs.token }}
-          persist-credentials: true
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 
       - name: Check IPR signature
         env:
-          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ipr/check-and-record.mjs
 
   record:
@@ -84,6 +69,11 @@ jobs:
       github.event.issue.pull_request != null &&
       contains(github.event.comment.body, 'I have read the IPR Policy')
     runs-on: ubuntu-latest
+    # The environment holds the AAO IPR Bot's private key and allows `main`.
+    # The App ID is an organization secret.
+    environment:
+      name: ipr-ledger
+      deployment: false
     concurrency:
       group: adcp-ipr-signature-write
       cancel-in-progress: false
@@ -95,10 +85,12 @@ jobs:
       # https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency#example-queueing-multiple-pending-runs
       queue: max
     steps:
-      # See the `check` job for why this uses the aao-ipr-bot App token.
+      # The AAO IPR Bot writes the ledger. Its installation token is used for
+      # the checkout's persisted credentials (git fetch/push) and for the
+      # script's API calls.
       - name: Mint AAO IPR Bot installation token
         id: app-token
-        uses: actions/create-github-app-token@v3.2.0
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.IPR_APP_ID }}
           private-key: ${{ secrets.IPR_APP_PRIVATE_KEY }}
@@ -106,7 +98,7 @@ jobs:
           repositories: adcp
 
       - name: Checkout default branch
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           fetch-depth: 1
@@ -114,7 +106,7 @@ jobs:
           persist-credentials: true
 
       - name: Setup Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
 

@@ -390,4 +390,19 @@ describe.each([
   it('has exactly the check and record jobs', () => {
     expect(Object.keys(wf.jobs).sort()).toEqual(['check', 'record']);
   });
+
+  it('gives the App key only to the record job, through its environment', () => {
+    const { check, record } = wf.jobs;
+    expect(JSON.stringify(check)).not.toMatch(/IPR_APP|app-token/);
+    expect(check.environment).toBeUndefined();
+    expect(check.steps.find((s) => s.uses?.startsWith('actions/checkout@')).with['persist-credentials']).toBe(false);
+    expect(record.environment).toEqual({ name: 'ipr-ledger', deployment: false });
+    expect(JSON.stringify(record)).toContain('secrets.IPR_APP_PRIVATE_KEY');
+  });
+
+  it('pins every action to a commit', () => {
+    const uses = Object.values(wf.jobs).flatMap((job) => job.steps.flatMap((s) => s.uses ?? []));
+    expect(uses.length).toBeGreaterThan(0);
+    for (const ref of uses) expect(ref).toMatch(/@[0-9a-f]{40}$/);
+  });
 });
