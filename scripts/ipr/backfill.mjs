@@ -9,10 +9,12 @@
  * the previous contributor-assistant bot).
  *
  * Usage:
- *   GITHUB_TOKEN=… node scripts/ipr/backfill.mjs [--dry-run] [--write]
+ *   LEDGER_DIR=… GITHUB_TOKEN=… node scripts/ipr/backfill.mjs [--dry-run] [--write]
  *
- * Default is dry-run. Pass --write to update signatures/ipr-signatures.json on
- * disk. Does not commit; review the diff and commit manually.
+ * LEDGER_DIR is a checkout of the `ipr-ledger` branch; it defaults to the
+ * current directory. Default is dry-run. Pass --write to update
+ * signatures/ipr-signatures.json there. Does not commit; review the diff and
+ * commit manually.
  *
  * The token needs read access to all target repos. For private forks, use a
  * PAT with `repo` scope; public repos work with any token.
@@ -36,6 +38,8 @@ const DEFAULT_REPOS = [
   'adcontextprotocol/creative-agent',
   'prebid/salesagent',
 ];
+
+const LEDGER_DIR = process.env.LEDGER_DIR || process.cwd();
 
 const HISTORICAL_BRANCH_REPO = 'adcontextprotocol/adcp';
 const HISTORICAL_BRANCH_NAME = 'ipr-signatures';
@@ -177,11 +181,11 @@ async function main() {
   const { dryRun, repos } = parseArgs(process.argv);
   const gh = new GitHubClient();
 
-  const existingRaw = readSignatures();
+  const existingRaw = readSignatures(LEDGER_DIR);
   const existing = {
     signedContributors: existingRaw.signedContributors.map(normalizeHistoricalEntry),
   };
-  console.error(`Existing signatures on main: ${existing.signedContributors.length}`);
+  console.error(`Existing signatures in the ledger: ${existing.signedContributors.length}`);
 
   const historical = (await fetchHistoricalSignatures(gh)).map(normalizeHistoricalEntry);
   console.error(`Signatures on ${HISTORICAL_BRANCH_NAME} branch: ${historical.length}`);
@@ -213,7 +217,7 @@ async function main() {
     return;
   }
 
-  writeSignatures(next);
+  writeSignatures(next, LEDGER_DIR);
   console.error(`\nWrote ${next.signedContributors.length} signatures to signatures/ipr-signatures.json`);
 }
 

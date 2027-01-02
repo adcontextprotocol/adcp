@@ -1,10 +1,11 @@
 name: IPR Agreement (callable)
 
 # Reusable workflow that downstream AAO repositories invoke from their own
-# IPR-check workflow. It checks out the central ledger
-# (adcontextprotocol/adcp) into `.ipr-ledger/`, runs the same
-# `scripts/ipr/check-and-record.mjs` against it, and writes any new signatures
-# back to the central ledger with a GitHub App token.
+# IPR-check workflow. It checks out adcontextprotocol/adcp twice: `main` into
+# `.ipr-code/` for the scripts, and the `ipr-ledger` branch into `.ipr-ledger/`
+# for the signatures. It runs the same `scripts/ipr/check-and-record.mjs`
+# against that ledger and writes any new signatures back to the branch with a
+# GitHub App token.
 #
 # The `record` job uses an environment named `ipr-ledger`, which GitHub looks
 # up in the CALLING repo. Each caller needs that environment, limited to
@@ -55,7 +56,8 @@ on:
 # the write group only serializes signatures landing from THIS caller repo.
 # The retry loop in `scripts/ipr/check-and-record.mjs` handles contention
 # across sibling AAO repos pushing to the same JSON file: on a rejected push
-# it resets to the new main, re-applies the signature, and retries with backoff.
+# it resets to the new ledger, re-applies the signature, and retries with
+# backoff.
 
 jobs:
   check:
@@ -68,13 +70,22 @@ jobs:
     # caller's GITHUB_TOKEN lives in this job's env; a step that runs PR-head
     # code (e.g. `npm ci`, build scripts, anything that executes from a
     # caller-repo workspace) would expose it to untrusted code. The script we
-    # run is fetched from `.ipr-ledger/`, which is the ledger repo only.
+    # run is fetched into `.ipr-code/`, from `main` of the ledger repo only.
     steps:
-      - name: Checkout central IPR ledger
+      - name: Checkout IPR scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: adcontextprotocol/adcp
           ref: main
+          path: .ipr-code
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout central IPR ledger
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: adcontextprotocol/adcp
+          ref: ipr-ledger
           path: .ipr-ledger
           fetch-depth: 1
           persist-credentials: false
@@ -91,7 +102,7 @@ jobs:
           # public ledger, so it needs no other token.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LEDGER_DIR: ${{ github.workspace }}/.ipr-ledger
-        run: node ${{ github.workspace }}/.ipr-ledger/scripts/ipr/check-and-record.mjs
+        run: node ${{ github.workspace }}/.ipr-code/scripts/ipr/check-and-record.mjs
 
   record:
     # Skip issue comments that can't contain the sign phrase. Same filter as
@@ -127,11 +138,20 @@ jobs:
           owner: adcontextprotocol
           repositories: adcp
 
-      - name: Checkout central IPR ledger
+      - name: Checkout IPR scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: adcontextprotocol/adcp
           ref: main
+          path: .ipr-code
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout central IPR ledger
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: adcontextprotocol/adcp
+          ref: ipr-ledger
           token: ${{ steps.app-token.outputs.token }}
           path: .ipr-ledger
           fetch-depth: 1
@@ -149,4 +169,4 @@ jobs:
           # step configured on the .ipr-ledger origin remote.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LEDGER_DIR: ${{ github.workspace }}/.ipr-ledger
-        run: node ${{ github.workspace }}/.ipr-ledger/scripts/ipr/check-and-record.mjs
+        run: node ${{ github.workspace }}/.ipr-code/scripts/ipr/check-and-record.mjs

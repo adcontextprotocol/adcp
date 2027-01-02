@@ -21,17 +21,17 @@ permissions:
 # every other PR's check *and* its runner wait. On 2026-10-15 that queue
 # completed one check every 20-45 minutes and blocked every merge for hours.
 #
-# `record` (sign-phrase comments) writes `signatures/ipr-signatures.json` and
-# keeps the repo-wide `adcp-ipr-signature-write` group. Only comments that can
-# contain the sign phrase start that job, so other PR comments no longer queue
-# in the group. A check that races a signature is resolved in
-# `scripts/ipr/check-and-record.mjs`: the check re-reads origin/main after
+# `record` (sign-phrase comments) writes `signatures/ipr-signatures.json` on the
+# `ipr-ledger` branch and keeps the repo-wide `adcp-ipr-signature-write` group.
+# Only comments that can contain the sign phrase start that job, so other PR
+# comments no longer queue in the group. A check that races a signature is resolved in
+# `scripts/ipr/check-and-record.mjs`: the check re-reads the ledger after
 # posting pending, and the write re-marks the latest PR head after its push.
 #
 # GitHub Actions concurrency is scoped per repo, so neither group serializes
 # against downstream AAO repos using the cross-repo callable workflow. The
 # retry loop in `scripts/ipr/check-and-record.mjs` handles that contention: on
-# a rejected push it resets to the new main, re-applies the signature, and
+# a rejected push it resets to the new ledger, re-applies the signature, and
 # retries with backoff.
 
 jobs:
@@ -49,6 +49,14 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Checkout IPR ledger
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ipr-ledger
+          path: .ipr-ledger
+          fetch-depth: 1
+          persist-credentials: false
+
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -57,6 +65,7 @@ jobs:
       - name: Check IPR signature
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          LEDGER_DIR: ${{ github.workspace }}/.ipr-ledger
         run: node scripts/ipr/check-and-record.mjs
 
   record:
@@ -86,8 +95,8 @@ jobs:
       queue: max
     steps:
       # The AAO IPR Bot writes the ledger. Its installation token is used for
-      # the checkout's persisted credentials (git fetch/push) and for the
-      # script's API calls.
+      # the ledger checkout's persisted credentials (git fetch/push) and for
+      # the script's API calls.
       - name: Mint AAO IPR Bot installation token
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
@@ -102,7 +111,15 @@ jobs:
         with:
           ref: main
           fetch-depth: 1
+          persist-credentials: false
+
+      - name: Checkout IPR ledger
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ipr-ledger
           token: ${{ steps.app-token.outputs.token }}
+          path: .ipr-ledger
+          fetch-depth: 1
           persist-credentials: true
 
       - name: Setup Node
@@ -113,4 +130,5 @@ jobs:
       - name: Check and record IPR signature
         env:
           GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+          LEDGER_DIR: ${{ github.workspace }}/.ipr-ledger
         run: node scripts/ipr/check-and-record.mjs
