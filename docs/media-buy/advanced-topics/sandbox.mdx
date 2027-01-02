@@ -10,6 +10,8 @@ Sandbox mode lets buyers test the full media buying lifecycle — discovery, cam
 
 Sandbox is **account-level**, not per-request. Once a request references a sandbox account, the entire request is treated as sandbox. This eliminates the risk of accidentally mixing real and test traffic in a multi-step flow.
 
+A read that names no account, such as [`get_media_buys`](/docs/media-buy/task-reference/get_media_buys) or [`get_media_buy_delivery`](/docs/media-buy/task-reference/get_media_buy_delivery) without `account`, returns the buys of every account the caller can access, and each buy is answered in its own account's mode: simulated data for sandbox buys, real data for production buys. On such a read, a seller never fills a production buy with simulated data, or a sandbox buy with real data.
+
 <Warning>
 `account.sandbox` in `get_adcp_capabilities` only advertises support; it does not turn the next media-buy request into a test request. A buyer-declared sandbox account is its own account with its own `account_id`. In a natural-key account reference, `sandbox: true` selects the sandbox account and must be repeated on every account-scoped request. In an account-ID namespace, sandbox status belongs to the pre-existing account selected by `account_id`; adding a sandbox boolean to `{ "account_id": "..." }` is invalid and cannot convert a production account. Discover or otherwise obtain the sandbox ID, verify the returned account has `sandbox: true`, and then use only that ID. Resolve and verify the sandbox account before any spend-committing call. Omitting the selector from a natural key defaults to production and can book real inventory.
 </Warning>
