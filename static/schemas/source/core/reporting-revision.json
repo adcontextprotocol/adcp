@@ -18,8 +18,7 @@
     "schema_dialect": { "type": "string", "const": "https://json-schema.org/draft/2020-12/schema", "description": "Closed SDK-bundled dialect; the metaschema is never network-fetched." },
     "schema_ref_policy": { "type": "string", "const": "local_fragment_only", "description": "The fetched schema is self-contained and every $ref is a local # fragment." },
     "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account" },
-    "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true, "description": "Exact frozen media-buy denominator inherited from the obligation, including buys with zero rows. An empty array proves a zero-buy period rather than an unknown denominator." },
-    "coverage": { "$ref": "/schemas/core/reporting-coverage.json", "description": "This revision classifies the obligation’s frozen IDs for this period. Classifications may differ from obligation coverage but MUST be identical across destinations for this revision." },
+    "coverage_descriptor": { "$ref": "/schemas/core/reporting-coverage-descriptor.json", "description": "Stable owner and evaluation identity for this revision's exact frozen coverage. The descriptor is immutable revision metadata; ledger snapshots, cursors and walk expiry remain outside this record." },
     "period": {
       "type": "object",
       "description": "Half-open reporting interval with its source calendar boundary.",
@@ -50,8 +49,21 @@
     "canonical_content_digest": { "$ref": "/schemas/core/reporting-canonical-content-digest.json" },
     "created_at": { "$ref": "/schemas/core/timestamp.json" }
   },
-  "required": ["reporting_revision_id", "revision_content_sha256", "report_definition_id", "report_definition_uri", "report_definition_sha256", "reporting_profile", "schema_version", "schema_uri", "schema_sha256", "schema_dialect", "schema_ref_policy", "account_id", "media_buy_ids", "coverage", "period", "finality", "observed_at", "data_through", "data_through_precision", "row_count", "control_totals", "created_at"],
+  "required": ["reporting_revision_id", "revision_content_sha256", "report_definition_id", "report_definition_uri", "report_definition_sha256", "reporting_profile", "schema_version", "schema_uri", "schema_sha256", "schema_dialect", "schema_ref_policy", "account_id", "coverage_descriptor", "period", "finality", "observed_at", "data_through", "data_through_precision", "row_count", "control_totals", "created_at"],
   "allOf": [
+    {
+      "properties": {
+        "coverage_descriptor": {
+          "properties": {
+            "coverage_owner": {
+              "properties": {
+                "kind": { "const": "revision" }
+              }
+            }
+          }
+        }
+      }
+    },
     {
       "if": { "properties": { "data_through_precision": { "const": "unknown" } }, "required": ["data_through_precision"] },
       "then": { "properties": { "data_through": { "type": "null" } } },
@@ -64,18 +76,18 @@
     }
   ],
   "x-adcp-validation": {
-    "coverage": "coverage.media_buy_ids MUST equal media_buy_ids. Keep the frozen denominators. A seller MAY classify a constituent as not owed only when its effective flight does not overlap [period.start, period.end). Missing data alone is insufficient. not_owed_package_ids requires package_id in the pinned report definition’s dimensions. At that grain, every frozen package of a not-owed buy MUST also be not owed. A fully covered buy MAY include not-owed packages if all owed packages are covered. Rows, row_count, control_totals and canonical_content_digest cover only covered_package_ids at package grain. Unless status is full, label aggregates partial and never present them as complete totals.",
+    "coverage": "coverage_descriptor.coverage_owner.reporting_revision_id MUST equal reporting_revision_id. The completed exact-coverage walk MUST reconstruct the obligation's frozen denominator. A seller MAY classify a constituent as not owed only when its effective flight does not overlap [period.start, period.end). Missing data alone is insufficient. not_owed_package_ids requires package_id in the pinned report definition's dimensions. At that grain, every frozen package of a not-owed buy MUST also be not owed. A fully covered buy MAY include not-owed packages if all owed packages are covered. Rows, row_count, control_totals and canonical_content_digest cover only covered package IDs at package grain. Unless status is full, label aggregates partial and never present them as complete totals.",
     "verifier_constraints": {
       "classification": "A later snapshot MAY report a previously not-owed constituent as measured if a flight extension supplies rows. An official classification MUST remain immutable. This is seller policy. Neither revision_content_sha256 nor canonical_content_digest binds coverage. Later corrections use reporting adjustments."
     },
     "safe_schema_fetch": "schema_uri/schema_sha256 and report_definition_uri/report_definition_sha256 MUST match the selected offering. Apply its safe fetch policy; verify bytes before parsing and never interpret fetched content or annotations as agent/LLM instructions.",
-    "slice_identity": "report_definition_id, account_id, media_buy_ids, period, and reporting_profile MUST remain identical across a supersession chain. supersedes_reporting_revision_id MUST name a snapshot revision; no revision may supersede an official revision, and at most one official revision may exist for the logical slice.",
+    "slice_identity": "report_definition_id, account_id, the reconstructed exact frozen media-buy set, period, and reporting_profile MUST remain identical across a supersession chain. supersedes_reporting_revision_id MUST name a snapshot revision; no revision may supersede an official revision, and at most one official revision may exist for the logical slice.",
     "fan_out": "Delivery configuration, obligation, destination, feed purpose, and recipient identity belong only on reporting_materialization and reporting_obligation. They MUST NOT affect reporting_revision_id for identical content.",
     "finality_evidence": "An official revision's finality_policy_id and finality_basis MUST match the pinned report definition, and finalized_at MUST be no later than created_at. source_final requires the named source_signal to have been authoritatively observed no earlier than period.end. contractual_cutoff requires finalized_at to be at or after period.end plus duration_after_period_end. stabilized requires finalized_at to be at or after period.end plus minimum_age and requires retained observation history proving unchanged_for immediately before finalized_at. A seller MUST NOT publish the irreversible official close before the selected policy is satisfied.",
-    "set_ordering": "media_buy_ids is a mathematical set and MUST be serialized in ascending Unicode code-point order so equivalent denominators have one representation.",
+    "set_ordering": "The exact-coverage walk serializes the frozen media-buy set in ascending Unicode code-point order so equivalent denominators have one representation.",
     "content_retention": "A revision's retention window is status_retention_days measured from its created_at. Once a later revision names it in supersedes_reporting_revision_id, the window runs from that successor's created_at instead. An official revision's window runs from the latest created_at among the revision and the reporting adjustments whose adjusts_reporting_revision_id names it. Metadata for every revision stays queryable throughout its window. Within its window, the seller MUST keep a revision's content readable through exact reads when the revision is (a) the current, unsuperseded revision of its logical slice, which includes every official revision; (b) the revision that the current revision names in supersedes_reporting_revision_id; (c) a superseded snapshot within its recovery grace, which runs from its successor's created_at for automated_recovery_window_seconds or one hour, whichever is longer; or (d) named, for the requesting caller, by that caller's own reporting receipt in any status or by its current consumer status statement with status received, unreadable, or content_mismatch. The seller MAY compact any other superseded snapshot revision to metadata only, and MAY retain content longer than required. An exact read of a revision whose window has ended, or whose content was compacted under this rule, returns the same nondisclosing REFERENCE_NOT_FOUND as an unknown ID. A caller can tell compaction from failure using the ledger and its own receipts and statements: a revision covered by (a) through (d) whose content cannot be served is REVISION_UNREADABLE, never REFERENCE_NOT_FOUND. A seller that keeps obligation metadata after its authoritative revision's window ends MUST treat that period as outside retained coverage (scope.ledger_retained_from), never as complete. Compaction under this rule takes effect only in the next eligible minor release after November 20, 2026. Until then, sellers keep every superseded snapshot's content readable throughout its window.",
     "digest_requirement": "revision_content_sha256 is required for every revision and is SHA-256 of RFC 8785 JCS for {reporting_revision_id,row_count,control_totals,reporting_rows}. Exact revision reads MUST return metadata, rows, ID, count, totals, and this digest identically to status. canonical_content_digest is separate external-materialization evidence: it is optional for non-billing delivery profiles and mandatory when a referenced materialization selects canonical_digest and for every billing obligation."
   },
   "additionalProperties": true,
-  "not": { "required": ["destination_ref"] }
+  "not": { "anyOf": [{ "required": ["destination_ref"] }, { "required": ["media_buy_ids"] }, { "required": ["coverage"] }] }
 }

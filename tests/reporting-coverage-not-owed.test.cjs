@@ -14,6 +14,12 @@ async function validator(name) {
   return ajv.compileAsync(readBuiltSchema(`/schemas/core/reporting-${name}.json`));
 }
 
+async function exactCoverageValidator() {
+  const ajv = new Ajv({ allErrors: true, strict: false, loadSchema: async ref => readBuiltSchema(ref) });
+  addFormats(ajv);
+  return ajv.compileAsync(readBuiltSchema('/schemas/media-buy/get-reporting-status-response.json'));
+}
+
 const frozen = fixture.obligation_coverage;
 const vectors = new Map(fixture.status_vectors.map(vector => [vector.id, vector]));
 
@@ -98,4 +104,87 @@ test('snapshot restatement and the official classification policy remain explici
   assert.match(classification, /snapshot.*measured/);
   assert.match(classification, /official.*immutable/);
   assert.match(classification, /Neither revision_content_sha256 nor canonical_content_digest binds coverage/);
+});
+
+test('revision-only not-owed IDs remain in exact page partitions and are excluded from status', async () => {
+  const validate = await exactCoverageValidator();
+  const base = {
+    status: 'completed',
+    view: 'coverage',
+    account_id: 'acc_not_owed',
+    ledger_snapshot_id: 'ledger_not_owed',
+    ledger_as_of: '2027-01-01T12:00:00Z',
+    selection: { reporting_revision_id: 'rrv_not_owed' },
+    resolved_delivery_config_generations: [{
+      delivery_config_id: 'daily-package',
+      delivery_config_version: 1,
+      feed_purpose: 'analytics',
+    }],
+    coverage_owner: { kind: 'revision', reporting_revision_id: 'rrv_not_owed' },
+    evaluated_at: '2027-01-01T00:00:00Z',
+    walk_expires_at: '2027-01-01T12:15:00Z',
+  };
+  const pages = [
+    {
+      ...base,
+      page_index: 0,
+      page: {
+        media_buy_ids: ['mb_covered'],
+        fully_covered_media_buy_ids: ['mb_covered'],
+        partially_covered_media_buy_ids: [],
+        unsupported_media_buy_ids: [],
+        unknown_media_buy_ids: [],
+        package_ids: ['pkg_covered'],
+        covered_package_ids: ['pkg_covered'],
+        unsupported_package_ids: [],
+        unknown_package_ids: [],
+        limitations: [],
+      },
+      final: false,
+      next_coverage_cursor: 'not-owed-page-1',
+    },
+    {
+      ...base,
+      page_index: 1,
+      page: {
+        media_buy_ids: ['mb_not_owed'],
+        fully_covered_media_buy_ids: [],
+        partially_covered_media_buy_ids: [],
+        unsupported_media_buy_ids: [],
+        unknown_media_buy_ids: [],
+        not_owed_media_buy_ids: ['mb_not_owed'],
+        package_ids: ['pkg_not_owed'],
+        covered_package_ids: [],
+        unsupported_package_ids: [],
+        unknown_package_ids: [],
+        not_owed_package_ids: ['pkg_not_owed'],
+        limitations: [],
+      },
+      final: true,
+      full_scope: {
+        status: 'full',
+        media_buy_count: 2,
+        package_count: 2,
+        limitation_count: 0,
+        limitation_fragment_count: 0,
+      },
+    },
+  ];
+  for (const page of pages) assert.equal(validate(page), true, JSON.stringify(validate.errors));
+  const buyPartition = pages.flatMap(page => [
+    ...page.page.fully_covered_media_buy_ids,
+    ...page.page.partially_covered_media_buy_ids,
+    ...page.page.unsupported_media_buy_ids,
+    ...page.page.unknown_media_buy_ids,
+    ...(page.page.not_owed_media_buy_ids ?? []),
+  ]);
+  const packagePartition = pages.flatMap(page => [
+    ...page.page.covered_package_ids,
+    ...page.page.unsupported_package_ids,
+    ...page.page.unknown_package_ids,
+    ...(page.page.not_owed_package_ids ?? []),
+  ]);
+  assert.deepEqual(buyPartition, ['mb_covered', 'mb_not_owed']);
+  assert.deepEqual(packagePartition, ['pkg_covered', 'pkg_not_owed']);
+  assert.equal(pages.at(-1).full_scope.status, 'full');
 });

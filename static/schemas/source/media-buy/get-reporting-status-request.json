@@ -3,17 +3,18 @@
   "$id": "/schemas/media-buy/get-reporting-status-request.json",
   "title": "Get Reporting Status Request",
   "x-status": "experimental",
-  "x-tool-summary": "Check reporting health, enumerate expected periods and all retained revisions, or resolve one exact reporting revision.",
-  "description": "Authoritative caller/account-isolated reporting reliability read. The authenticated caller identity comes only from transport authentication, never request fields. summary answers the operational question for independently selected delivery configurations/feeds; periods returns a cursor-paginated obligation ledger; revision resolves one exact retained revision and its materializations/resources. Unknown, unauthorized, cross-caller, and cross-account identifiers MUST be indistinguishable. Sellers implementing this task MUST advertise media_buy.reporting_delivery in experimental_features.",
+  "x-tool-summary": "Check reporting health, enumerate expected periods and retained revisions, resolve one revision, or reconstruct one exact coverage set.",
+  "description": "Authoritative caller/account-isolated reporting reliability read. The authenticated caller identity comes only from transport authentication, never request fields. summary answers the operational question for independently selected delivery configurations/feeds; periods returns a cursor-paginated obligation ledger; revision resolves one exact retained revision and its materializations/resources; coverage reconstructs one exact owner denominator and its reasons through a separate snapshot-bound cursor. Unknown, unauthorized, cross-caller, and cross-account identifiers MUST be indistinguishable. Sellers implementing this task MUST advertise media_buy.reporting_delivery in experimental_features.",
   "type": "object",
   "definitions": {
     "ReportingStatusView": {
       "title": "Reporting Status View",
       "x-adcp-model-context-inline": true,
       "type": "string",
-      "enum": ["summary", "periods", "revision"],
+      "enum": ["summary", "periods", "revision", "coverage"],
       "description": "Stable response-shape discriminator. SDK convenience methods may default this to summary, but the wire request is explicit."
-    }
+    },
+    "ReportingCoverageSelection": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageSelection" }
   },
   "allOf": [
     { "$ref": "/schemas/core/version-envelope.json" },
@@ -30,6 +31,16 @@
       "then": {
         "required": ["reporting_revision_id"],
         "not": { "anyOf": [{ "required": ["media_buy_ids"] }, { "required": ["delivery_config_ids"] }, { "required": ["feed_purposes"] }, { "required": ["period"] }, { "required": ["health"] }, { "required": ["finality"] }, { "required": ["changes_after"] }] }
+      }
+    },
+    {
+      "if": { "properties": { "view": { "const": "coverage" } }, "required": ["view"] },
+      "then": {
+        "required": ["selection", "coverage_owner", "ledger_snapshot_id", "ledger_as_of", "resolved_delivery_config_generations", "evaluated_at"],
+        "not": { "anyOf": [{ "required": ["media_buy_ids"] }, { "required": ["delivery_config_ids"] }, { "required": ["feed_purposes"] }, { "required": ["period"] }, { "required": ["health"] }, { "required": ["finality"] }, { "required": ["reporting_revision_id"] }, { "required": ["changes_after"] }, { "required": ["pagination"] }] }
+      },
+      "else": {
+        "not": { "anyOf": [{ "required": ["selection"] }, { "required": ["coverage_owner"] }, { "required": ["ledger_snapshot_id"] }, { "required": ["ledger_as_of"] }, { "required": ["resolved_delivery_config_generations"] }, { "required": ["evaluated_at"] }, { "required": ["coverage_cursor"] }] }
       }
     }
   ],
@@ -55,8 +66,19 @@
     "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision", "description": "Exact retained revision to resolve in revision view." },
     "changes_after": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Periods-view incremental-repair checkpoint previously returned as changes_checkpoint after fully consuming a response. Returns newly committed obligations, revisions, adjustments, materializations, consumer status statements, revision receipts, and adjustment receipts plus the current projection of each affected obligation. Omit for a full ledger read." },
     "pagination": { "$ref": "/schemas/core/pagination-request.json", "description": "Periods or revision-view pagination. Cursors are bound to the authenticated caller, account, filters, and ledger snapshot." },
+    "selection": { "$ref": "#/definitions/ReportingCoverageSelection", "description": "Exact normalized selection issued with the coverage owner. A summary selection echoes at most 100 explicit media-buy IDs and remains distinct from the owner's reconstructed denominator." },
+    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageOwner" },
+    "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
+    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration" }, "uniqueItems": true },
+    "evaluated_at": { "$ref": "/schemas/core/timestamp.json" },
+    "coverage_cursor": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Opaque continuation handle for one exact coverage walk. Omit on page zero." },
     "context": { "$ref": "/schemas/core/context.json" },
     "ext": { "$ref": "/schemas/core/ext.json" }
   },
-  "required": ["account", "view"]
+  "required": ["account", "view"],
+  "x-adcp-validation": {
+    "coverage_binding": "Page zero and every continuation MUST match the issued authenticated account, one normalized selection, ledger snapshot and time, resolved configuration generations, coverage owner and evaluation boundary. Reauthorize every call. A continuation additionally binds page size and ordered next position.",
+    "coverage_unavailable": "Wrong types and illegal field or selector combinations fail request validation. A well-typed unknown, undecodable, foreign, mismatched, revoked, expired or unavailable owner or cursor returns the same nondisclosing lookup_unavailable and NOT_FOUND response and never uses the account-change-feed CURSOR_EXPIRED code."
+  }
 }

@@ -1,0 +1,155 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-descriptor.json",
+  "title": "Reporting Coverage Descriptor",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "Stable identity for an exact reporting-coverage owner and its evaluation boundary. Ledger snapshots, cursors and walk expiry are transport context outside this descriptor.",
+  "type": "object",
+  "definitions": {
+    "ReportingCoverageOwner": {
+      "title": "Reporting Coverage Owner",
+      "x-adcp-model-context-inline": true,
+      "oneOf": [
+        {
+          "title": "Summary coverage owner",
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "summary" }
+          },
+          "required": ["kind"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Obligation coverage owner",
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "obligation" },
+            "reporting_obligation_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_obligation" }
+          },
+          "required": ["kind", "reporting_obligation_id"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Revision coverage owner",
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "revision" },
+            "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" }
+          },
+          "required": ["kind", "reporting_revision_id"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Delivery configuration coverage owner",
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string", "const": "delivery_config" },
+            "delivery_config_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" },
+            "delivery_config_version": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["kind", "delivery_config_id", "delivery_config_version"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ResolvedDeliveryConfigGeneration": {
+      "title": "Resolved Reporting Delivery Configuration Generation",
+      "x-adcp-model-context-inline": true,
+      "type": "object",
+      "properties": {
+        "delivery_config_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" },
+        "delivery_config_version": { "type": "integer", "minimum": 1 },
+        "feed_purpose": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" },
+        "offering_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9_.:-]{1,128}$", "x-entity": "reporting_offering" }
+      },
+      "required": ["delivery_config_id", "delivery_config_version", "feed_purpose"],
+      "additionalProperties": true
+    },
+    "ReportingCoverageSelection": {
+      "title": "Reporting Coverage Selection",
+      "x-adcp-model-context-inline": true,
+      "oneOf": [
+        {
+          "title": "Explicit status query selection",
+          "type": "object",
+          "properties": {
+            "media_buy_ids": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "/schemas/core/reporting-coverage.json#/definitions/ReportingMediaBuyId" }, "uniqueItems": true },
+            "delivery_config_ids": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" }, "uniqueItems": true },
+            "feed_purposes": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" }, "uniqueItems": true },
+            "health": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-health.json" }, "uniqueItems": true },
+            "finality": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
+            "period": { "type": "object", "properties": { "start": { "$ref": "/schemas/core/timestamp.json" }, "end": { "$ref": "/schemas/core/timestamp.json" } }, "required": ["start", "end"], "additionalProperties": false }
+          },
+          "required": ["media_buy_ids"],
+          "additionalProperties": false
+        },
+        {
+          "title": "All-accessible status query selection",
+          "type": "object",
+          "properties": {
+            "all_accessible_media_buys": { "type": "boolean", "const": true },
+            "delivery_config_ids": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" }, "uniqueItems": true },
+            "feed_purposes": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/core/reporting-delivery-offering.json#/definitions/ReportingFeedPurpose" }, "uniqueItems": true },
+            "health": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-health.json" }, "uniqueItems": true },
+            "finality": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
+            "period": { "type": "object", "properties": { "start": { "$ref": "/schemas/core/timestamp.json" }, "end": { "$ref": "/schemas/core/timestamp.json" } }, "required": ["start", "end"], "additionalProperties": false }
+          },
+          "required": ["all_accessible_media_buys"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Reporting obligation selection",
+          "type": "object",
+          "properties": {
+            "reporting_obligation_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_obligation" }
+          },
+          "required": ["reporting_obligation_id"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Reporting revision selection",
+          "type": "object",
+          "properties": {
+            "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision" }
+          },
+          "required": ["reporting_revision_id"],
+          "additionalProperties": false
+        },
+        {
+          "title": "Reporting delivery configuration selection",
+          "type": "object",
+          "properties": {
+            "delivery_config_id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[A-Za-z0-9_.:-]{1,64}$", "x-entity": "reporting_delivery_config" },
+            "delivery_config_version": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["delivery_config_id", "delivery_config_version"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ReportingCoverageContext": {
+      "title": "Reporting Coverage Transport Context",
+      "type": "object",
+      "properties": {
+        "account_id": { "type": "string", "minLength": 1, "maxLength": 255, "x-entity": "account" },
+        "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
+        "selection": { "$ref": "#/definitions/ReportingCoverageSelection" },
+        "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "#/definitions/ResolvedDeliveryConfigGeneration" }, "uniqueItems": true },
+        "walk_expires_at": { "$ref": "/schemas/core/timestamp.json" }
+      },
+      "required": ["account_id", "ledger_snapshot_id", "ledger_as_of", "selection", "resolved_delivery_config_generations", "walk_expires_at"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "coverage_owner": { "$ref": "#/definitions/ReportingCoverageOwner" },
+    "evaluated_at": { "$ref": "/schemas/core/timestamp.json" }
+  },
+  "required": ["coverage_owner", "evaluated_at"],
+  "x-adcp-validation": {
+    "stable_identity": "The descriptor is immutable owner metadata. It MUST NOT contain ledger_snapshot_id, ledger_as_of, cursors, page position, walk expiry or authorization state. The same revision carries byte-identical descriptor metadata in every status and exact-delivery wrapper snapshot."
+  },
+  "additionalProperties": false
+}

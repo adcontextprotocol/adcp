@@ -106,28 +106,8 @@ function coreSeller() {
     period_start: '2026-08-01T00:00:00Z',
     period_end: '2026-08-28T00:00:00Z',
     scope_closed: false,
-    all_accessible_media_buys: true,
-    delivery_config_generations: [
-      { delivery_config_id: 'analytics-daily', delivery_config_version: 1, feed_purpose: 'analytics' },
-    ],
-    feed_purposes: ['analytics'],
-    finality: ['official'],
     ledger_retained_from: '2026-07-29T00:00:00Z',
     coverage_complete: true,
-  };
-  const coverage = {
-    status: 'full',
-    evaluated_at: '2026-08-28T00:00:00Z',
-    media_buy_ids: ['mb_123'],
-    fully_covered_media_buy_ids: ['mb_123'],
-    partially_covered_media_buy_ids: [],
-    unsupported_media_buy_ids: [],
-    unknown_media_buy_ids: [],
-    package_ids: ['pkg_123'],
-    covered_package_ids: ['pkg_123'],
-    unsupported_package_ids: [],
-    unknown_package_ids: [],
-    limitations: [],
   };
   const base = counts => ({
     status: 'completed',
@@ -135,8 +115,15 @@ function coreSeller() {
     ledger_snapshot_id: 'ledger_20260828_001',
     ledger_as_of: '2026-08-28T12:00:00Z',
     account_id: 'acc_123',
+    selection: { all_accessible_media_buys: true },
+    resolved_delivery_config_generations: [
+      { delivery_config_id: 'analytics-daily', delivery_config_version: 1, feed_purpose: 'analytics' },
+    ],
     scope: { ...scope },
-    coverage,
+    coverage_descriptor: {
+      coverage_owner: { kind: 'summary' },
+      evaluated_at: '2026-08-28T00:00:00Z',
+    },
     data_through: '2026-08-26T00:00:00Z',
     obligation_counts: { total: 27, waiting: 0, healthy: 0, delayed: 0, action_required: 0, complete: 0, ...counts },
     issues: [],
@@ -317,21 +304,10 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
       feed_purpose: 'analytics',
       reporting_profile: 'media_buy_delivery_v1',
       account_id: 'acc_123',
-      media_buy_ids: ['mb_123'],
       scope_resolved_at: '2026-08-27T00:00:00Z',
-      coverage: {
-        status: 'full',
+      coverage_descriptor: {
+        coverage_owner: { kind: 'obligation', reporting_obligation_id: 'ob_core_20260827' },
         evaluated_at: '2026-08-27T00:00:00Z',
-        media_buy_ids: ['mb_123'],
-        fully_covered_media_buy_ids: ['mb_123'],
-        partially_covered_media_buy_ids: [],
-        unsupported_media_buy_ids: [],
-        unknown_media_buy_ids: [],
-        package_ids: ['pkg_123'],
-        covered_package_ids: ['pkg_123'],
-        unsupported_package_ids: [],
-        unknown_package_ids: [],
-        limitations: [],
       },
       period: {
         start: '2026-08-26T00:00:00Z',
@@ -389,19 +365,19 @@ describe('reporting.core fixture: a polling-only seller implements Core', () => 
       state: 'ready',
       validated_at: '2026-08-25T00:00:00Z',
       activated_at: '2026-08-25T00:00:00Z',
-      current_coverage: {
-        status: 'full',
+      current_coverage_descriptor: {
+        coverage_owner: { kind: 'delivery_config', delivery_config_id: 'analytics-daily', delivery_config_version: 1 },
         evaluated_at: '2026-08-25T00:00:00Z',
-        media_buy_ids: ['mb_123'],
-        fully_covered_media_buy_ids: ['mb_123'],
-        partially_covered_media_buy_ids: [],
-        unsupported_media_buy_ids: [],
-        unknown_media_buy_ids: [],
-        package_ids: ['pkg_123'],
-        covered_package_ids: ['pkg_123'],
-        unsupported_package_ids: [],
-        unknown_package_ids: [],
-        limitations: [],
+      },
+      current_coverage_context: {
+        account_id: 'acc_123',
+        ledger_snapshot_id: 'ledger_core_ready',
+        ledger_as_of: '2026-08-25T00:00:00Z',
+        selection: { delivery_config_id: 'analytics-daily', delivery_config_version: 1 },
+        resolved_delivery_config_generations: [
+          { delivery_config_id: 'analytics-daily', delivery_config_version: 1, feed_purpose: 'analytics' },
+        ],
+        walk_expires_at: '2026-08-25T00:15:00Z',
       },
     }), true, JSON.stringify(validateConfigState.errors));
   });

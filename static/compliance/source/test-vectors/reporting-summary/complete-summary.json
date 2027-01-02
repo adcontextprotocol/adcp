@@ -7,34 +7,22 @@
     "ledger_snapshot_id": "ledger_acme_complete_20260801",
     "ledger_as_of": "2026-08-01T04:05:00.000Z",
     "account_id": "acc_acme_reporting",
+    "selection": { "all_accessible_media_buys": true },
+    "resolved_delivery_config_generations": [
+      { "delivery_config_id": "analytics-daily", "delivery_config_version": 1, "feed_purpose": "analytics" },
+      { "delivery_config_id": "pacing-hourly", "delivery_config_version": 1, "feed_purpose": "pacing" }
+    ],
     "scope": {
       "period_start": "2026-08-01T00:00:00.000Z",
       "period_end": "2026-08-01T01:00:00.000Z",
       "scope_closed": true,
-      "all_accessible_media_buys": true,
-      "delivery_config_generations": [
-        { "delivery_config_id": "analytics-daily", "delivery_config_version": 1, "feed_purpose": "analytics" },
-        { "delivery_config_id": "pacing-hourly", "delivery_config_version": 1, "feed_purpose": "pacing" }
-      ],
-      "feed_purposes": ["analytics", "pacing"],
-      "finality": ["snapshot"],
       "ledger_retained_from": "2026-07-01T00:00:00.000Z",
       "coverage_complete": true
     },
     "health": "complete",
-    "coverage": {
-      "status": "full",
-      "evaluated_at": "2026-08-01T01:00:00.000Z",
-      "media_buy_ids": ["mb_acme"],
-      "fully_covered_media_buy_ids": ["mb_acme"],
-      "partially_covered_media_buy_ids": [],
-      "unsupported_media_buy_ids": [],
-      "unknown_media_buy_ids": [],
-      "package_ids": ["pkg_acme"],
-      "covered_package_ids": ["pkg_acme"],
-      "unsupported_package_ids": [],
-      "unknown_package_ids": [],
-      "limitations": []
+    "coverage_descriptor": {
+      "coverage_owner": { "kind": "summary" },
+      "evaluated_at": "2026-08-01T01:00:00.000Z"
     },
     "data_through": "2026-08-01T01:00:00.000Z",
     "next_expected_at": "2026-08-01T05:00:00.000Z",

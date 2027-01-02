@@ -463,31 +463,19 @@ test('get_reporting_status carries subscription_coverage in summary but not revi
     ledger_snapshot_id: 'snap_1',
     ledger_as_of: '2026-11-21T00:00:00Z',
     account_id: 'acc_1',
+    selection: { all_accessible_media_buys: true },
+    resolved_delivery_config_generations: [],
     scope: {
       period_start: '2026-11-01T00:00:00Z',
       period_end: '2026-11-21T00:00:00Z',
       scope_closed: true,
-      all_accessible_media_buys: true,
-      delivery_config_generations: [],
-      feed_purposes: [],
-      finality: [],
       ledger_retained_from: '2026-10-01T00:00:00Z',
       coverage_complete: true,
     },
     health: 'complete',
-    coverage: {
-      status: 'full',
+    coverage_descriptor: {
+      coverage_owner: { kind: 'summary' },
       evaluated_at: '2026-11-21T00:00:00Z',
-      media_buy_ids: [],
-      fully_covered_media_buy_ids: [],
-      partially_covered_media_buy_ids: [],
-      unsupported_media_buy_ids: [],
-      unknown_media_buy_ids: [],
-      package_ids: [],
-      covered_package_ids: [],
-      unsupported_package_ids: [],
-      unknown_package_ids: [],
-      limitations: [],
     },
     data_through: null,
     obligation_counts: { total: 0, waiting: 0, healthy: 0, delayed: 0, action_required: 0, complete: 0 },
@@ -981,9 +969,11 @@ test('regranted_at, per-package offering snapshots, and offering availability ar
 });
 
 test('several offerings per version: generations and consumer-status chains carry offering_id', () => {
-  const gen = read('media-buy/get-reporting-status-response.json').properties.scope.properties.delivery_config_generations;
-  assert.ok(gen.items.properties.offering_id, 'delivery_config_generations[].offering_id');
-  assert.deepEqual(gen.items.required, ['delivery_config_id', 'delivery_config_version', 'feed_purpose'], 'offering_id stays optional');
+  const gen = read('media-buy/get-reporting-status-response.json').properties.resolved_delivery_config_generations;
+  const generation = read('core/reporting-coverage-descriptor.json').definitions.ResolvedDeliveryConfigGeneration;
+  assert.equal(gen.items.$ref, '/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration');
+  assert.ok(generation.properties.offering_id, 'resolved_delivery_config_generations[].offering_id');
+  assert.deepEqual(generation.required, ['delivery_config_id', 'delivery_config_version', 'feed_purpose'], 'offering_id stays optional');
   assert.match(gen.description, /listed once per resolved offering/);
 
   const status = read('core/reporting-consumer-status.json');

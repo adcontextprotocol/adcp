@@ -6,21 +6,13 @@
   "feed_purpose": "billing",
   "reporting_profile": "billing-v1",
   "account_id": "account-1",
-  "media_buy_ids": ["buy-1", "buy-2"],
   "scope_resolved_at": "2026-08-27T00:00:00Z",
-  "coverage": {
-    "status": "full",
-    "evaluated_at": "2026-08-27T00:00:00Z",
-    "media_buy_ids": ["buy-1", "buy-2"],
-    "fully_covered_media_buy_ids": ["buy-1", "buy-2"],
-    "partially_covered_media_buy_ids": [],
-    "unsupported_media_buy_ids": [],
-    "unknown_media_buy_ids": [],
-    "package_ids": [],
-    "covered_package_ids": [],
-    "unsupported_package_ids": [],
-    "unknown_package_ids": [],
-    "limitations": []
+  "coverage_descriptor": {
+    "coverage_owner": {
+      "kind": "obligation",
+      "reporting_obligation_id": "obligation-billing"
+    },
+    "evaluated_at": "2026-08-27T00:00:00Z"
   },
   "period": { "start": "2026-08-26T00:00:00Z", "end": "2026-08-27T00:00:00Z", "source_timezone": "UTC" },
   "expected_at": "2026-08-27T04:00:00Z",
