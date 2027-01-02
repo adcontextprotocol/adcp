@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-owner.json",
+  "title": "Reporting Coverage Owner",
+  "description": "Stable owner identity for one exact reporting coverage reconstruction.",
+  "x-adcp-model-context-inline": true,
+  "oneOf": [
+    {
+      "title": "Summary coverage owner",
+      "type": "object",
+      "properties": { "kind": { "type": "string", "const": "summary" } },
+      "required": ["kind"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Obligation coverage owner",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "const": "obligation" },
+        "reporting_obligation_id": { "$ref": "/schemas/core/reporting-obligation-id.json" }
+      },
+      "required": ["kind", "reporting_obligation_id"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Revision coverage owner",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "const": "revision" },
+        "reporting_revision_id": { "$ref": "/schemas/core/reporting-revision-id.json" }
+      },
+      "required": ["kind", "reporting_revision_id"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Delivery configuration coverage owner",
+      "type": "object",
+      "properties": {
+        "kind": { "type": "string", "const": "delivery_config" },
+        "delivery_config_id": { "$ref": "/schemas/core/reporting-delivery-config-id.json" },
+        "delivery_config_version": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["kind", "delivery_config_id", "delivery_config_version"],
+      "additionalProperties": false
+    }
+  ]
+}

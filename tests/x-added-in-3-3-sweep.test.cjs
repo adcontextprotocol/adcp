@@ -9,7 +9,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const SRC = path.join(__dirname, '..', 'static', 'schemas', 'source');
+const DIST_3_3 = path.join(__dirname, '..', 'dist', 'schemas', '3.3.0');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(SRC, f), 'utf8'));
+const loadReleased3_3 = (f) => JSON.parse(fs.readFileSync(path.join(DIST_3_3, f), 'utf8'));
 const at = (obj, keys) => keys.reduce((o, k) => o[k], obj);
 
 const WHOLE_FILE_3_3 = [
@@ -158,7 +160,6 @@ const PROPERTIES_3_3 = [
   ['core/reporting-delivery-offering.json', ['properties', 'available_from']],
   ['core/reporting-delivery-offering.json', ['properties', 'withdrawn_at']],
   ['core/reporting-consumer-status.json', ['properties', 'offering_id']],
-  ['media-buy/get-reporting-status-response.json', ['properties', 'scope', 'properties', 'delivery_config_generations', 'items', 'properties', 'offering_id']],
   ['compliance/comply-test-controller-request.json', ['properties', 'params', 'properties', 'allowed_tasks']],
   ['compliance/comply-test-controller-request.json', ['properties', 'params', 'properties', 'timezone']],
   ['compliance/comply-test-controller-response.json', ['definitions', 'SetAccountTimezoneResult']],
@@ -195,6 +196,12 @@ test('3.3 properties carry x-added-in 3.3.0', () => {
   for (const [f, keys] of PROPERTIES_3_3) {
     assert.equal(at(load(f), keys)['x-added-in'], '3.3.0', `${f} ${keys.join('.')}`);
   }
+});
+
+test('shipped 3.3 reporting status offering_id carries x-added-in 3.3.0', () => {
+  const response = loadReleased3_3('media-buy/get-reporting-status-response.json');
+  const offeringId = response.properties.scope.properties.delivery_config_generations.items.properties.offering_id;
+  assert.equal(offeringId['x-added-in'], '3.3.0');
 });
 
 test('by_spot lifecycle fields carry x-added-in 3.3.0', () => {

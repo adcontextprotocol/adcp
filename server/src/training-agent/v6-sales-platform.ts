@@ -1310,7 +1310,7 @@ export function legacyGetReportingStatusHandler(): NonNullable<LegacyMediaBuyHan
     const reportingAccount = await resolveReportingAccountDurably(principal, requestedAccount);
     // A revoked grant makes the account unknown to this caller.
     if (!reportingAccount || await callerGrantRevoked(principal, reportingAccount.accountId)) {
-      return validateReliableReportingResponse(reportingStatusUnavailable(req.view));
+      return validateReliableReportingResponse(reportingStatusUnavailable(req.view), version.servedVersion);
     }
     const accountId = reportingAccount.accountId;
     const sessionArgs = {
@@ -1351,9 +1351,10 @@ export function legacyGetReportingStatusHandler(): NonNullable<LegacyMediaBuyHan
         }),
       })),
       subscriptionOverlay,
+      'served-3x',
     );
     return supportsReliableReporting(version.servedVersion)
-      ? validateReliableReportingResponse(response)
+      ? validateReliableReportingResponse(response, version.servedVersion)
       : projectRc0ReportingStatus(response as unknown as Record<string, unknown>) as never;
   };
 }

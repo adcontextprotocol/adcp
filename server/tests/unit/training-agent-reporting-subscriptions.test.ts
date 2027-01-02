@@ -6,7 +6,13 @@ const { handleRequestAccount } = await import('../../src/training-agent/account-
 const { handleReportingSubscriptionProbe } = await import('../../src/training-agent/subscription-probe.js');
 const { getPrincipalLegacy, syncPrincipalLegacy } = await import('../../src/training-agent/principal.js');
 const { subscriptionReportingView } = await import('../../src/training-agent/subscription-coverage-service.js');
-const { getReportingStatusForAccount, validateReliableReportingResponse } = await import('../../src/training-agent/reporting-reliability.js');
+const {
+  getReportingStatusForAccount,
+  replaceReportingConfigurations,
+  setReportingMediaBuyCandidates,
+  TRAINING_REPORTING_CORE_CONFIGURATION,
+  validateReliableReportingResponse,
+} = await import('../../src/training-agent/reporting-reliability.js');
 const { buildCatalog } = await import('../../src/training-agent/product-factory.js');
 const { expectedSubscriptionPeriods } = await import('../../src/training-agent/reporting-coverage-model.js');
 
@@ -165,6 +171,45 @@ describe('reporting subscriptions: coverage', () => {
     validateReliableReportingResponse(response);
     expect((response as Json).subscription_coverage).toHaveLength(1);
     expect((response as Json).periods).toHaveLength(8);
+  });
+
+  it('expires a source coverage walk on the subscription sandbox issuing clock', async () => {
+    await advance('2030-06-01T00:00:00Z');
+    const accountId = await openAccount();
+    await sync([daily()]);
+    replaceReportingConfigurations('static:buyer-a', accountId, [TRAINING_REPORTING_CORE_CONFIGURATION], '2030-06-01T00:00:00.000Z');
+    setReportingMediaBuyCandidates('static:buyer-a', accountId, Array.from({ length: 101 }, (_, index) => ({
+      mediaBuyId: `mb_subscription_${String(index).padStart(3, '0')}`,
+      startTime: '2030-06-02T00:00:00.000Z',
+      endTime: '2030-06-06T00:00:00.000Z',
+      knownAt: '2030-06-01T12:00:00.000Z',
+      packages: [{ packageId: `pkg_subscription_${String(index).padStart(3, '0')}`, supported: false }],
+    })));
+    await advance('2030-06-05T12:00:00Z');
+    const issued = await view(accountId);
+    const summary = getReportingStatusForAccount({
+      view: 'summary',
+      account: { account_id: accountId },
+    } as never, 'static:buyer-a', accountId, issued as never) as Json;
+    const request = {
+      view: 'coverage',
+      account: { account_id: accountId },
+      selection: summary.selection,
+      resolved_delivery_config_generations: summary.resolved_delivery_config_generations,
+      coverage_owner: summary.coverage_descriptor.coverage_owner,
+      evaluated_at: summary.coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: summary.ledger_snapshot_id,
+      ledger_as_of: summary.ledger_as_of,
+    };
+    const first = getReportingStatusForAccount(request as never, 'static:buyer-a', accountId, issued as never) as Json;
+    expect(first).toMatchObject({ status: 'completed', final: false, next_coverage_cursor: expect.any(String) });
+    await advance(first.walk_expires_at);
+    const expiredClock = await view(accountId);
+    const expired = getReportingStatusForAccount({
+      ...request,
+      coverage_cursor: first.next_coverage_cursor,
+    } as never, 'static:buyer-a', accountId, expiredClock as never) as Json;
+    expect(expired).toMatchObject({ status: 'failed', failure_kind: 'lookup_unavailable' });
   });
 
   it('cuts over a timezone change at the first old-timezone boundary', async () => {

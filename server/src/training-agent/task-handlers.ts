@@ -132,6 +132,7 @@ import {
   CreativeAssetSchema,
   FormatReferenceStructuredObjectSchema,
   GetProductsRequestSchema,
+  getCanonicalToolValidator,
   ProductFiltersSchema,
   TargetingOverlayRequirementsSchema,
 } from '@adcp/sdk/schemas';
@@ -18247,6 +18248,9 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
     if (!accountRef && candidates.length === 0 && ctx.resolvedAccountId && !ctx.resolvedAccountId.startsWith('synthetic_')) {
       candidates.push({ accountId: ctx.resolvedAccountId, account: { account_id: ctx.resolvedAccountId } });
     }
+    const exactRepresentation = servesReleaseBefore(ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)
+      ? 'served-3x'
+      : 'source-latest';
     let content: Awaited<ReturnType<typeof getCoreRevisionContentPageForAccountDurably>>;
     if (accountRef) {
       // An explicit account already names the sole authorized search scope.
@@ -18260,6 +18264,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
           req.pagination,
           candidate.account,
           candidate.accountState,
+          exactRepresentation,
         );
       }
     } else {
@@ -18284,6 +18289,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
           req.pagination,
           candidate.account,
           candidate.accountState,
+          exactRepresentation,
         );
       }
     }
@@ -18300,16 +18306,31 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
         content_sha256: content.bindingSha256,
       },
       pagination: content.pagination,
+      ...(exactRepresentation === 'source-latest' && {
+        account_id: content.accountId,
+        ledger_snapshot_id: content.ledgerSnapshotId,
+        ledger_as_of: content.ledgerAsOf,
+        selection: content.selection,
+        resolved_delivery_config_generations: content.resolvedDeliveryConfigGenerations,
+        coverage_walk_expires_at: content.coverageWalkExpiresAt,
+      }),
     };
     // Exact mode is a different response contract from legacy delivery. Keep
     // the quartet fail-closed at the handler seam as well as in the source
     // schema so a future projection cannot silently omit one member.
-    const exactValidation = validateSourceSchema('media-buy/get-media-buy-delivery-response.json', {
-      status: 'completed',
-      ...exactResponse,
-    });
-    if (!exactValidation.valid) {
-      throw new Error(`Invalid exact reporting revision response: ${exactValidation.errors[0]?.message ?? 'missing exact response quartet'}`);
+    const exactPayload = { status: 'completed', ...exactResponse };
+    if (exactRepresentation === 'served-3x') {
+      const validator = getCanonicalToolValidator('get_media_buy_delivery', 'sync', {
+        adcpVersion: ctx.servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION,
+      });
+      if (!validator || !validator(exactPayload)) {
+        throw new Error(`Invalid exact reporting revision response: ${JSON.stringify(validator?.errors ?? [])}`);
+      }
+    } else {
+      const exactValidation = validateSourceSchema('media-buy/get-media-buy-delivery-response.json', exactPayload);
+      if (!exactValidation.valid) {
+        throw new Error(`Invalid exact reporting revision response: ${exactValidation.errors[0]?.message ?? 'missing exact response quartet'}`);
+      }
     }
     return exactResponse;
   }

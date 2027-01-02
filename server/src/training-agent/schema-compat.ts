@@ -33,6 +33,7 @@ export const RETAINED_SCHEMA_BUNDLE = canonicalSchemaBundleVersion(
  */
 export const RETAINED_SCHEMA_BUNDLES: Readonly<Record<string, string>> = Object.freeze({
   [SELLER_GOVERNANCE_DISCOVERY_ADCP_VERSION]: RETAINED_SCHEMA_BUNDLE,
+  '3.2-rc.0': canonicalSchemaBundleVersion('3.2-rc.0'),
   [TRAINING_AGENT_RETAINED_RC_ADCP_VERSION]: canonicalSchemaBundleVersion(TRAINING_AGENT_RETAINED_RC_ADCP_VERSION),
   [TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION]: canonicalSchemaBundleVersion(TRAINING_AGENT_RETAINED_PREVIEW_ADCP_VERSION),
 });

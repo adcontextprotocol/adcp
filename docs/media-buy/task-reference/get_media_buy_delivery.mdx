@@ -38,6 +38,14 @@ in returned order, then compute SHA-256 of RFC 8785/JCS
 `{ reporting_revision_id, row_count, control_totals, reporting_rows }`. Hashing one
 page is not verification. `pagination` is available only with
 `reporting_revision_id`; exact mode rejects every other delivery/filter selector.
+In AdCP 4.0 the embedded revision retains stable `account_id` and carries a stable
+`coverage_descriptor` rather than capped denominator arrays. The response wrapper
+repeats `account_id`, which MUST equal the revision account, and carries
+`ledger_snapshot_id`, `ledger_as_of`, the normalized revision `selection`, resolved
+configuration generations, and `coverage_walk_expires_at`. Those latter transport
+fields are not part of immutable revision metadata or either revision digest. Read
+the exact coverage through [`get_reporting_status`](/docs/media-buy/task-reference/get_reporting_status) view `coverage`; its coverage
+cursor is independent of this response's reporting-row cursor.
 When `account` is omitted, the seller searches all accounts accessible to the
 authenticated caller. Unknown and unauthorized revision/account combinations, and
 revisions whose content has expired or been compacted under

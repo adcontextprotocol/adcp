@@ -89,6 +89,26 @@
       "rationale": "`envelope_field` names the detail, and its value lists every request field path that left the accepted envelope. 4.0 removes the single-string form (#8477)."
     },
     {
+      "rule": "singular-array",
+      "match": "core/reporting-coverage-selection.json#/oneOf/0/properties/health",
+      "rationale": "`health` names the exact status-query filter already used on the wire; its array lists the accepted health values for the explicit-buy selection. Renaming it would change the proposed 4.x request contract."
+    },
+    {
+      "rule": "singular-array",
+      "match": "core/reporting-coverage-selection.json#/oneOf/0/properties/finality",
+      "rationale": "`finality` names the exact status-query filter already used on the wire; its array lists the accepted finality values for the explicit-buy selection. Renaming it would change the proposed 4.x request contract."
+    },
+    {
+      "rule": "singular-array",
+      "match": "core/reporting-coverage-selection.json#/oneOf/1/properties/health",
+      "rationale": "`health` names the exact status-query filter already used on the wire; its array lists the accepted health values for the all-accessible selection. Renaming it would change the proposed 4.x request contract."
+    },
+    {
+      "rule": "singular-array",
+      "match": "core/reporting-coverage-selection.json#/oneOf/1/properties/finality",
+      "rationale": "`finality` names the exact status-query filter already used on the wire; its array lists the accepted finality values for the all-accessible selection. Renaming it would change the proposed 4.x request contract."
+    },
+    {
       "rule": "casing",
       "match": "name:$schema",
       "rationale": "`$schema` is the JSON Schema convention for a document that names its own schema (adagents.json, brand.json, trust.json)."

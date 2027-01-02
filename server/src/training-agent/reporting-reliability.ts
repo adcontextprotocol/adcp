@@ -17,6 +17,7 @@ import type {
   ReportingRevision,
 } from '@adcp/sdk';
 import { canonicalize } from '@adcp/sdk';
+import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 import { getPool, isDatabaseInitialized } from '../db/client.js';
 import { accountScopeFromRef } from './account-scope.js';
 import { validateSourceSchema } from './source-schema.js';
@@ -38,6 +39,28 @@ export type TrainingGetReportingStatusResponse = GetReportingStatusResponse & {
   };
   next_expected_at?: string;
 };
+
+export type ReportingStatusRepresentation = 'source-latest' | 'served-3x';
+
+type SourceCoverageOwner =
+  | { kind: 'summary' }
+  | { kind: 'obligation'; reporting_obligation_id: string }
+  | { kind: 'revision'; reporting_revision_id: string };
+
+interface SourceCoverageBinding {
+  selection: Record<string, unknown>;
+  resolved_delivery_config_generations: Array<Record<string, unknown>>;
+  coverage_owner: SourceCoverageOwner;
+  evaluated_at: string;
+  coverage: ReportingCoverageFixture;
+  walk_expires_at: string;
+}
+
+interface IssuedReportingSnapshot {
+  id: string;
+  as_of: string;
+  coverage_bindings?: SourceCoverageBinding[];
+}
 
 export interface TrainingReportingAdjustment {
   reporting_adjustment_id: string;
@@ -72,10 +95,21 @@ function boundedReportingStatusIssues(issues: ReportingStatusIssue[]): Reporting
 /** Validate the RC.1 Reliable Reporting wire shape at the handler seam. */
 export function validateReliableReportingResponse(
   value: unknown,
+  servedVersion?: string,
 ): TrainingGetReportingStatusResponse {
-  const validation = validateSourceSchema('media-buy/get-reporting-status-response.json', value);
-  if (!validation.valid) {
-    throw new Error(`Invalid Reliable Reporting response: ${JSON.stringify(validation.errors)}`);
+  if (servedVersion) {
+    const validator = getCanonicalToolValidator('get_reporting_status', 'sync', { adcpVersion: servedVersion });
+    if (!validator) {
+      throw new Error(`Reliable Reporting response schema not found for AdCP ${servedVersion}`);
+    }
+    if (!validator(value)) {
+      throw new Error(`Invalid Reliable Reporting response: ${JSON.stringify(validator.errors ?? [])}`);
+    }
+  } else {
+    const validation = validateSourceSchema('media-buy/get-reporting-status-response.json', value);
+    if (!validation.valid) {
+      throw new Error(`Invalid Reliable Reporting response: ${JSON.stringify(validation.errors)}`);
+    }
   }
   return value as TrainingGetReportingStatusResponse;
 }
@@ -469,7 +503,7 @@ interface ReportingLedger {
   /** Append-only authenticated consumer status history for this caller/account. */
   consumerStatuses: Array<Record<string, unknown>>;
   /** Bounded set of ledger snapshots this caller was actually issued. */
-  issuedSnapshots: Array<{ id: string; as_of: string }>;
+  issuedSnapshots: IssuedReportingSnapshot[];
   managedResourceReadable?: boolean;
   managedAccessRevoked?: boolean;
   /** Sandbox-only negative fixture: expected periods intentionally absent from the ledger. */
@@ -608,7 +642,7 @@ interface SerializedReportingLedger {
   receipts?: Array<Record<string, unknown>>;
   adjustment_receipts?: Array<Record<string, unknown>>;
   consumer_statuses?: Array<Record<string, unknown>>;
-  issued_snapshots?: Array<{ id: string; as_of: string }>;
+  issued_snapshots?: IssuedReportingSnapshot[];
   managed_resource_readable?: boolean;
   managed_access_revoked?: boolean;
   suppressed_obligation_ids: string[];
@@ -971,6 +1005,15 @@ function iso(ms: number): string {
 function stableId(kind: string, values: readonly string[]): string {
   const digest = createHash('sha256').update(values.join('\u001f')).digest('hex').slice(0, 24);
   return `${kind}.${digest}`;
+}
+
+function compareUnicodeCodePoints(left: string, right: string): number {
+  const leftPoints = Array.from(left, value => value.codePointAt(0)!);
+  const rightPoints = Array.from(right, value => value.codePointAt(0)!);
+  for (let index = 0; index < Math.min(leftPoints.length, rightPoints.length); index += 1) {
+    if (leftPoints[index] !== rightPoints[index]) return leftPoints[index]! - rightPoints[index]!;
+  }
+  return leftPoints.length - rightPoints.length;
 }
 
 function parseInstant(value: string): number {
@@ -3283,11 +3326,41 @@ function projectConsumerStatus(
  * change: issuing a snapshot commits no immutable record.
  */
 function rememberIssuedSnapshotId(ledger: ReportingLedger, snapshotId: string, asOf: string): void {
-  if (ledger.issuedSnapshots.some(snapshot => snapshot.id === snapshotId)) return;
-  ledger.issuedSnapshots.push({ id: snapshotId, as_of: asOf });
+  const existing = ledger.issuedSnapshots.find(snapshot => snapshot.id === snapshotId && snapshot.as_of === asOf);
+  if (!existing) ledger.issuedSnapshots.push({ id: snapshotId, as_of: asOf });
   if (ledger.issuedSnapshots.length > RETAINED_ISSUED_SNAPSHOTS) {
     ledger.issuedSnapshots.splice(0, ledger.issuedSnapshots.length - RETAINED_ISSUED_SNAPSHOTS);
   }
+}
+
+function rememberSourceCoverageBinding(
+  ledger: ReportingLedger,
+  snapshotId: string,
+  asOf: string,
+  binding: Omit<SourceCoverageBinding, 'walk_expires_at'>,
+): void {
+  rememberIssuedSnapshotId(ledger, snapshotId, asOf);
+  const snapshot = ledger.issuedSnapshots.find(candidate => candidate.id === snapshotId && candidate.as_of === asOf);
+  if (!snapshot) return;
+  const resolved = {
+    ...structuredClone(binding),
+    walk_expires_at: iso(parseInstant(asOf) + PAGE_CURSOR_TTL_MS),
+  };
+  const key = canonicalize({
+    selection: resolved.selection,
+    resolved_delivery_config_generations: resolved.resolved_delivery_config_generations,
+    coverage_owner: resolved.coverage_owner,
+    evaluated_at: resolved.evaluated_at,
+  });
+  snapshot.coverage_bindings ??= [];
+  const index = snapshot.coverage_bindings.findIndex(candidate => canonicalize({
+    selection: candidate.selection,
+    resolved_delivery_config_generations: candidate.resolved_delivery_config_generations,
+    coverage_owner: candidate.coverage_owner,
+    evaluated_at: candidate.evaluated_at,
+  }) === key);
+  if (index === -1) snapshot.coverage_bindings.push(resolved);
+  else snapshot.coverage_bindings[index] = resolved;
 }
 
 /**
@@ -3703,10 +3776,17 @@ function cursorFor(
   snapshot: Omit<StoredPageSnapshot, 'expiresAtMs'>,
   offset: number,
   snapshotId?: string,
+  cursorToken?: string,
 ): string {
   sweepPageCursors(ledger);
   const resolvedSnapshotId = snapshotId ?? randomBytes(24).toString('base64url');
-  const token = randomBytes(24).toString('base64url');
+  if (snapshotId && cursorToken === undefined) {
+    const existing = [...ledger.pageCursors].find(([, cursor]) => (
+      cursor.snapshotId === snapshotId && cursor.offset === offset
+    ));
+    if (existing) return existing[0];
+  }
+  const token = cursorToken ?? randomBytes(24).toString('base64url');
   const expiresAtMs = Date.now() + PAGE_CURSOR_TTL_MS;
   if (!ledger.pageSnapshots.has(resolvedSnapshotId)) {
     ledger.pageSnapshots.set(resolvedSnapshotId, {
@@ -3732,14 +3812,14 @@ function cursorFor(
 function snapshotFromCursor(
   ledger: ReportingLedger,
   cursor: string | undefined,
-  scope: string,
+  scope: string | readonly string[],
 ): ResolvedPageSnapshot | undefined | null {
   sweepPageCursors(ledger);
   if (!cursor) return undefined;
   const pageCursor = ledger.pageCursors.get(cursor);
   const snapshot = pageCursor && ledger.pageSnapshots.get(pageCursor.snapshotId);
-  if (!pageCursor || !snapshot || snapshot.scope !== scope) {
-    if (pageCursor) ledger.pageCursors.delete(cursor);
+  const acceptedScopes = typeof scope === 'string' ? [scope] : scope;
+  if (!pageCursor || !snapshot || !acceptedScopes.includes(snapshot.scope)) {
     return null;
   }
   return {
@@ -3762,14 +3842,272 @@ export interface ReportingSubscriptionOverlay {
   finality: string[];
 }
 
+function normalizedSourceSelection(params: TrainingGetReportingStatusRequest): Record<string, unknown> {
+  if (params.view === 'revision') {
+    return { reporting_revision_id: params.reporting_revision_id };
+  }
+  return {
+    ...(params.media_buy_ids
+      ? { media_buy_ids: [...params.media_buy_ids].sort(compareUnicodeCodePoints) }
+      : { all_accessible_media_buys: true }),
+    ...(params.delivery_config_ids && { delivery_config_ids: [...params.delivery_config_ids].sort(compareUnicodeCodePoints) }),
+    ...(params.feed_purposes && { feed_purposes: [...params.feed_purposes].sort(compareUnicodeCodePoints) }),
+    ...(params.health && { health: [...params.health].sort(compareUnicodeCodePoints) }),
+    ...(params.finality && { finality: [...params.finality].sort(compareUnicodeCodePoints) }),
+    ...(params.period && { period: { start: params.period.start, end: params.period.end } }),
+  };
+}
+
+function normalizedSourceGenerations(
+  params: TrainingGetReportingStatusRequest,
+  configs: StoredConfig[],
+  subscriptions?: ReportingSubscriptionOverlay,
+): Array<Record<string, unknown>> {
+  const ordinary = configs
+    .filter(entry => !params.feed_purposes || params.feed_purposes.includes(entry.config.feed_purpose))
+    .filter(entry => !params.finality || params.finality.includes(entry.config.required_finality))
+    .map(entry => ({
+      delivery_config_id: entry.config.delivery_config_id,
+      delivery_config_version: entry.config.delivery_config_version,
+      feed_purpose: entry.config.feed_purpose,
+      offering_id: entry.config.offering_id,
+    }));
+  const subscription = (subscriptions?.generations ?? [])
+    .filter(generation => !params.feed_purposes || params.feed_purposes.includes(generation.feed_purpose as never))
+    .filter(generation => !params.finality || (subscriptions?.records ?? []).some(record => (
+      record.delivery_config_id === generation.delivery_config_id
+      && record.delivery_config_version === generation.delivery_config_version
+      && record.offering_id === generation.offering_id
+      && params.finality?.includes(record.required_finality as never)
+    )))
+    .map(generation => ({ ...generation }));
+  const unique = new Map<string, Record<string, unknown>>();
+  for (const generation of [...ordinary, ...subscription]) {
+    unique.set(canonicalize(generation), generation);
+  }
+  return [...unique.values()].sort((left, right) => canonicalize(left).localeCompare(canonicalize(right)));
+}
+
+function sourceCoverageDescriptor(coverage_owner: SourceCoverageOwner, evaluated_at: string): Record<string, unknown> {
+  return { coverage_owner, evaluated_at };
+}
+
+function sourceObligationProjection(obligation: ReportingObligation): {
+  value: Record<string, unknown>;
+  coverage: ReportingCoverageFixture;
+  owner: SourceCoverageOwner;
+  evaluatedAt: string;
+} | undefined {
+  const record = obligation as unknown as Record<string, unknown>;
+  const coverage = record.coverage as ReportingCoverageFixture | undefined;
+  const obligationIdValue = record.reporting_obligation_id;
+  const evaluatedAt = record.scope_resolved_at;
+  if (!coverage || typeof obligationIdValue !== 'string' || typeof evaluatedAt !== 'string'
+    || coverage.evaluated_at !== evaluatedAt) return undefined;
+  const { media_buy_ids: _mediaBuyIds, coverage: _coverage, ...value } = record;
+  const owner = { kind: 'obligation', reporting_obligation_id: obligationIdValue } as const;
+  return {
+    value: { ...structuredClone(value), coverage_descriptor: sourceCoverageDescriptor(owner, evaluatedAt) },
+    coverage: structuredClone(coverage),
+    owner,
+    evaluatedAt,
+  };
+}
+
+function sourceRevisionProjection(revision: ReportingRevision): {
+  value: Record<string, unknown>;
+  coverage: ReportingCoverageFixture;
+  owner: SourceCoverageOwner;
+  evaluatedAt: string;
+} | undefined {
+  const record = revision as unknown as Record<string, unknown>;
+  const coverage = record.coverage as ReportingCoverageFixture | undefined;
+  const revisionIdValue = record.reporting_revision_id;
+  const evaluatedAt = coverage?.evaluated_at;
+  if (!coverage || typeof revisionIdValue !== 'string' || typeof evaluatedAt !== 'string') return undefined;
+  const { media_buy_ids: _mediaBuyIds, coverage: _coverage, ...value } = record;
+  const owner = { kind: 'revision', reporting_revision_id: revisionIdValue } as const;
+  return {
+    value: { ...structuredClone(value), coverage_descriptor: sourceCoverageDescriptor(owner, evaluatedAt) },
+    coverage: structuredClone(coverage),
+    owner,
+    evaluatedAt,
+  };
+}
+
+function sourceRevisionGenerations(
+  ledger: ReportingLedger,
+  revision: ReportingRevision,
+  subscriptions?: ReportingSubscriptionOverlay,
+): Array<Record<string, unknown>> | undefined {
+  const obligationIds = [...ledger.publishedRevisions]
+    .filter(([obligationIdValue]) => retainedRevisionChain(ledger, obligationIdValue)
+      .some(candidate => candidate.reporting_revision_id === revision.reporting_revision_id))
+    .map(([obligationIdValue]) => obligationIdValue);
+  const ordinary = ledger.history.filter(entry => obligationIds.includes(
+    obligationId(revision.account_id, entry.config, revision.period.end),
+  ));
+  const subscriptionRecords = (subscriptions?.records ?? []).filter(record => (
+    obligationIds.includes(String(record.reporting_obligation_id))
+    && record.period && (record.period as Record<string, unknown>).end === revision.period.end
+  ));
+  const subscriptionGenerations = (subscriptions?.generations ?? []).filter(generation => subscriptionRecords.some(record => (
+    record.delivery_config_id === generation.delivery_config_id
+    && record.delivery_config_version === generation.delivery_config_version
+    && record.offering_id === generation.offering_id
+  )));
+  const generations = normalizedSourceGenerations(
+    { view: 'revision', reporting_revision_id: revision.reporting_revision_id } as TrainingGetReportingStatusRequest,
+    ordinary,
+    subscriptions ? { ...subscriptions, generations: subscriptionGenerations } : undefined,
+  );
+  return generations.length > 0 ? generations : undefined;
+}
+
+function sourceCoverageResponse(
+  ledger: ReportingLedger,
+  params: TrainingGetReportingStatusRequest,
+  accountId: string,
+  issuingNowMs?: number,
+): TrainingGetReportingStatusResponse {
+  const request = params as unknown as Record<string, unknown>;
+  const snapshotId = request.ledger_snapshot_id;
+  const asOf = request.ledger_as_of;
+  const selection = request.selection;
+  const generations = request.resolved_delivery_config_generations;
+  const owner = request.coverage_owner;
+  const evaluatedAt = request.evaluated_at;
+  if (typeof snapshotId !== 'string' || typeof asOf !== 'string' || !selection || !Array.isArray(generations)
+    || !owner || typeof evaluatedAt !== 'string') return unavailable('coverage' as never);
+  const snapshot = ledger.issuedSnapshots.find(candidate => candidate.id === snapshotId && candidate.as_of === asOf);
+  const expectedKey = canonicalize({
+    selection,
+    resolved_delivery_config_generations: generations,
+    coverage_owner: owner,
+    evaluated_at: evaluatedAt,
+  });
+  const binding = snapshot?.coverage_bindings?.find(candidate => canonicalize({
+    selection: candidate.selection,
+    resolved_delivery_config_generations: candidate.resolved_delivery_config_generations,
+    coverage_owner: candidate.coverage_owner,
+    evaluated_at: candidate.evaluated_at,
+  }) === expectedKey);
+  const currentTime = ledger.virtualNow ? parseInstant(ledger.virtualNow) : issuingNowMs ?? Date.now();
+  if (!binding || currentTime >= parseInstant(binding.walk_expires_at)) return unavailable('coverage' as never);
+  const coverageScope = stableId('reporting-coverage', [accountId, String(snapshotId), String(asOf), expectedKey]);
+  const coverageSnapshot = snapshotFromCursor(
+    ledger,
+    typeof request.coverage_cursor === 'string' ? request.coverage_cursor : undefined,
+    coverageScope,
+  );
+  if (coverageSnapshot === null) return unavailable('coverage' as never);
+  const mediaBuyIds = [...binding.coverage.media_buy_ids].sort(compareUnicodeCodePoints);
+  const packageIds = [...binding.coverage.package_ids].sort(compareUnicodeCodePoints);
+  const mediaBuyPages = Array.from({ length: Math.max(1, Math.ceil(mediaBuyIds.length / 1000)) }, (_, index) => (
+    mediaBuyIds.slice(index * 1000, (index + 1) * 1000)
+  ));
+  const packagePages = Array.from({ length: Math.max(1, Math.ceil(packageIds.length / 1000)) }, (_, index) => (
+    packageIds.slice(index * 1000, (index + 1) * 1000)
+  ));
+  const orderedLimitations = [...binding.coverage.limitations].sort((left, right) => {
+    if (left.media_buy_id !== right.media_buy_id) return compareUnicodeCodePoints(left.media_buy_id, right.media_buy_id);
+    if (left.reason !== right.reason) return compareUnicodeCodePoints(left.reason, right.reason);
+    const leftPackages = canonicalize(left.package_ids ?? []);
+    const rightPackages = canonicalize(right.package_ids ?? []);
+    return leftPackages < rightPackages ? -1 : leftPackages > rightPackages ? 1 : 0;
+  });
+  const limitationFragments = orderedLimitations.flatMap((limitation, limitation_ordinal) => {
+    const packageChunks = limitation.package_ids
+      ? Array.from({ length: Math.ceil(limitation.package_ids.length / 1000) }, (_, index) => (
+          [...limitation.package_ids!].sort(compareUnicodeCodePoints).slice(index * 1000, (index + 1) * 1000)
+        ))
+      : [undefined];
+    return packageChunks.map((package_ids, fragment_index) => ({
+      reason: limitation.reason,
+      media_buy_id: limitation.media_buy_id,
+      ...(package_ids && { package_ids }),
+      limitation_ordinal,
+      fragment_index,
+      fragment_count: packageChunks.length,
+    }));
+  });
+  const limitationPages = Array.from({ length: Math.max(1, Math.ceil(limitationFragments.length / 100)) }, (_, index) => (
+    limitationFragments.slice(index * 100, (index + 1) * 100)
+  ));
+  const pageCount = Math.max(mediaBuyPages.length, packagePages.length, limitationPages.length);
+  const pageIndex = coverageSnapshot?.offset ?? 0;
+  if (pageIndex >= pageCount) return unavailable('coverage' as never);
+  const pageMediaBuyIds = mediaBuyPages[pageIndex] ?? [];
+  const pagePackageIds = packagePages[pageIndex] ?? [];
+  const fullyCoveredMediaBuyIds = new Set(binding.coverage.fully_covered_media_buy_ids);
+  const partiallyCoveredMediaBuyIds = new Set(binding.coverage.partially_covered_media_buy_ids);
+  const unsupportedMediaBuyIds = new Set(binding.coverage.unsupported_media_buy_ids);
+  const unknownMediaBuyIds = new Set(binding.coverage.unknown_media_buy_ids);
+  const coveredPackageIds = new Set(binding.coverage.covered_package_ids);
+  const unsupportedPackageIds = new Set(binding.coverage.unsupported_package_ids);
+  const unknownPackageIds = new Set(binding.coverage.unknown_package_ids);
+  const page = {
+    media_buy_ids: pageMediaBuyIds,
+    fully_covered_media_buy_ids: pageMediaBuyIds.filter(id => fullyCoveredMediaBuyIds.has(id)),
+    partially_covered_media_buy_ids: pageMediaBuyIds.filter(id => partiallyCoveredMediaBuyIds.has(id)),
+    unsupported_media_buy_ids: pageMediaBuyIds.filter(id => unsupportedMediaBuyIds.has(id)),
+    unknown_media_buy_ids: pageMediaBuyIds.filter(id => unknownMediaBuyIds.has(id)),
+    package_ids: pagePackageIds,
+    covered_package_ids: pagePackageIds.filter(id => coveredPackageIds.has(id)),
+    unsupported_package_ids: pagePackageIds.filter(id => unsupportedPackageIds.has(id)),
+    unknown_package_ids: pagePackageIds.filter(id => unknownPackageIds.has(id)),
+    limitations: limitationPages[pageIndex] ?? [],
+  };
+  const final = pageIndex === pageCount - 1;
+  return {
+    status: 'completed',
+    view: 'coverage',
+    ledger_snapshot_id: snapshotId,
+    ledger_as_of: asOf,
+    account_id: accountId,
+    selection: structuredClone(selection),
+    resolved_delivery_config_generations: structuredClone(generations),
+    coverage_owner: structuredClone(owner),
+    evaluated_at: evaluatedAt,
+    walk_expires_at: binding.walk_expires_at,
+    page_index: pageIndex,
+    page,
+    final,
+    ...(!final && {
+      next_coverage_cursor: cursorFor(
+        ledger,
+        { scope: coverageScope, nowMs: currentTime, resources: [], common: {} },
+        pageIndex + 1,
+        coverageSnapshot?.snapshotId ?? stableId('reporting-coverage-snapshot', [coverageScope]),
+        stableId('reporting-coverage-cursor', [coverageScope, String(pageIndex + 1)]),
+      ),
+    }),
+    ...(final && {
+      full_scope: {
+        status: binding.coverage.status,
+        media_buy_count: binding.coverage.media_buy_ids.length,
+        package_count: binding.coverage.package_ids.length,
+        limitation_count: binding.coverage.limitations.length,
+        limitation_fragment_count: limitationFragments.length,
+      },
+    }),
+  } as unknown as TrainingGetReportingStatusResponse;
+}
+
 export function getReportingStatusForAccount(
   params: TrainingGetReportingStatusRequest,
   principal: string | undefined,
   accountId: string,
   subscriptions?: ReportingSubscriptionOverlay,
+  representation: ReportingStatusRepresentation = 'source-latest',
 ): TrainingGetReportingStatusResponse {
   const request = params;
   const ledger = ledgerFor(principal, accountId);
+  if ((params.view as string) === 'coverage') {
+    return representation === 'source-latest'
+      ? sourceCoverageResponse(ledger, params, accountId, subscriptions?.nowMs)
+      : unavailable(params.view);
+  }
   const checkpointScope = stableId('reporting-change-scope', [
     callerScope(principal, accountId), JSON.stringify({
       delivery_config_ids: params.delivery_config_ids ? [...params.delivery_config_ids].sort() : params.delivery_config_ids,
@@ -3783,10 +4121,21 @@ export function getReportingStatusForAccount(
   const cursorScope = stableId('reporting-page', [
     checkpointScope,
     params.view,
+    representation,
     params.reporting_revision_id ?? '',
     request.changes_after ?? 'full',
   ]);
-  const snapshot = snapshotFromCursor(ledger, params.pagination?.cursor, cursorScope);
+  const legacyServedCursorScope = stableId('reporting-page', [
+    checkpointScope,
+    params.view,
+    params.reporting_revision_id ?? '',
+    request.changes_after ?? 'full',
+  ]);
+  const snapshot = snapshotFromCursor(
+    ledger,
+    params.pagination?.cursor,
+    representation === 'served-3x' ? [cursorScope, legacyServedCursorScope] : cursorScope,
+  );
   if (snapshot === null) return unavailable(params.view);
   // Opaque server-held cursors pin both ledger_as_of and the complete resource
   // set. Callers cannot forge timestamps/offsets or observe concurrent writes
@@ -3844,6 +4193,10 @@ export function getReportingStatusForAccount(
     .sort((a, b) => a.obligation.period.start.localeCompare(b.obligation.period.start));
   const subscriptionGenerations = (subscriptions?.generations ?? [])
     .filter(generation => !requestedConfigIds || requestedConfigIds.includes(generation.delivery_config_id));
+  const sourceSelection = normalizedSourceSelection(params);
+  const sourceGenerations = normalizedSourceGenerations(params, configs, subscriptions
+    ? { ...subscriptions, generations: subscriptionGenerations }
+    : undefined);
   const records = periodScopedRecords
     .filter(record => !params.media_buy_ids
       || params.media_buy_ids.some(id => record.obligation.media_buy_ids.includes(id)))
@@ -3905,26 +4258,59 @@ export function getReportingStatusForAccount(
       ...ledger.receipts.filter(receipt => receipt.reporting_revision_id === revision.reporting_revision_id)
         .map(receipt => ({ kind: 'receipt' as const, receipt })),
     ];
+    const projectedRevision = representation === 'source-latest'
+      ? sourceRevisionProjection(withTrainingFinality(revision))
+      : undefined;
+    const revisionGenerations = representation === 'source-latest'
+      ? sourceRevisionGenerations(ledger, revision, subscriptions)
+      : undefined;
+    if (representation === 'source-latest' && (!projectedRevision || !revisionGenerations)) {
+      return unavailable(params.view);
+    }
     const revisionCommon = snapshot?.common ?? {
       status: 'completed',
       view: 'revision',
       ledger_snapshot_id: stableId('reporting-ledger', [callerScope(principal, accountId), iso(nowMs), String(ledger.version)]),
       ledger_as_of: iso(nowMs),
       account_id: accountId,
-      revision,
+      ...(representation === 'source-latest'
+        ? {
+            selection: sourceSelection,
+            resolved_delivery_config_generations: revisionGenerations,
+            revision: projectedRevision?.value,
+          }
+        : { revision }),
     };
     rememberIssuedSnapshotId(
       ledger,
       String(revisionCommon.ledger_snapshot_id),
       String(revisionCommon.ledger_as_of),
     );
+    const revisionBindingSelection = revisionCommon.selection as Record<string, unknown> | undefined;
+    const revisionBindingGenerations = revisionCommon.resolved_delivery_config_generations as Array<Record<string, unknown>> | undefined;
+    if (representation === 'source-latest' && projectedRevision && revisionGenerations) {
+      rememberSourceCoverageBinding(
+        ledger,
+        String(revisionCommon.ledger_snapshot_id),
+        String(revisionCommon.ledger_as_of),
+        {
+          selection: revisionBindingSelection ?? sourceSelection,
+          resolved_delivery_config_generations: revisionBindingGenerations ?? revisionGenerations,
+          coverage_owner: projectedRevision.owner,
+          evaluated_at: projectedRevision.evaluatedAt,
+          coverage: projectedRevision.coverage,
+        },
+      );
+    }
     const revisionSnapshot = snapshot?.resources ?? revisionResources;
     const offset = snapshot?.offset ?? 0;
     const page = revisionSnapshot.slice(offset, offset + (params.pagination?.max_results ?? 100));
     const hasMore = offset + page.length < revisionSnapshot.length;
     return {
       ...revisionCommon,
-      revision: withTrainingFinality(revisionCommon.revision as ReportingRevision),
+      revision: representation === 'source-latest'
+        ? revisionCommon.revision
+        : withTrainingFinality(revisionCommon.revision as ReportingRevision),
       adjustments: page.filter((item): item is Extract<PageResource, { kind: 'adjustment' }> => item.kind === 'adjustment').map(item => item.adjustment),
       adjustment_receipts: page.filter((item): item is Extract<PageResource, { kind: 'adjustment_receipt' }> => item.kind === 'adjustment_receipt').map(item => item.adjustmentReceipt),
       consumer_statuses: page.filter((item): item is Extract<PageResource, { kind: 'consumer_status' }> => item.kind === 'consumer_status').map(item => item.consumerStatus),
@@ -4025,13 +4411,47 @@ export function getReportingStatusForAccount(
       subscription_coverage: structuredClone(subscriptions.coverage),
     }),
   };
+  const sourceScope = {
+    period_start: scope.period_start,
+    period_end: scope.period_end,
+    scope_closed: scope.scope_closed,
+    ledger_retained_from: scope.ledger_retained_from,
+    coverage_complete: scope.coverage_complete,
+  };
+  const { coverage: _legacyCoverage, ...commonWithoutCoverage } = common;
+  const sourceCommon = {
+    ...commonWithoutCoverage,
+    selection: sourceSelection,
+    resolved_delivery_config_generations: sourceGenerations,
+    scope: sourceScope,
+  };
   if (params.view === 'summary') {
     const futurePeriodStart = health === 'complete' ? nextScheduledPeriodStart(configs, nowMs) : undefined;
-    rememberIssuedSnapshotId(ledger, common.ledger_snapshot_id, common.ledger_as_of);
+    const summaryCommon = representation === 'source-latest'
+      ? {
+          ...sourceCommon,
+          coverage_descriptor: sourceCoverageDescriptor({ kind: 'summary' }, common.ledger_as_of),
+        }
+      : common;
+    rememberIssuedSnapshotId(ledger, summaryCommon.ledger_snapshot_id, summaryCommon.ledger_as_of);
+    if (representation === 'source-latest') {
+      rememberSourceCoverageBinding(
+        ledger,
+        summaryCommon.ledger_snapshot_id,
+        summaryCommon.ledger_as_of,
+        {
+          selection: sourceSelection,
+          resolved_delivery_config_generations: sourceGenerations,
+          coverage_owner: { kind: 'summary' },
+          evaluated_at: summaryCommon.ledger_as_of,
+          coverage,
+        },
+      );
+    }
     return {
-      ...common,
+      ...summaryCommon,
       ...(futurePeriodStart && { next_expected_at: futurePeriodStart }),
-    } as GetReportingStatusResponse;
+    } as unknown as GetReportingStatusResponse;
   }
   const filtered = params.health
     ? deltaRecords.filter(record => params.health?.includes(record.obligation.health))
@@ -4070,7 +4490,10 @@ export function getReportingStatusForAccount(
   const resources = snapshot?.resources ?? [...currentResources, ...consumerStatusResources];
   const scopeFingerprint = createHash('sha256').update(checkpointScope).digest('hex').slice(0, 16);
   const currentChangesCheckpoint = `reporting_change_${ledger.version}_${scopeFingerprint}`;
-  const responseCommon = snapshot?.common ?? { ...common, changes_checkpoint: currentChangesCheckpoint };
+  const responseCommon = snapshot?.common ?? {
+    ...(representation === 'source-latest' ? sourceCommon : common),
+    changes_checkpoint: currentChangesCheckpoint,
+  };
   rememberIssuedSnapshotId(
     ledger,
     String(responseCommon.ledger_snapshot_id),
@@ -4079,12 +4502,51 @@ export function getReportingStatusForAccount(
   const offset = snapshot?.offset ?? 0;
   const page = resources.slice(offset, offset + (params.pagination?.max_results ?? 100));
   const hasMore = offset + page.length < resources.length;
+  const sourcePeriods = representation === 'source-latest'
+    ? page.filter(item => item.kind === 'period').map(item => sourceObligationProjection(item.record.obligation))
+    : [];
+  const sourceRevisions = representation === 'source-latest'
+    ? page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision
+      ? [sourceRevisionProjection(withTrainingFinality(item.record.revision))]
+      : [])
+    : [];
+  if (representation === 'source-latest'
+    && (sourcePeriods.some(item => item === undefined) || sourceRevisions.some(item => item === undefined))) {
+    return unavailable(params.view);
+  }
+  if (representation === 'source-latest') {
+    const bindingSelection = responseCommon.selection as Record<string, unknown>;
+    const bindingGenerations = responseCommon.resolved_delivery_config_generations as Array<Record<string, unknown>>;
+    for (const projected of [...sourcePeriods, ...sourceRevisions]) {
+      if (!projected) continue;
+      rememberSourceCoverageBinding(
+        ledger,
+        String(responseCommon.ledger_snapshot_id),
+        String(responseCommon.ledger_as_of),
+        {
+          selection: projected.owner.kind === 'obligation'
+            ? { reporting_obligation_id: projected.owner.reporting_obligation_id }
+            : projected.owner.kind === 'revision'
+              ? { reporting_revision_id: projected.owner.reporting_revision_id }
+              : bindingSelection,
+          resolved_delivery_config_generations: bindingGenerations,
+          coverage_owner: projected.owner,
+          evaluated_at: projected.evaluatedAt,
+          coverage: projected.coverage,
+        },
+      );
+    }
+  }
   return {
     ...responseCommon,
     status: 'completed',
     view: 'periods',
-    periods: page.filter(item => item.kind === 'period').map(item => item.record.obligation),
-    revisions: page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision ? [withTrainingFinality(item.record.revision)] : []),
+    periods: representation === 'source-latest'
+      ? sourcePeriods.flatMap(item => item ? [item.value] : [])
+      : page.filter(item => item.kind === 'period').map(item => item.record.obligation),
+    revisions: representation === 'source-latest'
+      ? sourceRevisions.flatMap(item => item ? [item.value] : [])
+      : page.filter(item => item.kind === 'revision').flatMap(item => item.record.revision ? [withTrainingFinality(item.record.revision)] : []),
     adjustments: page.filter((item): item is Extract<PageResource, { kind: 'adjustment' }> => item.kind === 'adjustment')
       .map(item => item.adjustment),
     adjustment_receipts: page
@@ -4287,13 +4749,14 @@ export async function getReportingStatusForAccountDurably(
     packages?: ReportingPackageApplicability[];
   }>,
   subscriptions?: ReportingSubscriptionOverlay,
+  representation: ReportingStatusRepresentation = 'source-latest',
 ): Promise<TrainingGetReportingStatusResponse> {
   // A status read may commit the first frozen all_media_buys denominator for
   // an elapsed period, so it is a durable ledger mutation even though the
   // protocol task itself is read-only.
   return await withDurableReportingLedger(principal, accountId, true, () => {
     setReportingMediaBuyCandidates(principal, accountId, mediaBuyCandidates);
-    return getReportingStatusForAccount(params, principal, accountId, subscriptions);
+    return getReportingStatusForAccount(params, principal, accountId, subscriptions, representation);
   });
 }
 
@@ -4432,10 +4895,17 @@ export async function getCoreRevisionContentPageForAccountDurably(
   pagination: { max_results?: number; cursor?: string } | undefined,
   account?: AccountRef,
   accountState?: Record<string, unknown>,
+  representation: ReportingStatusRepresentation = 'source-latest',
 ): Promise<{
   revision: ReportingRevision;
   rows: Array<Record<string, unknown>>;
   bindingSha256: string;
+  accountId: string;
+  ledgerSnapshotId: string;
+  ledgerAsOf: string;
+  selection?: Record<string, unknown>;
+  resolvedDeliveryConfigGenerations?: Array<Record<string, unknown>>;
+  coverageWalkExpiresAt?: string;
   pagination: { has_more: boolean; cursor?: string; total_count: number };
 } | undefined> {
   recordReportingRevisionReadForTesting('persisting_page_read', accountId);
@@ -4444,32 +4914,82 @@ export async function getCoreRevisionContentPageForAccountDurably(
     const initial = getCoreRevisionContentForAccount(principal, accountId, reportingRevisionId);
     const initialScope = initial && stableId('reporting-exact-read', [
       callerScope(principal, accountId), reportingRevisionId, initial.bindingSha256,
+      ...(representation === 'source-latest' ? ['source-latest'] : []),
     ]);
     const snapshot = snapshotFromCursor(ledger, pagination?.cursor, initialScope ?? 'unavailable');
     if (snapshot === null) return undefined;
+    const initialRevision = initial && withTrainingFinality(initial.revision);
+    const initialProjection = representation === 'source-latest' && initialRevision
+      ? sourceRevisionProjection(initialRevision)
+      : undefined;
+    const initialGenerations = representation === 'source-latest' && initial
+      ? sourceRevisionGenerations(ledger, initial.revision)
+      : undefined;
+    const nowMs = snapshot?.nowMs ?? (ledger.virtualNow ? parseInstant(ledger.virtualNow) : Date.now());
+    const ledgerAsOf = snapshot?.common.ledger_as_of as string | undefined ?? iso(nowMs);
+    const ledgerSnapshotId = snapshot?.common.ledger_snapshot_id as string | undefined
+      ?? stableId('reporting-ledger', [callerScope(principal, accountId), ledgerAsOf, String(ledger.version)]);
+    const selection = snapshot?.common.selection as Record<string, unknown> | undefined
+      ?? { reporting_revision_id: reportingRevisionId };
+    const resolvedDeliveryConfigGenerations = snapshot?.common.resolved_delivery_config_generations as Array<Record<string, unknown>> | undefined
+      ?? initialGenerations;
+    const coverageWalkExpiresAt = snapshot?.common.coverage_walk_expires_at as string | undefined
+      ?? iso(nowMs + PAGE_CURSOR_TTL_MS);
     const revision = snapshot
-      ? withTrainingFinality(snapshot.common.reporting_revision as ReportingRevision)
-      : initial?.revision;
+      ? snapshot.common.reporting_revision as ReportingRevision
+      : representation === 'source-latest'
+        ? initialProjection?.value as unknown as ReportingRevision | undefined
+        : initialRevision;
     const bindingSha256 = snapshot?.exactBindingSha256 ?? initial?.bindingSha256;
     const allRows = snapshot?.exactRows ?? initial?.rows;
     if (!revision || !bindingSha256 || !allRows) return undefined;
-    const scope = stableId('reporting-exact-read', [callerScope(principal, accountId), reportingRevisionId, bindingSha256]);
+    if (representation === 'source-latest') {
+      if (!resolvedDeliveryConfigGenerations || !initialProjection) return undefined;
+      rememberSourceCoverageBinding(ledger, ledgerSnapshotId, ledgerAsOf, {
+        selection,
+        resolved_delivery_config_generations: resolvedDeliveryConfigGenerations,
+        coverage_owner: initialProjection.owner,
+        evaluated_at: initialProjection.evaluatedAt,
+        coverage: initialProjection.coverage,
+      });
+    }
+    const scope = stableId('reporting-exact-read', [
+      callerScope(principal, accountId), reportingRevisionId, bindingSha256,
+      ...(representation === 'source-latest' ? ['source-latest'] : []),
+    ]);
     if (snapshot && (snapshot.scope !== scope || snapshot.exactRevisionId !== reportingRevisionId)) return undefined;
     const offset = snapshot?.offset ?? 0;
     const totalCount = allRows.length;
     const limit = Math.max(1, Math.min(100, pagination?.max_results ?? 100));
     const rows = allRows.slice(offset, offset + limit);
     const hasMore = offset + rows.length < totalCount;
-    const common = { reporting_revision: structuredClone(revision) };
+    const common = {
+      reporting_revision: structuredClone(revision),
+      ...(representation === 'source-latest' && {
+        ledger_snapshot_id: ledgerSnapshotId,
+        ledger_as_of: ledgerAsOf,
+        selection: structuredClone(selection),
+        resolved_delivery_config_generations: structuredClone(resolvedDeliveryConfigGenerations),
+        coverage_walk_expires_at: coverageWalkExpiresAt,
+      }),
+    };
     return {
       revision: structuredClone(revision),
       rows: structuredClone(rows),
       bindingSha256,
+      accountId,
+      ledgerSnapshotId,
+      ledgerAsOf,
+      ...(representation === 'source-latest' && {
+        selection: structuredClone(selection),
+        resolvedDeliveryConfigGenerations: structuredClone(resolvedDeliveryConfigGenerations),
+        coverageWalkExpiresAt,
+      }),
       pagination: {
         has_more: hasMore,
         ...(hasMore && { cursor: cursorFor(ledger, {
           scope,
-          nowMs: ledger.virtualNow ? parseInstant(ledger.virtualNow) : Date.now(),
+          nowMs,
           resources: [],
           common,
           exactRows: allRows,

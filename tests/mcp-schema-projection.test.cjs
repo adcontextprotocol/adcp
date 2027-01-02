@@ -599,6 +599,324 @@ test('model-context presentation inlines only definitions marked as codegen indi
   assert.ok(source.$defs.Named['x-adcp-model-context-inline']);
 });
 
+test('projection compacts leaf fragments inside marked definition documents', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-mcp-leaf-fragments-'));
+  try {
+    const recordPath = path.join(sourceDir, 'core', 'record.json');
+    const rootPath = path.join(sourceDir, 'core', 'root.json');
+    const payloadLiteral = {
+      $ref: '#/$defs/external:core~1record.json/properties/id',
+    };
+    fs.mkdirSync(path.dirname(rootPath), { recursive: true });
+    fs.writeFileSync(recordPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/record.json',
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 32,
+          pattern: '^[a-z0-9-]+$',
+          'x-entity': 'record',
+        },
+        unused: { type: 'object', properties: { value: { type: 'integer' } } },
+      },
+    }));
+    fs.writeFileSync(rootPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/root.json',
+      type: 'object',
+      definitions: {
+        Marked: {
+          'x-adcp-model-context-inline': true,
+          type: 'object',
+          properties: {
+            id: { $ref: '/schemas/core/record.json#/properties/id' },
+            payload: {
+              const: payloadLiteral,
+              examples: [payloadLiteral],
+            },
+          },
+          required: ['id', 'payload'],
+          additionalProperties: false,
+        },
+        Alias: { $ref: '#/definitions/Marked' },
+      },
+      properties: {
+        record: { $ref: '#/definitions/Alias' },
+      },
+      required: ['record'],
+      additionalProperties: false,
+    }));
+
+    const source = readJson(rootPath);
+    const full = projectSourceSchema(
+      source,
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+    );
+    assert.equal(full.$defs['external:core/record.json'], undefined);
+    assert.deepEqual(full.$defs.Marked.properties.id, {
+      type: 'string',
+      minLength: 1,
+      maxLength: 32,
+      pattern: '^[a-z0-9-]+$',
+      'x-entity': 'record',
+    });
+    assert.deepEqual(full.$defs.Marked.properties.payload.const, payloadLiteral);
+    assert.deepEqual(full.$defs.Marked.properties.payload.examples, [payloadLiteral]);
+
+    const modelContext = projectSourceSchema(
+      source,
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+      'model-context',
+    );
+    assert.equal(modelContext.$defs, undefined);
+    assert.deepEqual(modelContext.properties.record, {
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+        },
+        payload: {
+          const: payloadLiteral,
+        },
+      },
+      required: ['id', 'payload'],
+    });
+
+    const validateFull = createValidator(Ajv2020).compile(full);
+    assert.equal(validateFull({ record: { id: 'valid-id', payload: payloadLiteral } }), true);
+    assert.equal(validateFull({ record: { id: '', payload: payloadLiteral } }), false);
+    assert.equal(validateFull({ record: { id: 'UPPER', payload: payloadLiteral } }), false);
+    const validateModelContext = createValidator(Ajv2020).compile(modelContext);
+    assert.equal(validateModelContext({ record: { id: 'valid-id', payload: payloadLiteral } }), true);
+    for (const projected of [full, modelContext]) assert.deepEqual(collectExternalRefs(projected), []);
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('model-context projection preserves marked alias refs inside payload literals', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-mcp-marked-alias-literal-'));
+  try {
+    const recordPath = path.join(sourceDir, 'core', 'record.json');
+    const rootPath = path.join(sourceDir, 'core', 'root.json');
+    const payloadLiteral = {
+      $ref: '#/$defs/Alias',
+    };
+    fs.mkdirSync(path.dirname(rootPath), { recursive: true });
+    fs.writeFileSync(recordPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/record.json',
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 32,
+          pattern: '^[a-z0-9-]+$',
+          'x-entity': 'record',
+        },
+      },
+    }));
+    fs.writeFileSync(rootPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/root.json',
+      type: 'object',
+      definitions: {
+        Marked: {
+          'x-adcp-model-context-inline': true,
+          type: 'object',
+          properties: {
+            id: { $ref: '/schemas/core/record.json#/properties/id' },
+            payload: {
+              const: payloadLiteral,
+              examples: [payloadLiteral],
+            },
+          },
+          required: ['id', 'payload'],
+          additionalProperties: false,
+        },
+        Alias: { $ref: '#/definitions/Marked' },
+      },
+      properties: {
+        record: { $ref: '#/definitions/Alias' },
+      },
+      required: ['record'],
+      additionalProperties: false,
+    }));
+
+    const source = readJson(rootPath);
+    const full = projectSourceSchema(
+      source,
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+    );
+    assert.deepEqual(full.$defs.Marked.properties.payload.const, payloadLiteral);
+    assert.deepEqual(full.$defs.Marked.properties.payload.examples, [payloadLiteral]);
+    const validateFull = createValidator(Ajv2020).compile(full);
+    assert.equal(validateFull({ record: { id: 'valid-id', payload: payloadLiteral } }), true);
+
+    const modelContext = projectSourceSchema(
+      source,
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+      'model-context',
+    );
+    const modelContextPayload = modelContext.properties.record.properties?.payload
+      || modelContext.$defs?.Alias?.properties?.payload;
+    assert.deepEqual(modelContextPayload.const, payloadLiteral);
+    const validateModelContext = createValidator(Ajv2020).compile(modelContext);
+    assert.equal(validateModelContext({ record: { id: 'valid-id', payload: payloadLiteral } }), true);
+    for (const projected of [full, modelContext]) assert.deepEqual(collectExternalRefs(projected), []);
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('leaf compaction retains dependencies of unmarked root definitions', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-mcp-unmarked-dependency-'));
+  try {
+    const recordPath = path.join(sourceDir, 'core', 'record.json');
+    const rootPath = path.join(sourceDir, 'core', 'root.json');
+    fs.mkdirSync(path.dirname(rootPath), { recursive: true });
+    fs.writeFileSync(recordPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/record.json',
+      type: 'object',
+      properties: {
+        id: {
+          type: 'string',
+          minLength: 1,
+          maxLength: 32,
+          pattern: '^[a-z0-9-]+$',
+          'x-entity': 'record',
+        },
+      },
+    }));
+    fs.writeFileSync(rootPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/root.json',
+      type: 'object',
+      definitions: {
+        Marked: {
+          'x-adcp-model-context-inline': true,
+          type: 'object',
+          properties: {
+            id: { $ref: '/schemas/core/record.json#/properties/id' },
+          },
+          required: ['id'],
+          additionalProperties: false,
+        },
+        Alias: { $ref: '#/definitions/Marked' },
+        Unused: { $ref: '/schemas/core/record.json#/properties/id' },
+      },
+      properties: {
+        record: { $ref: '#/definitions/Alias' },
+      },
+      required: ['record'],
+      additionalProperties: false,
+    }));
+
+    const projection = projectSourceSchema(
+      readJson(rootPath),
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+    );
+    assert.deepEqual(projection.$defs.Unused, {
+      $ref: '#/$defs/external:core~1record.json/properties/id',
+    });
+    assert.deepEqual(projection.$defs['external:core/record.json'].properties.id, {
+      type: 'string',
+      minLength: 1,
+      maxLength: 32,
+      pattern: '^[a-z0-9-]+$',
+      'x-entity': 'record',
+    });
+    assert.ok(assertLocalRefsResolve(projection) > 0);
+    const validate = createValidator(Ajv2020).compile(projection);
+    assert.equal(validate({ record: { id: 'valid-id' } }), true);
+    assert.deepEqual(collectExternalRefs(projection), []);
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('full projection preserves unmarked root definitions that are not referenced', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-mcp-unmarked-definition-'));
+  try {
+    const rootPath = path.join(sourceDir, 'core', 'root.json');
+    fs.mkdirSync(path.dirname(rootPath), { recursive: true });
+    fs.writeFileSync(rootPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/root.json',
+      type: 'object',
+      definitions: {
+        Unused: { type: 'string' },
+      },
+      properties: {
+        value: { type: 'string' },
+      },
+    }));
+
+    const projection = projectSourceSchema(
+      readJson(rootPath),
+      rootPath,
+      sourceDir,
+      'latest',
+      'core/root.json',
+    );
+    assert.deepEqual(projection.$defs.Unused, { type: 'string' });
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
+test('full projection checks unresolved refs inside unmarked root definitions', () => {
+  const sourceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'adcp-mcp-unmarked-definition-ref-'));
+  try {
+    const rootPath = path.join(sourceDir, 'core', 'root.json');
+    fs.mkdirSync(path.dirname(rootPath), { recursive: true });
+    fs.writeFileSync(rootPath, JSON.stringify({
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      $id: '/schemas/core/root.json',
+      type: 'object',
+      definitions: {
+        Unused: { $ref: '#/definitions/Missing' },
+      },
+      properties: {
+        value: { type: 'string' },
+      },
+    }));
+
+    assert.throws(
+      () => projectSourceSchema(
+        readJson(rootPath),
+        rootPath,
+        sourceDir,
+        'latest',
+        'core/root.json',
+      ),
+      /Unresolved local \$ref: #\/\$defs\/Missing/,
+    );
+  } finally {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+});
+
 test('draft-07 projection converts dialect-specific keywords without tightening', () => {
   const source = {
     $schema: 'http://json-schema.org/draft-07/schema#',

@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-page.json",
+  "title": "Reporting Coverage Page",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "One bounded page of an exact reporting-coverage reconstruction walk.",
+  "type": "object",
+  "$defs": {
+    "LimitationFragment": {
+      "title": "Reporting Coverage Limitation Fragment",
+      "type": "object",
+      "properties": {
+        "limitation_ordinal": { "type": "integer", "minimum": 0 },
+        "fragment_index": { "type": "integer", "minimum": 0 },
+        "fragment_count": { "type": "integer", "minimum": 1 },
+        "reason": { "type": "string", "enum": ["offering_unsupported", "account_entitlement_unavailable", "credential_scope_insufficient", "provider_limitation", "capability_unknown"] },
+        "media_buy_id": { "$ref": "/schemas/core/reporting-media-buy-id.json" },
+        "package_ids": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true }
+      },
+      "required": ["limitation_ordinal", "fragment_index", "fragment_count", "reason", "media_buy_id"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "fully_covered_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "partially_covered_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "unsupported_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "unknown_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "not_owed_media_buy_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+    "package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true },
+    "covered_package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true },
+    "unsupported_package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true },
+    "unknown_package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true },
+    "not_owed_package_ids": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-package-id.json" }, "uniqueItems": true },
+    "limitations": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/LimitationFragment" }, "uniqueItems": true }
+  },
+  "required": ["media_buy_ids", "fully_covered_media_buy_ids", "partially_covered_media_buy_ids", "unsupported_media_buy_ids", "unknown_media_buy_ids", "package_ids", "covered_package_ids", "unsupported_package_ids", "unknown_package_ids", "limitations"],
+  "x-adcp-validation": {
+    "spec": "docs/media-buy/task-reference/get_reporting_status.mdx#exact-coverage-reconstruction",
+    "verifier_constraints": {
+      "page_partition": "On every page, media_buy_ids MUST equal the pairwise-disjoint union of that page's fully covered, partially covered, unsupported, unknown and revision-only not-owed buy arrays. package_ids MUST equal the pairwise-disjoint union of that page's covered, unsupported, unknown and revision-only not-owed package arrays. A classification MUST NOT move to another page.",
+      "ordering": "IDs MUST be in strict ascending Unicode code-point order within and across pages. Limitation ordinals are contiguous from zero across the walk. All fragments for one limitation are contiguous before the next ordinal. Fragment indexes are contiguous from zero within one limitation, repeat one reason and media-buy ID, and partition its original ordered package list without overlap. A buy-only limitation omits package_ids and has one fragment.",
+      "limitation_references": "Every limitation media_buy_id MUST belong to the reconstructed media-buy denominator. Every listed package_id MUST belong to the reconstructed package denominator and retain the original limitation's buy/package grouping.",
+      "revision_exemptions": "not_owed_media_buy_ids and not_owed_package_ids are permitted only for a revision owner. They remain in the frozen denominator and page partitions but are excluded from status evaluation."
+    }
+  },
+  "additionalProperties": false
+}

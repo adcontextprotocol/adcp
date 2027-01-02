@@ -876,6 +876,92 @@ function stripModelContextAnnotations(schema) {
 
 const MODEL_CONTEXT_INLINE_MARKER = 'x-adcp-model-context-inline';
 
+function isFlatLeafSchema(node) {
+  if (!node || typeof node !== 'object' || Array.isArray(node)) return false;
+  const scopedKeywords = new Set([
+    '$anchor',
+    '$defs',
+    '$dynamicAnchor',
+    '$dynamicRef',
+    '$id',
+    '$recursiveAnchor',
+    '$recursiveRef',
+    '$ref',
+    'definitions',
+  ]);
+  return Object.entries(node).every(([key, value]) => {
+    if (scopedKeywords.has(key)) return false;
+    if (value === null || typeof value !== 'object') return true;
+    return Array.isArray(value)
+      && value.every(item => item === null || typeof item !== 'object');
+  });
+}
+
+function inlineLeafRefsInMarkedDocuments(schema) {
+  const inlined = clone(schema);
+  const definitions = inlined.$defs;
+  if (!definitions || typeof definitions !== 'object' || Array.isArray(definitions)) return inlined;
+  const nodes = new Map();
+
+  function containsMarker(node) {
+    let found = false;
+    walkSchema(node, value => {
+      if (value && typeof value === 'object' && value[MODEL_CONTEXT_INLINE_MARKER] === true) {
+        found = true;
+      }
+    });
+    return found;
+  }
+
+  function localPointer(ref) {
+    if (ref.startsWith('#/$defs/')) return ref;
+    if (typeof inlined.$id === 'string') {
+      const prefix = `${inlined.$id}#/$defs/`;
+      if (ref.startsWith(prefix)) return `#/$defs/${ref.slice(prefix.length)}`;
+    }
+    return undefined;
+  }
+
+  function externalDefinitionName(pointer) {
+    const prefix = '#/$defs/';
+    if (!pointer?.startsWith(prefix)) return undefined;
+    const encoded = pointer.slice(prefix.length).split('/')[0];
+    return encoded.replace(/~1/g, '/').replace(/~0/g, '~');
+  }
+
+  function visit(node) {
+    if (typeof node === 'boolean') return node;
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
+    if (typeof node.$ref === 'string') {
+      const pointer = localPointer(node.$ref);
+      const definitionName = externalDefinitionName(pointer);
+      const target = pointer ? nodes.get(pointer) : undefined;
+      if (definitionName?.startsWith('external:') && isFlatLeafSchema(target)) {
+        const { $ref: _ref, ...siblings } = node;
+        return visit({ ...clone(target), ...clone(siblings) });
+      }
+    }
+    const result = clone(node);
+    forEachChildSchema(result, (child, segments) => {
+      let parent = result;
+      for (const segment of segments.slice(0, -1)) parent = parent[segment];
+      parent[segments.at(-1)] = visit(child);
+    });
+    return result;
+  }
+
+  walkSchema(inlined, (node, _depth, pointer) => {
+    nodes.set(`#${pointer}`, node);
+  });
+  inlined.$defs = Object.fromEntries(
+    Object.entries(definitions).map(([name, definition]) => [
+      name,
+      containsMarker(definition) ? visit(definition) : definition,
+    ])
+  );
+  return inlined;
+}
+
 /**
  * Inline root definitions that exist only to give SDK generators a stable
  * type name. The canonical and structural projections retain the named ref;
@@ -891,41 +977,53 @@ const MODEL_CONTEXT_INLINE_MARKER = 'x-adcp-model-context-inline';
 function inlineMarkedModelContextDefinitions(schema) {
   const inlined = clone(schema);
   const marked = new Map();
-  const pointerSegment = value => value.replace(/~/g, '~0').replace(/\//g, '~1');
+  const definitions = new Map();
 
-  function collect(node, pointer = '') {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node)) {
-      node.forEach((value, index) => collect(value, `${pointer}/${index}`));
-      return;
-    }
-    for (const [key, value] of Object.entries(node)) {
-      const childPointer = `${pointer}/${pointerSegment(key)}`;
-      if (key === '$defs' && value && typeof value === 'object' && !Array.isArray(value)) {
-        for (const [name, definition] of Object.entries(value)) {
-          const definitionPointer = `${childPointer}/${pointerSegment(name)}`;
-          if (
-            definition
-            && typeof definition === 'object'
-            && !Array.isArray(definition)
-            && definition[MODEL_CONTEXT_INLINE_MARKER] === true
-          ) {
-            marked.set(`#${definitionPointer}`, definition);
-          }
-          collect(definition, definitionPointer);
+  walkSchema(inlined, (node, _depth, pointer) => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+    if (node.$defs && typeof node.$defs === 'object' && !Array.isArray(node.$defs)) {
+      for (const [name, definition] of Object.entries(node.$defs)) {
+        const definitionPointer = appendPointer(pointer, ['$defs', name]);
+        definitions.set(`#${definitionPointer}`, definition);
+        if (
+          definition
+          && typeof definition === 'object'
+          && !Array.isArray(definition)
+          && definition[MODEL_CONTEXT_INLINE_MARKER] === true
+        ) {
+          marked.set(`#${definitionPointer}`, definition);
         }
-      } else {
-        collect(value, childPointer);
       }
     }
-  }
+  });
 
-  collect(inlined);
+  let addedAlias = true;
+  while (addedAlias) {
+    addedAlias = false;
+    for (const [pointer, definition] of definitions) {
+      if (
+        marked.has(pointer)
+        || !definition
+        || typeof definition !== 'object'
+        || Array.isArray(definition)
+        || typeof definition.$ref !== 'string'
+        || !marked.has(definition.$ref)
+        || Object.keys(definition).some(key => (
+          key !== '$ref'
+          && !PRESENTATION_ANNOTATIONS.has(key)
+          && !key.startsWith('x-')
+        ))
+      ) continue;
+      marked.set(pointer, definition);
+      addedAlias = true;
+    }
+  }
+  const markedDefinitions = new Set(marked.values());
   if (marked.size === 0) return inlined;
 
   function visit(node, resolving = new Set()) {
-    if (!node || typeof node !== 'object') return node;
-    if (Array.isArray(node)) return node.map(value => visit(value, resolving));
+    if (typeof node === 'boolean') return node;
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return node;
 
     if (typeof node.$ref === 'string' && marked.has(node.$ref)) {
       if (resolving.has(node.$ref)) {
@@ -939,24 +1037,21 @@ function inlineMarkedModelContextDefinitions(schema) {
       return visit({ ...clone(shape), ...clone(annotations) }, nextResolving);
     }
 
-    const result = {};
-    for (const [key, value] of Object.entries(node)) {
-      if (key === '$defs' && value && typeof value === 'object' && !Array.isArray(value)) {
-        const retained = Object.fromEntries(
-          Object.entries(value)
-            .filter(([, definition]) => !(
-              definition
-              && typeof definition === 'object'
-              && !Array.isArray(definition)
-              && definition[MODEL_CONTEXT_INLINE_MARKER] === true
-            ))
-            .map(([name, definition]) => [name, visit(definition, resolving)])
-        );
-        if (Object.keys(retained).length > 0) result[key] = retained;
-      } else {
-        result[key] = visit(value, resolving);
-      }
+    const result = { ...node };
+    if (result.$defs && typeof result.$defs === 'object' && !Array.isArray(result.$defs)) {
+      result.$defs = Object.fromEntries(
+        Object.entries(result.$defs)
+          .filter(([, definition]) => !markedDefinitions.has(definition))
+          .map(([name, definition]) => [name, visit(definition, resolving)])
+      );
+      if (Object.keys(result.$defs).length === 0) delete result.$defs;
     }
+    forEachChildSchema(result, (child, segments) => {
+      if (segments[0] === '$defs') return;
+      let parent = result;
+      for (const segment of segments.slice(0, -1)) parent = parent[segment];
+      parent[segments.at(-1)] = visit(child, resolving);
+    });
     return result;
   }
 
@@ -971,29 +1066,62 @@ function pruneUnusedRootDefinitions(schema) {
   const pruned = clone(schema);
   const definitions = pruned.$defs;
   if (!definitions || typeof definitions !== 'object' || Array.isArray(definitions)) return pruned;
-
-  const reachable = new Set();
-  function visit(value, skipRootDefinitions = false) {
-    if (!value || typeof value !== 'object') return;
-    if (typeof value.$ref === 'string' && value.$ref.startsWith('#/$defs/')) {
-      const encodedName = value.$ref.slice('#/$defs/'.length).split('/')[0];
-      const name = encodedName.replace(/~1/g, '/').replace(/~0/g, '~');
-      if (Object.hasOwn(definitions, name) && !reachable.has(name)) {
-        reachable.add(name);
-        visit(definitions[name]);
-      }
-    }
-    for (const [key, child] of Object.entries(value)) {
-      if (!skipRootDefinitions || key !== '$defs') visit(child);
-    }
-  }
-
-  visit(pruned, true);
+  const reachable = reachableRootDefinitionNames(pruned);
   if (reachable.size === 0) delete pruned.$defs;
   else {
     pruned.$defs = Object.fromEntries(
       Object.entries(definitions).filter(([name]) => reachable.has(name))
     );
+  }
+  return pruned;
+}
+
+function reachableRootDefinitionNames(schema, definitionSeeds = []) {
+  const definitions = schema.$defs;
+  if (!definitions || typeof definitions !== 'object' || Array.isArray(definitions)) return new Set();
+  const refPrefixes = [
+    '#/$defs/',
+    ...(typeof schema.$id === 'string' ? [`${schema.$id}#/$defs/`] : []),
+  ];
+
+  const reachable = new Set();
+  function visit(node) {
+    if (!node || typeof node !== 'object' || typeof node.$ref !== 'string') return;
+    const prefix = refPrefixes.find(candidate => node.$ref.startsWith(candidate));
+    const encodedName = prefix
+      ? node.$ref.slice(prefix.length).split('/')[0]
+      : undefined;
+    const name = encodedName?.replace(/~1/g, '/').replace(/~0/g, '~');
+    if (name && Object.hasOwn(definitions, name) && !reachable.has(name)) {
+      reachable.add(name);
+      walkSchema(definitions[name], visit);
+    }
+  }
+
+  visit(schema);
+  forEachChildSchema(schema, (child, segments) => {
+    if (segments[0] !== '$defs') walkSchema(child, visit);
+  });
+  for (const name of definitionSeeds) {
+    if (Object.hasOwn(definitions, name)) walkSchema(definitions[name], visit);
+  }
+  return reachable;
+}
+
+function pruneDefinitionsMadeUnreachable(before, after) {
+  const beforeReachable = reachableRootDefinitionNames(before);
+  const afterReachable = reachableRootDefinitionNames(after);
+  const candidates = new Set([...beforeReachable].filter(name => !afterReachable.has(name)));
+  const retainedNames = Object.keys(after.$defs || {}).filter(name => !candidates.has(name));
+  const retainedDependencies = reachableRootDefinitionNames(after, retainedNames);
+  const removed = new Set([...candidates].filter(name => !retainedDependencies.has(name)));
+  if (removed.size === 0) return after;
+  const pruned = clone(after);
+  pruned.$defs = Object.fromEntries(
+    Object.entries(pruned.$defs).filter(([name]) => !removed.has(name))
+  );
+  if (Object.keys(pruned.$defs).length === 0) {
+    delete pruned.$defs;
   }
   return pruned;
 }
@@ -1104,6 +1232,10 @@ function projectSourceSchema(
   );
   let projected = projectDraft07Node(compact);
   if (preserveDocumentIdentities) projected.$id = projectionId;
+  projected = pruneDefinitionsMadeUnreachable(
+    projected,
+    inlineLeafRefsInMarkedDocuments(projected),
+  );
   let discoveryDescriptions = new Map();
   let discoveryRootDescription;
   if (discoveryInput) {

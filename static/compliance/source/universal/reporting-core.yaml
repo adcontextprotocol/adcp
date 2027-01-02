@@ -370,6 +370,19 @@ phases:
         doc_ref: "/media-buy/task-reference/get_reporting_status"
         comply_scenario: reporting_core_lifecycle_probe
         stateful: true
+        context_outputs:
+          - name: reporting_core_summary_selection
+            path: "selection"
+          - name: reporting_core_summary_coverage_owner
+            path: "coverage_descriptor.coverage_owner"
+          - name: reporting_core_summary_ledger_snapshot_id
+            path: "ledger_snapshot_id"
+          - name: reporting_core_summary_ledger_as_of
+            path: "ledger_as_of"
+          - name: reporting_core_summary_resolved_generations
+            path: "resolved_delivery_config_generations"
+          - name: reporting_core_summary_evaluated_at
+            path: "coverage_descriptor.evaluated_at"
         sample_request:
           account:
             account_id: "reporting_core_lab"
@@ -411,10 +424,59 @@ phases:
             path: "obligation_counts.waiting"
             value: 0
             description: "The projected future period is not a waiting obligation"
+          - check: field_equals_context
+            path: "scope.period_end"
+            context_key: "reporting_core_period_end"
+            description: "The schedule projection retains the completed period boundary"
+
+      - id: resolve_complete_summary_coverage
+        title: "Resolve the complete summary coverage"
+        task: get_reporting_status
+        schema_ref: "media-buy/get-reporting-status-request.json"
+        response_schema_ref: "media-buy/get-reporting-status-response.json"
+        doc_ref: "/media-buy/task-reference/get_reporting_status"
+        comply_scenario: reporting_core_lifecycle_probe
+        stateful: true
+        sample_request:
+          account:
+            account_id: "reporting_core_lab"
+          view: "coverage"
+          selection:
+            all_accessible_media_buys: true
+            delivery_config_ids: ["training-pacing-core"]
+            period:
+              start: "2026-08-01T00:00:00.000Z"
+              end: "2026-08-01T01:00:00.000Z"
+          coverage_owner:
+            kind: "summary"
+          ledger_snapshot_id: "$context.reporting_core_summary_ledger_snapshot_id"
+          ledger_as_of: "$context.reporting_core_summary_ledger_as_of"
+          resolved_delivery_config_generations:
+            - delivery_config_id: "training-pacing-core"
+              delivery_config_version: 1
+              feed_purpose: "pacing"
+              offering_id: "pacing-hourly-core"
+          evaluated_at: "$context.reporting_core_summary_evaluated_at"
+          context:
+            correlation_id: "reporting_core--complete-summary-coverage"
+        context_inputs:
+          - key: reporting_core_summary_selection
+            inject_at: selection
+          - key: reporting_core_summary_coverage_owner
+            inject_at: coverage_owner
+          - key: reporting_core_summary_resolved_generations
+            inject_at: resolved_delivery_config_generations
+        validations:
+          - check: response_schema
+            description: "The exact summary coverage response is schema-valid"
           - check: field_value
-            path: "coverage.status"
+            path: "final"
+            value: true
+            description: "The fixture coverage resolves completely on its first page"
+          - check: field_value
+            path: "full_scope.status"
             value: "full"
-            description: "The schedule projection does not change evaluated coverage"
+            description: "The completed summary resolves full coverage for its frozen scope"
 
       - id: read_zero_row_content_exactly
         title: "Read the immutable zero-row revision through the Core transport"

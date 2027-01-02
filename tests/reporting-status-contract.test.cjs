@@ -106,21 +106,6 @@ function isRecognizedIanaTimezone(value) {
   }
 }
 
-const fullCoverage = {
-  status: 'full',
-  evaluated_at: '2026-08-27T00:00:00Z',
-  media_buy_ids: ['mb_123'],
-  fully_covered_media_buy_ids: ['mb_123'],
-  partially_covered_media_buy_ids: [],
-  unsupported_media_buy_ids: [],
-  unknown_media_buy_ids: [],
-  package_ids: ['pkg_123'],
-  covered_package_ids: ['pkg_123'],
-  unsupported_package_ids: [],
-  unknown_package_ids: [],
-  limitations: [],
-};
-
 const revision = {
   reporting_revision_id: 'rrv_20260827_a',
   revision_content_sha256: 'f'.repeat(64),
@@ -134,8 +119,10 @@ const revision = {
   schema_dialect: 'https://json-schema.org/draft/2020-12/schema',
   schema_ref_policy: 'local_fragment_only',
   account_id: 'acc_123',
-  media_buy_ids: ['mb_123'],
-  coverage: fullCoverage,
+  coverage_descriptor: {
+    coverage_owner: { kind: 'revision', reporting_revision_id: 'rrv_20260827_a' },
+    evaluated_at: '2026-08-27T00:00:00Z',
+  },
   period: {
     start: '2026-08-26T00:00:00Z',
     end: '2026-08-27T00:00:00Z',
@@ -196,6 +183,10 @@ const materialization = {
 const officialRevision = {
   ...revision,
   reporting_revision_id: 'rrv_20260827_b',
+  coverage_descriptor: {
+    coverage_owner: { kind: 'revision', reporting_revision_id: 'rrv_20260827_b' },
+    evaluated_at: '2026-08-27T00:00:00Z',
+  },
   finality: 'official',
   finality_basis: 'contractual_cutoff',
   finality_policy_id: 'analytics-daily-finality-v1',
@@ -396,9 +387,8 @@ describe('managed reporting status contract', () => {
   it('keeps canonical revisions destination-independent for multi-destination fan-out', () => {
     assert.equal(validateRevision(revision), true, JSON.stringify(validateRevision.errors));
     assert.equal(validateRevision({ ...revision, destination_ref: 'dest_should_not_be_here' }), false);
-    assert.equal(validateRevision({ ...revision, media_buy_ids: [] }), true, JSON.stringify(validateRevision.errors));
     const denominatorUnknown = structuredClone(revision);
-    delete denominatorUnknown.media_buy_ids;
+    delete denominatorUnknown.coverage_descriptor;
     assert.equal(validateRevision(denominatorUnknown), false);
 
     assert.equal(validateRevision(officialRevision), true, JSON.stringify(validateRevision.errors));
@@ -873,19 +863,20 @@ describe('managed reporting status contract', () => {
       ledger_snapshot_id: 'ledger_20260828_001',
       ledger_as_of: '2026-08-28T12:00:00Z',
       account_id: 'acc_123',
+      selection: { all_accessible_media_buys: true },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       scope: {
         period_start: '2026-08-01T00:00:00Z',
         period_end: '2026-08-28T00:00:00Z',
         scope_closed: false,
-        all_accessible_media_buys: true,
-        delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
-        feed_purposes: ['analytics'],
-        finality: ['snapshot', 'official'],
         ledger_retained_from: '2026-07-29T00:00:00Z',
         coverage_complete: true,
       },
       health: 'healthy',
-      coverage: fullCoverage,
+      coverage_descriptor: {
+        coverage_owner: { kind: 'summary' },
+        evaluated_at: '2026-08-28T00:00:00Z',
+      },
       data_through: '2026-08-27T00:00:00Z',
       next_expected_at: '2026-08-28T04:00:00Z',
       obligation_counts: { total: 27, waiting: 1, healthy: 26, delayed: 0, action_required: 0, complete: 0 },
@@ -918,19 +909,20 @@ describe('managed reporting status contract', () => {
       ledger_snapshot_id: 'ledger_20260828_003',
       ledger_as_of: '2026-08-28T12:00:00Z',
       account_id: 'acc_123',
+      selection: { all_accessible_media_buys: true },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       scope: {
         period_start: '2026-08-01T00:00:00Z',
         period_end: '2026-08-28T00:00:00Z',
         scope_closed: false,
-        all_accessible_media_buys: true,
-        delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
-        feed_purposes: ['analytics'],
-        finality: ['snapshot', 'official'],
         ledger_retained_from: '2026-07-29T00:00:00Z',
         coverage_complete: true,
       },
       health: 'healthy',
-      coverage: fullCoverage,
+      coverage_descriptor: {
+        coverage_owner: { kind: 'summary' },
+        evaluated_at: '2026-08-28T00:00:00Z',
+      },
       data_through: '2026-08-27T00:00:00Z',
       next_expected_at: '2026-08-28T04:00:00Z',
       // The buyer has posted no status for 4 of 27 elapsed periods. Seller
@@ -971,14 +963,12 @@ describe('managed reporting status contract', () => {
       ledger_as_of: '2026-08-29T12:00:00Z',
       changes_checkpoint: 'checkpoint_empty_001',
       account_id: 'acc_123',
+      selection: { all_accessible_media_buys: true },
+      resolved_delivery_config_generations: [],
       scope: {
         period_start: '2026-08-01T00:00:00Z',
         period_end: '2026-08-29T00:00:00Z',
         scope_closed: true,
-        all_accessible_media_buys: true,
-        delivery_config_generations: [],
-        feed_purposes: [],
-        finality: [],
         ledger_retained_from: '2026-08-01T00:00:00Z',
         coverage_complete: true,
       },
@@ -1015,6 +1005,8 @@ describe('managed reporting status contract', () => {
       ledger_snapshot_id: 'ledger_20260828_002',
       ledger_as_of: '2026-08-28T12:00:00Z',
       account_id: 'acc_123',
+      selection: { reporting_revision_id: revision.reporting_revision_id },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       revision,
       adjustments: [],
       consumer_statuses: [],
@@ -1288,9 +1280,11 @@ describe('managed reporting status contract', () => {
       feed_purpose: 'analytics',
       reporting_profile: revision.reporting_profile,
       account_id: 'acc_123',
-      media_buy_ids: ['mb_123'],
       scope_resolved_at: '2026-08-27T00:00:00Z',
-      coverage: fullCoverage,
+      coverage_descriptor: {
+        coverage_owner: { kind: 'obligation', reporting_obligation_id: 'robl_20260826_daily' },
+        evaluated_at: '2026-08-27T00:00:00Z',
+      },
       period: obligationMissing.period,
       expected_at: '2026-08-27T04:00:00Z',
       schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
@@ -1313,20 +1307,20 @@ describe('managed reporting status contract', () => {
       ledger_snapshot_id: 'ledger_waived_mismatch_001',
       ledger_as_of: '2026-08-28T12:00:00Z',
       account_id: 'acc_123',
+      selection: { media_buy_ids: ['mb_123'] },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       scope: {
         period_start: '2026-08-26T00:00:00Z',
         period_end: '2026-08-27T00:00:00Z',
         scope_closed: true,
-        all_accessible_media_buys: false,
-        media_buy_ids: ['mb_123'],
-        delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
-        feed_purposes: ['analytics'],
-        finality: ['snapshot'],
         ledger_retained_from: '2026-07-29T00:00:00Z',
         coverage_complete: true,
       },
       health: 'complete',
-      coverage: fullCoverage,
+      coverage_descriptor: {
+        coverage_owner: { kind: 'summary' },
+        evaluated_at: '2026-08-27T00:00:00Z',
+      },
       data_through: '2026-08-27T00:00:00Z',
       obligation_counts: { total: 1, waiting: 0, healthy: 0, delayed: 0, action_required: 0, complete: 1 },
       issues: [],
@@ -1340,6 +1334,8 @@ describe('managed reporting status contract', () => {
       ledger_as_of: '2026-08-28T12:00:00Z',
       changes_checkpoint: 'checkpoint_waived_mismatch_001',
       account_id: 'acc_123',
+      selection: { media_buy_ids: ['mb_123'] },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       scope: waivedSummary.scope,
       periods: [waivedPeriod],
       revisions: [revision],
@@ -1471,9 +1467,11 @@ describe('managed reporting status contract', () => {
       feed_purpose: 'analytics',
       reporting_profile: revision.reporting_profile,
       account_id: 'acc_123',
-      media_buy_ids: ['mb_123'],
       scope_resolved_at: '2026-08-27T00:00:00Z',
-      coverage: fullCoverage,
+      coverage_descriptor: {
+        coverage_owner: { kind: 'obligation', reporting_obligation_id: 'robl_complete' },
+        evaluated_at: '2026-08-27T00:00:00Z',
+      },
       period: revision.period,
       expected_at: '2026-08-27T04:00:00Z',
       schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
@@ -1494,11 +1492,12 @@ describe('managed reporting status contract', () => {
       resource_retained_until: '2026-09-28T04:00:16Z',
     };
     assert.equal(validateObligation(obligation), true, JSON.stringify(validateObligation.errors));
-    obligation.media_buy_ids = [];
-    assert.equal(validateObligation(obligation), true, JSON.stringify(validateObligation.errors));
-    delete obligation.media_buy_ids;
+    delete obligation.coverage_descriptor;
     assert.equal(validateObligation(obligation), false);
-    obligation.media_buy_ids = ['mb_123'];
+    obligation.coverage_descriptor = {
+      coverage_owner: { kind: 'obligation', reporting_obligation_id: 'robl_complete' },
+      evaluated_at: '2026-08-27T00:00:00Z',
+    };
     delete obligation.scope_resolved_at;
     assert.equal(validateObligation(obligation), false);
     obligation.scope_resolved_at = '2026-08-27T00:00:00Z';
@@ -1543,15 +1542,12 @@ describe('managed reporting status contract', () => {
       ledger_as_of: '2026-08-29T12:00:00Z',
       changes_checkpoint: 'checkpoint_20260829_001',
       account_id: 'acc_123',
+      selection: { media_buy_ids: ['mb_123'] },
+      resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
       scope: {
         period_start: '2026-08-26T00:00:00Z',
         period_end: '2026-08-27T00:00:00Z',
         scope_closed: true,
-        all_accessible_media_buys: false,
-        media_buy_ids: ['mb_123'],
-        delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
-        feed_purposes: ['analytics'],
-        finality: ['snapshot', 'official'],
         ledger_retained_from: '2026-07-29T00:00:00Z',
         coverage_complete: true,
       },
@@ -1563,9 +1559,11 @@ describe('managed reporting status contract', () => {
         feed_purpose: 'analytics',
         reporting_profile: revision.reporting_profile,
         account_id: 'acc_123',
-        media_buy_ids: ['mb_123'],
         scope_resolved_at: '2026-08-27T00:00:00Z',
-        coverage: fullCoverage,
+        coverage_descriptor: {
+          coverage_owner: { kind: 'obligation', reporting_obligation_id: 'robl_20260826_daily' },
+          evaluated_at: '2026-08-27T00:00:00Z',
+        },
         period: revision.period,
         expected_at: '2026-08-27T04:00:00Z',
         schedule: { period_duration: 'P1D', alignment: 'utc', delivery_sla: 'PT4H' },
@@ -1713,7 +1711,7 @@ describe('managed reporting status contract', () => {
     const filter = subscription.properties.reporting_filter.properties;
     const ledger = readSchema('/schemas/core/reporting-ledger-changed-webhook.json');
     const revisionSchema = readSchema('/schemas/core/reporting-revision.json');
-    const purpose = readSchema('/schemas/core/reporting-delivery-offering.json').definitions.ReportingFeedPurpose;
+    const purpose = readSchema('/schemas/enums/reporting-feed-purpose.json');
     const ids = { ...request.delivery_config_ids };
     const purposes = { ...request.feed_purposes };
     delete ids.description;
@@ -2133,7 +2131,18 @@ describe('managed reporting status contract', () => {
       destination_ref: 'dest_shared_reporting',
       validated_at: '2026-08-27T03:00:00Z',
       activated_at: '2026-08-27T03:00:01Z',
-      current_coverage: { ...fullCoverage, evaluated_at: '2026-08-27T03:00:00Z' },
+      current_coverage_descriptor: {
+        coverage_owner: { kind: 'delivery_config', delivery_config_id: 'daily-share', delivery_config_version: 1 },
+        evaluated_at: '2026-08-27T03:00:00Z',
+      },
+      current_coverage_context: {
+        account_id: 'acc_123',
+        ledger_snapshot_id: 'ledger_config_ready_001',
+        ledger_as_of: '2026-08-27T03:00:00Z',
+        selection: { delivery_config_id: 'daily-share', delivery_config_version: 1 },
+        resolved_delivery_config_generations: [{ delivery_config_id: 'daily-share', delivery_config_version: 1, feed_purpose: 'analytics' }],
+        walk_expires_at: '2026-08-27T03:15:00Z',
+      },
     };
     assert.equal(validateConfigState(ready), true, JSON.stringify(validateConfigState.errors));
     ready.configuration.active = false;

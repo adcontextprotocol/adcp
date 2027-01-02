@@ -46,6 +46,7 @@ Every request explicitly selects one response shape:
 | `summary` | Answer “where is my reporting?” for an account, media-buy, and time scope. |
 | `periods` | Enumerate a flat cursor-paginated ledger of obligations, retained revisions, post-official adjustments, consumer status statements, materialization attempts, and receipts. Use `changes_after` for incremental repair. |
 | `revision` | Resolve one exact `reporting_revision_id` and a cursor-paginated page of its adjustments, consumer status statements naming that revision, materializations, and receipts. |
+| `coverage` | Reconstruct one summary, obligation, revision, or ready delivery configuration's exact frozen buy/package denominator and limitation reasons through a separate snapshot-bound cursor walk. |
 
 SDKs may default a convenience `status()` call to `summary`; the wire request remains
 explicit so adding a filter never silently changes the response type.
@@ -70,37 +71,31 @@ explicit so adding a filter never silently changes the response type.
   "ledger_snapshot_id": "ledger_20260828_001",
   "ledger_as_of": "2026-08-28T12:00:00Z",
   "account_id": "acc_123",
+  "selection": {
+    "all_accessible_media_buys": true,
+    "delivery_config_ids": ["analytics-daily"],
+    "feed_purposes": ["analytics"],
+    "period": {
+      "start": "2026-08-01T00:00:00Z",
+      "end": "2026-08-28T00:00:00Z"
+    }
+  },
+  "resolved_delivery_config_generations": [{
+    "delivery_config_id": "analytics-daily",
+    "delivery_config_version": 1,
+    "feed_purpose": "analytics"
+  }],
   "scope": {
     "period_start": "2026-08-01T00:00:00Z",
     "period_end": "2026-08-28T00:00:00Z",
     "scope_closed": false,
-    "all_accessible_media_buys": true,
-    "delivery_config_generations": [
-      {
-        "delivery_config_id": "analytics-daily",
-        "delivery_config_version": 1,
-        "feed_purpose": "analytics"
-      }
-    ],
-    "feed_purposes": ["analytics"],
-    "finality": ["official"],
     "ledger_retained_from": "2026-07-29T00:00:00Z",
     "coverage_complete": true
   },
   "health": "action_required",
-  "coverage": {
-    "status": "full",
-    "evaluated_at": "2026-08-28T00:00:00Z",
-    "media_buy_ids": ["mb_123"],
-    "fully_covered_media_buy_ids": ["mb_123"],
-    "partially_covered_media_buy_ids": [],
-    "unsupported_media_buy_ids": [],
-    "unknown_media_buy_ids": [],
-    "package_ids": ["pkg_123"],
-    "covered_package_ids": ["pkg_123"],
-    "unsupported_package_ids": [],
-    "unknown_package_ids": [],
-    "limitations": []
+  "coverage_descriptor": {
+    "coverage_owner": { "kind": "summary" },
+    "evaluated_at": "2026-08-28T00:00:00Z"
   },
   "data_through": "2026-08-26T00:00:00Z",
   "next_expected_at": "2026-08-28T04:00:00Z",
@@ -129,6 +124,92 @@ explicit so adding a filter never silently changes the response type.
 }
 ```
 
+## Exact coverage reconstruction
+
+AdCP 4.0 replaces capped coverage copies on summary, obligation, revision, and
+ready delivery-configuration records with a stable `coverage_descriptor`.
+The descriptor contains only owner identity and `evaluated_at`. Snapshot IDs,
+ledger time, authorization context, cursor position, and walk expiry stay in the
+response wrapper, so the same immutable revision has byte-identical metadata in
+every status and exact-delivery snapshot.
+
+The normalized `selection` on a summary or periods wrapper is the exact caller
+query echo, not the owned denominator. An explicit status query still accepts and
+echoes at most 100 `media_buy_ids`, including when no period exists. An unfiltered
+query echoes `all_accessible_media_buys: true`. A summary coverage request preserves
+that wrapper selection. An obligation or revision coverage request instead derives
+its exact selector from the nested `coverage_descriptor.coverage_owner`; it does not
+replace or reinterpret the issuing wrapper's query echo. The complete owned
+buy/package sets exist only after a successful `coverage` walk.
+
+Page zero combines the issuing wrapper's account, ledger snapshot and time, and
+resolved configuration generations with the descriptor's exact owner selector,
+coverage owner, and evaluation boundary. Summary page zero preserves the wrapper
+selection instead.
+It excludes the summary/period/revision selectors at the request root as well as
+flat `pagination` and `changes_after`. Continuations repeat the same tuple and add
+only `coverage_cursor`. The seller reauthorizes every call. Wrong types or illegal
+field combinations fail request validation; a well-typed handle that is unknown,
+undecodable, foreign, mismatched, revoked, expired, or unavailable returns the
+same nondisclosing `lookup_unavailable` / `NOT_FOUND` shape. Coverage handles do
+not use the account-change-feed [`CURSOR_EXPIRED`](/docs/building/verification/compliance-catalog#error-code-cursor-expired) error.
+
+```json
+{
+  "account": { "account_id": "acc_123" },
+  "view": "coverage",
+  "selection": { "reporting_revision_id": "rrv_20260827_b" },
+  "coverage_owner": {
+    "kind": "revision",
+    "reporting_revision_id": "rrv_20260827_b"
+  },
+  "ledger_snapshot_id": "ledger_20260828_001",
+  "ledger_as_of": "2026-08-28T12:00:00Z",
+  "resolved_delivery_config_generations": [{
+    "delivery_config_id": "analytics-daily",
+    "delivery_config_version": 1,
+    "feed_purpose": "analytics"
+  }],
+  "evaluated_at": "2026-08-28T00:00:00Z"
+}
+```
+
+Each page advances three independent ordered streams: buy IDs with their local
+classification, package IDs with their local classification, and limitation
+fragments. Buy/package arrays are capped at 1,000 entries per page;
+`limitations` is capped at 100 fragments, and each fragment carries at most
+1,000 package IDs. Every page's denominator must independently equal the
+pairwise-disjoint union of its classifications. IDs are strictly ordered across
+pages, page indexes and logical limitation ordinals are contiguous, and every
+non-final page makes progress.
+
+A reason covering more than 1,000 packages keeps one `limitation_ordinal` and is
+split into ordered fragments with the same reason and media-buy ID. The final
+`limitation_count` counts that logical reason once, while
+`limitation_fragment_count` counts its transport fragments. Buy-only reasons
+omit `package_ids`.
+
+`final: true` appears if and only if all streams are exhausted. Only that page
+carries `full_scope`; consumers validate all page-local partitions, global order,
+fragments, references, counts, frozen-set equality, and the existing
+full/partial/none/unknown rules before treating coverage as complete.
+Revision-only not-owed IDs remain in the exact frozen partitions but are excluded
+from status evaluation. Zero-row buys remain in obligation and revision sets.
+
+The coverage cursor is independent of flat ledger pagination and exact-delivery
+row pagination. A finite `walk_expires_at` is separate from metadata retention;
+after expiry, restart from a newly issued descriptor/snapshot and never combine
+old and new pages. Persist `changes_checkpoint` only after both the flat ledger
+walk and every dependent coverage walk are complete.
+
+<Note>
+This exact-read contract does not raise the registration bound. One logical
+explicit delivery configuration remains capped at 1,000 buy IDs. Sellers do not
+split it automatically, and two separately authored configurations remain two
+independent configurations. Larger single-registration scope is tracked as a
+separate open follow-up; no durable-set lifecycle is defined here.
+</Note>
+
 ## Revision coverage
 
 The obligation freezes the IDs in scope. A revision classifies those same
@@ -139,13 +220,13 @@ starting at the period end qualifies. Missing data alone never qualifies.
 The ID stays in the denominator and contributes no row, measured zero or
 control total. Omitted not-owed arrays count as empty.
 
-- List such buys in `coverage.not_owed_media_buy_ids`.
-- Use `coverage.not_owed_package_ids` only when the report definition pinned
+- List such buys in the revision coverage walk's `not_owed_media_buy_ids`.
+- Use `not_owed_package_ids` only when the report definition pinned
   by the revision lists `package_id` in `dimensions`. At this grain, also list
   every frozen package of a buy that is not owed. A fully covered buy can
   include a package outside its flight if every owed package is covered.
 
-Compute `coverage.status` over the remaining (owed) buys and packages only.
+Compute `full_scope.status` over the remaining (owed) buys and packages only.
 A covered item is a fully or partially covered buy or a covered package.
 
 | Status | Condition |
@@ -169,21 +250,21 @@ seller policy. The content digests do not cover that classification.
 | `waiting` | No obligation in this active scope is due yet. |
 | `delayed` | At least one obligation is late but still inside automatic recovery, or — caller-scoped only — a buyer's `received` status was made stale by a seller restatement and is still inside its re-read grace window. In the second case nothing is actually late; read `issues[].code` before charting this as seller lateness. |
 | `action_required` | An SLA or retry boundary was crossed, a Reconciled Billing receipt is missing/rejected, **or** the authenticated buyer reports that seller-healthy reporting is omitted, missing, unreadable, or contradictory; `issues[]` supplies the human action. |
-| `complete` | This scope is closed, fully covered by retained ledger history, and every obligation over its configured covered denominator has the required finality and an authoritative readable revision — for Core (API-delivered) obligations that means published and retained per `status_retention_days`; managed-delivery obligations additionally require a verified readable materialization. Obligations configured for consumer reconciliation also have an accepted receipt for the current revision. This delivery state does not replace the separate `coverage.status` claim. |
+| `complete` | This scope is closed, fully covered by retained ledger history, and every obligation over its configured covered denominator has the required finality and an authoritative readable revision — for Core (API-delivered) obligations that means published and retained per `status_retention_days`; managed-delivery obligations additionally require a verified readable materialization. Obligations configured for consumer reconciliation also have an accepted receipt for the current revision. This delivery state does not replace the separate completed coverage-walk status claim. |
 
 Aggregate precedence is `action_required` before `delayed` before `healthy`.
 `waiting` applies only when nothing is due. `complete` requires
 both `scope.scope_closed: true` and `scope.coverage_complete: true`; a current
 but open account scope is `healthy`, not `complete`.
 
-Health is evaluated over the exact `delivery_config_generations`, `feed_purposes`,
-finality, media buys, and time horizon echoed in `scope`. Buyers can query billing,
+Health is evaluated over the exact `resolved_delivery_config_generations`, normalized
+`selection`, and time horizon echoed in `scope`. Buyers can query billing,
 analytics, and pacing independently; a delayed analytics feed cannot silently taint or
 hide billing status. A snapshot-required pacing obligation can become `complete` from
 a snapshot revision—`complete` means required finality, not always `official`.
 
 An unfiltered account with no caller-owned reporting configurations returns a valid
-empty scope: `delivery_config_generations`, `feed_purposes`, and `finality` are empty,
+empty scope: `resolved_delivery_config_generations` is empty,
 all obligation and record counts are zero, and `data_through` is null. A closed empty
 scope may be `complete`; this is distinct from naming an unknown or unauthorized
 `delivery_config_id`, which uses the indistinguishable unavailable-lookup response.
@@ -198,7 +279,7 @@ correction.
 
 For `view: summary` with `health: complete`, a seller MUST populate
 `next_expected_at` when an active committed configuration generation in
-`scope.delivery_config_generations` has a future scheduled period outside the
+`resolved_delivery_config_generations` has a future scheduled period outside the
 closed evaluated scope. Select the nearest future **period start**, strictly
 after `ledger_as_of`, across all those active generations. Omit the field when
 none has such a future period, including an account with no configurations.
@@ -207,7 +288,7 @@ This timestamp comes from the configuration schedule. Its presence does not
 indicate that the evaluated scope is still open and does not represent an open
 obligation in that scope. Projecting it MUST NOT create, expose, lease, count,
 or alter an obligation whose period has not closed, or change `obligation_counts`,
-`scope`, or `coverage`. Both complete-health scope guards still apply.
+`scope`, or the completed coverage walk. Both complete-health scope guards still apply.
 
 For example, at `ledger_as_of: 2026-08-01T04:05:00Z`, a completed evaluated
 scope `[00:00, 01:00)` may select active hourly and daily UTC configurations.
@@ -242,7 +323,7 @@ The periods view keeps six facts distinct:
   The optional `media_buy_deltas` allocates additive corrections without
   changing official rows or totals.
 
-  - Use only `coverage.covered_package_ids` of the adjusted revision. Each
+  - Use only the adjusted revision's reconstructed covered package IDs. Each
     `media_buy_id` must be in `fully_covered_media_buy_ids` or
     `partially_covered_media_buy_ids`. Exclude unsupported and unknown
     buys and packages. Preserve the partial label for incomplete coverage.
@@ -326,12 +407,13 @@ provider-native version, manifest and file checksums, or a canonical logical-con
 digest. Billing requires the canonical-digest profile; frequent pacing and analytics
 snapshots may use cheaper native or manifest verification.
 
-Every obligation freezes an explicit `media_buy_ids` denominator at
-`scope_resolved_at`, which equals the period end, including media buys that produced zero rows. For an
+Every obligation freezes an exact media-buy denominator at `scope_resolved_at`,
+which equals the period end, including media buys that produced zero rows. The
+completed coverage walk reconstructs that set. For an
 `all_media_buys` configuration, this is every caller-authorized media buy on the
 account whose effective flight overlaps the half-open period and which was known at
-the resolution cutoff. `[]` means definitively no media buys; omission never means
-all, empty, or unknown. A later-created or backdated media buy does not rewrite that
+the resolution cutoff. A completed walk with `media_buy_count: 0` proves the empty
+set; a descriptor without a completed walk proves neither empty nor all. A later-created or backdated media buy does not rewrite that
 historical obligation. This prevents current authorization state, deleted provider
 objects, and zero-delivery campaigns from silently changing the denominator.
 
@@ -931,7 +1013,7 @@ A [reporting subscription](/docs/protocol/sync_principal#reporting-subscriptions
 registered through [`sync_principal`](/docs/protocol/sync_principal) turns into ordinary
 per-account obligations. They carry `delivery_config_id` equal to the
 `subscription_id`, the resolved `offering_id` and `report_definition_id`, and appear in
-`scope.delivery_config_generations` like any other configuration generation.
+`resolved_delivery_config_generations` like any other configuration generation.
 
 Coverage is computable by the buyer without asking. The seller reports only the
 exceptions, and every exception removes expected periods; none adds one.
@@ -989,7 +1071,7 @@ November 1 with a December 1 start owes nothing before December 1. Every buy has
 `end_time`, so there is no open-ended case.
 
 Flight values are taken as of each period's `scope_resolved_at`, which for a subscription
-obligation is the period end, matching how each obligation freezes its `media_buy_ids`. An
+obligation is the period end, matching how each obligation freezes its exact reconstructed buy set. An
 [`update_media_buy`](/docs/media-buy/task-reference/update_media_buy) extension adds
 only periods not yet resolved. Reinstating or extending a buy after a period has
 elapsed never makes that period owed retroactively.
@@ -1037,7 +1119,7 @@ flights now stand.
 
 **Several offerings per version.** One subscription version can resolve several
 offerings: with `match: all`, across packages from different products, or across a
-resolution change. `scope.delivery_config_generations` then lists the version once per
+resolution change. `resolved_delivery_config_generations` then lists the version once per
 offering, with `offering_id`. A consumer status for such a period carries the same
 `offering_id`, which is part of its chain identity, because two offerings can share a
 report definition and period.

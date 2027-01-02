@@ -68,8 +68,8 @@ what the buyer and seller already agreed the feed would contain. The closed
 
 | `mismatch_code` | The revision contradicts |
 |---|---|
-| `scope_media_buy_missing` | A media buy frozen in the obligation's `media_buy_ids` denominator has neither rows nor an explicit zero and is absent from the revision’s `coverage.not_owed_media_buy_ids`. |
-| `coverage_short` | An ID in the obligation’s `coverage.covered_package_ids` is in neither the revision’s `coverage.covered_package_ids` nor its `coverage.not_owed_package_ids`. |
+| `scope_media_buy_missing` | A media buy in the obligation's reconstructed frozen set has neither rows nor an explicit zero and is absent from the revision walk's `not_owed_media_buy_ids`. |
+| `coverage_short` | An ID in the obligation's reconstructed covered package class is in neither the revision walk's `covered_package_ids` nor its `not_owed_package_ids`. |
 | `metric_missing` | A metric the pinned `report_definition_id` promises is absent where owed. A constituent outside its flight requires no metric row when validly classified as not owed. |
 | `schema_nonconformant` | Rows do not conform to the reporting profile's pinned schema URI and digest. |
 | `currency_mismatch` | A monetary value uses a currency the configuration generation did not select. |

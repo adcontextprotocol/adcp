@@ -2,21 +2,21 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
+import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 import { createTrainingAgentRouter } from '../../src/training-agent/index.js';
 import { clearAccountStore } from '../../src/training-agent/account-handlers.js';
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
 
-/**
- * Validate the Reliable Reporting wire shape against the in-repo source
- * schemas. The pinned `@adcp/sdk` generates its strict zod projection from an
- * older published bundle that predates the RC.3 consumer-status fields, so it
- * rejects a conformant current-source response. Swap back to the SDK
- * projection once the SDK is regenerated from RC.3 schemas.
- */
-function expectReliableReportingWireShape(response: unknown): void {
-  const validation = validateSourceSchema('media-buy/get-reporting-status-response.json', response);
-  expect(validation.errors, JSON.stringify(validation.errors)).toEqual([]);
-  expect(validation.valid).toBe(true);
+function expectReliableReportingWireShape(response: unknown, servedVersion: string): void {
+  const validator = getCanonicalToolValidator('get_reporting_status', 'sync', { adcpVersion: servedVersion });
+  if (!validator) throw new Error(`Reliable Reporting response schema not found for AdCP ${servedVersion}`);
+  expect(validator(response), JSON.stringify(validator.errors ?? [])).toBe(true);
+}
+
+function expectDeliveryWireShape(response: unknown, servedVersion: string): void {
+  const validator = getCanonicalToolValidator('get_media_buy_delivery', 'sync', { adcpVersion: servedVersion });
+  if (!validator) throw new Error(`Delivery response schema not found for AdCP ${servedVersion}`);
+  expect(validator(response), JSON.stringify(validator.errors ?? [])).toBe(true);
 }
 import {
   TRAINING_REPORTING_CANONICALIZATION_BYTES,
@@ -109,6 +109,107 @@ describe('sales training-agent reporting Core exercise', () => {
     stopSessionCleanup();
   });
 
+  it('returns NOT_FOUND for an authenticated unknown summary on exact AdCP 3.2-rc.0', async () => {
+    const { url, close } = await boot();
+    try {
+      await initialize(url);
+      const capabilities = await call(url, 1, 'get_adcp_capabilities', { adcp_version: '3.2-rc.0' });
+      expect(capabilities.result?.structuredContent).toMatchObject({
+        adcp_version: '3.2-rc.0',
+        media_buy: {
+          reporting_delivery: {
+            supported: true,
+            status_task: 'get_reporting_status',
+          },
+        },
+      });
+      const status = await call(url, 2, 'get_reporting_status', {
+        account: { account_id: 'acc_unknown_reporting_rc0' },
+        view: 'summary',
+        adcp_version: '3.2-rc.0',
+      });
+      expect(status.result?.isError).toBeUndefined();
+      expect(status.result?.structuredContent).toMatchObject({
+        status: 'failed',
+        failure_kind: 'lookup_unavailable',
+        errors: [{ code: 'NOT_FOUND' }],
+      });
+      expect(status.result?.structuredContent).not.toHaveProperty('adcp_error');
+    } finally {
+      await close();
+    }
+  });
+
+  it('serves one authenticated zero-row revision through the 3.3 status and exact-delivery contracts', async () => {
+    const { url, close } = await boot();
+    const account = {
+      brand: { domain: 'reporting-exact-33.example' },
+      operator: 'pinnacle-agency.example',
+      sandbox: true,
+    };
+    try {
+      await initialize(url);
+      const configured = await call(url, 1, 'sync_accounts', {
+        adcp_version: '3.3',
+        idempotency_key: 'reporting-exact-33-configure-0001',
+        accounts: [{ ...account, billing: 'operator', reporting_delivery_configs: [TRAINING_REPORTING_CORE_CONFIGURATION] }],
+      });
+      expect(configured.result?.structuredContent).toMatchObject({
+        accounts: [expect.objectContaining({ action: 'created' })],
+      });
+      expect((await call(url, 2, 'comply_test_controller', {
+        account,
+        scenario: 'reporting_core_lifecycle_probe',
+        adcp_version: '3.3',
+        params: { operation: 'prepare' },
+      })).result?.structuredContent).toMatchObject({ success: true });
+      const published = await call(url, 3, 'comply_test_controller', {
+        account,
+        scenario: 'reporting_core_lifecycle_probe',
+        adcp_version: '3.3',
+        params: { operation: 'publish_zero_row' },
+      });
+      const reportingRevisionId = (published.result?.structuredContent?.simulated as { reporting_revision_id?: unknown } | undefined)?.reporting_revision_id;
+      expect(reportingRevisionId).toEqual(expect.any(String));
+      const status = await call(url, 4, 'get_reporting_status', {
+        account,
+        view: 'revision',
+        reporting_revision_id: reportingRevisionId,
+        adcp_version: '3.3',
+      });
+      expect(status.result?.isError).toBeUndefined();
+      expect(status.result?.structuredContent).toMatchObject({
+        status: 'completed',
+        revision: {
+          reporting_revision_id: reportingRevisionId,
+          media_buy_ids: [],
+          coverage: { media_buy_ids: [] },
+        },
+      });
+      expect(status.result?.structuredContent?.revision).not.toHaveProperty('coverage_descriptor');
+      expectReliableReportingWireShape(status.result?.structuredContent, '3.3');
+      const delivery = await call(url, 5, 'get_media_buy_delivery', {
+        account,
+        reporting_revision_id: reportingRevisionId,
+        adcp_version: '3.3',
+      });
+      expect(delivery.result?.isError).toBeUndefined();
+      expect(delivery.result?.structuredContent).toMatchObject({
+        reporting_revision: {
+          reporting_revision_id: reportingRevisionId,
+          media_buy_ids: [],
+          coverage: { media_buy_ids: [] },
+        },
+        reporting_rows: [],
+        pagination: { has_more: false, total_count: 0 },
+      });
+      expect(delivery.result?.structuredContent?.reporting_revision).not.toHaveProperty('coverage_descriptor');
+      expectDeliveryWireShape(delivery.result?.structuredContent, '3.3');
+    } finally {
+      await close();
+    }
+  });
+
   // The current 3.3 pin, the previous GA release line ("3.2") and the retained
   // exact RC pins (3.2-rc.7 and the last hosted preview, 3.3-rc.3) must all
   // reach the Reliable Reporting lab rather than downshifting to 3.1. At GA the
@@ -132,6 +233,7 @@ describe('sales training-agent reporting Core exercise', () => {
       await initialize(url);
       const capabilities = await call(url, 1, 'get_adcp_capabilities', { adcp_version: ADCP_VERSION });
       if (!capabilities.result?.structuredContent) throw new Error(JSON.stringify(capabilities));
+      expect(capabilities.result.structuredContent.adcp_version).toBe(ADCP_VERSION);
       const mediaBuy = capabilities.result?.structuredContent?.media_buy as Record<string, unknown> | undefined;
       const reporting = mediaBuy?.reporting_delivery as Record<string, unknown> | undefined;
       expect(capabilities.result?.structuredContent?.experimental_features).toContain('media_buy.reporting_delivery');
@@ -167,10 +269,7 @@ describe('sales training-agent reporting Core exercise', () => {
         failure_kind: 'lookup_unavailable',
         errors: [{ code: 'NOT_FOUND' }],
       });
-      expect(validateSourceSchema(
-        'media-buy/get-reporting-status-response.json',
-        unknownStatus.result?.structuredContent,
-      ).valid).toBe(true);
+      expectReliableReportingWireShape(unknownStatus.result?.structuredContent, ADCP_VERSION);
       expect(unknownStatus.result?.structuredContent).not.toHaveProperty('adcp_error');
       const unknownController = await call(url, 22, 'comply_test_controller', {
         account: {
@@ -341,7 +440,7 @@ describe('sales training-agent reporting Core exercise', () => {
           }),
         })],
       });
-      expectReliableReportingWireShape(waitingPayload);
+      expectReliableReportingWireShape(waitingPayload, ADCP_VERSION);
 
       const delayed = await call(url, 6, 'comply_test_controller', {
         account,
@@ -418,7 +517,7 @@ describe('sales training-agent reporting Core exercise', () => {
         periods: [],
         revisions: [],
       });
-      expectReliableReportingWireShape(missing.result?.structuredContent);
+      expectReliableReportingWireShape(missing.result?.structuredContent, ADCP_VERSION);
     } finally {
       await close();
     }

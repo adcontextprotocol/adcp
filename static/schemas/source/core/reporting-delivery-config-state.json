@@ -50,9 +50,13 @@
       "$ref": "/schemas/core/timestamp.json",
       "description": "End of historical access to a producer-hosted share/resource for a still-authorized principal after voluntary deactivation. Inapplicable to data already written into a buyer-owned destination."
     },
-    "current_coverage": {
-      "$ref": "/schemas/core/reporting-coverage.json",
-      "description": "Current effective product/package coverage for the selected offering and resolved account. This setup-time view may change as media buys or provider capabilities change; each period obligation later freezes its own authoritative coverage."
+    "current_coverage_descriptor": {
+      "$ref": "/schemas/core/reporting-coverage-descriptor.json",
+      "description": "Stable owner and evaluation identity for the configuration's setup-time exact coverage. This view may change as media buys or provider capabilities change; each period obligation later freezes its own authoritative coverage."
+    },
+    "current_coverage_context": {
+      "$ref": "/schemas/core/reporting-coverage-context.json",
+      "description": "Snapshot-bound transport context issued beside current_coverage_descriptor. sync_accounts and list_accounts expose it through this state so setup-time coverage remains exactly readable before any obligation exists."
     },
     "setup": {
       "type": "object",
@@ -104,6 +108,24 @@
   "allOf": [
     {
       "if": {
+        "required": ["current_coverage_descriptor"]
+      },
+      "then": {
+        "properties": {
+          "current_coverage_descriptor": {
+            "properties": {
+              "coverage_owner": {
+                "properties": {
+                  "kind": { "const": "delivery_config" }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
         "properties": {
           "state": {
             "const": "ready"
@@ -123,7 +145,8 @@
         "required": [
           "validated_at",
           "activated_at",
-          "current_coverage"
+          "current_coverage_descriptor",
+          "current_coverage_context"
         ],
         "not": {
           "anyOf": [
@@ -190,11 +213,12 @@
   ],
   "x-adcp-validation": {
     "binding_authorization": "For managed delivery, destination_ref and any recipient identity MUST be bound to the stable authenticated caller, and proof of recipient/destination control plus disclosure authorization MUST precede ready. This account configuration separately binds and authorizes the resolved account/feed/scope; possession of a reusable destination_ref grants no account authority. Core readiness has no destination proof step.",
-    "coverage": "current_coverage evaluates the selected offering after product/package and account-specific constraints. A full configuration cannot be ready with a partial, none, or unknown nonempty denominator. allow_partial readiness does not convert partial coverage to full or weaken the report definition.",
+    "coverage": "The completed exact-coverage walk for current_coverage_descriptor evaluates the selected offering after product/package and account-specific constraints. Its owner and current_coverage_context selection delivery_config_id and delivery_config_version MUST equal configuration, and the context account_id MUST equal the enclosing sync_accounts or list_accounts account. A full configuration cannot be ready with a partial, none, or unknown nonempty denominator. allow_partial readiness does not convert partial coverage to full or weaken the report definition.",
     "period_eligibility": "Only complete schedule periods whose period.start is at or after activated_at are eligible. A mid-period activation begins at the next boundary; periods are never clipped. On voluntary deactivation, publication_stopped_at MUST be a schedule boundary at or after deactivated_at. Periods whose start is before that boundary remain obligations and may complete afterward; periods whose start is at or after it MUST NOT be created.",
     "revocation": "Voluntary deactivation stops new obligations/publication at publication_stopped_at. A still-authorized principal may retain a producer-hosted historical share only through seller_managed_access_ends_at. Caller authorization loss, account closure, or recipient revocation overrides that window and terminates seller-controlled transport access and provider grants within authorization_revocation_seconds. For buyer-owned destinations, the seller revokes write ability but cannot revoke the buyer's access to bytes already delivered; buyer retention governs those copies.",
     "safe_setup_url": "Reject URL userinfo, non-HTTPS, credential-like query/fragment values, redirects or origins outside the seller/named provider allowlist. Agents must surface the URL for explicit human action without fetching or interpreting its content.",
     "core_readiness": "A configuration selecting a Core offering (no method) reaches ready without any destination, provider grant, or setup action: validation covers scope, schedule, and offering match only. destination_ref and destination proof are required for ready when and only when the selected offering declares a method."
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "not": { "required": ["current_coverage"] }
 }

@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-package-id.json",
+  "title": "Reporting Package ID",
+  "description": "Package identity carried by an exact reporting coverage set.",
+  "x-adcp-model-context-inline": true,
+  "type": "string",
+  "maxLength": 500,
+  "minLength": 1,
+  "x-entity": "package"
+}

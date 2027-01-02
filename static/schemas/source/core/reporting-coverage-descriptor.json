@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-descriptor.json",
+  "title": "Reporting Coverage Descriptor",
+  "x-status": "experimental",
+  "x-added-in": "4.0.0",
+  "description": "Stable identity for an exact reporting-coverage owner and its evaluation boundary. Ledger snapshots, cursors and walk expiry are transport context outside this descriptor.",
+  "type": "object",
+  "properties": {
+    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-owner.json" },
+    "evaluated_at": { "$ref": "/schemas/core/timestamp.json" }
+  },
+  "required": ["coverage_owner", "evaluated_at"],
+  "x-adcp-validation": {
+    "spec": "docs/media-buy/task-reference/get_reporting_status.mdx#exact-coverage-reconstruction",
+    "verifier_constraints": {
+      "stable_identity": "The descriptor is immutable owner metadata. It MUST NOT contain ledger_snapshot_id, ledger_as_of, cursors, page position, walk expiry or authorization state. The same revision carries byte-identical descriptor metadata in every status and exact-delivery wrapper snapshot."
+    }
+  },
+  "additionalProperties": false
+}
