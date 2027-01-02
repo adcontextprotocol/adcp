@@ -1,0 +1,14 @@
+# Delta manifest for #9193 (format: scripts/schema-equivalence/README.md, "Delta manifest").
+title: >-
+  #9193: signal and targeting countries share core/country-codes.json
+changes:
+  - location: core/signal-countries.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: >-
+      A document this PR named, never on main. Signal countries and targeting countries are one concept, a set of
+      ISO 3166-1 alpha-2 codes, so core/signal-countries.json and core/targeting-geo-countries.json become core/country-codes.json;
+      each property's description states its role. No root on main changes.

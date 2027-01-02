@@ -5,7 +5,7 @@ const test = require('node:test');
 
 const schemaPath = path.join(
   __dirname,
-  '../static/schemas/source/content-standards/artifact.json'
+  '../static/schemas/source/core/artifact.json'
 );
 const artifactSchema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
 const trustedMatchSchema = JSON.parse(

@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/product-cancellation-policy.json",
+  "title": "Product Cancellation Policy",
+  "description": "Cancellation terms a product declares by default: a cancellation policy without dated_shares or canceled_amount, which depend on a purchase.",
+  "allOf": [
+    {
+      "$ref": "/schemas/core/cancellation-policy.json"
+    }
+  ],
+  "not": {
+    "anyOf": [
+      {
+        "required": [
+          "dated_shares"
+        ]
+      },
+      {
+        "required": [
+          "canceled_amount"
+        ]
+      }
+    ]
+  }
+}
