@@ -82,7 +82,12 @@ test('a display_tag option with asset_source buyer_uploaded is valid', async () 
 });
 
 test('a display_tag option with a seller- or agent-produced asset_source is refused', async () => {
-  for (const value of ['agent_synthesized', 'seller_pre_rendered_from_brief', 'seller_human_designed', 'publisher_host_recorded', 'publisher_owned_reference']) {
+  // Every production source on the shared axis that display_tag does not allow.
+  const allowed = loadSchemaUri(DISPLAY_TAG).properties.asset_source.enum;
+  const axis = loadSchemaUri('/schemas/core/canonical-projection-ref.json').properties.asset_source.enum;
+  const refused = axis.filter((value) => !allowed.includes(value));
+  assert.ok(refused.length > 0);
+  for (const value of refused) {
     await check({ ...inlineMarkupOption, asset_source: value }, false, `asset_source ${value}`);
   }
 });

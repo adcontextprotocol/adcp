@@ -39,7 +39,11 @@ describe('metric_id on performance standards (entry 6)', () => {
       const schema = load();
       assert.equal(schema.properties.metric_id, undefined);
       assert.equal(schema.allOf, undefined);
-      assert.deepEqual(Object.keys(schema.properties), ['metric', 'threshold', 'standard', 'vendor']);
+      assert.deepEqual(
+        Object.keys(schema.properties),
+        Object.keys(readSchema('/schemas/core/performance-standard.json').properties),
+        'every performance-standard shape declares the same fields',
+      );
     });
   }
 

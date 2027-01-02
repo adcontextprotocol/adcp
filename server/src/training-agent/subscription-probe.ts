@@ -32,13 +32,23 @@ import {
 import { advanceAccountRequestsForCaller } from './account-requests.js';
 import { timezoneCutoverInstants } from './reporting-subscriptions.js';
 import type { TrainingContext } from './types.js';
+import { sourceSchemaConditionals } from './source-schema.js';
 
 type Json = Record<string, unknown>;
 
 export const REPORTING_SUBSCRIPTION_PROBE = 'reporting_subscription_probe';
 
-const OPERATIONS = ['revoke_grant', 'regrant', 'reduce_grant', 'set_account_timezone', 'advance_time'] as const;
-type Operation = typeof OPERATIONS[number];
+/** The params.operation enum of this scenario's comply-test-controller
+ * conditional. Each operation has a branch below. */
+const OPERATIONS: readonly string[] = (() => {
+  const conditional = sourceSchemaConditionals('compliance/comply-test-controller-request.json')
+    .find(clause => (clause.if as { properties?: { scenario?: { const?: unknown } } }).properties?.scenario?.const
+      === REPORTING_SUBSCRIPTION_PROBE);
+  const operation = (conditional?.then as { properties?: { params?: { properties?: { operation?: { enum?: unknown } } } } } | undefined)
+    ?.properties?.params?.properties?.operation?.enum;
+  if (!Array.isArray(operation)) throw new Error(`No ${REPORTING_SUBSCRIPTION_PROBE} operation enum`);
+  return Object.freeze(operation.filter((value): value is string => typeof value === 'string'));
+})();
 
 /** Hook run after `advance_time` moves the clock, so seller-side work due by
  * the new instant happens then (account request reviews, subscription
@@ -93,8 +103,8 @@ export async function handleReportingSubscriptionProbe(
   params: Json,
   ctx: TrainingContext,
 ): Promise<Json> {
-  const operation = params.operation as Operation;
-  if (!OPERATIONS.includes(operation)) {
+  const operation = params.operation;
+  if (typeof operation !== 'string' || !OPERATIONS.includes(operation)) {
     return failure('INVALID_PARAMS', `operation must be one of ${OPERATIONS.join(', ')}`);
   }
   const sandbox = await loadSandbox(ctx.principal);
@@ -153,6 +163,9 @@ export async function handleReportingSubscriptionProbe(
     return success(doc, { account_id: accountId, allowed_tasks: grant.allowed_tasks }, `Grant on ${accountId} reduced`);
   }
 
+  if (operation !== 'set_account_timezone') {
+    return failure('INVALID_PARAMS', `operation ${operation} is not implemented by this agent`);
+  }
   // set_account_timezone: SetAccountTimezoneResult in
   // comply-test-controller-response.json.
   const timezone = params.timezone;

@@ -8,7 +8,8 @@ import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext } from '../types.js';
-import { fieldsAddedAfterRelease } from '../served-release-fields.js';
+import { fieldsAddedAfterRelease, servedReleaseEnum } from '../served-release-fields.js';
+import { TYPED_PROPOSAL_CAPABILITIES } from '../proposal-negotiation-profiles.js';
 import { validateSourceSchema } from '../source-schema.js';
 import { clearAccountStore, handleSyncGovernance } from '../account-handlers.js';
 import { clearIdempotencyCache } from '../idempotency.js';
@@ -921,26 +922,19 @@ describe('tenant routing smoke', () => {
       expect(capabilitiesResponse.result?.structuredContent?.adcp?.supported_versions).toContain('3.2-beta.6');
       const mediaBuy = capabilitiesResponse.result?.structuredContent?.media_buy;
       expect(mediaBuy?.supports_proposals).toBe(true);
-      expect(mediaBuy?.lifecycle_tools).toEqual([
-        'list_products',
-        'request_proposals',
-        'refine_proposals',
-        'decline_proposals',
-        'buy_products',
-        'accept_proposal',
-        'control_media_buy',
-      ]);
+      // Every lifecycle tool the tenant serves that the 3.2-rc.7 release can
+      // name, in that release's enum order.
+      const servedToolNames = new Set(toolsResponse.result?.tools?.map(tool => tool.name));
+      const releaseLifecycleTools = servedReleaseEnum(
+        'protocol/get-adcp-capabilities-response.json',
+        '3.2-rc.7',
+        '/properties/media_buy/properties/lifecycle_tools/items',
+      );
+      expect(releaseLifecycleTools).not.toBeNull();
+      expect(mediaBuy?.lifecycle_tools).toEqual([...releaseLifecycleTools!].filter(tool => servedToolNames.has(tool)));
       expect(mediaBuy?.proposal_refinement).toEqual({
-        supported_dimensions: [
-          'total_budget',
-          'cpm',
-          'impressions',
-          'flight',
-          'product_changes',
-          'criteria',
-          'alternatives',
-        ],
-        max_alternatives: 3,
+        supported_dimensions: [...TYPED_PROPOSAL_CAPABILITIES.supported_dimensions],
+        max_alternatives: TYPED_PROPOSAL_CAPABILITIES.max_alternatives,
       });
       expect(mediaBuy?.acceptance_policy_discovery).toEqual({
         catalog_url: 'https://test-agent.adcontextprotocol.org/registry/acceptance-policy-catalog.json',

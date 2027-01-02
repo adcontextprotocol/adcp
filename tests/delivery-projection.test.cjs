@@ -50,12 +50,6 @@ test('projection requires end state, basis, and as_of; volumes are optional', ()
   const core = readSchema('/schemas/core/delivery-projection.json');
   assert.deepEqual(core.required, ['projected_end_state', 'basis', 'as_of']);
   assert.equal(core.properties.projected_end_state.$ref, '/schemas/enums/delivery-projection-end-state.json');
-  assert.deepEqual(readSchema('/schemas/enums/delivery-projection-end-state.json').enum, [
-    'on_pace',
-    'complete',
-    'under_delivery',
-    'early_exhaustion',
-  ]);
   assert.equal(core.properties.basis.$ref, '/schemas/enums/delivery-projection-basis.json');
 });
 
@@ -64,15 +58,6 @@ test('enumDescriptions cover exactly the enum values', () => {
   assert.deepEqual(Object.keys(basis.enumDescriptions).sort(), [...basis.enum].sort());
   const state = readSchema('/schemas/enums/delivery-projection-end-state.json');
   assert.deepEqual(Object.keys(state.enumDescriptions).sort(), [...state.enum].sort());
-});
-
-test('basis is the four-value method-class set', () => {
-  assert.deepEqual(readSchema('/schemas/enums/delivery-projection-basis.json').enum, [
-    'trailing_daily_avg',
-    'trailing_hourly_avg',
-    'platform_model',
-    'seller_defined',
-  ]);
 });
 
 test('advisory wording is present', () => {

@@ -61,6 +61,21 @@ loadAllSchemas(ajv);
 
 const SHA = 'sha256:0000000000000000000000000000000000000000000000000000000000000000';
 
+function readSourceSchema(relativePath) {
+  return JSON.parse(fs.readFileSync(path.join(SCHEMAS_DIR, relativePath), 'utf8'));
+}
+
+// The CTV experiences video_vast permits: the vocabulary minus the value its
+// ctv_ad_experience conditional excludes.
+const VIDEO_VAST_CTV_EXPERIENCES = (() => {
+  const vocabulary = readSourceSchema('enums/ctv-ad-experience.json').enum;
+  const clause = readSourceSchema('formats/canonical/video_vast.json').allOf
+    .find((branch) => branch.if?.properties === undefined && branch.if?.required?.length === 1
+      && branch.if.required[0] === 'ctv_ad_experience');
+  const excluded = clause.then.properties.ctv_ad_experience.not.const;
+  return vocabulary.filter((value) => value !== excluded);
+})();
+
 const NEGATIVE_CASES = {
   '/schemas/core/product-format-declaration.json': [
     {
@@ -236,7 +251,7 @@ const NEGATIVE_CASES = {
       expected: true,
       doc: { creative_type: 'linear', simid_supported: true },
     },
-    ...['pause', 'screensaver', 'overlay', 'squeezeback', 'in_scene'].map(ctv_ad_experience => ({
+    ...VIDEO_VAST_CTV_EXPERIENCES.map(ctv_ad_experience => ({
       label: `${ctv_ad_experience} nonlinear CTV profile rejects SIMID`,
       expected: false,
       doc: { ctv_ad_experience, creative_type: 'nonlinear', simid_supported: true },

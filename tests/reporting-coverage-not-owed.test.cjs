@@ -21,7 +21,7 @@ test('portable revision partitions retain the frozen scope and classify only owe
   const validate = await validator('coverage');
   assert.ok(validate(frozen), JSON.stringify(validate.errors));
   assert.equal(vectors.size, fixture.status_vectors.length);
-  assert.deepEqual(new Set(fixture.status_vectors.map(v => v.expected_status)), new Set(['full', 'partial', 'none', 'unknown']));
+  assert.deepEqual(new Set(fixture.status_vectors.map(v => v.expected_status)), new Set(readBuiltSchema('/schemas/core/reporting-coverage.json').properties.status.enum), 'the vectors cover every coverage status');
   for (const { id, partition, expected_status } of vectors.values()) {
     const coverage = { ...frozen, fully_covered_media_buy_ids: [], covered_package_ids: [], ...partition, status: expected_status };
     assert.ok(validate(coverage), `${id}: ${JSON.stringify(validate.errors)}`);

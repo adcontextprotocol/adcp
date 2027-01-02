@@ -1143,15 +1143,10 @@ test('generated MCP projection covers every tool within AdCP safety bounds', () 
     'generic get_task_status output should not embed the global task-result union'
   );
 
-  for (const toolName of [
-    'list_products',
-    'request_proposals',
-    'refine_proposals',
-    'decline_proposals',
-    'buy_products',
-    'accept_proposal',
-    'control_media_buy',
-  ]) {
+  // Every compact lifecycle tool the capability vocabulary names.
+  const lifecycleTools = readJson(path.join(SOURCE_DIR, 'protocol', 'get-adcp-capabilities-response.json'))
+    .properties.media_buy.properties.lifecycle_tools.items.enum;
+  for (const toolName of lifecycleTools) {
     const tool = projectionManifest.tools[toolName];
     const input = JSON.stringify(readJson(path.join(PROJECTION_DIR, tool.inputSchema)));
     const output = JSON.stringify(readJson(path.join(PROJECTION_DIR, tool.outputSchema)));

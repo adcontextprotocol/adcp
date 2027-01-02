@@ -236,6 +236,119 @@ export function sourceSchemaDocument(relativePath: string): Readonly<JsonSchema>
   return readSchema(relativePath);
 }
 
+/** Follow a `$ref` chain from `node`, which sits in source schema `file`. */
+function dereferenceSourceNode(node: unknown, file: string): { node: JsonSchema; file: string } {
+  let current = node;
+  let currentFile = file;
+  for (let hops = 0; isRecord(current) && typeof current.$ref === 'string'; hops += 1) {
+    if (hops > 16) throw new Error(`Schema $ref chain too long in ${file}`);
+    const ref = current.$ref;
+    const hash = ref.indexOf('#');
+    const target = hash === -1 ? ref : ref.slice(0, hash);
+    if (target) currentFile = target.replace(/^\/schemas\//, '');
+    current = resolveJsonPointer(readSchema(currentFile), hash === -1 ? '' : ref.slice(hash + 1));
+  }
+  if (!isRecord(current)) throw new Error(`Schema node is not an object in ${currentFile}`);
+  return { node: current, file: currentFile };
+}
+
+const enumValuesCache = new Map<string, readonly string[]>();
+
+/**
+ * The string values of the `enum` at `pointer` in a source schema, in schema
+ * order, following `$ref`. Code that needs a protocol vocabulary reads it here
+ * rather than restating it, so the list cannot drift from the schema. Parsed
+ * once per process and frozen.
+ */
+export function sourceSchemaEnum(relativePath: string, pointer = ''): readonly string[] {
+  const key = `${relativePath}#${pointer}`;
+  const cached = enumValuesCache.get(key);
+  if (cached) return cached;
+  const { node } = dereferenceSourceNode(resolveJsonPointer(readSchema(relativePath), pointer), relativePath);
+  if (!Array.isArray(node.enum)) throw new Error(`No enum at ${key}`);
+  const values = Object.freeze(node.enum.filter((value): value is string => typeof value === 'string'));
+  enumValuesCache.set(key, values);
+  return values;
+}
+
+/**
+ * A subset of a schema vocabulary that this agent chooses, such as the values
+ * a capability declares because the agent implements them. The choice is the
+ * agent's, so the caller names the values; this throws at load when one is not
+ * in the schema's enum, so the subset can never name a value the protocol
+ * lacks.
+ */
+export function sourceSchemaSubset(relativePath: string, pointer: string, values: readonly string[]): readonly string[] {
+  const vocabulary = sourceSchemaEnum(relativePath, pointer);
+  const unknown = values.filter(value => !vocabulary.includes(value));
+  if (unknown.length > 0) {
+    throw new Error(`${unknown.join(', ')} not in ${relativePath}#${pointer}`);
+  }
+  return Object.freeze([...values]);
+}
+
+/**
+ * A subset of an object schema's property names that this agent chooses,
+ * such as a default projection. The choice is the agent's; this throws at
+ * load when a name is not a property the schema declares.
+ */
+export function sourceSchemaPropertySubset(relativePath: string, pointer: string, names: readonly string[]): readonly string[] {
+  const declared = sourceSchemaPropertyNames(relativePath, pointer);
+  const unknown = names.filter(name => !declared.includes(name));
+  if (unknown.length > 0) {
+    throw new Error(`${unknown.join(', ')} not declared by ${relativePath}#${pointer}`);
+  }
+  return Object.freeze([...names]);
+}
+
+/** The `required` list of the object schema at `pointer` in a source schema,
+ * following `$ref`. Frozen; the document itself is parsed once per process. */
+export function sourceSchemaRequired(relativePath: string, pointer = ''): readonly string[] {
+  const { node } = dereferenceSourceNode(resolveJsonPointer(readSchema(relativePath), pointer), relativePath);
+  if (!Array.isArray(node.required)) throw new Error(`No required list at ${relativePath}#${pointer}`);
+  return Object.freeze(node.required.filter((name): name is string => typeof name === 'string'));
+}
+
+export type SourceSchemaConditional = { if: Readonly<JsonSchema>; then: Readonly<JsonSchema> };
+
+/**
+ * The `if`/`then` conditionals in the `allOf` of the schema node at `pointer`,
+ * in order. Rules the schema states as conditionals (a tool list that requires
+ * a field, a value pairing) are read from here rather than restated. The
+ * document is parsed once per process; callers must not mutate the nodes.
+ */
+export function sourceSchemaConditionals(relativePath: string, pointer = ''): readonly SourceSchemaConditional[] {
+  const node = resolveJsonPointer(readSchema(relativePath), pointer);
+  const allOf = isRecord(node) && Array.isArray(node.allOf) ? node.allOf : [];
+  return allOf.filter((clause): clause is SourceSchemaConditional => (
+    isRecord(clause) && isRecord(clause.if) && isRecord(clause.then)
+  ));
+}
+
+const propertyNamesCache = new Map<string, readonly string[]>();
+
+/**
+ * The property names the object schema at `pointer` declares, in schema
+ * order, following `$ref` and `allOf`. Code that accepts or copies an
+ * object's fields reads them here rather than restating them. Parsed once per
+ * process and frozen.
+ */
+export function sourceSchemaPropertyNames(relativePath: string, pointer = ''): readonly string[] {
+  const key = `${relativePath}#${pointer}`;
+  const cached = propertyNamesCache.get(key);
+  if (cached) return cached;
+  const names = new Set<string>();
+  const visit = (candidate: unknown, file: string) => {
+    const { node, file: nodeFile } = dereferenceSourceNode(candidate, file);
+    if (isRecord(node.properties)) for (const name of Object.keys(node.properties)) names.add(name);
+    if (Array.isArray(node.allOf)) for (const branch of node.allOf) visit(branch, nodeFile);
+  };
+  visit(resolveJsonPointer(readSchema(relativePath), pointer), relativePath);
+  const values = Object.freeze([...names]);
+  propertyNamesCache.set(key, values);
+  return values;
+}
+
 function builtSchemaFiles(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
     const path = join(directory, entry.name);

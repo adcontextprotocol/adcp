@@ -11,6 +11,7 @@ import { AdcpError, type WebhookAuthentication } from '@adcp/sdk/server';
 import type { TrainingContext, ToolArgs, AccountRef, OperatorUnit } from './types.js';
 import { atLeastAdcpVersion, supportsAccountSurfaces33, TRAINING_AGENT_CURRENT_ADCP_VERSION } from './types.js';
 import { accountScopeFromRef, canonicalizeAccountRef } from './account-scope.js';
+import { sourceSchemaEnum } from './source-schema.js';
 import {
   getSession,
   SESSION_STORE_UNAVAILABLE_MESSAGE,
@@ -1659,6 +1660,9 @@ export const ACCOUNT_REF_SCHEMA = {
   ],
 };
 
+/** The training seller accepts every payment term the protocol defines. */
+export const SUPPORTED_PAYMENT_TERMS: readonly string[] = sourceSchemaEnum('enums/payment-terms.json');
+
 export const ACCOUNT_TOOLS = [
   {
     name: 'list_accounts',
@@ -1670,7 +1674,7 @@ export const ACCOUNT_TOOLS = [
       properties: {
         status: {
           type: 'string',
-          enum: ['active', 'pending_approval', 'rejected', 'payment_required', 'suspended', 'closed'],
+          enum: [...sourceSchemaEnum('account/list-accounts-request.json', '/properties/status')],
           description: 'Filter accounts by status. Omit to return accounts in all statuses.',
         },
         account: {
@@ -1735,7 +1739,7 @@ export const ACCOUNT_TOOLS = [
               timezone: { type: 'string', minLength: 1 },
               billing: { type: 'string', enum: ['operator', 'agent', 'advertiser'] },
               billing_entity: { type: 'object' },
-              payment_terms: { type: 'string', enum: ['net_15', 'net_30', 'net_45', 'net_60', 'net_90', 'prepay'] },
+              payment_terms: { type: 'string', enum: [...SUPPORTED_PAYMENT_TERMS] },
               sandbox: { type: 'boolean' },
               notification_configs: {
                 type: 'array',
@@ -1830,7 +1834,6 @@ export const ACCOUNT_TOOLS = [
 
 // ── Handler implementations ─────────────────────────────────────
 
-const SUPPORTED_PAYMENT_TERMS = ['net_15', 'net_30', 'net_45', 'net_60', 'net_90', 'prepay'];
 
 // Seller-wide capability for the legacy /mcp route. Consumed both here
 // (for the BILLING_NOT_SUPPORTED capability gate) and by

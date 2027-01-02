@@ -65,7 +65,9 @@ test('results are simulation responses and the scenario is documented', () => {
     assert.equal(req.properties.params.properties[k]['x-added-in'], '3.3.0', k);
   }
   const doc = fs.readFileSync(path.join(ROOT, 'docs/building/by-layer/L3/comply-test-controller.mdx'), 'utf8');
-  for (const op of ['revoke_grant', 'regrant', 'reduce_grant', 'set_account_timezone', 'advance_time']) assert.match(doc, new RegExp(`\\*\\*${op}\\*\\*`), op);
+  const probe = req.allOf.find((clause) => clause.if?.properties?.scenario?.const === 'reporting_subscription_probe');
+  const operations = probe.then.properties.params.properties.operation.enum;
+  for (const op of operations) assert.match(doc, new RegExp(`\\*\\*${op}\\*\\*`), op);
   assert.match(doc, /only on the authenticated caller's own\ngrant/);
 });
 

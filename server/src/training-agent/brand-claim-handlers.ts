@@ -30,6 +30,7 @@ import { createHash, sign as cryptoSign } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { ToolArgs, TrainingContext } from './types.js';
 import { getBrandResponseSigningKey } from './brand-response-signing.js';
+import { sourceSchemaEnum } from './source-schema.js';
 
 // ── Signed-response envelope ──────────────────────────────────────
 
@@ -232,7 +233,8 @@ function applyTier(res: ClaimResolution, authorized: boolean): Record<string, un
   return body;
 }
 
-const SUPPORTED_CLAIM_TYPES = ['subsidiary', 'parent', 'property', 'trademark'] as const;
+/** The protocol's claim types; resolveClaim has one branch for each. */
+const SUPPORTED_CLAIM_TYPES = sourceSchemaEnum('brand/verify-brand-claim-response.json', '/oneOf/0/properties/claim_type');
 
 interface ClaimInput {
   claim_type?: string;
@@ -246,7 +248,7 @@ function resolveClaim(input: ClaimInput, authorized: boolean): ResolveResult | R
   if (!claimType) {
     return { errors: [{ code: 'INVALID_INPUT', message: 'claim_type is required.', field: 'claim_type' }] };
   }
-  if (!(SUPPORTED_CLAIM_TYPES as readonly string[]).includes(claimType)) {
+  if (!SUPPORTED_CLAIM_TYPES.includes(claimType)) {
     return {
       errors: [{
         code: 'UNSUPPORTED_CLAIM_TYPE',
@@ -294,6 +296,12 @@ function resolveClaim(input: ClaimInput, authorized: boolean): ResolveResult | R
       context_note: 'This property is not part of our portfolio.',
     };
     return { brand_domain: res.brand_domain, body: { claim_type: 'property', ...applyTier(res, authorized) } };
+  }
+
+  if (claimType !== 'trademark') {
+    return {
+      errors: [{ code: 'UNSUPPORTED_CLAIM_TYPE', message: `claim_type '${claimType}' is not implemented by this agent.`, field: 'claim_type' }],
+    };
   }
 
   // trademark

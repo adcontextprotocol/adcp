@@ -10,6 +10,7 @@ import { TRAINING_AGENT_CURRENT_ADCP_VERSION, type TrainingContext, type ToolArg
 import { omitFieldsAddedAfterRelease } from './served-release-fields.js';
 import { getSession, sessionKeyFromArgs, findMediaBuyAcrossSessions } from './state.js';
 import { MAX_EVENT_SOURCES_PER_SESSION, sessionLimitError, sessionMap } from './session-maps.js';
+import { sourceSchemaEnum, sourceSchemaPropertyNames } from './source-schema.js';
 
 // ── Types ────────────────────────────────────────────────────────
 
@@ -287,38 +288,32 @@ const ACCOUNT_REF_SCHEMA = {
   ],
 };
 
-const PERFORMANCE_BASELINES = [
-  'campaign_target', 'control_group', 'seller_history',
-  'buyer_portfolio', 'market_benchmark', 'other',
-] as const;
-
-const STANDARD_PERFORMANCE_METRICS = [
-  'impressions', 'spend', 'clicks', 'ctr', 'views', 'completed_views',
-  'completion_rate', 'conversions', 'conversion_value', 'roas',
-  'cost_per_acquisition', 'new_to_brand_rate', 'leads', 'reach', 'frequency',
-  'grps', 'engagements', 'engagement_rate', 'follows', 'saves',
-  'profile_visits', 'viewability', 'quartile_data', 'dooh_metrics',
-  'cost_per_click', 'cost_per_completed_view', 'cpm', 'downloads',
-  'units_sold', 'new_to_brand_units', 'plays', 'incremental_sales_lift',
-  'brand_lift', 'foot_traffic', 'conversion_lift', 'brand_search_lift',
-] as const;
+const CATALOG_TYPES = sourceSchemaEnum('enums/catalog-type.json');
+const PERFORMANCE_BASELINES = sourceSchemaEnum('enums/performance-baseline.json');
+const STANDARD_PERFORMANCE_METRICS = sourceSchemaEnum('enums/available-metric.json');
+const VIEWABILITY_STANDARDS = sourceSchemaEnum('enums/viewability-standard.json');
+const COMPLETION_SOURCES = sourceSchemaEnum('enums/completion-source.json');
+const ATTRIBUTION_METHODOLOGIES = sourceSchemaEnum('enums/attribution-methodology.json');
+const LIFT_DIMENSIONS = sourceSchemaEnum('enums/lift-dimension.json');
+const DURATION_UNITS = sourceSchemaEnum('core/duration.json', '/properties/unit');
+const METRIC_QUALIFIER_KEYS: ReadonlySet<string> = new Set(sourceSchemaPropertyNames('core/canonical-metric-qualifier.json'));
 
 const METRIC_QUALIFIER_SCHEMA = {
   type: 'object',
   properties: {
-    viewability_standard: { type: 'string', enum: ['mrc', 'groupm'] },
-    completion_source: { type: 'string', enum: ['seller_attested', 'vendor_attested'] },
-    attribution_methodology: { type: 'string', enum: ['deterministic_purchase', 'probabilistic', 'panel_based', 'modeled'] },
+    viewability_standard: { type: 'string', enum: [...VIEWABILITY_STANDARDS] },
+    completion_source: { type: 'string', enum: [...COMPLETION_SOURCES] },
+    attribution_methodology: { type: 'string', enum: [...ATTRIBUTION_METHODOLOGIES] },
     attribution_window: {
       type: 'object',
       properties: {
         interval: { type: 'integer', minimum: 1 },
-        unit: { type: 'string', enum: ['seconds', 'minutes', 'hours', 'days', 'campaign'] },
+        unit: { type: 'string', enum: [...DURATION_UNITS] },
       },
       required: ['interval', 'unit'],
       additionalProperties: false,
     },
-    lift_dimension: { type: 'string', enum: ['awareness', 'consideration', 'favorability', 'purchase_intent', 'ad_recall'] },
+    lift_dimension: { type: 'string', enum: [...LIFT_DIMENSIONS] },
   },
   additionalProperties: false,
 };
@@ -391,8 +386,8 @@ export const CATALOG_EVENT_TOOLS = [
             type: 'object',
             properties: {
               catalog_id: { type: 'string' },
-              type: { type: 'string', enum: ['product', 'offering', 'inventory', 'store', 'promotion', 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination'] },
-              catalog_type: { type: 'string', enum: ['product', 'offering', 'inventory', 'store', 'promotion', 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination'] },
+              type: { type: 'string', enum: [...CATALOG_TYPES] },
+              catalog_type: { type: 'string', enum: [...CATALOG_TYPES] },
               name: { type: 'string' },
               feed_url: { type: 'string', format: 'uri' },
               url: { type: 'string', format: 'uri' },
@@ -496,8 +491,8 @@ export const CATALOG_EVENT_TOOLS = [
           enum: [...PERFORMANCE_BASELINES],
         },
         metric: PERFORMANCE_FEEDBACK_METRIC_SCHEMA,
-        metric_type: { type: 'string', enum: ['overall_performance', 'conversion_rate', 'brand_lift', 'click_through_rate', 'completion_rate', 'viewability', 'brand_safety', 'cost_efficiency'] },
-        feedback_source: { type: 'string', enum: ['buyer_attribution', 'third_party_measurement', 'platform_analytics', 'verification_partner'] },
+        metric_type: { type: 'string', enum: [...sourceSchemaEnum('enums/metric-type.json')] },
+        feedback_source: { type: 'string', enum: [...sourceSchemaEnum('enums/feedback-source.json')] },
         producer: { type: 'object', properties: { domain: { type: 'string', pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$' }, brand_id: { type: 'string', pattern: '^[a-z0-9_]+$' } }, required: ['domain'] },
         vendor: { type: 'object', properties: { domain: { type: 'string', pattern: '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$' }, brand_id: { type: 'string', pattern: '^[a-z0-9_]+$' } }, required: ['domain'] },
         methodology: { type: 'string', minLength: 1, maxLength: 100 },
@@ -516,8 +511,6 @@ export const CATALOG_EVENT_TOOLS = [
 ];
 
 // ── Handler implementations ─────────────────────────────────────
-
-const VALID_CATALOG_TYPES = ['product', 'offering', 'inventory', 'store', 'promotion', 'hotel', 'flight', 'job', 'vehicle', 'real_estate', 'education', 'destination'];
 
 const DOMAIN_PATTERN = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 const BRAND_ID_PATTERN = /^[a-z0-9_]+$/;
@@ -540,20 +533,16 @@ function isBrandRef(value: unknown): boolean {
 
 function validateMetricQualifier(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const allowed = new Set([
-    'viewability_standard', 'completion_source', 'attribution_methodology',
-    'attribution_window', 'lift_dimension',
-  ]);
-  if (!hasOnlyKeys(value, allowed)) return false;
-  if (value.viewability_standard !== undefined && !['mrc', 'groupm'].includes(value.viewability_standard as string)) return false;
-  if (value.completion_source !== undefined && !['seller_attested', 'vendor_attested'].includes(value.completion_source as string)) return false;
-  if (value.attribution_methodology !== undefined && !['deterministic_purchase', 'probabilistic', 'panel_based', 'modeled'].includes(value.attribution_methodology as string)) return false;
-  if (value.lift_dimension !== undefined && !['awareness', 'consideration', 'favorability', 'purchase_intent', 'ad_recall'].includes(value.lift_dimension as string)) return false;
+  if (!hasOnlyKeys(value, METRIC_QUALIFIER_KEYS)) return false;
+  if (value.viewability_standard !== undefined && !VIEWABILITY_STANDARDS.includes(value.viewability_standard as string)) return false;
+  if (value.completion_source !== undefined && !COMPLETION_SOURCES.includes(value.completion_source as string)) return false;
+  if (value.attribution_methodology !== undefined && !ATTRIBUTION_METHODOLOGIES.includes(value.attribution_methodology as string)) return false;
+  if (value.lift_dimension !== undefined && !LIFT_DIMENSIONS.includes(value.lift_dimension as string)) return false;
   if (value.attribution_window !== undefined) {
     const window = value.attribution_window;
     if (!isRecord(window) || !hasOnlyKeys(window, new Set(['interval', 'unit']))) return false;
     if (!Number.isInteger(window.interval) || (window.interval as number) < 1) return false;
-    if (!['seconds', 'minutes', 'hours', 'days', 'campaign'].includes(window.unit as string)) return false;
+    if (!DURATION_UNITS.includes(window.unit as string)) return false;
     if (window.unit === 'campaign' && window.interval !== 1) return false;
   }
   return true;
@@ -563,7 +552,7 @@ function validatePerformanceMetric(value: unknown): boolean {
   if (!isRecord(value) || typeof value.scope !== 'string') return false;
   if (value.scope === 'standard') {
     if (!hasOnlyKeys(value, new Set(['scope', 'metric_id', 'qualifier']))) return false;
-    if (!STANDARD_PERFORMANCE_METRICS.includes(value.metric_id as typeof STANDARD_PERFORMANCE_METRICS[number])) return false;
+    if (!STANDARD_PERFORMANCE_METRICS.includes(value.metric_id as string)) return false;
     return value.qualifier === undefined || validateMetricQualifier(value.qualifier);
   }
   if (value.scope === 'vendor') {
@@ -589,7 +578,7 @@ function validatePerformanceEvidence(value: unknown): boolean {
 }
 
 function validateCompactPerformanceFeedback(req: PerformanceFeedbackInput): string | undefined {
-  if (req.baseline !== undefined && !PERFORMANCE_BASELINES.includes(req.baseline as typeof PERFORMANCE_BASELINES[number])) {
+  if (req.baseline !== undefined && !PERFORMANCE_BASELINES.includes(req.baseline as string)) {
     return 'baseline is not a recognized performance baseline';
   }
   if (req.metric !== undefined && !validatePerformanceMetric(req.metric)) {
@@ -657,11 +646,11 @@ export async function handleSyncCatalogs(args: ToolArgs, ctx: TrainingContext) {
     // practice, and the spec allows inferring from feed content. Explicit
     // invalid values still fail fast.
     const catalogType = input.type ?? 'product';
-    if (!VALID_CATALOG_TYPES.includes(catalogType)) {
+    if (!CATALOG_TYPES.includes(catalogType)) {
       results.push({
         catalog_id: input.catalog_id,
         action: 'failed',
-        errors: [{ code: 'INVALID_REQUEST', message: `catalog type must be one of: ${VALID_CATALOG_TYPES.join(', ')}` }],
+        errors: [{ code: 'INVALID_REQUEST', message: `catalog type must be one of: ${CATALOG_TYPES.join(', ')}` }],
       });
       continue;
     }

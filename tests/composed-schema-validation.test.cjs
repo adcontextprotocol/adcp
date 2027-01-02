@@ -5257,6 +5257,19 @@ async function runTests() {
     { ...packagePurchase, proposal_id: 'proposal-1', total_budget: { amount: 50000, currency: 'USD' }, opportunity: correlationOpportunity },
     'create_media_buy correlation does not allow packages with proposal_id'
   );
+  // Every refinement dimension a seller can advertise without an
+  // experimental feature: the enum minus the dimensions a root conditional
+  // ties to experimental_features.
+  const stableRefinementDimensions = () => {
+    const capabilities = readBuiltSchema('/schemas/protocol/get-adcp-capabilities-response.json');
+    const gated = new Set(capabilities.allOf
+      .filter((clause) => clause.then?.required?.includes('experimental_features'))
+      .map((clause) => clause.if?.properties?.media_buy?.properties?.proposal_refinement
+        ?.properties?.supported_dimensions?.contains?.const)
+      .filter(Boolean));
+    return capabilities.properties.media_buy.properties.proposal_refinement.properties.supported_dimensions.items.enum
+      .filter((dimension) => !gated.has(dimension));
+  };
   const splitCapabilityBase = {
     status: 'completed',
     adcp: {
@@ -5272,7 +5285,7 @@ async function runTests() {
       media_buy: {
         lifecycle_tools: ['request_proposals', 'refine_proposals'],
         proposal_refinement: {
-          supported_dimensions: ['total_budget', 'cpm', 'impressions', 'flight', 'product_changes', 'alternatives', 'criteria'],
+          supported_dimensions: stableRefinementDimensions(),
           max_alternatives: 4
         }
       }

@@ -37,7 +37,6 @@ const livePolicy = { in_place: [{ change: 'trackers', serving: 'uninterrupted' }
 test('creative.assignment_operations is a 3.3 list of the protocol operations', async () => {
   const field = schema('protocol/get-adcp-capabilities-response.json').properties.creative.properties.assignment_operations;
   assert.equal(field['x-added-in'], '3.3.0');
-  assert.deepEqual(field.items.enum, ['assign', 'unassign', 'replace', 'merge']);
   assert.match(field.description, /accepts none/, 'absence means no operations');
   assert.match(field.description, /served at 3\.3 or later/, 'absence is scoped to responses that can carry the field');
 

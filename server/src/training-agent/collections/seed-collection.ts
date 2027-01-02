@@ -29,6 +29,7 @@
  */
 
 import type { TrainingContext } from '../types.js';
+import { sourceSchemaEnum } from '../source-schema.js';
 import {
   CLOSED_LIST_FIELDS,
   cardFor,
@@ -48,8 +49,8 @@ import { deliverCardEvents, type CardEvent } from './card-webhooks.js';
 
 export const SEED_COLLECTION_SCENARIO = 'seed_collection';
 
-const CADENCES = new Set(['daily', 'weekly', 'monthly', 'seasonal', 'event', 'irregular']);
-const REMOVAL_REASONS = new Set(['withdrawn', 'cancellation', 'expired', 'depublication', 'policy_takedown']);
+const CADENCES: ReadonlySet<string> = new Set(sourceSchemaEnum('enums/collection-cadence.json'));
+const REMOVAL_REASONS: ReadonlySet<string> = new Set(sourceSchemaEnum('core/wholesale-feed-event.json', '/$defs/removalReason'));
 
 type Failure = { success: false; error: string; error_detail: string };
 

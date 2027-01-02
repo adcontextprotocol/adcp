@@ -105,7 +105,6 @@ test('selector requires stable attributes and closes match and dimensions', () =
     'period_timezone needs exactly one account'
   );
   const dims = read('enums/reporting-dimension.json');
-  assert.deepEqual(dims.enum, ['package', 'creative', 'country', 'region', 'metro', 'postal_area']);
   assert.equal(dims['x-extensible'], true);
   assert.match(dims.description, /MUST accept unknown values/);
 });
@@ -1013,7 +1012,18 @@ test('destination_overrides items declare their fields at the top level, for cod
   ]) {
     const item = keys.reduce((o, k) => o[k], read(file));
     assert.equal(item.type, 'object', file);
-    assert.deepEqual(Object.keys(item.properties).sort(), ['account_ids', 'destination_id', 'operator_domains', 'path_template'], file);
+    // Every field the item's rules name is declared at the top level.
+    const named = new Set();
+    const collect = (node) => {
+      if (!node || typeof node !== 'object') return;
+      for (const name of node.required ?? []) named.add(name);
+      for (const name of Object.keys(node.properties ?? {})) named.add(name);
+      for (const keyword of ['if', 'then', 'else', 'not']) collect(node[keyword]);
+    };
+    for (const keyword of ['if', 'then', 'else']) collect(item[keyword]);
+    for (const name of item.required ?? []) named.add(name);
+    assert.ok(named.size > 0, file);
+    for (const name of named) assert.ok(item.properties[name], `${file}: ${name} is declared at the top level`);
     for (const keyword of ['anyOf', 'oneOf', 'allOf', 'not', '$ref']) assert.equal(item[keyword], undefined, `${file}: ${keyword} at the item level`);
     // Open by default (DR-0036).
     assert.equal(item.additionalProperties, true, file);

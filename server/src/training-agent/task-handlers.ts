@@ -58,7 +58,7 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, NON_TERMINAL_MEDIA_BUY_STATUSES, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
 import { legacyHmacFallbackForServedRelease } from './webhook-signing-capability.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
@@ -81,7 +81,15 @@ import {
   reportingDayStart,
   resolveReportingAccountDurably,
 } from './reporting-reliability.js';
-import { loadSourceSchema, validateSourceSchema } from './source-schema.js';
+import {
+  loadSourceSchema,
+  sourceSchemaDocument,
+  sourceSchemaEnum,
+  sourceSchemaPropertyNames,
+  sourceSchemaPropertySubset,
+  sourceSchemaRequired,
+  validateSourceSchema,
+} from './source-schema.js';
 import { omitFieldsAddedAfterRelease, propertiesAddedAfterRelease, servedLifecycleTools, servedReleaseEnum, toolAddedAfterRelease, undeclaredMembers } from './served-release-fields.js';
 import {
   TRAINING_AGGREGATE_FREQUENCY_CAPPING,
@@ -2675,27 +2683,21 @@ function hasOwnMetric(metrics: Record<string, unknown>, metricId: string): boole
   return Object.prototype.hasOwnProperty.call(metrics, metricId) && metrics[metricId] !== undefined;
 }
 
-const VIEWABILITY_METRIC_IDS = new Set([
+const AVAILABLE_METRIC_IDS: ReadonlySet<string> = new Set(sourceSchemaEnum('enums/available-metric.json'));
+
+/** The `viewability` container metric and the metric IDs that name its
+ * properties in core/delivery-metrics.json. */
+const VIEWABILITY_METRIC_IDS: ReadonlySet<string> = new Set([
   'viewability',
-  'viewable_rate',
-  'viewable_impressions',
-  'measurable_impressions',
-  'viewed_seconds',
-  'viewed_seconds_percentiles',
-  'viewed_seconds_histogram',
+  ...sourceSchemaPropertyNames('core/delivery-metrics.json', '/properties/viewability')
+    .filter(field => AVAILABLE_METRIC_IDS.has(field)),
 ]);
 
-const REQUESTABLE_DELIVERY_FIELDS = new Set([
-  'impressions', 'spend', 'clicks', 'ctr', 'views', 'completed_views',
-  'completion_rate', 'conversions', 'conversion_value', 'commissionable_value',
-  'roas', 'cost_per_acquisition', 'new_to_brand_rate', 'leads', 'reach',
-  'frequency', 'grps', 'engagements', 'engagement_rate', 'follows', 'saves',
-  'profile_visits', 'viewability', 'quartile_data', 'time_based_views',
-  'dooh_metrics', 'cost_per_click', 'cost_per_completed_view', 'cpm',
-  'downloads', 'units_sold', 'new_to_brand_units', 'plays',
-  'incremental_sales_lift', 'brand_lift', 'foot_traffic', 'conversion_lift',
-  'brand_search_lift',
-]);
+/** Delivery-metrics fields a buyer selects by metric ID: the top-level
+ * core/delivery-metrics.json properties that are available-metric IDs. */
+const REQUESTABLE_DELIVERY_FIELDS: ReadonlySet<string> = new Set(
+  sourceSchemaPropertyNames('core/delivery-metrics.json').filter(field => AVAILABLE_METRIC_IDS.has(field)),
+);
 
 const VIEWABILITY_NUMERIC_FIELDS = [
   'viewable_rate',
@@ -4791,22 +4793,13 @@ interface TaskError {
   sdk_id?: string;
 }
 
-const RESPONSE_ENVELOPE_KEYS = new Set([
-  'errors',
-  'context',
-  'ext',
-  'status',
-  'context_id',
-  'task_id',
-  'timestamp',
-  'message',
-  'replayed',
-  'adcp_error',
-  'push_notification_config',
-  'governance_context',
-  'adcp_version',
-  'adcp_major_version',
-]);
+/** Keys a response envelope declares: the compact submitted envelope (which
+ * composes the protocol envelope) and the version envelope. Every other key,
+ * including the protocol envelope's `payload`, is task payload. */
+const RESPONSE_ENVELOPE_KEYS: ReadonlySet<string> = new Set([
+  ...sourceSchemaPropertyNames('core/compact-task-submitted.json'),
+  ...sourceSchemaPropertyNames('core/version-envelope.json'),
+].filter(key => key !== 'payload'));
 
 export function hasAdcpSuccessPayload(resultObj: Record<string, unknown> | undefined): boolean {
   if (!resultObj) return false;
@@ -5021,8 +5014,6 @@ function canonicalMediaBuyActionNames(action: string): string[] {
     default: return [action];
   }
 }
-
-const NON_TERMINAL_MEDIA_BUY_STATUSES = new Set(['pending_creatives', 'pending_start', 'active', 'paused']);
 
 function hasLatentMediaBuyPause(mb: MediaBuyState, status: string): boolean {
   return mb.status === 'paused' && status !== 'paused' && NON_TERMINAL_MEDIA_BUY_STATUSES.has(status);
@@ -8172,12 +8163,18 @@ function supportingProductsForProposals(
   return products.filter(product => typeof product.product_id === 'string' && referenced.has(product.product_id));
 }
 
-const CANONICAL_PRICING_FIELDS = [
-  'pricing_option_id', 'pricing_model', 'currency', 'price_guidance',
-  'min_spend_per_package', 'price_breakdown', 'eligible_adjustments',
-  'parameters', 'event_type', 'custom_event_name', 'event_source_id',
-  'commission_rate', 'commission_basis_description',
-] as const;
+/** The canonical pricing-option fields a snapshot copies: every property of
+ * core/canonical-pricing-option.json except the pairs the schema makes
+ * mutually exclusive (`not: { required }`, fixed_price and floor_price),
+ * which canonicalPricingSnapshot chooses between below. */
+const CANONICAL_PRICING_FIELDS: readonly string[] = (() => {
+  const schema = sourceSchemaDocument('core/canonical-pricing-option.json');
+  const exclusive = new Set((Array.isArray(schema.allOf) ? schema.allOf : []).flatMap(clause => {
+    const required = isRecord(clause) && isRecord(clause.not) ? clause.not.required : undefined;
+    return Array.isArray(required) ? required : [];
+  }));
+  return sourceSchemaPropertyNames('core/canonical-pricing-option.json').filter(field => !exclusive.has(field));
+})();
 
 function canonicalPricingSnapshot(raw: unknown, pricingOptionId: string): Record<string, unknown> {
   const source = isRecord(raw) ? raw : {};
@@ -8202,12 +8199,9 @@ function proposalTermsDigest(commercialTerms: Record<string, unknown>): string {
   return `sha256:${createHash('sha256').update(canonicalize(commercialTerms), 'utf8').digest('base64url')}`;
 }
 
-const CHANGE_TERM_MODE_PREFERENCE: MediaBuyAvailableActionState['mode'][] = [
-  'self_serve',
-  'conditional_self_serve',
-  'seller_managed',
-  'requires_approval',
-];
+/** Modes in the order this seller prefers them: schema order, from the
+ * synchronous self-serve mode to the legacy approval path. */
+const CHANGE_TERM_MODE_PREFERENCE = sourceSchemaEnum('enums/canonical-media-buy-action-mode.json') as readonly MediaBuyAvailableActionState['mode'][];
 
 function proposalChangeTermsForPurchases(
   purchases: readonly { product_id: string }[],
@@ -8399,7 +8393,9 @@ function compactCanonicalProduct(product: Record<string, unknown>): Record<strin
 // by installment_ref rather than a response-local installment_id.
 const CANONICAL_PRODUCT_SCHEMA = 'core/canonical-product.json';
 
-const COMPACT_PRODUCT_FIELDS = new Set([
+// The default projection is a selection, not the full canonical product; its
+// names are checked against core/canonical-product.json at load.
+const COMPACT_PRODUCT_FIELDS: ReadonlySet<string> = new Set(sourceSchemaPropertySubset(CANONICAL_PRODUCT_SCHEMA, '', [
   'product_id', 'name', 'description', 'publisher_properties', 'channels',
   'format_options', 'delivery_type', 'pricing_options', 'reporting_capabilities',
   'placements', 'forecast', 'expires_at', 'brief_relevance', 'catalog_match',
@@ -8412,17 +8408,16 @@ const COMPACT_PRODUCT_FIELDS = new Set([
   'sponsored_placement_types', 'overlay_support', 'media_buy_support', 'identity',
   'targeting_resolution', 'collections', 'collection_targeting_allowed',
   'installments', 'ext',
-]);
+]));
 
-// core/canonical-installment.json is closed and drops the legacy deprecated
-// collection_id shorthand; identity is the (collection_ref, installment_id)
-// tuple alone.
-const COMPACT_INSTALLMENT_FIELDS = new Set([
-  'installment_id', 'collection_ref', 'name', 'season', 'installment_number',
-  'scheduled_at', 'status', 'duration_seconds', 'flexible_end', 'valid_until',
-  'content_rating', 'topics', 'special', 'guest_talent', 'ad_inventory',
-  'deadlines', 'ext',
-]);
+// core/canonical-installment.json drops the legacy deprecated collection_id
+// shorthand; identity is the (collection_ref, installment_id) tuple alone.
+// compactInstallment copies every canonical field verbatim except
+// derivative_of, which it rewrites from a local installment_id to an
+// installment_ref.
+const COMPACT_INSTALLMENT_FIELDS: ReadonlySet<string> = new Set(
+  sourceSchemaPropertyNames('core/canonical-installment.json').filter(field => field !== 'derivative_of'),
+);
 
 /** Canonical identity is the (collection_ref, installment_id) tuple, so a
  * legacy installment carrying only the deprecated shorthand is unprojectable.
@@ -10195,9 +10190,20 @@ function computeOutcomeTargetPlan(
 export type OutcomeTargetCostPer = { amount: number; currency: string; strength: 'cap' | 'target' };
 export type OutcomeTargetBudgetRange = { min?: number; max?: number };
 
-const OUTCOME_TARGET_COST_BINDABLE_METRICS: ReadonlySet<string> = new Set([
-  'clicks', 'views', 'completed_views', 'engagements', 'follows', 'saves', 'profile_visits', 'reach',
-]);
+/** Metric goals a cost target binds as `{ kind: 'metric', metric }`: the
+ * canonical metric-goal enum minus the metrics the schema qualifies with a
+ * viewability standard or vendor (its `if: { metric: { enum } }` / `else`
+ * conditional), since the bound goal carries neither. */
+const OUTCOME_TARGET_COST_BINDABLE_METRICS: ReadonlySet<string> = (() => {
+  const file = 'core/canonical-optimization-goal.json';
+  const metricGoal = (sourceSchemaDocument(file).oneOf as unknown[] | undefined)?.[0];
+  const qualified = new Set((isRecord(metricGoal) && Array.isArray(metricGoal.allOf) ? metricGoal.allOf : []).flatMap(clause => {
+    if (!isRecord(clause) || !isRecord(clause.if) || clause.else === undefined) return [];
+    const metric = isRecord(clause.if.properties) ? clause.if.properties.metric : undefined;
+    return isRecord(metric) && Array.isArray(metric.enum) ? metric.enum : [];
+  }));
+  return new Set(sourceSchemaEnum(file, '/oneOf/0/properties/metric').filter(metric => !qualified.has(metric)));
+})();
 
 /** Training-fixture model of the impressions a proposal can deliver over its
  * flight. It sizes a cost target that has neither a volume nor a buyer
@@ -10457,7 +10463,16 @@ export function computeOutcomeTargetCostPlan(
 
 // ── Canonical bidding-policy validation (create, update, control) ────────────
 
-const BIDDING_POLICY_MODES = ['automatic', 'bid_amount', 'max_bid', 'cost_per', 'roas'] as const;
+/** Variant dimensions the agent's transformer multiplicity accepts: every
+ * dimension core/transformer.json defines (no dimension has its own logic). */
+export const TRANSFORMER_VARIANT_DIMENSIONS = sourceSchemaEnum(
+  'core/transformer.json',
+  '/properties/multiplicity/properties/variant_dimensions/items',
+);
+
+/** The bidding-policy modes core/bidding-policy-capability.json defines; a
+ * canonical bidding block names a mode by carrying the key of the same name. */
+const BIDDING_POLICY_MODES = sourceSchemaEnum('core/bidding-policy-capability.json', '/definitions/policy_profile/properties/modes/items');
 
 type BiddingScopeProfile = { modes: readonly string[]; cost_per_strengths?: readonly string[] };
 
@@ -11044,6 +11059,49 @@ export const PROPOSAL_DECLINE_REASONS: ReadonlySet<string> = new Set(
     .filter((reason): reason is string => typeof reason === 'string'),
 );
 
+/** The fields a refine_proposals entry declares (media-buy/proposal-refinement.json). */
+const PROPOSAL_REFINEMENT_FIELDS: ReadonlySet<string> = new Set(sourceSchemaPropertyNames('media-buy/proposal-refinement.json'));
+
+/** The `oneOf` branch of media-buy/proposal-refinement.json for one action. */
+function proposalRefinementBranch(action: string): Record<string, unknown> {
+  const branches = sourceSchemaDocument('media-buy/proposal-refinement.json').oneOf;
+  const branch = Array.isArray(branches)
+    ? branches.find(candidate => isRecord(candidate) && isRecord(candidate.properties)
+      && isRecord(candidate.properties.action) && candidate.properties.action.const === action)
+    : undefined;
+  if (!isRecord(branch)) throw new Error(`No ${action} branch in media-buy/proposal-refinement.json`);
+  return branch;
+}
+
+/** The single fields a `{ anyOf: [{ required: [field] }, ...] }` list names. */
+function requiredAlternatives(anyOf: unknown): string[] {
+  return (Array.isArray(anyOf) ? anyOf : []).flatMap(alternative => (
+    isRecord(alternative) && alternative.properties === undefined
+      && Array.isArray(alternative.required) && alternative.required.length === 1
+      ? [String(alternative.required[0])]
+      : []
+  ));
+}
+
+/** Fields a revise entry carries at least one of (its branch's anyOf; a
+ * change_kind cancellation also counts). */
+const PROPOSAL_REVISION_FIELDS = requiredAlternatives(proposalRefinementBranch('revise').anyOf);
+
+/** Fields a finalize entry must not carry (its branch's `not: { anyOf }`). */
+const PROPOSAL_FINALIZE_EXCLUDED_FIELDS = (() => {
+  const not = proposalRefinementBranch('finalize').not;
+  return requiredAlternatives(isRecord(not) ? not.anyOf : undefined);
+})();
+
+/** The fields each product-discovery request schema declares; any other
+ * field is refused. */
+const PRODUCT_DISCOVERY_REQUEST_FIELDS: Record<string, ReadonlySet<string>> = Object.fromEntries(
+  ['list_products', 'request_proposals', 'refine_proposals', 'decline_proposals'].map(tool => [
+    tool,
+    new Set(sourceSchemaPropertyNames(`media-buy/${tool.replaceAll('_', '-')}-request.json`)),
+  ]),
+);
+
 export function validateProductDiscoveryAliasInput(
   toolName: string,
   args: Record<string, unknown>,
@@ -11055,27 +11113,7 @@ export function validateProductDiscoveryAliasInput(
   const hasNaturalAccountBrand = isRecord(account?.brand)
     && typeof account.operator === 'string'
     && account.operator.length > 0;
-  const allowedFields: Record<string, ReadonlySet<string>> = {
-    list_products: new Set([
-      'adcp_version', 'adcp_major_version', 'idempotency_key', 'context_id',
-      'context', 'governance_context', 'push_notification_config', 'account', 'brand', 'criteria',
-      'fields', 'cursor', 'max_results', 'if_feed_version', 'if_pricing_version',
-    ]),
-    request_proposals: new Set([
-      'adcp_version', 'adcp_major_version', 'idempotency_key', 'account',
-      'context_id', 'context', 'governance_context', 'push_notification_config',
-      'brand', 'brief', 'criteria', 'opportunity',
-    ]),
-    refine_proposals: new Set([
-      'adcp_version', 'adcp_major_version', 'idempotency_key', 'refinements',
-      'context_id', 'context', 'governance_context', 'push_notification_config',
-    ]),
-    decline_proposals: new Set([
-      'adcp_version', 'adcp_major_version', 'idempotency_key', 'declines', 'opportunity',
-      'context_id', 'context', 'governance_context', 'push_notification_config',
-    ]),
-  };
-  const allowed = allowedFields[toolName];
+  const allowed = PRODUCT_DISCOVERY_REQUEST_FIELDS[toolName];
   if (allowed) {
     const unknown = Object.keys(args).find(field => !allowed.has(field));
     if (unknown) return { message: `${unknown} is not supported by ${toolName}`, field: unknown };
@@ -11146,26 +11184,15 @@ export function validateProductDiscoveryAliasInput(
           field: `refinements[${index}].action`,
         };
       }
-      const hasTypedRevision = isRecord(entry.constraints)
-        || isRecord(entry.product_changes)
-        || isRecord(entry.alternatives)
-        || isRecord(entry.criteria);
-      const hasAsk = typeof entry.ask === 'string' && entry.ask.length > 0;
+      const hasRevisionContent = PROPOSAL_REVISION_FIELDS.some(field => entry[field] !== undefined);
       const isCancellation = entry.change_kind === 'cancellation';
-      if (entry.action === 'revise' && !hasTypedRevision && !hasAsk && !isCancellation) {
+      if (entry.action === 'revise' && !hasRevisionContent && !isCancellation) {
         return {
-          message: 'each revision requires constraints, product_changes, alternatives, criteria, ask, or change_kind cancellation',
+          message: `each revision requires ${PROPOSAL_REVISION_FIELDS.join(', ')}, or change_kind cancellation`,
           field: `refinements[${index}]`,
         };
       }
-      if (entry.action === 'finalize' && (
-        entry.ask !== undefined
-        || entry.change_kind !== undefined
-        || entry.constraints !== undefined
-        || entry.product_changes !== undefined
-        || entry.alternatives !== undefined
-        || entry.criteria !== undefined
-      )) {
+      if (entry.action === 'finalize' && PROPOSAL_FINALIZE_EXCLUDED_FIELDS.some(field => entry[field] !== undefined)) {
         return {
           message: 'finalize cannot be combined with revision fields',
           field: `refinements[${index}].action`,
@@ -11190,11 +11217,7 @@ export function validateProductDiscoveryAliasInput(
           };
         }
       }
-      const unknown = Object.keys(entry).find(
-        field => ![
-          'proposal_id', 'action', 'change_kind', 'constraints', 'product_changes', 'alternatives', 'criteria', 'ask',
-        ].includes(field),
-      );
+      const unknown = Object.keys(entry).find(field => !PROPOSAL_REFINEMENT_FIELDS.has(field));
       if (unknown) {
         return { message: `${unknown} is not supported on proposal refinements`, field: `refinements[${index}].${unknown}` };
       }
@@ -11254,8 +11277,8 @@ const CREATE_MEDIA_BUY_OPPORTUNITY_INPUT_SCHEMA = {
   description: 'Planning-cycle context. Explicit packages carry opportunity_id for account-scoped correlation only and omit status, close_reason, close_detail, and later_proposals; they never change opportunity status or consent. Proposal execution infers accepted closure when status is omitted, or accepts closed with accepted_with_seller. Canonical request validation enforces the mode-specific rules.',
   properties: {
     opportunity_id: { type: 'string', minLength: 1, maxLength: 255, pattern: '^[A-Za-z0-9_.:-]{1,255}$' },
-    phase: { type: 'string', enum: ['exploratory', 'planning', 'active_sourcing'] },
-    intent: { type: 'string', enum: ['test', 'speculative', 'planning', 'live_rfp'] },
+    phase: { type: 'string', enum: [...sourceSchemaEnum('core/opportunity-context.json', '/properties/phase')] },
+    intent: { type: 'string', enum: [...sourceSchemaEnum('core/opportunity-context.json', '/properties/intent')] },
     planning_horizon: {
       type: 'object',
       properties: {
@@ -11407,7 +11430,7 @@ const TOOLS = [
           items: {
             type: 'object',
             properties: {
-              kind: { type: 'string', enum: ['canonical', 'product', 'third_party_format', 'capability'] },
+              kind: { type: 'string', enum: [...sourceSchemaEnum('creative/validate-input-result.json', '/properties/target/properties/kind')] },
               id: { type: 'string' },
             },
             required: ['kind', 'id'],
@@ -11487,7 +11510,7 @@ const TOOLS = [
       properties: {
         account: ACCOUNT_REF_SCHEMA,
         media_buy_ids: { type: 'array', items: { type: 'string' } },
-        status_filter: { type: 'array', items: { type: 'string', enum: ['pending_creatives', 'pending_start', 'active', 'paused', 'completed', 'canceled', 'rejected'] }, description: 'Filter by lifecycle status. Defaults to ["active"] when no media_buy_ids provided.' },
+        status_filter: { type: 'array', items: { type: 'string', enum: [...sourceSchemaEnum('enums/media-buy-status.json')] }, description: 'Filter by lifecycle status. Defaults to ["active"] when no media_buy_ids provided.' },
         include_history: { type: 'integer', minimum: 0, maximum: 1000, description: 'Include the last N revision history entries per media buy. 0 or omit to exclude. Recommended: 5-10 for monitoring, 50+ for audit.' },
         include_snapshot: { type: 'boolean', description: 'Include full media buy snapshot in response' },
       },
@@ -11567,7 +11590,7 @@ const TOOLS = [
               description: 'Filter creatives by exact asset_type values on direct object values in the top-level assets map (OR within this field; no array or nested traversal).',
               items: {
                 type: 'string',
-                enum: ['image', 'video', 'audio', 'text', 'markdown', 'html', 'css', 'javascript', 'zip', 'vast', 'daast', 'url', 'webhook', 'brief', 'catalog', 'published_post'],
+                enum: [...sourceSchemaEnum('enums/asset-content-type.json')],
               },
               minItems: 1,
               uniqueItems: true,
@@ -16676,7 +16699,7 @@ async function handleCreateMediaBuyUnlocked(
           // Reach is honest-bounded by reach-unit.json enum; reject when the
           // product declares a narrower set OR when no declaration exists and
           // the value isn't a spec-defined reach unit.
-          const allowed: readonly string[] = supported ?? ['individuals', 'households', 'devices', 'accounts', 'cookies', 'custom'];
+          const allowed: readonly string[] = supported ?? sourceSchemaEnum('enums/reach-unit.json');
           if (!allowed.includes(goal.reach_unit)) {
             return {
               errors: [{
@@ -22055,7 +22078,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
           supports_catalog_fanout: false,
           supports_variants: true,
           max_variants_limit: TRANSFORMER_MAX_VARIANTS_LIMIT,
-          variant_dimensions: ['voice', 'theme', 'best_of_n', 'transformer_config', 'custom'],
+          variant_dimensions: [...TRANSFORMER_VARIANT_DIMENSIONS],
         },
       } : {}),
     },
@@ -24281,6 +24304,16 @@ function purchaseForTrainingProduct(productId: string, source: CanonicalProposal
   };
 }
 
+/** Purchase fields the live package owns: every product-purchase-input
+ * property except the selection the quote fixed, its required identity
+ * (product_id, pricing_option_id) plus the resolved pricing and
+ * format_option_refs. */
+const LIVE_PACKAGE_PURCHASE_FIELDS: readonly string[] = (() => {
+  const file = 'media-buy/product-purchase-input.json';
+  const quoted = new Set([...sourceSchemaRequired(file), 'pricing', 'format_option_refs']);
+  return sourceSchemaPropertyNames(file).filter(field => !quoted.has(field));
+})();
+
 function proposalProductsForResults(results: readonly object[]): Array<{ product_id: string; name: string }> {
   const productIds = new Set<string>();
   for (const rawResult of results) {
@@ -24324,26 +24357,7 @@ function proposalForCurrentMediaBuy(
         throw new Error(`The live media buy package ${pkg.packageId} has no accepted proposal purchase snapshot.`);
       }
       const purchase = structuredClone(quoted) as unknown as Record<string, unknown>;
-      for (const field of [
-        'budget',
-        'impressions',
-        'start_time',
-        'end_time',
-        'daily_budget_cap',
-        'min_spend_target',
-        'pacing',
-        'bidding',
-        'catalog_ids',
-        'targeting_overlay',
-        'optimization_goals',
-        'measurement_terms',
-        'performance_standards',
-        'audience_evidence_requirements',
-        'audience_evidence_pins',
-        'agency_estimate_number',
-        'context',
-        'ext',
-      ]) delete purchase[field];
+      for (const field of LIVE_PACKAGE_PURCHASE_FIELDS) delete purchase[field];
       return {
         ...purchase,
         ...(!pkg.budgetCapRemoved && { budget: pkg.budget }),
@@ -26138,11 +26152,21 @@ function applyThreeZeroGetProductsIdempotencyCompatibility(
   };
 }
 
-const REFINEMENT_CONSTRAINT_DIMENSIONS = ['total_budget', 'cpm', 'impressions', 'flight'] as const;
+/** Typed refinement dimensions carried under `constraints`: the constraint
+ * properties of media-buy/proposal-refinement.json. */
+const REFINEMENT_CONSTRAINT_DIMENSIONS = sourceSchemaPropertyNames('media-buy/proposal-refinement.json', '/properties/constraints');
+
+/** Typed refinement dimensions carried as their own refinement field: the
+ * capability's supported_dimensions values that name a proposal-refinement
+ * property (product_changes, installment_changes, alternatives, criteria). */
+const REFINEMENT_FIELD_DIMENSIONS = sourceSchemaEnum(
+  'protocol/get-adcp-capabilities-response.json',
+  '/properties/media_buy/properties/proposal_refinement/properties/supported_dimensions/items',
+).filter(dimension => PROPOSAL_REFINEMENT_FIELDS.has(dimension));
 
 type UnsupportedTrainingRefinement = {
   field: string;
-  dimension: (typeof REFINEMENT_CONSTRAINT_DIMENSIONS)[number] | 'product_changes' | 'alternatives' | 'criteria';
+  dimension: string;
   index: number;
 };
 
@@ -26164,9 +26188,8 @@ function unsupportedTrainingProposalRefinement(
       );
       if (dimension) return { field: `constraints.${dimension}`, dimension, index };
     }
-    if (refinement.product_changes !== undefined) return { field: 'product_changes', dimension: 'product_changes', index };
-    if (refinement.alternatives !== undefined) return { field: 'alternatives', dimension: 'alternatives', index };
-    if (refinement.criteria !== undefined) return { field: 'criteria', dimension: 'criteria', index };
+    const dimension = REFINEMENT_FIELD_DIMENSIONS.find(key => refinement[key] !== undefined);
+    if (dimension) return { field: dimension, dimension, index };
   }
   return undefined;
 }

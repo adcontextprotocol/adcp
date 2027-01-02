@@ -15,20 +15,19 @@ import {
 } from "@adcp/sdk/server";
 import type { ProposalNegotiationProfile } from "./types.js";
 import { mediaBuyFrequencyCapError } from "./frequency-caps.js";
+import { sourceSchemaSubset } from "./source-schema.js";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const TYPED_DIMENSIONS = [
-  "total_budget",
-  "cpm",
-  "impressions",
-  "flight",
-  "product_changes",
-  "criteria",
-  "alternatives",
-] as const;
+/** The refinement dimensions the typed profiles implement; installment
+ * changes are not implemented. */
+const TYPED_DIMENSIONS = sourceSchemaSubset(
+  "protocol/get-adcp-capabilities-response.json",
+  "/properties/media_buy/properties/proposal_refinement/properties/supported_dimensions/items",
+  ["total_budget", "cpm", "impressions", "flight", "product_changes", "criteria", "alternatives"],
+) as readonly ProposalRefinementCapabilities["supported_dimensions"][number][];
 
 export const ASK_ONLY_PROPOSAL_CAPABILITIES =
   defineProposalRefinementCapabilities({

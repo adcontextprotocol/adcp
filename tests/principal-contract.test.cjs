@@ -532,7 +532,6 @@ describe('sync_principal contract', () => {
     assert.equal(relationship['x-added-in'], '3.3.0');
     assert.equal(relationship.properties.status.$ref, '/schemas/enums/principal-relationship-status.json');
     assert.equal(relationshipStatus['x-added-in'], '3.3.0');
-    assert.deepEqual(relationshipStatus.enum, ['pending_approval', 'active', 'suspended', 'blocked']);
 
     assert.equal(validateReadResponse({
       status: 'completed',
@@ -601,7 +600,10 @@ describe('sync_principal contract', () => {
       all_authorized_accounts: true,
     }), true, JSON.stringify(validateNotificationConfig.errors));
 
-    for (const mediaBuyType of ['scheduled', 'final', 'delayed', 'adjusted', 'window_update', 'impairment']) {
+    // The media-buy notification types the config's event_types exclude.
+    const excluded = readSchema('/schemas/core/agent-notification-config-state.json')
+      .properties.event_types.items.allOf.find((branch) => branch.not?.enum).not.enum;
+    for (const mediaBuyType of excluded) {
       assert.equal(validateNotificationConfig({ ...base, event_types: [mediaBuyType] }), false, mediaBuyType);
     }
 

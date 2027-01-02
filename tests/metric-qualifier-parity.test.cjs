@@ -41,13 +41,8 @@ function keySet(qualifierSchema) {
 }
 
 describe("metric qualifier parity across reporting surfaces", () => {
-  const EXPECTED_KEYS = [
-    "attribution_methodology",
-    "attribution_window",
-    "completion_source",
-    "lift_dimension",
-    "viewability_standard",
-  ];
+  // The canonical qualifier is the reference key set every copy matches.
+  const EXPECTED_KEYS = keySet(readSchema("/schemas/core/canonical-metric-qualifier.json"));
 
   it("has an identical standard-branch qualifier key set across every hand-maintained copy", () => {
     const committedMetric = readSchema("/schemas/core/committed-metric.json");

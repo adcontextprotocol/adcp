@@ -8,8 +8,10 @@
  * enforced unless mirrored here. This module is that mirror: the single
  * source of truth for CTV experience semantics against a format
  * declaration's `params`, called from validateProductTarget in
- * task-handlers.ts.
+ * task-handlers.ts. The per-canonical experience matrix is read from the
+ * canonical schemas themselves.
  */
+import { sourceSchemaDocument, sourceSchemaEnum } from './source-schema.js';
 
 export type CtvViolation = {
   rule: string;
@@ -23,18 +25,56 @@ type EffectiveSlot = {
   asset_type: string;
 };
 
-/** Permitted ctv_ad_experience values per canonical. Canonicals absent from
- * this map (html5, display_tag, image_carousel, audio_hosted, audio_vast, audio_daast,
- * responsive_creative, agent_placement, custom, ...) never permit
- * ctv_ad_experience — any declared value on those canonicals is a violation.
+const CTV_AD_EXPERIENCE_FILE = 'enums/ctv-ad-experience.json';
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** The values a `then` clause permits for ctv_ad_experience: an `enum`, a
+ * `const`, or `not: { const }` against the full vocabulary. */
+function permittedExperiences(constraint: unknown): readonly string[] {
+  const vocabulary = sourceSchemaEnum(CTV_AD_EXPERIENCE_FILE);
+  if (!isRecord(constraint)) return vocabulary;
+  if (Array.isArray(constraint.enum)) return vocabulary.filter(value => (constraint.enum as unknown[]).includes(value));
+  if (typeof constraint.const === 'string') return vocabulary.filter(value => value === constraint.const);
+  const excluded = isRecord(constraint.not) ? constraint.not.const : undefined;
+  if (typeof excluded === 'string') return vocabulary.filter(value => value !== excluded);
+  throw new Error(`Unsupported ctv_ad_experience constraint: ${JSON.stringify(constraint)}`);
+}
+
+/** Permitted ctv_ad_experience values per canonical, read from each canonical
+ * schema's `if: { required: [ctv_ad_experience] }` conditional. The
+ * canonicals come from core/product-format-declaration.json's format_kind
+ * branches. A canonical with no such conditional (html5, display_tag,
+ * audio_*, responsive_creative, agent_placement, custom, ...) never permits
+ * ctv_ad_experience: any declared value on it is a violation.
  */
-const CTV_EXPERIENCE_MATRIX: Record<string, readonly string[]> = {
-  video_vast: ['pause', 'screensaver', 'overlay', 'squeezeback', 'in_scene'],
-  native_in_feed: ['menu', 'overlay'],
-  image: ['pause', 'screensaver'],
-  video_hosted: ['screensaver'],
-  sponsored_placement: ['menu', 'squeezeback', 'in_scene'],
-};
+function buildCtvExperienceMatrix(): Record<string, readonly string[]> {
+  const declaration = sourceSchemaDocument('core/product-format-declaration.json');
+  const matrix: Record<string, readonly string[]> = {};
+  for (const branch of Array.isArray(declaration.oneOf) ? declaration.oneOf : []) {
+    const properties = isRecord(branch) && isRecord(branch.properties) ? branch.properties : undefined;
+    const kind = isRecord(properties?.format_kind) ? properties.format_kind.const : undefined;
+    const paramsRef = isRecord(properties?.params) ? properties.params.$ref : undefined;
+    if (typeof kind !== 'string' || typeof paramsRef !== 'string') continue;
+    const canonical = sourceSchemaDocument(paramsRef.replace(/^\/schemas\//, ''));
+    for (const clause of Array.isArray(canonical.allOf) ? canonical.allOf : []) {
+      if (!isRecord(clause) || !isRecord(clause.if) || !isRecord(clause.then)) continue;
+      // The clause conditioned on ctv_ad_experience being present at all, not
+      // on a particular value of it.
+      const required = clause.if.required;
+      if (clause.if.properties !== undefined) continue;
+      if (!Array.isArray(required) || required.length !== 1 || required[0] !== 'ctv_ad_experience') continue;
+      const thenProperties = isRecord(clause.then.properties) ? clause.then.properties : {};
+      if (thenProperties.ctv_ad_experience === undefined) continue;
+      matrix[kind] = permittedExperiences(thenProperties.ctv_ad_experience);
+    }
+  }
+  return matrix;
+}
+
+const CTV_EXPERIENCE_MATRIX = buildCtvExperienceMatrix();
 
 /** Minimum duration (ms) for video_vast experiences that carry a floor.
  * `pause` and `screensaver` have no floor and are omitted.

@@ -179,7 +179,8 @@ test("unmet-requirement details require the binding field, reason, and echoed re
     validationMessage(validate),
   );
   assert.equal(validate({ unmet_requirements: [] }), false);
-  for (const key of ["product_id", "field", "reason", "requirement"]) {
+  // The entry is minimal: every field it carries is required.
+  for (const key of Object.keys(entry)) {
     const { [key]: _omitted, ...partial } = entry;
     assert.equal(
       validate({ unmet_requirements: [partial] }),

@@ -893,17 +893,7 @@ test("browser-family inclusion and exclusion are typed and independently discove
       compile("/schemas/core/targeting-overlay-requirements.json"),
       compile("/schemas/core/targeting-overlay-support.json"),
     ]);
-  const canonicalFamilies = [
-    "chrome",
-    "safari",
-    "firefox",
-    "edge",
-    "opera",
-    "samsung_internet",
-    "android_webview",
-    "other",
-    "unknown",
-  ];
+  const canonicalFamilies = readBuiltSchema("/schemas/enums/browser-family.json").enum;
 
   assert.equal(
     validateTargeting({

@@ -18,6 +18,7 @@ import {
   syncReportingStatusForCustomTool,
 } from '../v6-sales-platform.js';
 import { getTenantSigningMaterial } from './signing.js';
+import { sourceSchemaEnum } from '../source-schema.js';
 import { buildSalesComplyConfig } from './comply.js';
 import { listAccountChangesTool, listAccountsTool, requestAccountTool, syncGovernanceTool } from './account-tools.js';
 import { listCollectionsTool } from '../collections/list-collections.js';
@@ -146,6 +147,10 @@ export const SYNC_REPORTING_RECEIPTS_SCHEMA = z.object({
 // for received) are enforced inside the ledger so one bad statement returns a
 // per-statement `failed` instead of rejecting the caller's whole batch.
 const CONSUMER_STATUS_ID = z.string().min(16).max(255).regex(/^[A-Za-z0-9_.:-]{16,255}$/);
+/** A core/reporting-consumer-status.json enum field as a zod enum. */
+function consumerStatusEnum(field: string) {
+  return z.enum(sourceSchemaEnum('core/reporting-consumer-status.json', `/properties/${field}`) as [string, ...string[]]);
+}
 const CONSUMER_STATUS = z.object({
   reporting_status_id: CONSUMER_STATUS_ID,
   supersedes_reporting_status_id: CONSUMER_STATUS_ID.optional(),
@@ -160,23 +165,10 @@ const CONSUMER_STATUS = z.object({
   reporting_obligation_id: REFERENCE_ID.optional(),
   reporting_revision_id: REFERENCE_ID.optional(),
   observed_revision_content_sha256: SHA256.optional(),
-  consumer_status: z.enum(['received', 'obligation_missing', 'revision_missing', 'unreadable', 'content_mismatch']),
+  consumer_status: consumerStatusEnum('consumer_status'),
   status_as_of: z.string().min(1),
-  mismatch_code: z.enum([
-    'scope_media_buy_missing',
-    'coverage_short',
-    'metric_missing',
-    'schema_nonconformant',
-    'currency_mismatch',
-    'period_mismatch',
-  ]).optional(),
-  failure_code: z.enum([
-    'access_denied',
-    'resource_not_found',
-    'integrity_mismatch',
-    'reader_incompatible',
-    'transport_failed',
-  ]).optional(),
+  mismatch_code: consumerStatusEnum('mismatch_code').optional(),
+  failure_code: consumerStatusEnum('failure_code').optional(),
   consumer_commit_ref: z.string().min(1).max(512).optional(),
   seller_ledger_snapshot_id: z.string().min(1).max(255).optional(),
   seller_ledger_as_of: z.string().min(1).optional(),

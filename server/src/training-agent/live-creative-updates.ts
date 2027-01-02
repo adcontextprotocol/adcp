@@ -7,6 +7,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { TERMINAL_MEDIA_BUY_STATUSES, type CreativeState, type MediaBuyState, type SessionState } from './types.js';
 import { servedReleaseEnum } from './served-release-fields.js';
+import { sourceSchemaEnum } from './source-schema.js';
 
 export type CreativeChangeKind = 'clickthrough' | 'trackers' | 'asset_content' | 'format';
 export type LiveUpdateServingMode = 'uninterrupted' | 'staged' | 'paused_for_review';
@@ -79,8 +80,10 @@ export function isOpenMediaBuy(mb: MediaBuyState, now: Date = new Date()): boole
   const end = Date.parse(mb.endTime);
   return !(Number.isFinite(end) && end <= now.getTime());
 }
-const KIND_ORDER: readonly CreativeChangeKind[] = ['clickthrough', 'trackers', 'asset_content', 'format'];
-const MODE_ORDER: readonly LiveUpdateServingMode[] = ['uninterrupted', 'staged', 'paused_for_review'];
+/** Change kinds in enums/creative-change-kind.json order. */
+const KIND_ORDER = sourceSchemaEnum('enums/creative-change-kind.json') as readonly CreativeChangeKind[];
+/** Serving modes from least to most disruptive, as enums/live-update-serving-mode.json orders them. */
+const MODE_ORDER = sourceSchemaEnum('enums/live-update-serving-mode.json') as readonly LiveUpdateServingMode[];
 const TRACKER_ASSET_TYPES = new Set(['pixel_tracker', 'vast_tracker', 'daast_tracker']);
 
 /**

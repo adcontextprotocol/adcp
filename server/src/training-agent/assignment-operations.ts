@@ -7,6 +7,7 @@
  */
 import type { CreativeState, MediaBuyState, PackageState, SessionState } from './types.js';
 import { isOpenMediaBuy } from './live-creative-updates.js';
+import { sourceSchemaEnum, sourceSchemaSubset } from './source-schema.js';
 
 type AssignmentRow = Record<string, unknown> & { creative_id: string };
 
@@ -24,10 +25,19 @@ export interface AssignmentOperationError {
  * not implemented, and replace is listed because creative.live_updates
  * requires it.
  */
-export const TRAINING_ASSIGNMENT_OPERATIONS = ['assign', 'unassign', 'replace'] as const;
+const ASSIGNMENT_OPERATIONS_FILE = 'protocol/get-adcp-capabilities-response.json';
+const ASSIGNMENT_OPERATIONS_ITEMS = '/properties/creative/properties/assignment_operations/items';
+export const TRAINING_ASSIGNMENT_OPERATIONS = sourceSchemaSubset(
+  ASSIGNMENT_OPERATIONS_FILE,
+  ASSIGNMENT_OPERATIONS_ITEMS,
+  ['assign', 'unassign', 'replace'],
+);
 
 /** Every operation the protocol defines; anything else is a validation error. */
-const PROTOCOL_ASSIGNMENT_OPERATIONS: ReadonlySet<string> = new Set(['assign', 'unassign', 'replace', 'merge']);
+const PROTOCOL_ASSIGNMENT_OPERATIONS: ReadonlySet<string> = new Set(sourceSchemaEnum(
+  ASSIGNMENT_OPERATIONS_FILE,
+  ASSIGNMENT_OPERATIONS_ITEMS,
+));
 
 export interface AssignmentOperationOptions {
   /** Operations this agent lists in creative.assignment_operations. */

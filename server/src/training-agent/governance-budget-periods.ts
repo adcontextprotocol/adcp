@@ -14,13 +14,18 @@ import type {
   GovernanceBudgetPeriod,
   GovernanceOutcomeState,
 } from './types.js';
+import { sourceSchemaPropertyNames } from './source-schema.js';
 
 const AMOUNT_EPSILON = 1e-6;
 export const PERIOD_ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
 const DATE_TIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
 /** Periods are bounded so every check stays cheap; a daily split of a year fits. */
 export const MAX_BUDGET_PERIODS = 366;
-const PERIOD_KEYS = new Set(['budget_period_id', 'start', 'end', 'amount']);
+/** The fields a plan budget period declares (sync_plans). */
+const PERIOD_KEYS: ReadonlySet<string> = new Set(sourceSchemaPropertyNames(
+  'governance/sync-plans-request.json',
+  '/properties/plans/items/properties/budget/properties/periods/items',
+));
 
 const overBound = (total: number, bound: number): boolean => total > bound + AMOUNT_EPSILON;
 

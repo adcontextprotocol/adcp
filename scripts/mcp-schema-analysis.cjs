@@ -3,6 +3,8 @@
 "use strict";
 
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
 const { isDeepStrictEqual } = require("node:util");
 
 const JSON_SCHEMA_2020_12 = "https://json-schema.org/draft/2020-12/schema";
@@ -18,41 +20,23 @@ const PRODUCT_PURCHASE = "external:media-buy/product-purchase.json";
 const PRODUCT_PURCHASE_INPUT =
   "external:media-buy/product-purchase-input.json";
 
-const TARGETING_DIMENSIONS = [
-  "geo_countries",
-  "geo_countries_exclude",
-  "geo_regions",
-  "geo_regions_exclude",
-  "geo_metros",
-  "geo_metros_exclude",
-  "geo_postal_areas",
-  "geo_postal_areas_exclude",
-  "geo_proximity",
-  "daypart_targets",
-  "audience_include",
-  "audience_exclude",
-  "signal_targeting_groups",
-  "demographics",
-  "frequency_cap",
-  "property_list",
-  "property_list_exclude",
-  "collection_list",
-  "collection_list_exclude",
-  "collection_lists",
-  "collection_lists_exclude",
-  "placement_selection",
-  "age_restriction",
-  "device_platform",
-  "device_platform_exclude",
-  "device_type",
-  "device_type_exclude",
-  "browser",
-  "browser_exclude",
-  "store_catchments",
-  "language",
-  "keyword_targets",
-  "negative_keywords",
-];
+// The compact form's dimension names: every property the source
+// targeting-overlay-requirements schema declares except ext, which the compact
+// form carries as itself.
+const TARGETING_REQUIREMENTS_SOURCE = JSON.parse(
+  fs.readFileSync(
+    path.join(__dirname, "..", "static", "schemas", "source", "core", "targeting-overlay-requirements.json"),
+    "utf8"
+  )
+);
+const TARGETING_DIMENSIONS = Object.keys(TARGETING_REQUIREMENTS_SOURCE.properties).filter(
+  (name) => name !== "ext"
+);
+// The geo_proximity fields one of which an object requirement must carry, as
+// the source schema's object branch lists them.
+const GEO_PROXIMITY_FIELDS = TARGETING_REQUIREMENTS_SOURCE.properties.geo_proximity.anyOf
+  .find((branch) => Array.isArray(branch.anyOf))
+  .anyOf.map((branch) => branch.required[0]);
 
 function clone(value) {
   return structuredClone(value);
@@ -219,9 +203,7 @@ function buildCompactTargetingRequirements() {
                 items: definitionRef("external:enums/transport-mode.json"),
               },
             },
-            anyOf: ["radius", "travel_time", "geometry", "transport_modes"].map(
-              (name) => ({ required: [name] })
-            ),
+            anyOf: GEO_PROXIMITY_FIELDS.map((name) => ({ required: [name] })),
             additionalProperties: false,
           },
           demographics: {

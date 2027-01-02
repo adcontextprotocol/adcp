@@ -55,7 +55,9 @@ test('idempotency_key is an optional echo valid only on adcp origin', async () =
   const validate = await compile();
   assert.equal(validate(record()), true, 'optional on adcp');
   assert.equal(validate(record({ idempotency_key: KEY })), true, 'echoed on adcp');
-  for (const kind of ['seller_operator', 'seller_system', 'connected_platform', 'unknown']) {
+  const kinds = readSchema('/schemas/core/account-change.json').properties.origin.properties.kind.enum;
+  assert.ok(kinds.includes('adcp'));
+  for (const kind of kinds.filter((value) => value !== 'adcp')) {
     assert.equal(validate(record({ origin: { kind }, idempotency_key: KEY })), false, `${kind} must not echo`);
   }
   assert.equal(validate(record({ idempotency_key: 'short' })), false, 'must match the request key grammar');
