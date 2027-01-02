@@ -204,6 +204,7 @@ jobs:
     needs: verify-release
     if: needs.verify-release.outputs.relevant == 'true'
     runs-on: ubuntu-latest
+    environment: release
     # id-token: write lets cosign request a Sigstore OIDC token from the
     # Actions runner during `npm run version` — this is what binds the
     # detached signature to the workflow identity that produced it.
@@ -225,7 +226,7 @@ jobs:
       # GitHub's recursion-blocking rule. Closes #3417.
       - name: Mint AAO Release Bot installation token
         id: app-token
-        uses: actions/create-github-app-token@v3.2.0
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -233,7 +234,7 @@ jobs:
           repositories: adcp
 
       - name: Checkout Repo
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -243,13 +244,13 @@ jobs:
         run: node scripts/check-release-state.cjs current
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: 'npm'
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v3
+        uses: sigstore/cosign-installer@398d4b0eeef1380460a10c8013a76f728fb906ac # v3.9.1
         with:
           cosign-release: 'v2.4.1'
 
@@ -315,7 +316,7 @@ jobs:
         id: changesets-token
         timeout-minutes: 2
         if: steps.release-artifacts.outputs.has_release_artifacts == 'false'
-        uses: actions/create-github-app-token@v3.2.0
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -402,7 +403,7 @@ jobs:
         id: reconciliation-token
         timeout-minutes: 2
         if: always() && steps.release-artifacts.outputs.has_release_artifacts == 'false' && steps.changesets-token.outcome == 'success'
-        uses: actions/create-github-app-token@v3.2.0
+        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3.2.0
         with:
           app-id: ${{ secrets.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
@@ -597,7 +598,7 @@ jobs:
       # whose downstream events must escape GITHUB_TOKEN recursion blocking.
       - name: Refresh credentials for artifact publication
         if: steps.release-artifacts.outputs.has_release_artifacts == 'true'
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
