@@ -1612,6 +1612,26 @@ test('storyboard capability gates use the schema shape the runner evaluates', ()
   assert.deepEqual(problems, []);
 });
 
+// The source storyboard reads names the installed SDK's bundled schemas predate
+// (media_buys[].media_buy_status), so grade it against this repo's schemas. The
+// SDK requires published schema IDs, hence the rewritten copy.
+let sourceSchemaRoot;
+function sourceSchemas() {
+  if (sourceSchemaRoot) return sourceSchemaRoot;
+  const { canonicalizePublishedSchemaUris } = require('../scripts/build-schemas.cjs');
+  const { BUILT_DIR, builtSchemaFiles, ensureBuiltSchemas, readBuiltSchema } = require('../scripts/built-schemas.cjs');
+  const { version } = require('../package.json');
+  ensureBuiltSchemas();
+  sourceSchemaRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'lifecycle-schemas-'));
+  process.once('exit', () => fs.rmSync(sourceSchemaRoot, { recursive: true, force: true }));
+  for (const file of builtSchemaFiles()) {
+    const target = path.join(sourceSchemaRoot, path.relative(BUILT_DIR, file));
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, JSON.stringify(canonicalizePublishedSchemaUris(readBuiltSchema(file), version)));
+  }
+  return sourceSchemaRoot;
+}
+
 // Execute the source baseline through the installed runner, including its response
 // schemas and upstream checks. Capability differences must not strand the buy ID.
 async function runNonGuaranteedLifecycle({ status, hasCreativeLibrary, pacingStatus = status, upstream = true, badContext = false }) {
@@ -1638,6 +1658,7 @@ async function runNonGuaranteedLifecycle({ status, hasCreativeLibrary, pacingSta
       first_bid_price: 2, second_bid_price: 3,
       first_updated_bid_price: 4, second_updated_bid_price: 5,
     },
+    _serverAdcpVersion: require('../package.json').version, schemaRoot: sourceSchemas(),
     _client: {
       resetContext() {},
       async createMediaBuy(request) {
