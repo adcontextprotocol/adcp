@@ -41,10 +41,12 @@ async function legacySource(change: (revision: Record<string, unknown>) => void 
   return ledger;
 }
 
-async function sourceStatus(revisionId?: string) {
+async function sourceStatus(revisionId?: string, representation: reporting.ReportingStatusRepresentation = 'source-latest') {
   return await reporting.withDurableReportingLedger(principal, accountId, true, () => reporting.getReportingStatusForAccount(
     revisionId ? { view: 'revision', reporting_revision_id: revisionId } : { view: 'periods', delivery_config_ids: [config.delivery_config_id], period },
     principal, accountId,
+    undefined,
+    representation,
   ));
 }
 
@@ -95,16 +97,31 @@ describe.skipIf(!testUrl)('ordinary closed-day source publication on PostgreSQL'
   it('serves identical legacy finality evidence on status and exact reads without rewriting committed snapshots', async () => {
     const original = await legacySource();
     const revision = original.revision_contents[0][1].revision;
-    const status = await sourceStatus();
-    const exactStatus = await sourceStatus(revision.reporting_revision_id);
-    const exact = await reporting.getCoreRevisionContentPageForAccountDurably(principal, accountId, revision.reporting_revision_id, undefined);
+    const status = await sourceStatus(undefined, 'served-3x');
+    const exactStatus = await sourceStatus(revision.reporting_revision_id, 'served-3x');
+    const exact = await reporting.getCoreRevisionContentPageForAccountDurably(
+      principal,
+      accountId,
+      revision.reporting_revision_id,
+      undefined,
+      undefined,
+      undefined,
+      'served-3x',
+    );
+    const latestStatus = await sourceStatus();
+    const latestExact = await reporting.getCoreRevisionContentPageForAccountDurably(principal, accountId, revision.reporting_revision_id, undefined);
     const expected = { ...revision, finality_basis: 'contractual_cutoff', finality_policy_id: 'training_snapshot', finalized_at: revision.created_at };
     expect(status.revisions).toEqual([expected]);
     expect(exactStatus.revision).toEqual(expected);
     expect(exact?.revision).toEqual(expected);
     expect(exact?.bindingSha256).toBe(revision.revision_content_sha256);
-    expect(() => reporting.validateReliableReportingResponse(status)).not.toThrow();
-    expect(() => reporting.validateReliableReportingResponse(exactStatus)).not.toThrow();
+    expect(latestStatus.revisions[0]).not.toHaveProperty('media_buy_ids');
+    expect(latestStatus.revisions[0]).not.toHaveProperty('coverage');
+    expect(latestStatus.revisions[0]).toHaveProperty('coverage_descriptor');
+    expect(latestExact?.revision).toEqual(latestStatus.revisions[0]);
+    expect(() => reporting.validateReliableReportingResponse(status, '3.3')).not.toThrow();
+    expect(() => reporting.validateReliableReportingResponse(exactStatus, '3.3')).not.toThrow();
+    expect(() => reporting.validateReliableReportingResponse(latestStatus)).not.toThrow();
     reporting.clearReportingReliabilityStore();
     await reporting.commitTrainingDailySourcePeriod({ ...input, impressions: 456 });
     const after = await savedLedger();

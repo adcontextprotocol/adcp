@@ -17,6 +17,7 @@ import {
   clearReportingReliabilityStore,
   replaceReportingConfigurations,
   getReportingStatusForAccount,
+  getCoreRevisionContentPageForAccountDurably,
   syncReliableReportingReceiptsForAccount,
   prepareReportingCoreLifecycleProbe,
   publishZeroRowReportingCoreLifecycleProbe,
@@ -44,6 +45,7 @@ import { legacyGetReportingStatusHandler } from '../../src/training-agent/v6-sal
 import { validateSourceSchema } from '../../src/training-agent/source-schema.js';
 import { TRAINING_AGENT_CURRENT_ADCP_VERSION } from '../../src/training-agent/types.js';
 import { canonicalize } from '@adcp/sdk';
+import { getCanonicalToolValidator } from '@adcp/sdk/schemas';
 import { createHash } from 'node:crypto';
 
 describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
@@ -188,16 +190,80 @@ describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
       reporting_period: { start: '2026-08-01T00:00:00.000Z', end: '2026-08-01T01:00:00.000Z' },
       media_buy_deliveries: [],
       reporting_revision_binding: { reporting_revision_id: published.reporting_revision_id, row_count: 0 },
-      reporting_revision: { reporting_revision_id: published.reporting_revision_id, row_count: 0 },
+      reporting_revision: {
+        reporting_revision_id: published.reporting_revision_id,
+        row_count: 0,
+        media_buy_ids: [],
+        coverage: { media_buy_ids: [] },
+      },
       reporting_rows: [],
     });
     for (const field of ['reporting_revision', 'reporting_revision_binding', 'reporting_rows', 'pagination']) {
       expect(response, `exact response includes ${field}`).toHaveProperty(field);
     }
-    const schemaValidation = validateSourceSchema('media-buy/get-media-buy-delivery-response.json', { status: 'completed', ...response });
+    for (const field of ['account_id', 'ledger_snapshot_id', 'ledger_as_of', 'selection', 'resolved_delivery_config_generations', 'coverage_walk_expires_at']) {
+      expect(response).not.toHaveProperty(field);
+    }
+    const servedValidator = getCanonicalToolValidator('get_media_buy_delivery', 'sync', { adcpVersion: '3.3' });
+    expect(servedValidator).toBeDefined();
+    expect(servedValidator!({ status: 'completed', ...response }), JSON.stringify(servedValidator!.errors ?? [])).toBe(true);
+    const sourceContent = await getCoreRevisionContentPageForAccountDurably(
+      principal,
+      accountId,
+      published.reporting_revision_id,
+      undefined,
+    );
+    expect(sourceContent).toBeDefined();
+    const exact = {
+      reporting_period: sourceContent!.revision.period,
+      media_buy_deliveries: [],
+      reporting_revision: sourceContent!.revision,
+      reporting_rows: sourceContent!.rows,
+      reporting_revision_binding: {
+        reporting_revision_id: sourceContent!.revision.reporting_revision_id,
+        row_count: sourceContent!.revision.row_count,
+        control_totals: sourceContent!.revision.control_totals,
+        content_sha256: sourceContent!.bindingSha256,
+      },
+      pagination: sourceContent!.pagination,
+      account_id: sourceContent!.accountId,
+      ledger_snapshot_id: sourceContent!.ledgerSnapshotId,
+      ledger_as_of: sourceContent!.ledgerAsOf,
+      selection: sourceContent!.selection,
+      resolved_delivery_config_generations: sourceContent!.resolvedDeliveryConfigGenerations,
+      coverage_walk_expires_at: sourceContent!.coverageWalkExpiresAt,
+    } as Record<string, any>;
+    expect(exact.reporting_revision).not.toHaveProperty('media_buy_ids');
+    expect(exact.reporting_revision).not.toHaveProperty('coverage');
+    expect(exact.reporting_revision).toHaveProperty('coverage_descriptor');
+    expect(exact.account_id).toBe(exact.reporting_revision.account_id);
+    expect(exact.reporting_revision_binding.content_sha256).toBe(exact.reporting_revision.revision_content_sha256);
+    const coverage = getReportingStatusForAccount({
+      account: { account_id: accountId },
+      view: 'coverage',
+      selection: exact.selection,
+      resolved_delivery_config_generations: exact.resolved_delivery_config_generations,
+      coverage_owner: exact.reporting_revision.coverage_descriptor.coverage_owner,
+      evaluated_at: exact.reporting_revision.coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: exact.ledger_snapshot_id,
+      ledger_as_of: exact.ledger_as_of,
+    } as never, principal, accountId);
+    expect(coverage).toMatchObject({ status: 'completed', view: 'coverage' });
+    const schemaValidation = validateSourceSchema('media-buy/get-media-buy-delivery-response.json', { status: 'completed', ...exact });
     expect(schemaValidation.valid, JSON.stringify(schemaValidation.errors)).toBe(true);
-    for (const omitted of ['reporting_revision', 'reporting_revision_binding', 'reporting_rows', 'pagination']) {
-      const incomplete = { status: 'completed', ...response } as Record<string, unknown>;
+    for (const omitted of [
+      'reporting_revision',
+      'reporting_revision_binding',
+      'reporting_rows',
+      'pagination',
+      'account_id',
+      'ledger_snapshot_id',
+      'ledger_as_of',
+      'selection',
+      'resolved_delivery_config_generations',
+      'coverage_walk_expires_at',
+    ]) {
+      const incomplete = { status: 'completed', ...exact } as Record<string, unknown>;
       delete incomplete[omitted];
       expect(validateSourceSchema('media-buy/get-media-buy-delivery-response.json', incomplete).valid, `exact quartet requires ${omitted}`).toBe(false);
     }
@@ -361,6 +427,95 @@ describe('Reliable Reporting pipeline – PR #7228 regression suite', () => {
     const wrongPrincipal = await handleGetMediaBuyDelivery({ account: { account_id: accountId }, reporting_revision_id: published.reporting_revision_id, pagination: { cursor } }, { mode: 'training', principal: 'other-principal', servedAdcpVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION });
     expect(wrongPrincipal).toMatchObject({ errors: [{ code: 'REFERENCE_NOT_FOUND' }] });
     expect(validateSourceSchema('media-buy/get-media-buy-delivery-request.json', { pagination: { max_results: 1 } }).valid).toBe(false);
+  });
+
+  it('isolates exact-read cursors by representation without consuming the issuing continuation', async () => {
+    const principal = 'test-pr7228-exact-cursor-representation';
+    const accountId = 'acct-exact-cursor-representation';
+    prepareReportingCoreLifecycleProbe(principal, accountId);
+    const published = publishReportingCoreLifecycleProbeRows(principal, accountId, [
+      { period_start: '2026-08-01T00:00:00.000Z', period_end: '2026-08-01T01:00:00.000Z', impressions: 1 },
+      { period_start: '2026-08-01T01:00:00.000Z', period_end: '2026-08-01T02:00:00.000Z', impressions: 2 },
+    ]);
+    const context = {
+      mode: 'training' as const,
+      principal,
+      resolvedAccountId: accountId,
+      servedAdcpVersion: TRAINING_AGENT_CURRENT_ADCP_VERSION,
+    };
+    const servedFirst = await handleGetMediaBuyDelivery({
+      account: { account_id: accountId },
+      reporting_revision_id: published.reporting_revision_id,
+      pagination: { max_results: 1 },
+    }, context);
+    const latestFirst = await getCoreRevisionContentPageForAccountDurably(
+      principal,
+      accountId,
+      published.reporting_revision_id,
+      { max_results: 1 },
+    );
+    const servedCursor = (servedFirst.pagination as { cursor: string }).cursor;
+    const latestCursor = latestFirst!.pagination.cursor!;
+    const latestWithServedCursor = await getCoreRevisionContentPageForAccountDurably(
+      principal,
+      accountId,
+      published.reporting_revision_id,
+      { max_results: 1, cursor: servedCursor },
+    );
+    const servedWithLatestCursor = await handleGetMediaBuyDelivery({
+      account: { account_id: accountId },
+      reporting_revision_id: published.reporting_revision_id,
+      pagination: { max_results: 1, cursor: latestCursor },
+    }, context).catch(error => error);
+    expect.soft(latestWithServedCursor).toBeUndefined();
+    expect.soft(servedWithLatestCursor).toMatchObject({ errors: [{ code: 'REFERENCE_NOT_FOUND' }] });
+    const servedSecond = await handleGetMediaBuyDelivery({
+      account: { account_id: accountId },
+      reporting_revision_id: published.reporting_revision_id,
+      pagination: { max_results: 1, cursor: servedCursor },
+    }, context);
+    const latestSecond = await getCoreRevisionContentPageForAccountDurably(
+      principal,
+      accountId,
+      published.reporting_revision_id,
+      { max_results: 1, cursor: latestCursor },
+    );
+    expect(servedSecond).toMatchObject({ reporting_rows: [{ impressions: 2 }], pagination: { has_more: false } });
+    expect(latestSecond).toMatchObject({ rows: [{ impressions: 2 }], pagination: { has_more: false } });
+  });
+
+  it('does not consume a valid status cursor when another valid binding refuses it', () => {
+    const principal = 'test-pr7228-status-cursor-binding';
+    const accountId = 'acct-status-cursor-binding';
+    const probe = prepareReliableReportingReconciledBillingProbe(principal, accountId);
+    publishReliableReportingReconciledAdjustments(principal, accountId);
+    const first = getReportingStatusForAccount({
+      view: 'revision',
+      reporting_revision_id: probe.reporting_revision_id,
+      pagination: { max_results: 1 },
+    } as TrainingGetReportingStatusRequest, principal, accountId);
+    const cursor = first.pagination!.cursor!;
+    const second = getReportingStatusForAccount({
+      view: 'revision',
+      reporting_revision_id: probe.reporting_revision_id,
+      pagination: { max_results: 1, cursor },
+    } as TrainingGetReportingStatusRequest, principal, accountId);
+    const otherBinding = getReportingStatusForAccount({
+      view: 'periods',
+      pagination: { max_results: 1 },
+    } as TrainingGetReportingStatusRequest, principal, accountId);
+    expect(otherBinding.status).toBe('completed');
+    const refused = getReportingStatusForAccount({
+      view: 'periods',
+      pagination: { max_results: 1, cursor },
+    } as TrainingGetReportingStatusRequest, principal, accountId);
+    expect(refused).toMatchObject({ status: 'failed', failure_kind: 'lookup_unavailable' });
+    const replay = getReportingStatusForAccount({
+      view: 'revision',
+      reporting_revision_id: probe.reporting_revision_id,
+      pagination: { max_results: 1, cursor },
+    } as TrainingGetReportingStatusRequest, principal, accountId);
+    expect(replay).toEqual(second);
   });
 
   it('retains exact cursor snapshots across durable-ledger rehydration and rejects account/revision swaps', async () => {

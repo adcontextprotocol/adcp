@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 let storedLedger: unknown;
@@ -263,11 +264,23 @@ describe('durable training reporting ledger', () => {
 
     expect(restored).toMatchObject({
       status: 'completed',
-      periods: [expect.objectContaining({ media_buy_ids: ['mb_frozen'], revision_count: 1 })],
+      periods: [expect.objectContaining({ revision_count: 1, coverage_descriptor: expect.any(Object) })],
       revisions: [expect.objectContaining({ row_count: 0 })],
     });
     expect(statements.some(statement => statement.includes('pg_advisory_xact_lock'))).toBe(true);
     expect(statements.filter(statement => statement.includes('INSERT INTO training_reporting_ledgers'))).toHaveLength(2);
+    const restoredRecord = restored as unknown as Record<string, any>;
+    const restoredCoverage = await reporting.getReportingStatusForAccountDurably({
+      account: { account_id: 'acc_durable' },
+      view: 'coverage',
+      selection: restoredRecord.selection,
+      resolved_delivery_config_generations: restoredRecord.resolved_delivery_config_generations,
+      coverage_owner: restoredRecord.periods[0].coverage_descriptor.coverage_owner,
+      evaluated_at: restoredRecord.periods[0].coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: restoredRecord.ledger_snapshot_id,
+      ledger_as_of: restoredRecord.ledger_as_of,
+    } as never, 'buyer:durable', 'acc_durable', []);
+    expect((restoredCoverage as unknown as Record<string, any>).page.media_buy_ids).toEqual(['mb_frozen']);
 
     const firstPage = await reporting.getReportingStatusForAccountDurably({
       account: { account_id: 'acc_durable' },
@@ -286,6 +299,44 @@ describe('durable training reporting ledger', () => {
     expect((storedLedger as { page_snapshots?: unknown[] }).page_snapshots).toHaveLength(1);
     expect((storedLedger as { page_cursors?: Array<[string, Record<string, unknown>]> }).page_cursors
       ?.every(([, cursor]) => cursor.resources === undefined && typeof cursor.snapshotId === 'string')).toBe(true);
+  });
+
+  it('accepts a persisted served-3.x cursor whose scope is reconstructed to the parent key', async () => {
+    const account = {
+      brand: { domain: 'served-cursor.example' },
+      operator: 'seller.example',
+      sandbox: true,
+    };
+    await reporting.withDurableReportingLedger('buyer:served', 'acc_served', true, () => {
+      reporting.prepareReportingCoreLifecycleProbe('buyer:served', 'acc_served');
+      reporting.publishZeroRowReportingCoreLifecycleProbe('buyer:served', 'acc_served');
+    }, account);
+    const first = await reporting.getReportingStatusForAccountDurably({
+      account: { account_id: 'acc_served' },
+      view: 'periods',
+      pagination: { max_results: 1 },
+    }, 'buyer:served', 'acc_served', [], undefined, 'served-3x');
+    expect(first.pagination?.has_more).toBe(true);
+    expect(first.periods?.[0]).toHaveProperty('coverage');
+
+    const stable = (kind: string, values: string[]) => `${kind}.${createHash('sha256')
+      .update(values.join('\u001f')).digest('hex').slice(0, 24)}`;
+    const checkpointScope = stable('reporting-change-scope', ['buyer:served\u001facc_served', '{}']);
+    const parentScope = stable('reporting-page', [checkpointScope, 'periods', '', 'full']);
+    const persisted = storedLedger as { page_snapshots: Array<[string, { scope: string }]> };
+    expect(persisted.page_snapshots).toHaveLength(1);
+    persisted.page_snapshots[0][1].scope = parentScope;
+    reporting.clearReportingReliabilityStore();
+
+    const second = await reporting.getReportingStatusForAccountDurably({
+      account: { account_id: 'acc_served' },
+      view: 'periods',
+      pagination: { max_results: 1, cursor: first.pagination?.cursor },
+    }, 'buyer:served', 'acc_served', [], undefined, 'served-3x');
+    expect(second.status).toBe('completed');
+    expect(second.ledger_snapshot_id).toBe(first.ledger_snapshot_id);
+    expect(second.revisions).toHaveLength(1);
+    expect(second.revisions?.[0]).toHaveProperty('coverage');
   });
 
   it('does not publish an account binding when the ledger transaction fails', async () => {

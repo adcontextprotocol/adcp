@@ -32,6 +32,7 @@ describe('training-agent retained schema bundle resolution', () => {
 
   it('retains the beta.6, last 3.2 RC and last hosted preview checkpoints the installed SDK does not package', () => {
     expect(RETAINED_SCHEMA_BUNDLES).toEqual({
+      '3.2-rc.0': '3.2.0-rc.0',
       '3.2-beta.6': '3.2.0-beta.6',
       '3.2-rc.7': '3.2.0-rc.7',
       '3.3-rc.3': '3.3.0-rc.3',

@@ -52,6 +52,19 @@ const BASE_REQUEST = {
   account: { account_id: ACCOUNT_ID },
 } as const;
 
+function resolveLatestCoverage(response: Record<string, any>, descriptor: Record<string, any>): Record<string, any> {
+  return getReportingStatusForAccount({
+    account: BASE_REQUEST.account,
+    view: 'coverage',
+    selection: response.selection,
+    resolved_delivery_config_generations: response.resolved_delivery_config_generations,
+    coverage_owner: descriptor.coverage_owner,
+    evaluated_at: descriptor.evaluated_at,
+    ledger_snapshot_id: response.ledger_snapshot_id,
+    ledger_as_of: response.ledger_as_of,
+  } as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+}
+
 describe('complete reporting summaries through public runtime validators', () => {
   it.each(reportingSummaryCases())('$name', async ({ response, valid }) => {
     const original = structuredClone(response);
@@ -85,7 +98,22 @@ describe('training-agent Core reporting reliability ledger', () => {
       issues: [],
     });
     expect(summary.scope).toEqual(before.scope);
-    expect(summary.coverage).toEqual(before.coverage);
+    expect(summary).toHaveProperty('coverage_descriptor');
+    expect(before.periods?.[0]).toHaveProperty('coverage_descriptor');
+    const summaryCoverage = resolveLatestCoverage(
+      summary as unknown as Record<string, any>,
+      (summary as unknown as Record<string, any>).coverage_descriptor,
+    );
+    const periodCoverage = resolveLatestCoverage(
+      before as unknown as Record<string, any>,
+      (before.periods?.[0] as unknown as Record<string, any>).coverage_descriptor,
+    );
+    expect(summaryCoverage.page).toEqual(periodCoverage.page);
+    const legacyBefore = getReportingStatusForAccount({ ...request, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID, undefined, 'served-3x');
+    const legacySummary = getReportingStatusForAccount({ ...request, view: 'summary' }, 'buyer:alpha', ACCOUNT_ID, undefined, 'served-3x');
+    expect(legacySummary).toHaveProperty('coverage');
+    expect(legacyBefore).toHaveProperty('coverage');
+    expect(legacySummary.coverage).toEqual(legacyBefore.coverage);
     expect(summary.obligation_counts).toEqual(before.obligation_counts);
     expect(summary.ledger_snapshot_id).toBe(before.ledger_snapshot_id);
     expectReliableReportingWireShape(summary);
@@ -424,7 +452,21 @@ describe('training-agent Core reporting reliability ledger', () => {
     expect(unchanged.revisions).toEqual([]);
     expect(unchanged.health).toBe(delta.health);
     expect(unchanged.obligation_counts).toEqual(delta.obligation_counts);
-    expect(unchanged.coverage).toEqual(delta.coverage);
+    expect(unchanged).not.toHaveProperty('coverage');
+    expect(delta).not.toHaveProperty('coverage');
+    const legacyDelta = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'periods',
+      changes_after: baseline.changes_checkpoint,
+    }, 'buyer:alpha', ACCOUNT_ID, undefined, 'served-3x');
+    const legacyUnchanged = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'periods',
+      changes_after: delta.changes_checkpoint,
+    }, 'buyer:alpha', ACCOUNT_ID, undefined, 'served-3x');
+    expect(legacyDelta).toHaveProperty('coverage');
+    expect(legacyUnchanged).toHaveProperty('coverage');
+    expect(legacyUnchanged.coverage).toEqual(legacyDelta.coverage);
 
     const firstPage = getReportingStatusForAccount({
       ...BASE_REQUEST,
@@ -732,10 +774,17 @@ describe('training-agent Core reporting reliability ledger', () => {
     ]);
     setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, []);
     const first = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(first.periods?.[0]?.media_buy_ids).toEqual(['mb_eligible']);
+    expect(first.periods?.[0]).toHaveProperty('coverage_descriptor');
+    expect(resolveLatestCoverage(
+      first as unknown as Record<string, any>,
+      (first.periods?.[0] as unknown as Record<string, any>).coverage_descriptor,
+    ).page.media_buy_ids).toEqual(['mb_eligible']);
     setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, []);
     const reread = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(reread.periods?.[0]?.media_buy_ids).toEqual(['mb_eligible']);
+    expect(resolveLatestCoverage(
+      reread as unknown as Record<string, any>,
+      (reread.periods?.[0] as unknown as Record<string, any>).coverage_descriptor,
+    ).page.media_buy_ids).toEqual(['mb_eligible']);
   });
 
   it('versions accepted-buy applicability for future periods without rewriting frozen obligations', () => {
@@ -749,7 +798,10 @@ describe('training-agent Core reporting reliability ledger', () => {
       packages: [{ packageId: 'pkg_versioned', supported: true }],
     }]);
     const first = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(first.periods?.[0]?.coverage.status).toBe('full');
+    expect(resolveLatestCoverage(
+      first as unknown as Record<string, any>,
+      (first.periods?.[0] as unknown as Record<string, any>).coverage_descriptor,
+    ).full_scope.status).toBe('full');
 
     setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, [{
       mediaBuyId: 'mb_versioned',
@@ -763,7 +815,10 @@ describe('training-agent Core reporting reliability ledger', () => {
     const after = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
     expect(after.periods?.map(period => ({
       end: period.period.end,
-      coverage: period.coverage.status,
+      coverage: resolveLatestCoverage(
+        after as unknown as Record<string, any>,
+        (period as unknown as Record<string, any>).coverage_descriptor,
+      ).full_scope.status,
       health: period.health,
     }))).toEqual([
       { end: '2026-08-01T01:00:00.000Z', coverage: 'full', health: 'delayed' },
@@ -797,11 +852,11 @@ describe('training-agent Core reporting reliability ledger', () => {
 
     setReportingCoreLifecycleProbeClock('buyer:alpha', ACCOUNT_ID, '2026-08-01T01:59:59.999Z');
     const before = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(before.scope?.delivery_config_generations).toHaveLength(1);
+    expect(before.resolved_delivery_config_generations).toHaveLength(1);
 
     setReportingCoreLifecycleProbeClock('buyer:alpha', ACCOUNT_ID, '2026-08-01T02:00:00.000Z');
     const atRevocation = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'periods' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(atRevocation.scope?.delivery_config_generations).toEqual([]);
+    expect(atRevocation.resolved_delivery_config_generations).toEqual([]);
 
     replaceReportingConfigurations('buyer:alpha', ACCOUNT_ID, [{
       ...TRAINING_REPORTING_CORE_CONFIGURATION,
@@ -850,8 +905,13 @@ describe('training-agent Core reporting reliability ledger', () => {
       packages: [{ packageId: 'pkg_supported', supported: true }],
     }]);
     const aggregate = getReportingStatusForAccount({ ...BASE_REQUEST, view: 'summary' }, 'buyer:alpha', ACCOUNT_ID);
-    expect(aggregate.coverage).toMatchObject({
-      status: 'full',
+    expect(aggregate).toHaveProperty('coverage_descriptor');
+    const aggregateCoverage = resolveLatestCoverage(
+      aggregate as unknown as Record<string, any>,
+      (aggregate as unknown as Record<string, any>).coverage_descriptor,
+    );
+    expect(aggregateCoverage.full_scope.status).toBe('full');
+    expect(aggregateCoverage.page).toMatchObject({
       media_buy_ids: ['mb_eligible'],
       fully_covered_media_buy_ids: ['mb_eligible'],
       covered_package_ids: ['pkg_supported'],
@@ -970,7 +1030,7 @@ describe('training-agent Core reporting reliability ledger', () => {
       delivery_config_ids: ['training-pacing-core'],
       period: { start: '2026-08-01T01:00:00.000Z', end: '2026-08-01T02:00:00.000Z' },
     }, 'buyer:alpha', ACCOUNT_ID);
-    expect(beforeReplacement.scope?.delivery_config_generations).toEqual([
+    expect(beforeReplacement.resolved_delivery_config_generations).toEqual([
       expect.objectContaining({ delivery_config_version: 1 }),
     ]);
 
@@ -980,7 +1040,7 @@ describe('training-agent Core reporting reliability ledger', () => {
       delivery_config_ids: ['training-pacing-core'],
       period: { start: '2026-08-01T03:00:00.000Z', end: '2026-08-01T04:00:00.000Z' },
     }, 'buyer:alpha', ACCOUNT_ID);
-    expect(afterReplacement.scope?.delivery_config_generations).toEqual([
+    expect(afterReplacement.resolved_delivery_config_generations).toEqual([
       expect.objectContaining({ delivery_config_version: 2 }),
     ]);
     expect(afterReplacement.periods).toEqual([
@@ -1048,6 +1108,245 @@ describe('training-agent Core reporting reliability ledger', () => {
       reporting_revision_id: published.reporting_revision_id,
     }, 'buyer:alpha', ACCOUNT_ID);
     expect(retainedRevision.status).toBe('completed');
+    expectReliableReportingWireShape(retainedRevision);
+  });
+
+  it('binds latest selections, generations, descriptors, and coverage to one stable cursor snapshot', () => {
+    prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    publishZeroRowReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    const summary = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'summary',
+    }, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    const first = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'periods',
+      pagination: { max_results: 1 },
+    }, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    replaceReportingConfigurations('buyer:alpha', ACCOUNT_ID, [{
+      ...TRAINING_REPORTING_CORE_CONFIGURATION,
+      delivery_config_version: 2,
+    }], '2026-08-01T01:30:00.000Z');
+    const second = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'periods',
+      pagination: { max_results: 1, cursor: first.pagination.cursor },
+    }, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+
+    expect(first.selection).toEqual({ all_accessible_media_buys: true });
+    expect(summary).not.toHaveProperty('coverage');
+    expect(summary.coverage_descriptor).toEqual({
+      coverage_owner: { kind: 'summary' },
+      evaluated_at: summary.ledger_as_of,
+    });
+    expect(first.resolved_delivery_config_generations).toEqual([{
+      delivery_config_id: 'training-pacing-core',
+      delivery_config_version: 1,
+      feed_purpose: 'pacing',
+      offering_id: 'pacing-hourly-core',
+    }]);
+    expect(first.scope).not.toHaveProperty('all_accessible_media_buys');
+    expect(first.scope).not.toHaveProperty('delivery_config_generations');
+    expect(first.periods[0]).not.toHaveProperty('coverage');
+    expect(first.periods[0].coverage_descriptor).toEqual({
+      coverage_owner: {
+        kind: 'obligation',
+        reporting_obligation_id: first.periods[0].reporting_obligation_id,
+      },
+      evaluated_at: first.periods[0].scope_resolved_at,
+    });
+    expect(second.ledger_snapshot_id).toBe(first.ledger_snapshot_id);
+    expect(second.selection).toEqual(first.selection);
+    expect(second.resolved_delivery_config_generations).toEqual(first.resolved_delivery_config_generations);
+    expect(second.revisions[0]).not.toHaveProperty('coverage');
+    expect(second.revisions[0].coverage_descriptor.coverage_owner).toEqual({
+      kind: 'revision',
+      reporting_revision_id: second.revisions[0].reporting_revision_id,
+    });
+    expectReliableReportingWireShape(first);
+    expectReliableReportingWireShape(second);
+    expectReliableReportingWireShape(summary);
+
+    const coverage = getReportingStatusForAccount({
+      account: BASE_REQUEST.account,
+      view: 'coverage',
+      selection: first.selection,
+      resolved_delivery_config_generations: first.resolved_delivery_config_generations,
+      coverage_owner: first.periods[0].coverage_descriptor.coverage_owner,
+      evaluated_at: first.periods[0].coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: first.ledger_snapshot_id,
+      ledger_as_of: first.ledger_as_of,
+    } as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(coverage).toMatchObject({
+      status: 'completed',
+      view: 'coverage',
+      ledger_snapshot_id: first.ledger_snapshot_id,
+      final: true,
+      full_scope: {
+        status: 'full',
+        media_buy_count: 0,
+        package_count: 0,
+        limitation_count: 0,
+        limitation_fragment_count: 0,
+      },
+    });
+    expect(coverage.coverage_owner).toEqual(first.periods[0].coverage_descriptor.coverage_owner);
+    expectReliableReportingWireShape(coverage as never);
+
+    const summaryCoverage = getReportingStatusForAccount({
+      account: BASE_REQUEST.account,
+      view: 'coverage',
+      selection: summary.selection,
+      resolved_delivery_config_generations: summary.resolved_delivery_config_generations,
+      coverage_owner: summary.coverage_descriptor.coverage_owner,
+      evaluated_at: summary.coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: summary.ledger_snapshot_id,
+      ledger_as_of: summary.ledger_as_of,
+    } as never, 'buyer:alpha', ACCOUNT_ID);
+    expectReliableReportingWireShape(summaryCoverage);
+
+    const revisionCoverage = getReportingStatusForAccount({
+      account: BASE_REQUEST.account,
+      view: 'coverage',
+      selection: second.selection,
+      resolved_delivery_config_generations: second.resolved_delivery_config_generations,
+      coverage_owner: second.revisions[0].coverage_descriptor.coverage_owner,
+      evaluated_at: second.revisions[0].coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: second.ledger_snapshot_id,
+      ledger_as_of: second.ledger_as_of,
+    } as never, 'buyer:alpha', ACCOUNT_ID);
+    expect(revisionCoverage).toMatchObject({ status: 'completed', view: 'coverage' });
+    expectReliableReportingWireShape(revisionCoverage);
+
+    setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, [{
+      mediaBuyId: 'mb_future',
+      startTime: '2026-08-02T00:00:00.000Z',
+      endTime: '2026-08-03T00:00:00.000Z',
+      knownAt: '2026-08-01T00:00:00.000Z',
+      packages: [],
+    }]);
+    const explicitEmpty = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'summary',
+      media_buy_ids: ['mb_future'],
+    }, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(explicitEmpty.selection).toEqual({ media_buy_ids: ['mb_future'] });
+    expect(explicitEmpty.obligation_counts.total).toBe(0);
+    expectReliableReportingWireShape(explicitEmpty);
+  });
+
+  it('paginates a frozen coverage walk and expires it against the issuing ledger clock', () => {
+    prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    const mediaBuyIds = Array.from({ length: 101 }, (_, index) => (
+      `${index % 2 === 0 ? 'MB' : 'mb'}_${String(index).padStart(3, '0')}`
+    ));
+    setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, Array.from({ length: 101 }, (_, index) => ({
+      mediaBuyId: mediaBuyIds[index],
+      startTime: '2026-07-31T23:00:00.000Z',
+      endTime: '2026-08-01T02:00:00.000Z',
+      knownAt: '2026-08-01T00:30:00.000Z',
+      packages: [{ packageId: `pkg_${String(index).padStart(3, '0')}`, supported: false }],
+    })));
+    const summary = getReportingStatusForAccount({
+      ...BASE_REQUEST,
+      view: 'summary',
+      period: { start: '2026-08-01T00:00:00.000Z', end: '2026-08-01T02:00:00.000Z' },
+    }, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(summary.selection.period).toEqual({
+      start: '2026-08-01T00:00:00.000Z',
+      end: '2026-08-01T02:00:00.000Z',
+    });
+    expect(summary.scope.scope_closed).toBe(false);
+    expect(summary.obligation_counts.total).toBe(1);
+    const request = {
+      account: BASE_REQUEST.account,
+      view: 'coverage',
+      selection: summary.selection,
+      resolved_delivery_config_generations: summary.resolved_delivery_config_generations,
+      coverage_owner: summary.coverage_descriptor.coverage_owner,
+      evaluated_at: summary.coverage_descriptor.evaluated_at,
+      ledger_snapshot_id: summary.ledger_snapshot_id,
+      ledger_as_of: summary.ledger_as_of,
+    } as const;
+    const first = getReportingStatusForAccount(request as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(first).toMatchObject({ page_index: 0, final: false });
+    expect(first.page.limitations).toHaveLength(100);
+    expect(first.next_coverage_cursor).toEqual(expect.any(String));
+    expect(first).not.toHaveProperty('full_scope');
+    expect(first.page.media_buy_ids).toEqual([...mediaBuyIds].sort());
+    expect(first.page.unsupported_media_buy_ids).toEqual([...mediaBuyIds].sort());
+    expectReliableReportingWireShape(first as never);
+
+    const repeated = getReportingStatusForAccount(request as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(repeated).toEqual(first);
+
+    const second = getReportingStatusForAccount({
+      ...request,
+      coverage_cursor: first.next_coverage_cursor,
+    } as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(second).toMatchObject({
+      page_index: 1,
+      final: true,
+      full_scope: { limitation_count: 101, limitation_fragment_count: 101 },
+    });
+    expect(second.page.limitations).toHaveLength(1);
+    expect(second.page.limitations[0].limitation_ordinal).toBe(100);
+    expect([...first.page.limitations, ...second.page.limitations].map(limitation => limitation.media_buy_id))
+      .toEqual([...mediaBuyIds].sort());
+    expectReliableReportingWireShape(second as never);
+
+    setReportingCoreLifecycleProbeClock('buyer:alpha', ACCOUNT_ID, '2026-08-01T01:45:00.001Z');
+    const expired = getReportingStatusForAccount({
+      ...request,
+      coverage_cursor: first.next_coverage_cursor,
+    } as never, 'buyer:alpha', ACCOUNT_ID);
+    expect(expired).toMatchObject({ status: 'failed', failure_kind: 'lookup_unavailable' });
+  });
+
+  it('closes permissive period input to the allowed selection shape', () => {
+    prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    const request = {
+      ...BASE_REQUEST,
+      view: 'summary',
+      period: {
+        start: '2026-08-01T00:00:00.000Z',
+        end: '2026-08-01T02:00:00.000Z',
+        source_timezone: 'UTC',
+        extension_key: { retained: false },
+      },
+    };
+    expect(validateSourceSchema('media-buy/get-reporting-status-request.json', request).valid).toBe(true);
+    const summary = getReportingStatusForAccount(request as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    expect(summary.selection.period).toEqual({
+      start: '2026-08-01T00:00:00.000Z',
+      end: '2026-08-01T02:00:00.000Z',
+    });
+  });
+
+  it('orders schema-valid Unicode identifiers by code point in coverage pages', () => {
+    prepareReportingCoreLifecycleProbe('buyer:alpha', ACCOUNT_ID);
+    const mediaBuyIds = ['mb_\uE000', 'mb_\u{10000}'];
+    const request = {
+      ...BASE_REQUEST,
+      view: 'summary',
+      media_buy_ids: mediaBuyIds,
+      period: {
+        start: '2026-08-01T00:00:00.000Z',
+        end: '2026-08-01T02:00:00.000Z',
+      },
+    };
+    expect(validateSourceSchema('media-buy/get-reporting-status-request.json', request).valid).toBe(true);
+    setReportingMediaBuyCandidates('buyer:alpha', ACCOUNT_ID, mediaBuyIds.map((mediaBuyId, index) => ({
+      mediaBuyId,
+      startTime: '2026-07-31T23:00:00.000Z',
+      endTime: '2026-08-01T02:00:00.000Z',
+      knownAt: '2026-08-01T00:30:00.000Z',
+      packages: [{ packageId: `pkg_${index}`, supported: false }],
+    })));
+    const summary = getReportingStatusForAccount(request as never, 'buyer:alpha', ACCOUNT_ID) as unknown as Record<string, any>;
+    const coverage = resolveLatestCoverage(summary, summary.coverage_descriptor);
+    expect(coverage.page.media_buy_ids).toEqual(mediaBuyIds);
+    expect(coverage.page.limitations.map((limitation: Record<string, unknown>) => limitation.media_buy_id)).toEqual(mediaBuyIds);
   });
 
   it('rejects a horizon outside the retained ledger rather than claiming completion', () => {
