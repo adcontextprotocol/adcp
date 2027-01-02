@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/collection-feed-event-type.json",
+  "title": "Collection Feed Event Type",
+  "description": "Wholesale feed event type about collection cards, repaired through list_collections. Listing any of them in wholesale_feed_webhooks requires the media_buy.collection_catalog experimental feature.",
+  "type": "string",
+  "x-subset-of": "/schemas/enums/wholesale-feed-event-type.json",
+  "enum": [
+    "collection_card.updated",
+    "collection_card.removed",
+    "collection_catalog.bulk_change"
+  ]
+}

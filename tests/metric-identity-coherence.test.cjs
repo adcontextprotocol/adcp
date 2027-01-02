@@ -4,6 +4,7 @@ const Ajv = require("ajv");
 const addFormats = require("ajv-formats");
 const { describe, it, before } = require("node:test");
 const assert = require("node:assert/strict");
+const { resolveScalar, resolveSchema } = require('./helpers/named-scalar-schemas.cjs');
 
 const SCHEMA_ROOT = path.join(__dirname, "..", "static", "schemas", "source");
 
@@ -44,25 +45,17 @@ const STRUCTURED_IDENTITIES = {
   viewed_seconds_histogram: ["viewability", "viewed_seconds_histogram", "array"],
 };
 
-const NON_SCALAR_AGGREGATE_IDENTITIES = [
-  "viewability",
-  ...Object.keys(STRUCTURED_IDENTITIES),
-  "quartile_data",
-  "time_based_views",
-  "dooh_metrics",
-  "print_metrics",
-  "publication",
-];
-
-// Package-grain survey/model-based estimates: reportable and committable,
-// but excluded from row sorting per sort-metric.json's description.
-const SORT_EXCLUDED_LIFT_METRICS = [
-  "incremental_sales_lift",
-  "brand_lift",
-  "foot_traffic",
-  "conversion_lift",
-  "brand_search_lift",
-];
+// available-metric.json states each metric's facts in enumMetadata:
+// `scalar: false` for container tokens and structured identities, and
+// `grain: "package"` for the survey/model-based lift estimates that are
+// reportable and committable but not row-grain sort keys.
+const AVAILABLE_METRIC_METADATA = readSchema("/schemas/enums/available-metric.json").enumMetadata;
+const metricsWhere = (key, value) =>
+  Object.entries(AVAILABLE_METRIC_METADATA)
+    .filter(([name, entry]) => !name.startsWith("$") && entry[key] === value)
+    .map(([name]) => name);
+const NON_SCALAR_AGGREGATE_IDENTITIES = metricsWhere("scalar", false);
+const SORT_EXCLUDED_LIFT_METRICS = metricsWhere("grain", "package");
 
 describe("metric identity coherence", () => {
   let deliveryMetrics;
@@ -103,6 +96,25 @@ describe("metric identity coherence", () => {
     }
   });
 
+  it("marks exactly the non-numeric metrics scalar: false", () => {
+    for (const name of availableMetrics) {
+      const carrier = deliveryMetrics.properties[name];
+      const leaf = Object.hasOwn(LEAF_IDENTITIES, name);
+      const structured = Object.hasOwn(STRUCTURED_IDENTITIES, name);
+      const scalar = AVAILABLE_METRIC_METADATA[name]?.scalar !== false;
+      if (leaf) assert.ok(scalar, `${name} resolves to a nested number, so it is scalar`);
+      else if (structured) assert.ok(!scalar, `${name} is a structured identity, so it is not scalar`);
+      else if (carrier) {
+        const resolved = resolveSchema(carrier);
+        const types = Array.isArray(resolved.type) ? resolved.type : [resolved.type];
+        const numeric = types.includes("number") || types.includes("integer");
+        assert.equal(scalar, numeric, `${name}: scalar must match whether delivery-metrics carries a number`);
+      } else {
+        assert.ok(!scalar, `${name} has no numeric carrier in delivery-metrics, so it is not scalar`);
+      }
+    }
+  });
+
   it("keeps sort-metric a subset of available-metric", () => {
     for (const name of sortMetrics) {
       assert.ok(availableMetrics.has(name), `${name} sortable but not declarable`);
@@ -113,9 +125,10 @@ describe("metric identity coherence", () => {
     for (const [leaf, [container, field]] of Object.entries(LEAF_IDENTITIES)) {
       assert.ok(availableMetrics.has(leaf), `${leaf} missing from available-metric.json`);
       assert.ok(sortMetrics.has(leaf), `${leaf} missing from sort-metric.json`);
-      const nested = deliveryMetrics.properties[container];
+      // The nested container is a document of its own, such as core/viewability-metrics.json.
+      const nested = deliveryMetrics.properties[container] && resolveSchema(deliveryMetrics.properties[container]);
       assert.ok(nested, `${container} missing from delivery-metrics.json`);
-      const target = nested.properties[field];
+      const target = resolveScalar(nested.properties[field]);
       assert.ok(target, `${container}.${field} missing from delivery-metrics.json`);
       const types = Array.isArray(target.type) ? target.type : [target.type];
       assert.ok(
@@ -136,7 +149,8 @@ describe("metric identity coherence", () => {
     for (const [identity, [container, field, type]] of Object.entries(STRUCTURED_IDENTITIES)) {
       assert.ok(availableMetrics.has(identity), `${identity} missing from available-metric.json`);
       assert.ok(!sortMetrics.has(identity), `${identity} must not be sortable`);
-      const target = deliveryMetrics.properties[container]?.properties?.[field];
+      const container_ = deliveryMetrics.properties[container];
+      const target = container_ && resolveSchema(container_).properties?.[field];
       assert.equal(target?.type, type, `${container}.${field} must be a nested ${type}`);
       assert.equal(
         deliveryMetrics.properties[identity],
@@ -238,8 +252,9 @@ describe("metric identity coherence", () => {
       "histogram with a fractional denominator must be rejected"
     );
 
-    const verifierConstraints =
-      deliveryMetrics.properties.viewability["x-adcp-validation"]?.verifier_constraints;
+    // viewability is core/viewability-metrics.json, which carries the field's annotations.
+    const viewability = resolveSchema(deliveryMetrics.properties.viewability);
+    const verifierConstraints = viewability["x-adcp-validation"]?.verifier_constraints;
     assert.deepEqual(verifierConstraints, {
       viewed_seconds_percentile_order: "p25 <= p50 <= p75 <= p90 <= p95",
       viewed_seconds_histogram_bounds:
@@ -248,7 +263,7 @@ describe("metric identity coherence", () => {
         "sum(bucket.impressions) equals measurable_impressions",
     });
     assert.equal(
-      deliveryMetrics.properties.viewability["x-adcp-validation"]?.spec,
+      viewability["x-adcp-validation"]?.spec,
       "docs/media-buy/media-buys/optimization-reporting.mdx#available-metrics"
     );
   });
@@ -273,7 +288,7 @@ describe("metric identity coherence", () => {
 
   it("only conditions delivery-metric-aggregate on representable metric_ids", () => {
     const aggregate = readSchema("/schemas/core/delivery-metric-aggregate.json");
-    const standardBranch = aggregate.oneOf.find(
+    const standardBranch = aggregate.oneOf.map((branch) => resolveSchema(branch)).find(
       (branch) =>
         branch.properties &&
         branch.properties.scope &&

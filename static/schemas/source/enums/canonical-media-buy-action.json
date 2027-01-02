@@ -2,8 +2,12 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/enums/canonical-media-buy-action.json",
   "title": "Canonical Media Buy Action Name",
-  "description": "Fine-grained MediaBuy action vocabulary for compact product and lifecycle surfaces. Deprecated coarse 3.x actions are absent. report_media_buy_issue is new in 3.3 and routes to the seller's operational issue-reporting task.",
+  "description": "Fine-grained MediaBuy action vocabulary for compact product and lifecycle surfaces. Deprecated coarse 3.x actions are absent. report_media_buy_issue is new in 3.3 and routes to the seller's operational issue-reporting task. It is a subset of the actions core/canonical-media-buy-action.json routes: update_name and update_creative_start_policy are left out on purpose, because neither amends accepted commercial terms (update_name is \"Display metadata only; does not amend accepted commercial terms\", update_media_buy.mdx; update_creative_start_policy is \"an operational package control with an explicit eligible package scope, independent of commercial change terms\", canonical-media-buy-action.json), so no product or change term names them.",
   "type": "string",
+  "x-subset-of": {
+    "consts": "/schemas/core/canonical-media-buy-action.json",
+    "property": "action"
+  },
   "enum": [
     "report_media_buy_issue",
     "pause",

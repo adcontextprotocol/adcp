@@ -71,3 +71,33 @@ test('the same file without deprecated: true is not an alias and is checked', ()
   assert.equal(deprecated, true);
   assert.deepEqual(run({ 'a/old_thing.json': notAlias }), ['path-not-kebab a/old_thing.json#']);
 });
+
+// A task directory spells its protocol in kebab-case; enums/adcp-protocol.json
+// holds the snake_case value.
+const taskTree = (dir) => ({
+  'enums/adcp-protocol.json': { $id: '/schemas/enums/adcp-protocol.json', title: 'AdCP Protocol', type: 'string', enum: ['media_buy'] },
+  'index.json': {
+    $id: '/schemas/index.json',
+    title: 'Index',
+    schemas: {
+      [dir]: {
+        tasks: {
+          'do-thing': {
+            request: { $ref: `/schemas/${dir}/do-thing-request.json` },
+            response: { $ref: `/schemas/${dir}/do-thing-response.json` },
+          },
+        },
+      },
+    },
+  },
+  [`${dir}/do-thing-request.json`]: { $id: `/schemas/${dir}/do-thing-request.json`, title: 'Do Thing Request', type: 'object', required: ['input'] },
+  [`${dir}/do-thing-response.json`]: { $id: `/schemas/${dir}/do-thing-response.json`, title: 'Do Thing Response', type: 'object', required: ['output'] },
+});
+
+test("a task in its protocol's kebab-case directory passes", () => {
+  assert.deepEqual(run(taskTree('media-buy')), []);
+});
+
+test('a task in a directory that names no protocol', () => {
+  assert.deepEqual(run(taskTree('side-buy')), ['task-directory-not-a-protocol side-buy/do-thing-request.json#']);
+});

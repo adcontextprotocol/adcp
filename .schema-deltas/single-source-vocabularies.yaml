@@ -1,0 +1,933 @@
+# Delta manifest (format: scripts/schema-equivalence/README.md, "Delta manifest").
+title: >-
+  Single-source vocabularies against #9193: generated and referenced value lists, the protocol respelling, task-type as
+  every task, object out of the slot asset types, enum-keyed maps, and the drift the copies had
+changes:
+  - location: enums/canonical-slot-asset-type.json#
+    keyword: enum
+    old:
+      - audio
+      - brief
+      - card
+      - catalog
+      - css
+      - daast
+      - daast_tracker
+      - display_tag
+      - html
+      - image
+      - javascript
+      - markdown
+      - object
+      - pixel_tracker
+      - published_post
+      - text
+      - url
+      - vast
+      - vast_tracker
+      - video
+      - video_brief
+      - webhook
+      - zip
+    new:
+      - audio
+      - brief
+      - card
+      - catalog
+      - css
+      - daast
+      - daast_tracker
+      - display_tag
+      - html
+      - image
+      - javascript
+      - markdown
+      - pixel_tracker
+      - published_post
+      - text
+      - url
+      - vast
+      - vast_tracker
+      - video
+      - video_brief
+      - webhook
+      - zip
+    direction: tighten
+    side: both
+    note: >-
+      object leaves the canonical slot asset types: no asset schema defines it, and the spec says it is not a manifest
+      payload type and a slot type must be materializable (docs/creative/asset-types.mdx:61,
+      docs/creative/canonical-formats.mdx:364). The list is generated from the asset union.
+  - location: core/canonical-format-slot.json#/allOf/0/if
+    keyword: required
+    old:
+      - asset_type
+    new:
+      - max_chars
+    direction: none
+    side: both
+    note: >-
+      The slot size rules say which asset types allow max_chars (text, markdown, brief) and which allow max_size_kb
+      (image, video, audio, zip) instead of also listing every other type. asset_type is required and closed, so the
+      three old conditionals and the two new ones accept the same slots.
+  - location: core/canonical-format-slot.json#/allOf/0/if
+    keyword: properties
+    old:
+      asset_type:
+        enum:
+          - brief
+          - markdown
+          - text
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/0/then
+    keyword: not
+    old:
+      required:
+        - max_size_kb
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/0/then
+    keyword: properties
+    new:
+      asset_type:
+        enum:
+          - brief
+          - markdown
+          - text
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/1/if
+    keyword: required
+    old:
+      - asset_type
+    new:
+      - max_size_kb
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/1/if
+    keyword: properties
+    old:
+      asset_type:
+        enum:
+          - audio
+          - image
+          - video
+          - zip
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/1/then
+    keyword: not
+    old:
+      required:
+        - max_chars
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/canonical-format-slot.json#/allOf/1/then
+    keyword: properties
+    new:
+      asset_type:
+        enum:
+          - audio
+          - image
+          - video
+          - zip
+    direction: none
+    side: both
+    note: See the line above.
+  - location: formats/canonical/_base.json#/properties/slots/items
+    keyword: allOf
+    old:
+      if:
+        required:
+          - asset_type
+        properties:
+          asset_type:
+            enum:
+              - card
+              - catalog
+              - css
+              - daast
+              - daast_tracker
+              - display_tag
+              - html
+              - javascript
+              - object
+              - pixel_tracker
+              - published_post
+              - url
+              - vast
+              - vast_tracker
+              - video_brief
+              - webhook
+      then:
+        not:
+          anyOf:
+            - $at: core/canonical-format-slot.json#/allOf/5/then/not/anyOf/0
+            - $at: core/canonical-format-slot.json#/allOf/5/then/not/anyOf/1
+    direction: none
+    side: both
+    note: >-
+      The third size conditional, which listed every asset type that allows neither bound, goes; the two positive
+      conditionals state the same rule.
+  - location: core/forecast-metrics.json#
+    keyword: properties
+    old:
+      type:
+        - object
+      anyOf:
+        - required:
+            - high
+            - low
+        - required:
+            - mid
+      properties:
+        high:
+          minimum: 0
+          type:
+            - number
+        low:
+          minimum: 0
+          type:
+            - number
+        mid:
+          minimum: 0
+          type:
+            - number
+    direction: none
+    side: both
+    note: >-
+      Forecast metrics drop the 16 named properties whose value schema equals additionalProperties (a forecast range);
+      only coverage_rate, whose value differs, stays named.
+  - location: core/postal-area-support.json#
+    keyword: patternProperties
+    new:
+      ^[a-z]:
+        type:
+          - boolean
+    direction: none
+    side: both
+    note: >-
+      The 11 deprecated country-fused aliases are one lowercase patternProperties entry instead of 11 named properties;
+      propertyNames already limits lowercase keys to legacy-postal-system values.
+  - location: core/postal-area-support.json#
+    keyword: properties
+    old:
+      type:
+        - boolean
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/postal-area-support.json#
+    keyword: properties
+    old:
+      at_plz:
+        const: true
+      au_postcode:
+        const: true
+      ca_fsa:
+        const: true
+      ca_full:
+        const: true
+      ch_plz:
+        const: true
+      de_plz:
+        const: true
+      fr_code_postal:
+        const: true
+      gb_full:
+        const: true
+      gb_outward:
+        const: true
+      us_zip:
+        const: true
+      us_zip_plus_four:
+        const: true
+    direction: none
+    side: both
+    note: >-
+      Positive postal support states that no member is false instead of naming the 11 aliases as const true; given the
+      postal support schema, a false value can only be an alias.
+  - location: core/targeting-overlay-support.json#/properties/geo_postal_areas/anyOf/1
+    keyword: allOf
+    new:
+      additionalProperties:
+        not:
+          const: false
+    direction: none
+    side: both
+    note: See the line above.
+  - location: core/targeting-overlay-support.json#/properties/geo_postal_areas_exclude/anyOf/1
+    keyword: allOf
+    new:
+      additionalProperties:
+        not:
+          const: false
+    direction: none
+    side: both
+    note: See the line above.
+  - location: enums/account-anchored-notification-type.json#
+    keyword: enum
+    old:
+      - account.change_recorded
+      - account.status_changed
+      - collection_card.removed
+      - collection_card.updated
+      - collection_catalog.bulk_change
+      - creative.assignment_changed
+      - creative.purged
+      - creative.staged_update_changed
+      - creative.status_changed
+      - indicators.changed
+      - product.created
+      - product.priced
+      - product.removed
+      - product.updated
+      - proposal.created
+      - proposal.offered
+      - signal.created
+      - signal.priced
+      - signal.removed
+      - signal.updated
+      - wholesale_feed.bulk_change
+    new:
+      - account.change_recorded
+      - account.status_changed
+      - collection_card.removed
+      - collection_card.updated
+      - collection_catalog.bulk_change
+      - creative.assignment_changed
+      - creative.purged
+      - creative.staged_update_changed
+      - creative.status_changed
+      - indicators.changed
+      - product.created
+      - product.priced
+      - product.removed
+      - product.updated
+      - proposal.created
+      - proposal.offered
+      - reporting.delivery_ready
+      - reporting.ledger_changed
+      - reporting.status_changed
+      - signal.created
+      - signal.priced
+      - signal.removed
+      - signal.updated
+      - wholesale_feed.bulk_change
+    direction: tighten
+    side: both
+    note: >-
+      Agent-level subscriptions: the all_authorized_accounts condition references the account-anchored list, so
+      reporting.delivery_ready, reporting.status_changed and reporting.ledger_changed need it too, as
+      sync_agent_notification_configs already says.
+    witness:
+      root: /schemas/core/agent-notification-config.json
+      instance:
+        subscriber_id: sub_1
+        url: https://buyer.example/hooks/adcp
+        event_types:
+          - reporting.status_changed
+  - location: core/standard-delivery-metric-aggregate.json#/properties/metric_id/allOf/1/not
+    keyword: enum
+    old:
+      - dooh_metrics
+      - print_metrics
+      - publication
+      - quartile_data
+      - time_based_views
+      - viewability
+      - viewed_seconds_histogram
+      - viewed_seconds_percentiles
+    new:
+      - dooh_metrics
+      - ooh_metrics
+      - print_metrics
+      - publication
+      - quartile_data
+      - time_based_views
+      - viewability
+      - viewed_seconds_histogram
+      - viewed_seconds_percentiles
+    direction: tighten
+    side: response
+    note: >-
+      Standard aggregate rows also reject ooh_metrics, an object container the hand copy missed; the list is generated
+      from available-metric enumMetadata (scalar: false).
+    witness:
+      root: /schemas/core/standard-delivery-metric-aggregate.json
+      instance:
+        scope: standard
+        metric_id: ooh_metrics
+        value: 42
+  - location: core/canonical-format-slot.json#
+    keyword: allOf
+    old:
+      if:
+        required:
+          - asset_type
+        properties:
+          asset_type:
+            enum:
+              - card
+              - catalog
+              - css
+              - daast
+              - daast_tracker
+              - display_tag
+              - html
+              - javascript
+              - object
+              - pixel_tracker
+              - published_post
+              - url
+              - vast
+              - vast_tracker
+              - video_brief
+              - webhook
+      then:
+        not:
+          anyOf:
+            - $at: core/canonical-format-slot.json#/allOf/5/then/not/anyOf/0
+            - $at: core/canonical-format-slot.json#/allOf/5/then/not/anyOf/1
+    direction: none
+    side: none
+    note: See the line above.
+  - location: enums/adcp-protocol.json#
+    keyword: enum
+    old:
+      - brand
+      - creative
+      - governance
+      - measurement
+      - media-buy
+      - signals
+      - sponsored-intelligence
+    new:
+      - brand
+      - creative
+      - governance
+      - measurement
+      - media_buy
+      - signals
+      - sponsored_intelligence
+    direction: both
+    side: both
+    note: >-
+      Protocol values in snake_case: media-buy -> media_buy, sponsored-intelligence -> sponsored_intelligence (renames
+      in v4-compatibility.yaml).
+  - location: core/mcp-webhook-payload.json#/properties/task_type
+    keyword: enum
+    old:
+      - accept_proposal
+      - acquire_rights
+      - activate_signal
+      - build_creative
+      - buy_products
+      - control_media_buy
+      - create_media_buy
+      - create_property_list
+      - decline_proposals
+      - delete_property_list
+      - get_account_financials
+      - get_brand_identity
+      - get_creative_delivery
+      - get_creative_features
+      - get_principal
+      - get_products
+      - get_property_list
+      - get_rights
+      - get_signals
+      - list_property_lists
+      - log_event
+      - media_buy_delivery
+      - preview_creative
+      - refine_proposals
+      - request_proposals
+      - search_brands
+      - sync_accounts
+      - sync_agent_notification_configs
+      - sync_audiences
+      - sync_catalogs
+      - sync_creatives
+      - sync_event_sources
+      - sync_principal
+      - sync_reporting_receipts
+      - sync_reporting_status
+      - update_media_buy
+      - update_property_list
+      - update_rights
+    new:
+      - accept_proposal
+      - acquire_rights
+      - activate_signal
+      - build_creative
+      - buy_products
+      - calibrate_content
+      - check_governance
+      - comply_test_controller
+      - control_media_buy
+      - create_collection_list
+      - create_content_standards
+      - create_media_buy
+      - create_property_list
+      - decline_proposals
+      - delete_collection_list
+      - delete_property_list
+      - get_account_financials
+      - get_adcp_capabilities
+      - get_brand_identity
+      - get_collection_list
+      - get_content_standards
+      - get_creative_delivery
+      - get_creative_features
+      - get_media_buy_artifacts
+      - get_media_buy_delivery
+      - get_media_buy_issue
+      - get_media_buys
+      - get_plan_audit_logs
+      - get_principal
+      - get_products
+      - get_property_list
+      - get_reporting_status
+      - get_rights
+      - get_signals
+      - get_task_status
+      - list_account_changes
+      - list_accounts
+      - list_collection_lists
+      - list_collections
+      - list_content_standards
+      - list_creative_formats
+      - list_creatives
+      - list_products
+      - list_property_lists
+      - list_proposals
+      - list_tasks
+      - list_transformers
+      - log_event
+      - media_buy_delivery
+      - preview_creative
+      - provide_performance_feedback
+      - refine_proposals
+      - report_media_buy_issue
+      - report_plan_adjustment
+      - report_plan_outcome
+      - report_usage
+      - request_account
+      - request_proposals
+      - search_brands
+      - si_get_offering
+      - si_initiate_session
+      - si_send_message
+      - si_terminate_session
+      - sync_accounts
+      - sync_agent_notification_configs
+      - sync_audiences
+      - sync_catalogs
+      - sync_creatives
+      - sync_event_sources
+      - sync_governance
+      - sync_plans
+      - sync_principal
+      - sync_reporting_receipts
+      - sync_reporting_status
+      - update_collection_list
+      - update_content_standards
+      - update_media_buy
+      - update_property_list
+      - update_rights
+      - validate_content_delivery
+      - validate_input
+      - validate_property_delivery
+      - verify_brand_claim
+      - verify_brand_claims
+    direction: loosen
+    side: none
+    note: 'Push-notification task_type: every task the manifest lists, plus the media_buy_delivery event.'
+    witness:
+      root: /schemas/core/mcp-webhook-payload.json
+      instance:
+        idempotency_key: whk_01HW9D2T3VXQ5M7K9N1P3R5S7U
+        operation_id: op_456
+        task_id: task_456
+        task_type: calibrate_content
+        status: input-required
+        timestamp: '2025-01-22T10:15:00Z'
+        context_id: ctx_abc123
+        message: Campaign budget requires approval
+  - location: core/positive-postal-area-support.json#
+    keyword: allOf
+    new:
+      additionalProperties:
+        not:
+          const: false
+    direction: none
+    side: none
+    note: See the line above.
+  - location: core/registry-event.json#/$defs/agentProfilePayload/properties/type
+    keyword: enum
+    old:
+      - creative
+      - governance
+      - measurement
+      - sales
+      - signals
+      - unknown
+    new:
+      - brand
+      - buying
+      - creative
+      - governance
+      - measurement
+      - rights
+      - sales
+      - signals
+      - unknown
+    direction: loosen
+    side: response
+    note: The registry agent profile type takes every brand.json agent type plus unknown, as the registry already emits.
+    witness:
+      root: /schemas/core/registry-event.json
+      instance:
+        event_id: 01890a5d-ac96-774b-bcce-b302099a8057
+        event_type: agent.discovered
+        entity_type: agent
+        entity_id: https://agent.example/mcp
+        payload:
+          agent_url: https://agent.example/mcp
+          type: brand
+        actor: crawler
+        created_at: '2026-12-29T10:00:00Z'
+  - location: enums/verification-badge-role.json#
+    keyword: enum
+    old:
+      - brand
+      - creative
+      - governance
+      - measurement
+      - media-buy
+      - signals
+      - sponsored-intelligence
+    new:
+      - brand
+      - creative
+      - governance
+      - media-buy
+      - signals
+      - sponsored-intelligence
+    direction: tighten
+    side: response
+    note: >-
+      The registry badge role references verification-badge-role, the badge concept, which excludes measurement as the
+      badge store does.
+  - location: core/reporting-webhook.json#/properties/reporting_frequency
+    keyword: allOf
+    new:
+      enum:
+        - daily
+        - hourly
+        - monthly
+        - post_campaign
+        - quarterly
+        - weekly
+    direction: none
+    side: request
+    note: >-
+      The reporting webhook frequency references reporting-frequency beside its stated narrowing (x-subset-of) to
+      hourly, daily and monthly; the narrowing enum is unchanged, so the reference accepts nothing new.
+  - location: core/targeting-overlay-requirements.json#/properties/geo_postal_areas/anyOf/1
+    keyword: allOf
+    new:
+      additionalProperties:
+        not:
+          const: false
+    direction: none
+    side: request
+    note: See the line above.
+  - location: core/targeting-overlay-requirements.json#/properties/geo_postal_areas_exclude/anyOf/1
+    keyword: allOf
+    new:
+      additionalProperties:
+        not:
+          const: false
+    direction: none
+    side: request
+    note: See the line above.
+  - location: enums/task-type.json#
+    keyword: enum
+    old:
+      - accept_proposal
+      - acquire_rights
+      - activate_signal
+      - build_creative
+      - buy_products
+      - control_media_buy
+      - create_media_buy
+      - create_property_list
+      - decline_proposals
+      - delete_property_list
+      - get_account_financials
+      - get_brand_identity
+      - get_creative_delivery
+      - get_creative_features
+      - get_principal
+      - get_products
+      - get_property_list
+      - get_rights
+      - get_signals
+      - list_property_lists
+      - log_event
+      - media_buy_delivery
+      - preview_creative
+      - refine_proposals
+      - request_proposals
+      - search_brands
+      - sync_accounts
+      - sync_agent_notification_configs
+      - sync_audiences
+      - sync_catalogs
+      - sync_creatives
+      - sync_event_sources
+      - sync_principal
+      - sync_reporting_receipts
+      - sync_reporting_status
+      - update_media_buy
+      - update_property_list
+      - update_rights
+    new:
+      - accept_proposal
+      - acquire_rights
+      - activate_signal
+      - build_creative
+      - buy_products
+      - calibrate_content
+      - check_governance
+      - comply_test_controller
+      - control_media_buy
+      - create_collection_list
+      - create_content_standards
+      - create_media_buy
+      - create_property_list
+      - decline_proposals
+      - delete_collection_list
+      - delete_property_list
+      - get_account_financials
+      - get_adcp_capabilities
+      - get_brand_identity
+      - get_collection_list
+      - get_content_standards
+      - get_creative_delivery
+      - get_creative_features
+      - get_media_buy_artifacts
+      - get_media_buy_delivery
+      - get_media_buy_issue
+      - get_media_buys
+      - get_plan_audit_logs
+      - get_principal
+      - get_products
+      - get_property_list
+      - get_reporting_status
+      - get_rights
+      - get_signals
+      - get_task_status
+      - list_account_changes
+      - list_accounts
+      - list_collection_lists
+      - list_collections
+      - list_content_standards
+      - list_creative_formats
+      - list_creatives
+      - list_products
+      - list_property_lists
+      - list_proposals
+      - list_tasks
+      - list_transformers
+      - log_event
+      - preview_creative
+      - provide_performance_feedback
+      - refine_proposals
+      - report_media_buy_issue
+      - report_plan_adjustment
+      - report_plan_outcome
+      - report_usage
+      - request_account
+      - request_proposals
+      - search_brands
+      - si_get_offering
+      - si_initiate_session
+      - si_send_message
+      - si_terminate_session
+      - sync_accounts
+      - sync_agent_notification_configs
+      - sync_audiences
+      - sync_catalogs
+      - sync_creatives
+      - sync_event_sources
+      - sync_governance
+      - sync_plans
+      - sync_principal
+      - sync_reporting_receipts
+      - sync_reporting_status
+      - update_collection_list
+      - update_content_standards
+      - update_media_buy
+      - update_property_list
+      - update_rights
+      - validate_content_delivery
+      - validate_input
+      - validate_property_delivery
+      - verify_brand_claim
+      - verify_brand_claims
+    direction: both
+    side: both
+    note: task-type is every task the release manifest lists (83); media_buy_delivery, a webhook event name, leaves it.
+  - location: enums/adcp-protocol.json#
+    keyword: enum
+    old:
+      - creative
+      - media-buy
+      - signals
+    new:
+      - brand
+      - creative
+      - governance
+      - measurement
+      - media_buy
+      - signals
+      - sponsored_intelligence
+    direction: both
+    side: response
+    note: 'A task record domain references adcp-protocol: snake_case values and all seven protocols (task-domain is gone).'
+  - location: creative/list-creatives-response.json#/properties/status_summary
+    keyword: properties
+    new:
+      minimum: 0
+      type:
+        - integer
+    direction: tighten
+    side: response
+    note: >-
+      status_summary declares a counter for every creative-status value (x-keys-from); suspended, which it lacked, is
+      now an integer count like the others. The object stays open.
+    witness:
+      root: /schemas/creative/list-creatives-response.json
+      instance:
+        status: completed
+        query_summary:
+          total_matching: 2
+          returned: 2
+          filters_applied:
+            - concept_ids=concept_holiday_2026
+            - statuses=approved
+        pagination:
+          has_more: false
+          total_count: 2
+        creatives:
+          - creative_id: ft_88201
+            name: Holiday Sale - Medium Rectangle
+            format_kind: image
+            status: approved
+            status_as_of: '2026-03-01T06:00:00Z'
+            created_at: '2026-01-10T14:00:00Z'
+            updated_at: '2026-02-20T09:30:00Z'
+            assets:
+              banner_image:
+                - asset_type: image
+                  url: https://cdn.example.com/holiday_300x250.png
+                  width: 300
+                  height: 250
+              clickthrough_url:
+                - asset_type: url
+                  url: https://acmecorp.example.com/holiday-sale
+            tags:
+              - holiday_2026
+              - display
+            concept_id: concept_holiday_2026
+            concept_name: Holiday 2026 Campaign
+            variables:
+              - variable_id: headline_text
+                name: Headline
+                variable_type: text
+                default_value: Holiday Sale - 50% Off
+                required: true
+              - variable_id: hero_image
+                name: Hero Image
+                variable_type: image
+                required: false
+          - creative_id: ft_88202
+            name: Holiday Sale - Leaderboard
+            format_kind: image
+            status: approved
+            created_at: '2026-01-10T14:30:00Z'
+            updated_at: '2026-02-20T09:35:00Z'
+            assets:
+              banner_image:
+                - asset_type: image
+                  url: https://cdn.example.com/holiday_728x90.png
+                  width: 728
+                  height: 90
+              clickthrough_url:
+                - asset_type: url
+                  url: https://acmecorp.example.com/holiday-sale
+            tags:
+              - holiday_2026
+              - display
+            concept_id: concept_holiday_2026
+            concept_name: Holiday 2026 Campaign
+            variables: []
+        format_summary:
+          display_static_300x250: 1
+          display_static_728x90: 1
+        status_summary:
+          approved: 2
+          suspended: one
+  - location: enums/supported-protocol.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: supported-protocol, a document the stack named and never on main, merges into adcp-protocol.
+  - location: enums/task-domain.json#
+    keyword: (root)
+    old:
+      present: true
+    direction: none
+    side: none
+    note: task-domain, a document the stack named and never on main, merges into adcp-protocol.
+  - location: >-
+      protocol/get-adcp-capabilities-response.json#/properties/media_buy/properties/execution/properties/targeting/properties/geo_metros
+    keyword: properties
+    new:
+      type:
+        - boolean
+    direction: tighten
+    side: response
+    note: >-
+      geo_metros declares a flag for every metro-system value (x-keys-from); custom, which it lacked, is now a boolean
+      like the others. The object stays open.
+    witness:
+      root: /schemas/protocol/get-adcp-capabilities-response.json
+      instance:
+        status: completed
+        adcp:
+          supported_versions:
+            - '4.0'
+          idempotency:
+            supported: true
+            replay_ttl_seconds: 86400
+        supported_protocols:
+          - media_buy
+        media_buy:
+          execution:
+            targeting:
+              geo_metros:
+                nielsen_dma: true
+                custom: 'yes'

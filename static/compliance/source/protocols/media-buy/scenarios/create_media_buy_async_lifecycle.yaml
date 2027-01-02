@@ -235,8 +235,8 @@ phases:
             description: "Task type identifies the originating operation"
           - check: field_value
             path: "protocol"
-            value: "media-buy"
-            description: "Task remains in the media-buy protocol"
+            value: "media_buy"
+            description: "Task remains in the media_buy protocol"
           - check: field_value
             path: "status"
             value: "submitted"
@@ -292,8 +292,8 @@ phases:
             description: "Listed task identifies the originating operation"
           - check: field_value
             path: "tasks[0].domain"
-            value: "media-buy"
-            description: "Listed task remains in the media-buy domain"
+            value: "media_buy"
+            description: "Listed task remains in the media_buy domain"
           - check: field_value
             path: "tasks[0].status"
             value: "submitted"

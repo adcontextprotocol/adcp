@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/catalog-item-macro.json",
+  "title": "Catalog Item Macro",
+  "description": "Universal macro that resolves to a value of the catalog item being rendered, such as SKU or ITEM_PRICE.",
+  "type": "string",
+  "x-subset-of": "/schemas/enums/universal-macro.json",
+  "enum": [
+    "CATALOG_ID",
+    "SKU",
+    "GTIN",
+    "OFFERING_ID",
+    "JOB_ID",
+    "HOTEL_ID",
+    "FLIGHT_ID",
+    "VEHICLE_ID",
+    "LISTING_ID",
+    "STORE_ID",
+    "PROGRAM_ID",
+    "DESTINATION_ID",
+    "ITEM_NAME",
+    "ITEM_DESCRIPTION",
+    "ITEM_TAGLINE",
+    "ITEM_PRICE",
+    "ITEM_PRICE_CURRENCY"
+  ]
+}

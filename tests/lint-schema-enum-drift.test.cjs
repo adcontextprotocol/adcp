@@ -8,7 +8,7 @@ const path = require('node:path');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-const { lint, loadCanonicalEnums, ALLOWED } = require('../scripts/lint-schema-enum-drift.cjs');
+const { lint, loadCanonicalEnums } = require('../scripts/lint-schema-enum-drift.cjs');
 
 test('source tree has no inline-enum drift violations', () => {
   const { driftViolations } = lint();
@@ -69,6 +69,51 @@ test('lint reports an inline enum that is a strict subset of a canonical enum', 
   ]);
 });
 
+// property-type.json without linear_tv: a strict subset, so a declaration of it drifts.
+const PROPERTY_TYPES_WITHOUT_LINEAR_TV = [
+  'website',
+  'mobile_app',
+  'ctv_app',
+  'desktop_app',
+  'dooh',
+  'podcast',
+  'radio',
+  'streaming_audio',
+  'ai_assistant',
+];
+
+function lintOneSchema(t, schema) {
+  const schemaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'schema-enum-drift-'));
+  t.after(() => fs.rmSync(schemaDir, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(schemaDir, 'schema.json'), JSON.stringify(schema));
+  return lint(schemaDir).driftViolations;
+}
+
+test('lint skips a strict subset that an if condition names', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: { surface: { $ref: '/schemas/enums/property-type.json' } },
+    if: { properties: { surface: { enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV } } },
+    then: { required: ['surface'] },
+  });
+  assert.deepEqual(violations, []);
+});
+
+test('lint reports a strict subset on a property named not', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: { not: { type: 'string', enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV } },
+  });
+  assert.deepEqual(violations, [
+    {
+      file: 'schema.json',
+      path: '/properties/not',
+      canonicalEnum: 'property-type.json',
+      missing: ['linear_tv'],
+    },
+  ]);
+});
+
 test('capabilities trusted_match.surfaces uses $ref to property-type.json', () => {
   const capFile = path.resolve(
     __dirname,
@@ -90,7 +135,7 @@ test('capabilities trusted_match.surfaces uses $ref to property-type.json', () =
   );
 });
 
-test('registry-event badgeRole uses $ref to adcp-protocol.json', () => {
+test('registry-event badgeRole uses $ref to verification-badge-role.json', () => {
   const regFile = path.resolve(
     __dirname,
     '..',
@@ -104,8 +149,8 @@ test('registry-event badgeRole uses $ref to adcp-protocol.json', () => {
   const badgeRole = doc.$defs.badgeRole;
   assert.ok(badgeRole.$ref, 'badgeRole should use $ref, not inline enum');
   assert.ok(
-    badgeRole.$ref.includes('adcp-protocol'),
-    'badgeRole should reference adcp-protocol.json',
+    badgeRole.$ref.includes('verification-badge-role'),
+    'badgeRole should reference verification-badge-role.json',
   );
 });
 
@@ -129,11 +174,37 @@ test('sponsored_placement supported_catalog_types uses $ref to catalog-type.json
   );
 });
 
-test('allowlist entries reference files that exist', () => {
-  const schemaDir = path.resolve(__dirname, '..', 'static', 'schemas', 'source');
-  for (const entry of ALLOWED) {
-    const file = entry.split('|')[0];
-    const absPath = path.join(schemaDir, file);
-    assert.ok(fs.existsSync(absPath), `allowlist entry references non-existent file: ${file}`);
-  }
+test('lint skips a strict subset that declares x-subset-of its enum', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: {
+      surface: {
+        type: 'string',
+        enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV,
+        'x-subset-of': '/schemas/enums/property-type.json',
+      },
+    },
+  });
+  assert.deepEqual(violations, []);
+});
+
+test('lint reports a strict subset whose x-subset-of names another enum', (t) => {
+  const violations = lintOneSchema(t, {
+    type: 'object',
+    properties: {
+      surface: {
+        type: 'string',
+        enum: PROPERTY_TYPES_WITHOUT_LINEAR_TV,
+        'x-subset-of': '/schemas/enums/channels.json',
+      },
+    },
+  });
+  assert.deepEqual(violations, [
+    {
+      file: 'schema.json',
+      path: '/properties/surface',
+      canonicalEnum: 'property-type.json',
+      missing: ['linear_tv'],
+    },
+  ]);
 });

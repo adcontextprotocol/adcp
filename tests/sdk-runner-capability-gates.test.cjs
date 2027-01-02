@@ -2335,8 +2335,8 @@ test('optional task reconciliation reads never block each other or the controlle
       if (task === 'create_media_buy') return { status: 'submitted', task_id: ASYNC_LIFECYCLE_TASK_ID };
       const status = terminalResult ? 'completed' : 'submitted';
       const identity = { task_id: ASYNC_LIFECYCLE_TASK_ID, task_type: 'create_media_buy', status };
-      if (task === 'get_task_status') return { ...identity, protocol: 'media-buy', ...(terminalResult && { result: terminalResult }) };
-      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media-buy' }] };
+      if (task === 'get_task_status') return { ...identity, protocol: 'media_buy', ...(terminalResult && { result: terminalResult }) };
+      return { query_summary: { total_matching: 1 }, tasks: [{ ...identity, domain: 'media_buy' }] };
     };
   };
   const bothScenarios = { compliance_testing: { scenarios: [FORCE_SUBMITTED_SCENARIO, FORCE_COMPLETION_SCENARIO] } };

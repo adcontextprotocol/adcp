@@ -557,7 +557,9 @@ async function runTests() {
     const enforcementAjv = new Ajv({ strict: false });
     addFormats(enforcementAjv);
     enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'governance/accepted-governance-agents.json')));
-    const validateEnforcement = enforcementAjv.compile(enforcementSchema);
+    enforcementAjv.addSchema(loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/verification-token-mode.json')));
+    // The subschema references the capability document's own definitions.
+    const validateEnforcement = enforcementAjv.compile({ ...enforcementSchema, definitions: capabilities.definitions });
     if (!validateEnforcement({ tasks: [{ task: 'create_media_buy', modes: ['signed_context', 'online_execution_check'] }] })) {
       return 'valid media-buy online enforcement claim was rejected';
     }
@@ -952,7 +954,14 @@ async function runTests() {
   // Test 5: Validate enum schemas
   await test('All vocabulary schemas have finite values or constrained parameterized names', () => {
     const enumSchemas = schemas.filter(([path]) => path.includes('/enums/'));
-    const isFiniteEnum = branch => Array.isArray(branch.enum) && branch.enum.length > 0;
+    // A branch that references another vocabulary is finite: this test checks
+    // that vocabulary as its own document. An alias left at an old path
+    // (allOf of one $ref) references it the same way.
+    const refsVocabulary = node => typeof node.$ref === 'string' && node.$ref.startsWith('/schemas/enums/');
+    const isFiniteEnum = branch => (Array.isArray(branch.enum) && branch.enum.length > 0) ||
+      'const' in branch ||
+      refsVocabulary(branch) ||
+      (Array.isArray(branch.allOf) && branch.allOf.length === 1 && refsVocabulary(branch.allOf[0]));
     const isParameterizedName = branch => typeof branch.pattern === 'string' &&
       branch.pattern.startsWith('^') && branch.pattern.endsWith('$');
 
@@ -1354,7 +1363,10 @@ async function runTests() {
   await test('create/update success reserve status for the task envelope', async () => {
     const createSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-response.json'));
     const updateSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/update-media-buy-response.json'));
-    const createSuccess = createSchema.oneOf.find(branch => branch.title === 'CreateMediaBuySuccess');
+    const createSuccess = loadSchema(path.join(SCHEMA_BASE_DIR, 'media-buy/create-media-buy-success.json'));
+    if (createSchema.oneOf[0].$ref !== '/schemas/media-buy/create-media-buy-success.json') {
+      return 'create_media_buy no longer references its success branch';
+    }
     const updateSuccess = updateSchema.oneOf.find(branch => branch.title === 'UpdateMediaBuySuccess');
 
     if (createSuccess?.properties?.status) {
@@ -1595,15 +1607,6 @@ async function runTests() {
 
   // Test 11C: Validate native postal systems and deprecated legacy aliases across geo surfaces
   await test('Postal systems support native country-local form and deprecated legacy aliases', async () => {
-    const postalSystemSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/postal-system.json'));
-    if (!postalSystemSchema.enum?.includes('postal_code') || !postalSystemSchema.enum?.includes('zip')) {
-      return 'postal-system enum must include native country-local systems such as postal_code and zip';
-    }
-
-    if (!postalSystemSchema.enum?.includes('us_zip')) {
-      return 'postal-system enum must retain legacy country-fused systems for 3.x additive enum compatibility';
-    }
-
     const legacyPostalSystemSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/legacy-postal-system.json'));
     if (!legacyPostalSystemSchema.enum?.includes('us_zip')) {
       return 'legacy-postal-system enum must retain deprecated fused aliases such as us_zip';
@@ -1617,6 +1620,19 @@ async function runTests() {
       loadSchema: loadExternalSchema
     });
     addFormats(testAjv);
+
+    // postal-system is the country-local systems plus legacy-postal-system's
+    // fused aliases; read it through validation, not its structure.
+    const validatePostalSystem = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'enums/postal-system.json')));
+    if (!validatePostalSystem('postal_code') || !validatePostalSystem('zip')) {
+      return 'postal-system must accept native country-local systems such as postal_code and zip';
+    }
+    if (!validatePostalSystem('us_zip')) {
+      return 'postal-system must retain legacy country-fused systems for 3.x additive enum compatibility';
+    }
+    if (validatePostalSystem('not_a_system')) {
+      return 'postal-system must reject unknown systems';
+    }
 
     const validateTargeting = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json')));
     const validateProductFilters = await testAjv.compileAsync(loadSchema(path.join(SCHEMA_BASE_DIR, 'core/product-filters.json')));
@@ -2186,11 +2202,15 @@ async function runTests() {
     }
 
     const targetingSchema = loadSchema(path.join(SCHEMA_BASE_DIR, 'core/targeting.json'));
-    const excludeMetroLabelRule = targetingSchema.properties.geo_metros_exclude.items['x-adcp-validation']?.map_keys_subset_of_array;
+    // geo_metros_exclude references core/targeting-geo-metros.json, whose entries carry the rule.
+    const excludeMetros = loadSchema(path.join(SCHEMA_BASE_DIR, targetingSchema.properties.geo_metros_exclude.$ref.replace(/^\/schemas\//, '')));
+    const excludeMetroLabelRule = excludeMetros?.items?.['x-adcp-validation']?.map_keys_subset_of_array;
     if (excludeMetroLabelRule?.map_field !== 'value_labels' || excludeMetroLabelRule?.array_field !== 'values') {
       return 'geo_metros_exclude entries must declare value_labels key membership validation';
     }
-    const isoLabelRule = targetingSchema.properties.geo_value_labels?.['x-adcp-validation']?.map_keys_subset_of_arrays;
+    // geo_value_labels is core/targeting-geo-value-labels.json, which states the rule.
+    const geoValueLabels = loadSchema(path.join(SCHEMA_BASE_DIR, targetingSchema.properties.geo_value_labels.$ref.replace(/^\/schemas\//, '')));
+    const isoLabelRule = geoValueLabels?.['x-adcp-validation']?.map_keys_subset_of_arrays;
     if (JSON.stringify(isoLabelRule?.array_fields) !== JSON.stringify(['geo_countries', 'geo_countries_exclude', 'geo_regions', 'geo_regions_exclude'])) {
       return 'geo_value_labels must declare key membership across the ISO country and region arrays';
     }
@@ -2660,7 +2680,7 @@ async function runTests() {
             description: 'Weather context',
             signal_type: 'marketplace',
             coverage_forecast: signalCoverageForecast,
-            deployments: []
+            deployments: [{ type: 'platform', platform: 'the-trade-desk', is_live: false }]
           }
         ]
       },

@@ -24,5 +24,6 @@
       "$ref": "/schemas/core/postal-area-support.json"
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "x-keys-from": "/schemas/enums/geo-level.json"
 }

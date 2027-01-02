@@ -7,19 +7,19 @@
   "properties": {
     "US": {
       "type": "array",
-      "items": { "enum": ["zip", "zip_plus_four"] },
+      "items": { "$ref": "/schemas/enums/us-postal-system.json" },
       "minItems": 1,
       "uniqueItems": true
     },
     "GB": {
       "type": "array",
-      "items": { "enum": ["outward", "full"] },
+      "items": { "$ref": "/schemas/enums/gb-postal-system.json" },
       "minItems": 1,
       "uniqueItems": true
     },
     "CA": {
       "type": "array",
-      "items": { "enum": ["fsa", "full"] },
+      "items": { "$ref": "/schemas/enums/ca-postal-system.json" },
       "minItems": 1,
       "uniqueItems": true
     },
@@ -74,31 +74,27 @@
     "NL": {
       "type": "array",
       "description": "Dutch postal systems: pc4 is the four-digit postcode area (1012), full is the full postcode (1012 AB). postal_code is deprecated in favour of full.",
-      "items": { "enum": ["pc4", "full", "postal_code", "custom"] },
+      "items": { "$ref": "/schemas/enums/nl-postal-system.json" },
       "minItems": 1,
       "uniqueItems": true
-    },
-    "us_zip": { "type": "boolean", "deprecated": true },
-    "us_zip_plus_four": { "type": "boolean", "deprecated": true },
-    "gb_outward": { "type": "boolean", "deprecated": true },
-    "gb_full": { "type": "boolean", "deprecated": true },
-    "ca_fsa": { "type": "boolean", "deprecated": true },
-    "ca_full": { "type": "boolean", "deprecated": true },
-    "de_plz": { "type": "boolean", "deprecated": true },
-    "fr_code_postal": { "type": "boolean", "deprecated": true },
-    "au_postcode": { "type": "boolean", "deprecated": true },
-    "ch_plz": { "type": "boolean", "deprecated": true },
-    "at_plz": { "type": "boolean", "deprecated": true }
+    }
+  },
+  "patternProperties": {
+    "^[a-z]": {
+      "type": "boolean",
+      "deprecated": true,
+      "description": "Deprecated country-fused alias. propertyNames limits lowercase keys to legacy-postal-system values; country keys are uppercase."
+    }
   },
   "propertyNames": {
     "anyOf": [
-      { "pattern": "^[A-Z]{2}$" },
+      { "$ref": "/schemas/core/country-code.json" },
       { "$ref": "/schemas/enums/legacy-postal-system.json" }
     ]
   },
   "additionalProperties": {
     "type": "array",
-    "items": { "enum": ["postal_code", "custom"] },
+    "items": { "$ref": "/schemas/enums/other-postal-system.json" },
     "minItems": 1,
     "uniqueItems": true
   },

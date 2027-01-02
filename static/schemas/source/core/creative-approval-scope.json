@@ -12,7 +12,7 @@
     "approval_status": {
       "allOf": [
         { "$ref": "/schemas/enums/creative-approval-status.json" },
-        { "enum": ["pending_review", "approved", "rejected"] }
+        { "enum": ["pending_review", "approved", "rejected"], "x-subset-of": "/schemas/enums/creative-approval-status.json" }
       ]
     },
     "rejection_reason": {

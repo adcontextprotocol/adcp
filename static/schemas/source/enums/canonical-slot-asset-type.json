@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/canonical-slot-asset-type.json",
+  "title": "Canonical Slot Asset Type",
+  "description": "Asset type that a canonical format slot accepts: the asset_type of each asset schema in core/assets/asset-union.json, generated from it. Each value selects an asset schema.",
+  "type": "string",
+  "x-derived-from": {
+    "consts": "/schemas/core/assets/asset-union.json",
+    "property": "asset_type"
+  },
+  "enum": [
+    "audio",
+    "brief",
+    "card",
+    "catalog",
+    "css",
+    "daast",
+    "daast_tracker",
+    "display_tag",
+    "html",
+    "image",
+    "javascript",
+    "markdown",
+    "pixel_tracker",
+    "published_post",
+    "text",
+    "url",
+    "vast",
+    "vast_tracker",
+    "video",
+    "video_brief",
+    "webhook",
+    "zip"
+  ]
+}

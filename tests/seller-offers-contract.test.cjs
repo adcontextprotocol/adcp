@@ -268,15 +268,14 @@ describe("seller offers (media_buy.seller_offers)", () => {
         assert.ok(description.includes(marker), marker);
       }
       assert.ok(!type.enum.includes("proposal.opportunity_offered"));
-      for (const uri of [
-        "/schemas/core/notification-config.json",
-        "/schemas/core/agent-notification-config.json",
-      ]) {
-        assert.ok(
-          JSON.stringify(readSchema(uri)).includes("proposal.offered"),
-          uri
-        );
-      }
+      // The account-anchored list is generated from enumMetadata, and both
+      // the account-level config and the agent-level all_authorized_accounts
+      // condition reference it.
+      assert.equal(type.enumMetadata["proposal.offered"].anchor, "account");
+      const accountAnchored = "/schemas/enums/account-anchored-notification-type.json";
+      assert.ok(readSchema(accountAnchored).enum.includes("proposal.offered"));
+      assert.equal(readSchema("/schemas/core/notification-config.json").properties.event_types.items.$ref, accountAnchored);
+      assert.equal(readSchema("/schemas/core/agent-notification-config.json").if.properties.event_types.contains.$ref, accountAnchored);
     });
   });
 

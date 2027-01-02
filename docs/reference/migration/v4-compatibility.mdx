@@ -234,6 +234,21 @@ The working group decided to bound list sizes and string lengths across the prot
 | Cursors, tokens, consent strings | 4,096 characters |
 | Long bodies (asset content, briefs, preview markup) | 100,000 characters |
 
+4.0 states each bound once, on the named schema for its concept, so every site of a concept carries the same bound ([#8536](https://github.com/adcontextprotocol/adcp/pull/8536)). A domain name (`core/domain-name.json`) is at most 253 characters, and each label at most 63, the RFC 1035 limits. A timezone identifier (`core/iana-timezone.json`) is 1 to 64 characters and must resolve in the implementation's IANA Time Zone Database. A concept that 3.x bounded at some sites, such as `proposal_id`, `account_id`, `media_buy_id`, `package_id`, or a webhook `token`, carries that bound at every site, and `governance_context` is printable ASCII on every request.
+
+4.0 also states bounds that no earlier published text sets, so that each concept has one contract ([#9202](https://github.com/adcontextprotocol/adcp/pull/9202)). Each rejects only a value that no conforming peer sends:
+
+- **An account setup message is at most 1,000 characters**, on the account, on `sync_accounts` results, and in the account status webhook. The pending action for the same onboarding step already caps its message at 1,000 characters.
+- **A color role lists at most 16 hex colors.** A role names the few colors a brand uses for one purpose; every published palette sends one color per role.
+- **An artifact webhook counts at least 1 batch and no negative artifacts.** The payload that carries `total_batches` is itself batch 1 or later, and `total_artifacts` is a count.
+- **Compact audience evidence lists at most 10 attestation digests**, in `attestation_digests` and `verified_attestation_digests`. Each digest stands for one of the snapshot's attestation references, which the full evidence caps at 10, and repeats are rejected.
+- **An audience ID is non-empty.** It is the buyer's key for the audience `sync_audiences` upserts; an empty string names no audience.
+- **A provenance declarant's `agent_url` is an `https` URL**, as every AdCP agent is reached over HTTPS.
+- **A creative listing's applied sort names its field and direction.** A seller that sorted did so by some field in some direction, as the task listing's applied sort already requires.
+- **Daypart days are unique.** A day listed twice adds no window.
+- **An open-ended numeric range states at least one end**: the audience characteristic range and the capabilities `matching_latency_hours`. A range with neither end states no interval.
+- **A `report_plan_outcome` plan summary carries the full plan budget summary**, the nine fields `report_plan_adjustment` already requires. This surface is experimental (`governance.campaign`).
+
 The limits are proposals until the owning working groups confirm them. The same release moves property and collection lists out of band: they are passed by reference (`agent_url` and `list_id`) and never inline.
 
 **Fix:** keep lists and strings inside these limits, and send property and collection lists by reference. The per-field inventory and the reasoning are in [the proposal](https://github.com/adcontextprotocol/adcp/blob/main/specs/collection-bounds-proposal.md).
@@ -571,6 +586,28 @@ A 3.x buyer may still send `authentication`, and a 3.x agent may still advertise
 | The `RATE_LIMITED` scope `global` (`error-details/rate-limited.json`) | `all` | [#8791](https://github.com/adcontextprotocol/adcp/issues/8791) |
 
 A 3.x peer may still send each of these. The capabilities `adcp` object and the error details are open, so a 4.0 receiver ignores `major_versions` and `supported_majors`, and rejects a single-string `envelope_field` or the scope `global`. The request field `adcp_major_version` (`core/version-envelope.json` and the two Trusted Match match requests) stays for now: `@adcp/sdk` sends it on every request, and the request schemas that redeclare it are closed, so removing it first would reject every SDK request.
+
+## Vocabularies with one source
+
+In 4.0 a value list that restates names defined elsewhere is generated from its source or references it ([#9820](https://github.com/adcontextprotocol/adcp/issues/9820)). Most lists keep their values. These change what a payload may carry:
+
+| Change | What to do |
+|---|---|
+| `task-type` lists every task the release manifest lists, 83 instead of 38. `media_buy_delivery` is not a task: only a push-notification envelope's `task_type` carries it. | Accept any task name in task records and filters. Don't send `media_buy_delivery` as a task filter. |
+| Canonical slot asset types are the asset schemas' `asset_type` values; `object`, which no asset schema defines, is gone. | Declare a typed slot, such as `card` or `video_brief`. |
+| `list_creatives` `status_summary` declares a counter for every creative status, so `suspended` is an integer count like the others; capabilities `geo_metros` declares every metro system, so `custom` is a boolean like the others. Both objects stay open to other keys. | Send `suspended` as a count and `custom` as a boolean. |
+| An agent-level notification subscription that lists `reporting.delivery_ready`, `reporting.status_changed` or `reporting.ledger_changed` needs `all_authorized_accounts: true`, like every account-anchored type. | Set `all_authorized_accounts` when subscribing to those types at caller level. |
+| A standard delivery aggregate row rejects `ooh_metrics`, an object container. | Report OOH values through the container. |
+| A task record's `domain` takes any protocol, not only three. | Accept every `adcp-protocol` value. |
+| The registry feed's badge role takes the verification badge roles, which exclude `measurement`; its agent profile `type` takes every brand.json agent type plus `unknown`. | Read badge roles as `verification-badge-role` values. |
+
+## Renamed in 4.0
+
+A rename gives a 3.3 name its 4.0 spelling with no 3.x alias, so there is nothing to adopt before 4.0. The registry's `renames` list records each one: the 3.3 site, the 4.0 site, the names it maps, and a test vector that holds one payload in its 3.3 and its 4.0 form. Applying the list to a 3.3 payload gives the 4.0 payload. An agent that serves both lines keeps the 3.3 spelling for callers on a 3.x release.
+
+### Protocol names in snake_case
+
+`enums/adcp-protocol.json` is the one list of AdCP protocols in 4.0, and its values are snake_case, the same names as the protocols' capability blocks ([#9820](https://github.com/adcontextprotocol/adcp/issues/9820)). 3.3 spelled two of them in kebab-case on task-lifecycle surfaces: `media-buy` becomes `media_buy` and `sponsored-intelligence` becomes `sponsored_intelligence` in push-notification `protocol`, task records, task filters and task errors. A task record's `domain` references the same list, so it now accepts all seven protocols, not three. `get_adcp_capabilities` `supported_protocols` keeps its snake_case values. Compliance directories keep their kebab-case paths (`protocols/media-buy/`). Verification badge roles are a separate list and keep their values.
 
 ## Adding a check
 

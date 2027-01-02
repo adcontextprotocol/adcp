@@ -241,7 +241,7 @@ type TaskStatus<T extends TaskType> = {
 
 A tool call that returns `submitted` can retain its tool name in `TaskHandle<T>`, so a later `getTaskStatus(handle)` returns the precise result type without importing a global union. SDKs SHOULD keep a string-only overload for recovered or persisted task IDs; that overload returns an unknown result until the response's `task_type` is checked, then resolves and validates the matching manifest schema or override. If a typed handle's expected tool differs from the returned `task_type`, the SDK MUST reject the response as a task-correlation failure.
 
-Webhook envelopes retain their separate async payload schema. For 3.x compatibility, task reconciliation also continues to accept the historically shared event value `media_buy_delivery`; its manifest override selects `media-buy-delivery-webhook-result.json`. AdCP 4.0 can separate event types from tool task types, remove the legacy `tasks/get` alias, and make this generic SDK relationship part of the canonical task model.
+Webhook envelopes retain their separate async payload schema. In AdCP 4.0, `task-type.json` lists every task the release manifest lists, generated from the task request schemas, and nothing else. The delivery-report event `media_buy_delivery` is not a task: only a push-notification envelope's `task_type` carries it, beside the task types, and its manifest override selects `media-buy-delivery-webhook-result.json`. Task records and task filters never name it. AdCP 4.0 can also remove the legacy `tasks/get` alias and make this generic SDK relationship part of the canonical task model.
 
 ```javascript
 // Polling is only for 'submitted' operations

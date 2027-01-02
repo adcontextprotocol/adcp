@@ -28,6 +28,7 @@ const reasonCodes = JSON.parse(fs.readFileSync(path.join(SET, 'reason-codes.json
 const tzdata = JSON.parse(fs.readFileSync(path.join(REFERENCE, 'tzdata.json'), 'utf8'));
 const tz = require(path.join(REFERENCE, 'tz.cjs'));
 const { expectedSubscriptionPeriods, instant } = require(path.join(REFERENCE, 'coverage.cjs'));
+const { resolveScalar } = require('./helpers/named-scalar-schemas.cjs');
 
 function loadAjv() {
   const ajv = new Ajv({ allErrors: true, strict: false, verbose: true });
@@ -105,10 +106,14 @@ test('spec_refs name files that exist', () => {
  */
 function wireErrors(validate, value) {
   if (validate(value)) return [];
-  return validate.errors.filter(error => {
-    const schema = error.parentSchema;
-    return !(error.keyword === 'enum' && schema?.['x-extensible'] === true && new RegExp(schema['x-pattern']).test(error.data));
-  });
+  // An open vocabulary may be a plain enum or composed from named lists with
+  // anyOf; either way the x-extensible schema accepts a value matching its
+  // x-pattern, so every error at that value goes.
+  const open = error => (error.keyword === 'enum' || error.keyword === 'anyOf')
+    && error.parentSchema?.['x-extensible'] === true
+    && new RegExp(error.parentSchema['x-pattern']).test(error.data);
+  const excused = new Set(validate.errors.filter(open).map(error => error.instancePath));
+  return validate.errors.filter(error => !excused.has(error.instancePath));
 }
 
 test('wire objects in each input validate against the AdCP schemas', () => {
@@ -236,8 +241,9 @@ test('reason-codes.json is well formed: unique codes, known rules, one owed defa
     assert.ok(reasonCodes.reasons.some(reason => reason.rule === rule), `rule ${rule} has no reason`);
   }
   const wireReasons = JSON.parse(fs.readFileSync(path.join(ROOT, 'static/schemas/source/core/reporting-subscription-coverage.json'), 'utf8'))
-    .definitions.ReportingSubscriptionExclusionReason.enum;
-  assert.deepEqual(sorted(reasonCodes.reasons.filter(r => r.code.startsWith('excluded:')).map(r => r.code.slice('excluded:'.length))), sorted(wireReasons));
+    .definitions.ReportingSubscriptionExclusionReason;
+  const wireReasonValues = resolveScalar(wireReasons).enum;
+  assert.deepEqual(sorted(reasonCodes.reasons.filter(r => r.code.startsWith('excluded:')).map(r => r.code.slice('excluded:'.length))), sorted(wireReasonValues));
   const gapReasons = JSON.parse(fs.readFileSync(path.join(ROOT, 'static/schemas/source/core/reporting-subscription-coverage.json'), 'utf8'))
     .properties.gaps.items.properties.reason.enum;
   assert.deepEqual(sorted(reasonCodes.reasons.filter(r => r.code.startsWith('gap:')).map(r => r.code.slice('gap:'.length))), sorted(gapReasons));

@@ -684,7 +684,7 @@ describe('Training Agent webhook emission', () => {
           operation_id: 'seller-control-operation-0001',
           task_id: 'smc_webhook_contract_0001',
           task_type: 'control_media_buy',
-          protocol: 'media-buy',
+          protocol: 'media_buy',
           status: 'completed',
           timestamp: '2026-08-25T12:00:01.000Z',
           result: { status: 'completed', media_buy_id: 'buy-webhook-contract', revision: 2 },
@@ -695,6 +695,7 @@ describe('Training Agent webhook emission', () => {
         taskId: 'smc_webhook_contract_0001',
         webhookTenantScope: tenantScope,
         terminalAt: '2026-08-25T12:00:00.000Z',
+        adcpVersion: '4.0',
         pushConfig: {
           url: `http://127.0.0.1:${addr.port}/hook/seller-control`,
           operation_id: 'seller-control-operation-0001',
@@ -709,7 +710,7 @@ describe('Training Agent webhook emission', () => {
         operation_id: 'seller-control-operation-0001',
         task_id: 'smc_webhook_contract_0001',
         task_type: 'control_media_buy',
-        protocol: 'media-buy',
+        protocol: 'media_buy',
         status: 'completed',
         timestamp: '2026-08-25T12:00:01.000Z',
       });

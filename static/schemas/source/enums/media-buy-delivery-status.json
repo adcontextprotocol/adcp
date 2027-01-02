@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/enums/media-buy-delivery-status.json",
+  "title": "Media Buy Delivery Status",
+  "description": "Media buy status in a delivery report: a media-buy-status value, or one of the reporting states pending, failed, and reporting_delayed.",
+  "type": "string",
+  "anyOf": [
+    {
+      "$ref": "/schemas/enums/media-buy-status.json"
+    },
+    {
+      "enum": [
+        "pending",
+        "failed",
+        "reporting_delayed"
+      ]
+    }
+  ]
+}

@@ -56,5 +56,50 @@
     "foot_traffic",
     "conversion_lift",
     "brand_search_lift"
-  ]
+  ],
+  "enumMetadata": {
+    "$comment": "Per-metric facts that other metric lists are generated from. scalar: false marks a container token or structured identity, which has no single numeric value: it is not an aggregate row metric_id and not a sort key. grain: package marks a survey or model-based estimate reported per package, which is not a row-grain sort key.",
+    "viewability": {
+      "scalar": false
+    },
+    "viewed_seconds_percentiles": {
+      "scalar": false
+    },
+    "viewed_seconds_histogram": {
+      "scalar": false
+    },
+    "quartile_data": {
+      "scalar": false
+    },
+    "time_based_views": {
+      "scalar": false
+    },
+    "dooh_metrics": {
+      "scalar": false
+    },
+    "ooh_metrics": {
+      "scalar": false
+    },
+    "print_metrics": {
+      "scalar": false
+    },
+    "publication": {
+      "scalar": false
+    },
+    "incremental_sales_lift": {
+      "grain": "package"
+    },
+    "brand_lift": {
+      "grain": "package"
+    },
+    "foot_traffic": {
+      "grain": "package"
+    },
+    "conversion_lift": {
+      "grain": "package"
+    },
+    "brand_search_lift": {
+      "grain": "package"
+    }
+  }
 }

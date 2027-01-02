@@ -5,10 +5,20 @@
   "x-status": "experimental",
   "x-added-in": "3.3.0",
   "description": "Standard breakdown vocabulary that reporting subscriptions select by, stable across sellers (experimental, media_buy.reporting_subscriptions). Sellers map each report definition's native dimensions onto these values. Receivers MUST accept unknown values; a selector naming a value the seller does not map matches no offering.",
-  "type": "string",
   "x-extensible": true,
   "x-pattern": "^[a-z][a-z0-9_]*$",
-  "enum": ["package", "creative", "country", "region", "metro", "postal_area"],
+  "type": "string",
+  "anyOf": [
+    {
+      "enum": [
+        "package",
+        "creative"
+      ]
+    },
+    {
+      "$ref": "/schemas/enums/geo-level.json"
+    }
+  ],
   "enumDescriptions": {
     "package": "One row per media-buy package. A contract_version 1.2 report definition names this breakdown with its package_id dimension.",
     "creative": "One row per creative.",

@@ -11,6 +11,7 @@
  * router so buyers can verify incoming webhooks against a real JWKS endpoint.
  */
 
+import { servedProtocol, type AdcpProtocol } from './protocol-spelling.js';
 import { createHash, createPublicKey, generateKeyPairSync, randomUUID } from 'node:crypto';
 import {
   createWebhookEmitter,
@@ -81,29 +82,27 @@ export const TOOL_TO_TASK_TYPE = {
 
 type WebhookEmittingTool = keyof typeof TOOL_TO_TASK_TYPE;
 
-/** AdCP protocol domain for each webhook-emitting tool. Values are the kebab-case
- *  enum from `enums/adcp-protocol.json`. Matches the spec's operational grouping:
- *  creative operations bundled into a media-buy seller stamp as `media-buy`
- *  (see `core/mcp-webhook-payload.json` example where `sync_creatives` → `media-buy`);
- *  dedicated brand / signals / governance tools stamp their own domain. The
+/** AdCP protocol for each webhook-emitting tool, as the 4.0 value of
+ *  `enums/adcp-protocol.json`; `servedProtocol` gives a 3.x caller its
+ *  kebab-case spelling. Matches the spec's operational grouping: creative
+ *  operations bundled into a media-buy seller stamp as `media_buy`; dedicated
+ *  brand / signals / governance tools stamp their own protocol. The
  *  `Record<WebhookEmittingTool, ...>` type forces this map to stay in sync with
  *  `TOOL_TO_TASK_TYPE` — adding a tool there without a protocol here fails tsc. */
-type WebhookProtocol = 'media-buy' | 'signals' | 'governance' | 'creative' | 'brand' | 'sponsored-intelligence';
-
-export const TOOL_TO_PROTOCOL: Readonly<Record<WebhookEmittingTool, WebhookProtocol>> = {
-  get_products: 'media-buy',
-  request_proposals: 'media-buy',
-  refine_proposals: 'media-buy',
-  decline_proposals: 'media-buy',
-  create_media_buy: 'media-buy',
-  update_media_buy: 'media-buy',
-  sync_creatives: 'media-buy',
+export const TOOL_TO_PROTOCOL: Readonly<Record<WebhookEmittingTool, AdcpProtocol>> = {
+  get_products: 'media_buy',
+  request_proposals: 'media_buy',
+  refine_proposals: 'media_buy',
+  decline_proposals: 'media_buy',
+  create_media_buy: 'media_buy',
+  update_media_buy: 'media_buy',
+  sync_creatives: 'media_buy',
   build_creative: 'creative',
-  get_creative_delivery: 'media-buy',
-  sync_event_sources: 'media-buy',
-  sync_audiences: 'media-buy',
-  sync_catalogs: 'media-buy',
-  log_event: 'media-buy',
+  get_creative_delivery: 'media_buy',
+  sync_event_sources: 'media_buy',
+  sync_audiences: 'media_buy',
+  sync_catalogs: 'media_buy',
+  log_event: 'media_buy',
   sync_accounts: 'governance',
   get_account_financials: 'governance',
   activate_signal: 'signals',
@@ -249,7 +248,7 @@ export function maybeEmitCompletionWebhook(opts: {
     operation_id: wireOperationId,
     task_id: webhookTaskId,
     task_type: TOOL_TO_TASK_TYPE[tool],
-    protocol: TOOL_TO_PROTOCOL[tool],
+    protocol: servedProtocol(TOOL_TO_PROTOCOL[tool], opts.args.adcp_version),
     status: 'completed',
     timestamp: new Date().toISOString(),
     ...(token !== undefined && { token }),
@@ -275,6 +274,8 @@ export async function emitDurableSellerManagedTaskWebhook(opts: {
   accountId: string;
   webhookTenantScope?: string;
   terminalAt: string;
+  /** The `adcp_version` of the request that started the task. */
+  adcpVersion?: unknown;
   result?: Record<string, unknown>;
   error?: { code: string; recovery?: string; message: string; field?: string; details?: Record<string, unknown> };
 }): Promise<void> {
@@ -293,7 +294,7 @@ export async function emitDurableSellerManagedTaskWebhook(opts: {
     operation_id: operationId,
     task_id: opts.taskId,
     task_type: 'control_media_buy',
-    protocol: 'media-buy',
+    protocol: servedProtocol('media_buy', opts.adcpVersion),
     status,
     timestamp: opts.terminalAt,
     ...(token !== undefined && { token }),

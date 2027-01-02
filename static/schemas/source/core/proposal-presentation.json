@@ -29,8 +29,7 @@
             "description": "Human-readable label for the kind. Required when kind is other; optional otherwise."
           },
           "title": {
-            "type": "string",
-            "maxLength": 255,
+            "$ref": "#/$defs/presentation_title",
             "description": "Document title to show the buyer."
           },
           "link": {
@@ -66,13 +65,11 @@
             "description": "The sample, discriminated on asset_type (image, video, audio, url). A url asset links to a hosted preview; url_type is clickthrough."
           },
           "title": {
-            "type": "string",
-            "maxLength": 255,
+            "$ref": "#/$defs/presentation_title",
             "description": "Short title for the sample."
           },
           "description": {
-            "type": "string",
-            "maxLength": 2000,
+            "$ref": "/schemas/core/agent-text.json",
             "description": "What the sample shows, for example which product or placement it illustrates."
           }
         },
@@ -81,5 +78,13 @@
       }
     }
   },
-  "additionalProperties": true
+  "additionalProperties": true,
+  "$defs": {
+    "presentation_title": {
+      "title": "Presentation Title",
+      "description": "Short title the seller gives an item it shows the buyer, such as a linked document or a sample creative.",
+      "type": "string",
+      "maxLength": 255
+    }
+  }
 }

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { CreateAdcpServerFromPlatformOptions } from '@adcp/sdk/server';
 import { resolveServedAdcpVersionForTool } from '../task-handlers.js';
+import { respellTaskRecordProtocols } from '../protocol-spelling.js';
 import {
   supportsAccountSurfaces33,
   TRAINING_AGENT_CURRENT_ADCP_RELEASE,
@@ -42,6 +43,7 @@ export function runWithReleaseLineEcho<T>(body: unknown, fn: () => T): T {
  */
 export const releaseLineEchoEnhancer: ResponseEnhancer = (response, context) => {
   echoServedRelease(response, context);
+  respellServedTaskProtocols(response, context);
   if (servingReleaseLine.getStore() !== true) return;
   const structured = (response as { structuredContent?: unknown }).structuredContent;
   if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
@@ -76,4 +78,23 @@ function echoServedRelease(
   const textMirrorsStructured = first?.type === 'text' && first.text === JSON.stringify(record);
   record.adcp_version = served;
   if (textMirrorsStructured && first) first.text = JSON.stringify(record);
+}
+
+/**
+ * The SDK's task registry answers get_task_status and list_tasks with the 3.x
+ * kebab-case protocol; a response served at 4.x carries the 4.0 snake_case
+ * value (enums/adcp-protocol.json).
+ */
+function respellServedTaskProtocols(
+  response: Parameters<ResponseEnhancer>[0],
+  context: Parameters<ResponseEnhancer>[1],
+): void {
+  const structured = (response as { structuredContent?: unknown }).structuredContent;
+  if (!structured || typeof structured !== 'object' || Array.isArray(structured)) return;
+  const record = structured as Record<string, unknown>;
+  const first = Array.isArray(response.content) ? response.content[0] as { type?: unknown; text?: unknown } | undefined : undefined;
+  const textMirrorsStructured = first?.type === 'text' && first.text === JSON.stringify(record);
+  if (respellTaskRecordProtocols(record, context?.servedAdcpVersion) && textMirrorsStructured && first) {
+    first.text = JSON.stringify(record);
+  }
 }

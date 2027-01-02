@@ -339,7 +339,7 @@
               "data": {
                 "task_id": "adcp-task-9a21",
                 "task_type": "create_media_buy",
-                "protocol": "media-buy",
+                "protocol": "media_buy",
                 "status": "completed",
                 "created_at": "2026-08-17T09:00:00Z",
                 "updated_at": "2026-08-17T09:05:00Z",

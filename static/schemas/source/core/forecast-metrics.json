@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/forecast-metrics.json",
+  "title": "Forecast Metrics",
+  "description": "Forecast metric values keyed by metric name, each a low, mid, and high range. Keys are forecastable-metric values or event-type values (any string key is accepted). Every key takes a forecast range except coverage_rate, which takes a rate range.",
+  "type": "object",
+  "properties": {
+    "coverage_rate": {
+      "$ref": "/schemas/core/forecast-rate-range.json",
+      "description": "Share of the declared forecast scope represented by this point. For signal coverage forecasts, this is the point's count divided by the coverage_forecast.scope denominator. Range 0.0 to 1.0."
+    }
+  },
+  "additionalProperties": {
+    "$ref": "/schemas/core/forecast-range.json"
+  }
+}

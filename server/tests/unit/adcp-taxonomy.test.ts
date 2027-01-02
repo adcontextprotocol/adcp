@@ -6,7 +6,6 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import {
-  ADCP_PROTOCOLS,
   ADCP_SPECIALISMS,
   isStableSpecialism,
   getSpecialismStatus,
@@ -22,11 +21,6 @@ function loadJsonEnum(relPath: string): string[] {
 }
 
 describe('adcp-taxonomy enum sync', () => {
-  it('ADCP_PROTOCOLS matches enums/adcp-protocol.json', () => {
-    const canonical = loadJsonEnum('static/schemas/source/enums/adcp-protocol.json');
-    expect([...ADCP_PROTOCOLS].sort()).toEqual([...canonical].sort());
-  });
-
   it('ADCP_SPECIALISMS matches enums/specialism.json, plus the 3.x values 4.0 removed', () => {
     const canonical = loadJsonEnum('static/schemas/source/enums/specialism.json');
     // AAO still grades 3.x agents, which may claim a specialism 4.0 removed

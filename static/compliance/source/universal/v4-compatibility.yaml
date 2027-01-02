@@ -104,6 +104,21 @@
 # bundle named by `removal_baseline` (`dist/schemas/<removal_baseline>/`), and
 # must no longer be marked in the source schemas.
 #
+# Renames
+# -------
+# A rename gives a 3.3 name its 4.0 spelling, with no 3.x alias. Each entry
+# in `renames` names the 3.3 site (`site_3_3`, resolved in the
+# `rename_baseline` bundle) and the 4.0 site (`site_4_0`, resolved in the
+# source schemas), the names it maps (`properties` or `values`, old: new), and
+# a vector: `test-vectors/<vector>.3.3.json` and `.4.0.json` hold the same
+# payload in each form, and each validates against its own release
+# (tests/v4-rename-vectors.test.cjs). The list is the mechanical 3.3-to-4.0
+# mapping (#9764): applying it to a 3.3 payload gives the 4.0 payload.
+# Documents read without version negotiation (brand.json, adagents.json,
+# trust.json, the registry change feed, the AAO directory and registry
+# mappings, and the schemas they reach) keep the old name in 4.x, marked
+# deprecated with `x-removed-in: "5.0.0"`, beside the new one.
+#
 # Each id has an anchor of the same name on the migration guide
 # (`migration_guide` below). `scripts/lint-v4-compatibility-registry.cjs`
 # checks the ids, the observing validations and notices, and the anchors.
@@ -116,6 +131,8 @@ migration_guide: "docs/reference/migration/v4-compatibility.mdx"
 # The last released bundle that still carries every node marked for 4.0
 # removal. Removed sites are checked against it.
 removal_baseline: "4.0.0-beta.0"
+# The released 3.3 bundle that rename sites (`site_3_3`) resolve in.
+rename_baseline: "3.3.7"
 
 checks:
   - id: format_ids_removed_in_4_0
@@ -561,7 +578,7 @@ schema_removals_not_checked:
       to every request, and the request schemas that redeclare it are closed
       (#9463).
     sites:
-      - "core/version-envelope.json#/properties/adcp_major_version"
+      - "core/version-envelope-adcp-major-version.json#"
       - "trusted-match/context-match-request.json#/properties/adcp_major_version"
       - "trusted-match/identity-match-request.json#/properties/adcp_major_version"
     removed_sites:
@@ -662,6 +679,14 @@ schema_removals_not_checked:
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/background/oneOf/0"
       - "brand/get-brand-identity-response.json#/oneOf/0/properties/colors/properties/text/oneOf/0"
 
+  - change: "Single-value brand_kit_override colors, where a one-item array says the same"
+    issue: 8477
+    reason: >-
+      Buyer-sent. Sellers keep accepting both forms through 3.x, and a seller
+      run cannot observe which one a buyer sends.
+    sites:
+      - "core/color-value.json#/oneOf/0"
+
   - change: "Single-value envelope_field on REQUOTE_REQUIRED, where a one-item array says the same"
     issue: 8477
     reason: >-
@@ -734,3 +759,38 @@ schema_removals_not_checked:
       keep global for 3.2 counterparties, so a 3.x run cannot grade its use.
     removed_sites:
       - "error-details/rate-limited.json#/properties/scope/enumMetadata/global"
+
+  - change: "The success flag where the envelope status reports the outcome"
+    issue: 8969
+    reason: >-
+      update_content_standards and provide_performance_feedback repeat the
+      outcome that the envelope status carries. Senders keep sending success
+      through 3.x because 3.x receivers may read it, so a 3.x run cannot grade
+      its use.
+    sites:
+      - "content-standards/update-content-standards-response.json#/oneOf/0/properties/success"
+      - "content-standards/update-content-standards-response.json#/oneOf/1/properties/success"
+      - "media-buy/provide-performance-feedback-response.json#/oneOf/0/properties/success"
+renames:
+  - issue: 9820
+    change: rename
+    site_3_3: "enums/adcp-protocol.json#"
+    site_4_0: "enums/adcp-protocol.json#"
+    values:
+      media-buy: media_buy
+      sponsored-intelligence: sponsored_intelligence
+    vector: v4-renames/9820/adcp-protocol
+  - issue: 9820
+    change: rename
+    site_3_3: "core/tasks-list-response.json#/properties/tasks/items/properties/domain"
+    site_4_0: "enums/adcp-protocol.json#"
+    values:
+      media-buy: media_buy
+    vector: v4-renames/9820/tasks-list-domain
+  - issue: 9820
+    change: rename
+    site_3_3: "protocol/list-tasks-response.json#/properties/tasks/items/properties/domain"
+    site_4_0: "enums/adcp-protocol.json#"
+    values:
+      media-buy: media_buy
+    vector: v4-renames/9820/list-tasks-domain

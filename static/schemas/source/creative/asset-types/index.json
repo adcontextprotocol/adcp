@@ -2,9 +2,13 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "/schemas/creative/asset-types/index.json",
   "title": "AdCP Asset Type Registry",
-  "description": "Registry of asset types used in AdCP creative manifests. Each asset type defines the structure of actual content payloads (what you send), not requirements or constraints (which belong in format specifications).",
+  "description": "Registry of asset types used in AdCP creative manifests. Each asset type defines the structure of actual content payloads (what you send), not requirements or constraints (which belong in format specifications). Its keys are exactly the canonical slot asset types (x-keys-from), one per asset schema.",
   "version": "1.0.0",
   "lastUpdated": "2026-08-02",
+  "x-keys-from": {
+    "enum": "/schemas/enums/canonical-slot-asset-type.json",
+    "map": "asset_types"
+  },
   "asset_types": {
     "image": {
       "description": "Static image asset (JPG, PNG, GIF, WebP, SVG)",
@@ -60,6 +64,11 @@
       "description": "URL asset for clickthrough, tracking, landing pages",
       "schema": "/schemas/core/assets/url-asset.json",
       "typical_use": "Clickthrough URLs, tracking pixels, impression trackers"
+    },
+    "display_tag": {
+      "description": "Atomic third-party display representation: a tag URL, inline markup, or a paired redirect",
+      "schema": "/schemas/core/assets/display-tag-asset.json",
+      "typical_use": "Third-party served display ads delivered as one tag"
     },
     "html": {
       "description": "HTML5 creative asset for interactive ads",
