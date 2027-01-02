@@ -11,7 +11,11 @@ export function withAdcp3BrandDomain<T extends object>(schema: T): T {
   const id = (schema as { $id?: unknown }).$id;
   if (typeof id !== 'string' || !BRAND_IDENTITY_SCHEMA_RE.test(id)) return schema;
   const relaxed = structuredClone(schema) as { properties: { domain: Record<string, unknown> } };
-  relaxed.properties.domain.pattern = ADCP3_BRAND_DOMAIN_PATTERN;
-  delete relaxed.properties.domain.maxLength;
+  const domain = relaxed.properties.domain;
+  // The 4.0 rule is core/brand-domain.json; the 3.x rule replaces that reference.
+  delete domain.$ref;
+  delete domain.maxLength;
+  domain.type = 'string';
+  domain.pattern = ADCP3_BRAND_DOMAIN_PATTERN;
   return relaxed as T;
 }

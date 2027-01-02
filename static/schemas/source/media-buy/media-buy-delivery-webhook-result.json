@@ -14,14 +14,7 @@
   "type": "object",
   "properties": {
     "notification_type": {
-      "type": "string",
-      "enum": [
-        "scheduled",
-        "final",
-        "delayed",
-        "adjusted",
-        "window_update"
-      ],
+      "$ref": "/schemas/enums/delivery-notification-type.json",
       "description": "Type of delivery-report notification: scheduled = regular periodic update, final = campaign completed, delayed = data not yet available, adjusted = corrected data for the same window, window_update = a wider measurement window supersedes a prior window."
     },
     "partial_data": {
@@ -53,8 +46,7 @@
           "$ref": "/schemas/core/timestamp.json"
         },
         "timezone": {
-          "type": "string",
-          "minLength": 1,
+          "$ref": "/schemas/core/iana-timezone.json",
           "description": "Reporting timezone applied to this report, as 'UTC' or an IANA timezone identifier. Same meaning as get_media_buy_delivery reporting_period.timezone. Sellers SHOULD return it whenever every reported media buy shares one reporting timezone.",
           "examples": [
             "UTC",
@@ -84,25 +76,12 @@
             "x-entity": "media_buy"
           },
           "currency": {
-            "type": "string",
-            "description": "ISO 4217 denomination for monetary values in this media-buy delivery row, including totals, package spend, and currency-denominated package rates. Sellers SHOULD populate this field whenever all monetary values in the row share one currency. For AdCP-authored buys it MUST equal the media-buy currency, and every by_package[].currency MUST equal it. For a legacy or externally created mixed-currency buy, omit this field and all monetary or money-derived values from row totals; report those values only at package level with each package's own currency. AdCP does not perform currency conversion.",
-            "pattern": "^[A-Z]{3}$"
+            "$ref": "/schemas/core/currency-code.json",
+            "description": "ISO 4217 denomination for monetary values in this media-buy delivery row, including totals, package spend, and currency-denominated package rates. Sellers SHOULD populate this field whenever all monetary values in the row share one currency. For AdCP-authored buys it MUST equal the media-buy currency, and every by_package[].currency MUST equal it. For a legacy or externally created mixed-currency buy, omit this field and all monetary or money-derived values from row totals; report those values only at package level with each package's own currency. AdCP does not perform currency conversion."
           },
           "status": {
-            "type": "string",
-            "description": "Current media buy lifecycle or reporting status. This is distinct from the webhook envelope's top-level task status.",
-            "enum": [
-              "pending_creatives",
-              "pending_start",
-              "pending",
-              "active",
-              "paused",
-              "completed",
-              "rejected",
-              "canceled",
-              "failed",
-              "reporting_delayed"
-            ]
+            "$ref": "/schemas/enums/media-buy-delivery-status.json",
+            "description": "Current media buy lifecycle or reporting status. This is distinct from the webhook envelope's top-level task status."
           },
           "expected_availability": {
             "$ref": "/schemas/core/timestamp.json",
@@ -174,9 +153,8 @@
                       "minimum": 0
                     },
                     "currency": {
-                      "type": "string",
-                      "description": "ISO 4217 currency code for this package's spend and currency-denominated pricing rate. The rate for revenue_share is a dimensionless commission fraction, but attributed monetary values still use this currency. When the enclosing media_buy_deliveries[].currency is present, this value MUST equal it. For AdCP-authored buys both values MUST equal the media-buy currency. A different package currency is permitted only for a legacy or externally created mixed-currency buy whose row currency and row-level monetary totals are omitted. When the row currency is absent, a package with monetary values MUST include this field. AdCP does not perform currency conversion.",
-                      "pattern": "^[A-Z]{3}$"
+                      "$ref": "/schemas/core/currency-code.json",
+                      "description": "ISO 4217 currency code for this package's spend and currency-denominated pricing rate. The rate for revenue_share is a dimensionless commission fraction, but attributed monetary values still use this currency. When the enclosing media_buy_deliveries[].currency is present, this value MUST equal it. For AdCP-authored buys both values MUST equal the media-buy currency. A different package currency is permitted only for a legacy or externally created mixed-currency buy whose row currency and row-level monetary totals are omitted. When the row currency is absent, a package with monetary values MUST include this field. AdCP does not perform currency conversion."
                     },
                     "delivery_status": {
                       "$ref": "/schemas/enums/delivery-status.json",
@@ -192,12 +170,10 @@
                       "$ref": "/schemas/core/timestamp.json"
                     },
                     "measurement_window": {
-                      "type": "string",
-                      "maxLength": 50
+                      "$ref": "/schemas/core/measurement-window-id.json"
                     },
                     "supersedes_window": {
-                      "type": "string",
-                      "maxLength": 50
+                      "$ref": "/schemas/core/measurement-window-id.json"
                     },
                     "metric_values": {
                       "type": "array",

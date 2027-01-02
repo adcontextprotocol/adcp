@@ -61,20 +61,60 @@ test("input-field weight report attributes the largest transitive schema graphs"
   // Experimental installment refinement (#8967) adds installment-change-set,
   // installment-change and the closed canonical-installment-ref to the
   // refine_proposals input (+3 instances, +3 unique).
-  // core/timestamp.json, the one UTC timestamp definition, replaces inline
-  // date-times and is reached by 17 inputs (+17 instances, +1 unique,
-  // +1 repeated); core/calendar-date.json, the one calendar date, is reached by 6
-  // (+6 instances, +1 unique, +1 repeated).
+  // Naming the currency code, country code, idempotency key, domain name, and
+  // HTTPS URL (#8525) turns five inline subschemas into definitions (+78
+  // instances, +5 unique). Naming the further repeated scalar concepts adds 209
+  // instances and 61 unique definitions; naming repeated enums adds 27 and 8;
+  // naming every remaining repeat adds 95 and 27. Pointing every site at one
+  // definition adds 57 and 10. With installment refinement on top, whose
+  // product_id and action reference core/product-id.json and
+  // enums/membership-action.json, the report measures 1,182 instances and 306
+  // unique definitions. Naming the legacy webhook authentication object
+  // (#8907), reached from push_notification_config and reporting_webhook,
+  // adds 8 instances and 1 unique, repeated definition: 1,190, 307 and 206.
+  // Naming money (#8471), reached from the media-buy budgets and the
+  // governance commitments, adds 3 instances and 1 unique, repeated
+  // definition: 1,193, 308 and 207.
+  // The account operator's domain references core/registrable-domain.json
+  // (#8951), reached by 15 inputs (+15 instances, +1 unique, repeated), and
+  // installment_id references core/installment-id.json (+1 instance, +1
+  // unique): 1,209, 310 and 208.
+  // The get_adcp_capabilities protocols filter references
+  // enums/supported-protocol.json (#9551 made it the same seven values as
+  // supported_protocols): +1 instance, +1 unique: 1,210, 311 and 208.
+  // Merged with main after #9122: core/timestamp.json, the one UTC timestamp
+  // definition, replaces inline date-times and is reached by 17 inputs (+17
+  // instances, +1 unique, +1 repeated); core/calendar-date.json, which this
+  // branch already names, is reached by 6 more inputs and becomes repeated
+  // (+6 instances, +1 repeated): 1,233, 312 and 210.
   // refine_proposals account (#9533) reaches the canonical account reference
-  // and the brand key it references from one more input (+2 instances).
-  // brand_kit_override.fonts (#9604) reaches core/brand-font-file.json from
-  // every input that carries a brand reference (+7 instances, +1 unique, +1 repeated).
-  // 4.0 removes the legacy webhook authentication block and
-  // enums/auth-scheme.json (#8662), which every webhook registration reached
-  // (-8 instances, -1 unique, -1 repeated).
-  assert.equal(report.definition_instances, 740);
-  assert.equal(report.unique_definitions, 198);
-  assert.equal(report.repeated_definitions, 139);
+  // and the brand key it references from one more input (+2 instances). On
+  // this branch the canonical account reference also reaches
+  // core/account-id.json, core/operator-unit.json and
+  // core/registrable-domain.json, so it adds 4 instances: 1,237, 312 and 210.
+  // Merged with main at 145de80ba4: brand_kit_override.fonts (#9621) reaches
+  // core/brand-font-file.json from every input that carries a brand reference,
+  // and on this branch the font file and the override's font role reference
+  // the named font schemas (+35 instances, +5 unique, +5 repeated); the Dutch
+  // postal systems (#9592) add enums/nl-postal-system.json (+6 instances, +1
+  // unique, +1 repeated): 1,278, 318 and 216.
+  // Merged with main at 8dbbcecadc: the cancellation policy on compact
+  // products and accepted purchases (#9796) gives buy_products a dated
+  // window, so core/datetime-range.json, until then reached only from
+  // provide_performance_feedback, becomes a shared definition (+2 instances,
+  // +1 unique, +1 repeated): 1,280, 319 and 217.
+  // Merged with main at ccaa8aa6ef: 4.0 removes the legacy webhook
+  // authentication block (#8662). Every webhook registration reached
+  // core/webhook-authentication.json and, through it, enums/auth-scheme.json
+  // and core/auth-credential.json (-24 instances, -3 unique, -3 repeated):
+  // 1,256, 316 and 214.
+  // Merged with main at 435e7fb915: 4.0 requires a dotted brand domain
+  // (#9909), which core/brand-domain.json states once for brand-ref.json and
+  // brand-key.json, so every input that carries a brand reference reaches it
+  // (+16 instances, +1 unique, +1 repeated): 1,272, 317 and 215.
+  assert.equal(report.definition_instances, 1272);
+  assert.equal(report.unique_definitions, 317);
+  assert.equal(report.repeated_definitions, 215);
   assert.ok(report.repeated_definition_bytes > 180_000);
 
   assert.deepEqual(
@@ -201,7 +241,7 @@ test("shared dictionary resolves every experimental tool schema when explicitly 
 
   assert.equal(view.dictionary.$id, DICTIONARY_ID);
   // Must match the intentionally pinned unique-definition inventory above.
-  assert.equal(Object.keys(view.dictionary.$defs).length, 198);
+  assert.equal(Object.keys(view.dictionary.$defs).length, 317);
   for (const tool of Object.values(view.tools)) {
     assert.equal(tool.inputSchema.$defs, undefined);
     assert.match(
@@ -267,11 +307,17 @@ test("experiment report keeps all alternatives smaller than standalone model con
   // The meaningful invariants are that the standalone context stays large
   // enough for the experiment comparisons to matter and below the projection
   // budget; the ratio and payload-consistency assertions below carry the
-  // actual signal.
+  // actual signal. Merged with main at 145de80ba4, main's
+  // brand_kit_override.fonts (#9621) and Dutch postal systems (#9592) bring
+  // this branch's standalone context to 419,542 bytes / 409.71 KiB (410,883
+  // without the fonts), so the upper end moves to 410 KiB. Merged with main at
+  // 8dbbcecadc, main's additions net of its 4.0 removals (#9463) take main's
+  // standalone context from 359,127 to 360,091 bytes and this branch's to
+  // 420,596 bytes / 410.74 KiB, so the upper end moves to 411 KiB.
   assert.ok(
     variants.standalone.context_bytes > 200_000 &&
-      variants.standalone.context_bytes < 400 * 1024,
-    `standalone context outside [200 KiB, 400 KiB]: ${variants.standalone.context_bytes}`
+      variants.standalone.context_bytes < 411 * 1024,
+    `standalone context outside [200 KiB, 411 KiB]: ${variants.standalone.context_bytes}`
   );
   // Baseline projection improvements also shrink the denominator, so a fixed
   // additional percentage is not stable. Require a material absolute saving:

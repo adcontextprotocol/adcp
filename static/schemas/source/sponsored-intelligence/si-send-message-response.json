@@ -81,17 +81,8 @@
               "description": "Product details for checkout"
             },
             "price": {
-              "type": "object",
-              "description": "Price information",
-              "properties": {
-                "amount": {
-                  "type": "number"
-                },
-                "currency": {
-                  "type": "string",
-                  "maxLength": 64
-                }
-              }
+              "$ref": "/schemas/core/money.json",
+              "description": "Price information"
             }
           },
           "additionalProperties": true
