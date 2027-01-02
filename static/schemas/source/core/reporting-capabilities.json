@@ -110,7 +110,7 @@
     "supports_search_term_breakdown": {
       "type": "boolean",
       "x-status": "experimental",
-      "x-added-in": "3.3.0",
+      "x-added-in": "4.0.0",
       "description": "Whether this product supports search-term metric breakdowns in delivery reporting (by_search_term within by_package), returned only when requested via reporting_dimensions.search_term"
     },
     "supports_geo_breakdown": {

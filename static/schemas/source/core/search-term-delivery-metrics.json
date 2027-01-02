@@ -4,7 +4,7 @@
   "title": "Search Term Delivery Metrics",
   "description": "Delivery metrics row for one search term, keyword, match type, and delivered match type combination within a package. One row per (search_term, keyword, match_type, delivered_match_type) tuple — the same search term matching two keywords gives two rows.",
   "x-status": "experimental",
-  "x-added-in": "3.3.0",
+  "x-added-in": "4.0.0",
   "allOf": [
     {
       "$ref": "/schemas/core/delivery-metrics.json"

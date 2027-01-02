@@ -195,7 +195,7 @@
         "search_term": {
           "type": "object",
           "x-status": "experimental",
-          "x-added-in": "3.3.0",
+          "x-added-in": "4.0.0",
           "description": "Request a search-term breakdown: the words a person actually typed, as distinct from the keyword they matched. Unlike keyword, this is returned only on request — the lists are long and the text was typed by people. Check reporting_capabilities.supports_search_term_breakdown before requesting.",
           "properties": {
             "limit": {
