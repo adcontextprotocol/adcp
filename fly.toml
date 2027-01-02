@@ -66,7 +66,7 @@ primary_region = 'iad'
   ADDIE_ROUTER_LUNA_SHADOW_SAMPLE_BPS = "10000"
   ADDIE_ROUTER_LUNA_SHADOW_DAILY_LIMIT = "10"
   ADDIE_ROUTER_LUNA_SHADOW_DAILY_BUDGET_MICROS = "140000"
-  ADDIE_ROUTER_LUNA_SHADOW_HMAC_KEY_VERSION = "governance-pilot-v1"
+  ADDIE_ROUTER_LUNA_SHADOW_HMAC_KEY_VERSION = "governance-pilot-v2"
   # AdCP 3.2 beta is public; expose the deterministic proposal-negotiation labs.
   ENABLE_ADCP_3_2_PROPOSAL_PROFILES = "true"
   # Experimental AdCP 3.3 identity lab on the training agent: Web Bot Auth,

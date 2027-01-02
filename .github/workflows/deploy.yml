@@ -111,6 +111,7 @@ jobs:
       group: fly-deploy
       cancel-in-progress: false
     runs-on: ubuntu-latest
+    environment: production-deploy
     steps:
       # This must precede every flyctl invocation. In particular, staging the
       # non-secret admission SHA still requires the Fly CLI binary.
@@ -607,6 +608,8 @@ jobs:
         if: failure()
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          DEPLOY_OUTCOME: ${{ steps.deploy.outputs.deploy_outcome }}
+          TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           mkdir -p /tmp/forensics
           flyctl status -a adcp-docs > /tmp/forensics/fly-status.txt 2>&1 || true
@@ -644,9 +647,9 @@ jobs:
           done
           # Capture the deploy-outcome we computed so the artifact is
           # self-describing in 30 days.
-          echo "deploy_outcome=${{ steps.deploy.outputs.deploy_outcome }}" > /tmp/forensics/summary.txt
-          echo "github_sha=${{ github.event.workflow_run.head_sha }}" >> /tmp/forensics/summary.txt
-          echo "github_run_id=${{ github.run_id }}" >> /tmp/forensics/summary.txt
+          echo "deploy_outcome=${DEPLOY_OUTCOME}" > /tmp/forensics/summary.txt
+          echo "github_sha=${TESTED_SHA}" >> /tmp/forensics/summary.txt
+          echo "github_run_id=${GITHUB_RUN_ID}" >> /tmp/forensics/summary.txt
           echo "note=fly-logs-*.txt and green-* files filtered for common secret shapes (Bearer/sk-/wos_/JWT/etc). Not exhaustive — treat as read-only. fly-logs-green-<id>.txt holds only that green machine's lines (last 3000)." >> /tmp/forensics/summary.txt
           echo "green_machines=$(ls "$live"/green-*.json 2>/dev/null | sed -E 's#.*/green-##; s#\.json##' | tr '\n' ' ')" >> /tmp/forensics/summary.txt
           ls -la /tmp/forensics/
