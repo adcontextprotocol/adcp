@@ -95,6 +95,21 @@ Each canonical lives at `/schemas/formats/canonical/<name>.json`. Tracking model
 | `seller_rendered_stateful_display` | Seller-rendered web or mobile/app unit with buyer-known states, explicit bounded transitions, and state × breakpoint canvases. No buyer code or tag. | One unit impression; transition/state interactions are engagements, not additional impressions |
 | `coordinated_placements` | One manifest atomically supplies several declared product placements, using inline or sibling-referenced component formats and shared assets. | One coordinated-unit impression plus separately scoped component delivery; the two are not additive |
 
+### VAST/DAAST sizes are player hints by default
+
+A VAST or DAAST tag is a manifest of renditions — the player picks a `<MediaFile>`, and the tag itself carries no width or height. A `video_vast` or `audio_vast` declaration's `min_width`, `max_width`, `min_height`, and `max_height` describe the player the seller expects to render the tag, not a property of the creative. Treating them as a hard requirement — rejecting a tag whose actual MediaFile renditions differ from the stated size — breaks a common real case: one VAST tag holding many renditions, assigned across several products that each state a different player size.
+
+`dimension_semantics` on a [format declaration](https://adcontextprotocol.org/schemas/v3/core/product-format-declaration.json) (`required` or `player_hint`) says which this is:
+
+- **`player_hint`** — the stated width/height-shaped fields describe the player only. A creative, MediaFile reference, or any purchase request (`create_media_buy`, `buy_products`) MUST NOT be rejected for differing from or omitting them. This is the **default for `video_vast` and `audio_vast`** when the field is absent, so sellers already on the 3.0/3.1 wire get correct behavior with no new field to set.
+- **`required`** — the stated fields are a hard creative requirement, same as every other dimension-bearing field on every other canonical. This is the **default for every other format_kind**, unchanged from pre-4.0 behavior.
+
+A seller whose player genuinely needs a rendition of a specific size states that on `media_file_requirements` (`min_width`/`max_width`/`min_height`/`max_height` there constrain the actual `<MediaFile>` renditions a resolved InLine creative must offer — see [`/schemas/core/vast-media-file-requirements.json`](https://adcontextprotocol.org/schemas/v3/core/vast-media-file-requirements.json)), not on the tag-level player size.
+
+`dimension_semantics` governs dimensions only. Duration is never a hint — `duration_ms_exact` versus `duration_ms_range` already says whether a product wants an exact spot length or accepts a span, and that distinction is enforced the same way regardless of `dimension_semantics`.
+
+**Legacy wire (3.0/3.1).** The shared v1 `format_id` has always allowed a `video_vast` entry with no `width`/`height` — sellers whose player accepts any rendition size should declare it that way (`{id: "video_vast", duration_ms: 30000}`, no width/height) so one creative can be shared across every product/package it's assigned to, regardless of each one's stated player size. This works today and needs no schema change; it's the 3.0/3.1-compatible expression of a `player_hint` declaration. A buyer syncing one multi-rendition VAST tag across several `video_vast` products that each declare a different player size should expect the seller to omit size from the shared `format_id` rather than pick one product's size arbitrarily.
+
 ### Premium display in 3.2
 
 Both premium-display canonicals are `experimental: true` in 3.2. They describe buyer asset contracts, not device families: mobile is a device context within display inventory, not a separate canonical.
@@ -196,11 +211,11 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "flex_frame_components" },
   "assets": {
-    "logo": { "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] },
-    "headline": { "asset_type": "text", "content": "Premiere night is here" },
-    "cta": { "asset_type": "text", "content": "Watch now" },
-    "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "logo": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/logo.png", "width": 200, "height": 200, "focal_point": [0.5, 0.5] }],
+    "headline": [{ "asset_type": "text", "content": "Premiere night is here" }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }],
+    "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/hero.png", "width": 640, "height": 210, "focal_point": [0.6, 0.4] }],
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -212,8 +227,8 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "seller_rendered_stateful_display",
   "format_option_ref": { "scope": "product", "format_option_id": "topscroll_reveal" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 },
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/topscroll.mp4", "width": 1080, "height": 1920, "duration_ms": 6000 }],
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -232,10 +247,10 @@ Each archetype below is a full worked product declaration under `static/examples
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/frame-b-mobile.png", "state_id": "frame_b", "breakpoint_id": "mobile", "width": 320, "height": 50 }
     ],
     "state_click_urls": [
-      { "asset_type": "url", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
-      { "asset_type": "url", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
+      { "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere", "state_id": "frame_a" },
+      { "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere/tickets", "state_id": "frame_b" }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -247,22 +262,22 @@ Each archetype below is a full worked product declaration under `static/examples
   "format_kind": "coordinated_placements",
   "format_option_ref": { "scope": "product", "format_option_id": "sequenced_takeover" },
   "assets": {
-    "video_main": { "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 },
-    "cta": { "asset_type": "text", "content": "Watch now" }
+    "video_main": [{ "asset_type": "video", "url": "https://cdn.streamhaus.example/spot.mp4", "width": 1920, "height": 1080, "duration_ms": 15000 }],
+    "cta": [{ "asset_type": "text", "content": "Watch now" }]
   },
   "component_assets": {
     "skin": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/skin.png", "width": 1280, "height": 1440 }]
     },
     "leaderboard": {
-      "imagery": { "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 },
-      "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+      "imagery": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/leaderboard.png", "width": 970, "height": 250 }],
+      "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
     },
     "message_a": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-a.png", "width": 300, "height": 250 }]
     },
     "message_b": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.streamhaus.example/message-b.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -280,7 +295,7 @@ The original two-state expandable leaderboard — [`streamhaus_expandable_sticky
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-desktop.png", "state_id": "collapsed", "breakpoint_id": "desktop", "width": 640, "height": 70 },
       { "asset_type": "image", "url": "https://cdn.streamhaus.example/collapsed-mobile.png", "state_id": "collapsed", "breakpoint_id": "mobile", "width": 320, "height": 70 }
     ],
-    "landing_page_url": { "asset_type": "url", "url": "https://streamhaus.example/premiere" }
+    "landing_page_url": [{ "asset_type": "url", "url_type": "clickthrough", "url": "https://streamhaus.example/premiere" }]
   }
 }
 ```
@@ -316,14 +331,14 @@ Two orthogonal patterns govern how a creative is produced and how it serves. Con
 
 **Production source** — `asset_source` describes **who renders or owns the source asset, and when**:
 - `asset_source` on `image`, `video_hosted`, `audio_hosted` — shared enum: `buyer_uploaded | publisher_host_recorded | seller_pre_rendered_from_brief | seller_human_designed | agent_synthesized | publisher_owned_reference`. `publisher_host_recorded` is audio-specific (podcast host-read pattern) and meaningful only on `audio_hosted`. `publisher_owned_reference` is meaningful when the product's slots accept a reference asset such as `published_post`.
-- `required_connections` on any canonical declaration — downstream platform connections or grants the seller needs in addition to the single AdCP caller credential. Use it for products that require multiple platform-side connections, such as an advertiser account plus a publisher identity for published-post references.
+- `required_connections` on any canonical declaration — downstream platform connections or grants the seller needs in addition to the single AdCP caller credential. Use it for products that require multiple platform-side connections, such as an advertiser account plus an advertiser identity for published-post references.
 - `item_production_model` on `sponsored_placement` — same axis, 4-value subset (drops `publisher_host_recorded`), applied per catalog item (the multi-output generative case: 1 brief × N catalog items → N rendered creatives)
 
 The two axes don't collapse. A generative DSP that produces ONE rendered image from a brief is `composition_model: deterministic` (the surface serves what it received) + `asset_source: seller_pre_rendered_from_brief` (seller produced it from inputs at sync_creatives time). A retail-media surface that runs an AI synthesis pipeline per catalog item is `composition_model: deterministic` + `item_production_model: agent_synthesized`. Google PMax is `composition_model: algorithmic` + (production-source unspecified — buyer ships a pool of pre-rendered assets so the production-source question doesn't apply at the format level).
 
 The production-source enums are informational, not the binding contract. The format's `slots` declaration is the contract — what the buyer ships, in what shape. The `asset_source` field tells the buyer "here's how this product produces or resolves the rendered creative" so they can pick products whose production model fits their workflow (in-house pre-rendered vs upstream creative agent vs seller-driven generative vs existing post reference).
 
-Downstream platform authorization is separate from production source. If a format requires platform-side connections, declare them with `required_connections[]`. For example, a published-post reference product can require both `advertiser_account` and `publisher_identity`; the buyer still authenticates to the seller once, while the seller manages those downstream grants. Missing grants surface as `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`, not as a new format family or identity-discovery task.
+Downstream platform authorization is separate from production source. If a format requires platform-side connections, declare them with `required_connections[]`. For example, a published-post reference product can require both `advertiser_account` and `advertiser_identity`; the buyer still authenticates to the seller once, while the seller manages those downstream grants. Missing grants surface as `AUTHORIZATION_REQUIRED` with `error.details.missing_connections[]`, not as a new format family or identity-discovery task.
 
 ### Tracker assembly under seller-rendered sources
 
@@ -393,12 +408,12 @@ The matching manifest supplies the declared asset type. Its brief is consumed to
   "$schema": "https://adcontextprotocol.org/schemas/v3/core/creative-manifest.json",
   "format_kind": "video_hosted",
   "assets": {
-    "video_brief": {
+    "video_brief": [{
       "asset_type": "video_brief",
       "segments": [
         { "order": 1, "duration_ms": 6000, "prompt": "Show Acme's trail boot crossing a mountain stream." }
       ]
-    }
+    }]
   }
 }
 ```
@@ -517,7 +532,7 @@ Format `slots` reference canonical `asset_group_id` values from the [vocabulary 
 | `cards` | card | carousel_cards, slides, carousel_items, carousel_slides |
 | `cta` | text | cta_text, call_to_action, action_text, button_text |
 | `price` / `phone_number` / `promo_code` / `disclaimer` | text | (various) |
-| `subtitle_file` | url | caption_file, captions, subtitles |
+| `subtitle_file` | url (`url_type: "file"`) | caption_file, captions, subtitles |
 | `landing_page_url` | url | click_url, link, final_url, link_url, click_through_url |
 | `privacy_policy_url` | url | — |
 | `source_catalog` | catalog | (sponsored_placement) |
@@ -546,7 +561,7 @@ Meta Reels is a useful test of canonical-formats coverage: a platform-specific f
 | --- | --- | --- |
 | Vertical 9:16, 3-90s, 1080×1920, h264/aac, mp4 | `params` on `video_hosted` | Standard canonical parameters. |
 | Headline (40ch), Primary text (125ch) | `params.headline_max_chars`, `params.primary_text_max_chars` + inherited `headline` / `primary_text` slots | Buyer ships text content via the slots; the param narrows the constraint. |
-| CTA from a fixed enum | `params.cta_values[]` + inherited `cta` slot | Buyer ships `assets.cta.text`; validator checks against the enum. |
+| CTA from a fixed enum | `params.cta_values[]` + inherited `cta` slot | Buyer ships `assets.cta.content`; validator checks against the enum. |
 | Landing page URL | Inherited `landing_page_url` slot on `video_hosted` | No special handling. |
 | Brand name overlay | NOT in the format. Auto-applied by Meta from the linked Page (auth context outside AdCP). | The inherited `brand_name` slot exists in the canonical; products that need explicit content (publisher-direct video, CTV) populate it. Meta doesn't consume it for Reels. |
 | Logo overlay | NOT in the format. Auto-applied by Meta from the linked Page. | `BrandRef.brand_kit_override.logo` exists for formats whose seller-side renderer overlays a logo (host-read podcasts, CTV bumpers, publisher direct). Meta doesn't use it. |
@@ -1223,7 +1238,7 @@ CanvasForge renders an MREC PNG and returns a canonical manifest:
   "creative_manifest": {
     "format_kind": "image",
     "assets": {
-      "image_main": { "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }
+      "image_main": [{ "asset_type": "image", "url": "https://cdn.canvasforge.example/creative/mrec-88299.png", "width": 300, "height": 250 }]
     }
   }
 }
@@ -1398,13 +1413,13 @@ Buyers can preflight a manifest against canonicals and/or specific products with
   "manifest": {
     "format_kind": "video_hosted",
     "assets": {
-      "video_main": {
+      "video_main": [{
         "asset_type": "video",
         "url": "https://cdn.acme.example/spring-95s.mp4",
         "duration_ms": 95000,
         "width": 1080,
         "height": 1920
-      }
+      }]
     },
     "brand": { "domain": "acme.example" }
   },
@@ -1556,7 +1571,7 @@ Sellers and SDKs MUST normalize legacy named formats before comparing them to ca
 Two related checks use different directionality:
 
 - **Equivalence matching** answers whether two declarations identify the same underlying creative shape after normalization. `display_300x250` and `format_kind: "image"` with `width: 300` and `height: 250` are equivalent even though their wire identifiers differ.
-- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint. An under-specified request is not a wildcard for product gating.
+- **Product satisfaction** answers whether a submitted or requested creative is specific enough for a product's accepted format declaration. When the product declares a fixed `width`, `height`, `duration_ms_exact`, or `duration_ms_range`, the requested creative or package selector MUST declare and match that constraint — unless `dimension_semantics` resolves to `player_hint` (the `video_vast`/`audio_vast` default), in which case `width`/`height` are advisory only and are not enforced; `duration_ms_exact` and `duration_ms_range` are always enforced regardless of `dimension_semantics`. An under-specified request is not a wildcard for product gating.
 
 Range constraints use containment, not overlap. A range-based request satisfies a product only when every value the request permits falls within the product's accepted range; overlap alone is insufficient. An exact value, such as `duration_ms_exact`, satisfies a range when that exact value falls inside the accepted interval.
 
@@ -1603,7 +1618,7 @@ For the case where brand.json is missing or stale, the BrandRef itself carries a
 {
   "format_kind": "image",
   "assets": {
-    "image_main": { "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }
+    "image_main": [{ "asset_type": "image", "url": "https://cdn.acme.example/banner.jpg", "width": 300, "height": 250 }]
   },
   "brand": {
     "domain": "acme.example",
@@ -1661,7 +1676,7 @@ Buyer's SDK caches by URI@digest. Subsequent `get_products` responses can refere
 
 ## Deprecated named-format compatibility projection (normative)
 
-AdCP 3.2 products are authored with canonical `format_options`. A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
+AdCP 3.2 products are authored with canonical `format_options`, and 4.0 removes `format_ids` from the product ([#7629](https://github.com/adcontextprotocol/adcp/issues/7629)). A producer MAY derive deprecated `format_ids` from those declarations only for a negotiated older-3.x compatibility response. When both shapes ship to such a peer, they MUST refer to the same underlying format declaration — divergent shapes are a contract violation. New products and examples MUST NOT be authored from `format_ids`, and AdCP 4.0 removes every field named exactly `format_ids`.
 
 ### Producer rules
 
@@ -1807,7 +1822,7 @@ SDKs project `width` and `height` as canonical logical dimensions and project a 
 }
 ```
 
-This replaces the earlier `canonical_parameters` field on v1 `format.json` files (which is deprecated in 3.1 and removed at 4.0). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
+This replaces the `canonical_parameters` field that v1 `format.json` files carried through 3.x; 4.0 removes it ([#8377](https://github.com/adcontextprotocol/adcp/issues/8377)). The directional link from v2 → v1 captures the same fact without the parallel-shape drift surface — v1 files no longer mirror the v2 shape.
 
 `v1_format_ref` is mutually exclusive with `canonical_formats_only: true` — a declaration either has a v1 home (linked via `v1_format_ref`) or doesn't (asserted via `canonical_formats_only: true`). For `format_kind: "custom"` declarations, exactly one of the two MUST be set.
 

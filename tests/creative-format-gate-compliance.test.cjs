@@ -34,7 +34,7 @@ for (const name of GATED_STORYBOARDS) {
     for (const step of imageSyncs) {
       for (const creative of step.sample_request.creatives) {
         assert.equal(creative.format_kind, '$context.format_kind');
-        assert.equal(creative.assets.image.asset_type, 'image', `${name}/${step.id} still sends the fixed image manifest`);
+        assert.equal(creative.assets.image[0].asset_type, 'image', `${name}/${step.id} still sends the fixed image manifest`);
       }
     }
   });

@@ -175,12 +175,8 @@ describe("delivery rows may omit impressions (#8089)", () => {
     }
   });
 
-  it("keeps aggregated_totals requiring impressions", async () => {
-    const aggregated = response.properties.aggregated_totals;
-    assert.ok(aggregated.required.includes("impressions"));
-    const validate = await compile(aggregated);
-    assert.equal(validate({ spend: 10, media_buy_count: 1 }), false);
-    assert.equal(validate({ impressions: 5, spend: 10, media_buy_count: 1 }), true);
+  it("drops aggregated_totals in 4.0 (#8379)", () => {
+    assert.equal(response.properties.aggregated_totals, undefined);
   });
 
   it("states the absence and no-substitution rules once, on impressions", () => {

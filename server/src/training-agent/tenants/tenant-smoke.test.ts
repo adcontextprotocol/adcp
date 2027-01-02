@@ -3,7 +3,7 @@
  * exposes the tenant key.
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 'vitest';
 import express from 'express';
 import http from 'node:http';
 import { createHash } from 'node:crypto';
@@ -22,8 +22,10 @@ import {
   sessionKeyFromArgs,
   stopSessionCleanup,
 } from '../state.js';
-import { handleControlMediaBuy } from '../task-handlers.js';
+import { handleControlMediaBuy, invalidateCache } from '../task-handlers.js';
 import { clearSiSessions } from '../si-handlers.js';
+import { CATALOG_EVENT_TOOLS } from '../catalog-event-handlers.js';
+import { AUDIENCE_TOOLS } from '../audience-handlers.js';
 import { clearForcedTaskCompletions } from '../comply-test-controller.js';
 import { getAgentUrl } from '../config.js';
 import { getCanonicalBase } from '../canonical-base.js';
@@ -387,6 +389,36 @@ describe('tenant routing smoke', () => {
     }
   }, 15000);
 
+  it('marks tools that can replace or remove existing state as destructive', async () => {
+    const { baseUrl, close } = await bootServer();
+    try {
+      const url = `${baseUrl}/sales/mcp`;
+      await initializeTenant(url);
+      const listed = await listTenantTools(url, 2) as {
+        result?: { tools?: Array<{ name: string; annotations?: Record<string, unknown> }> };
+      };
+      for (const name of ['sync_catalogs', 'request_account']) {
+        const tool = listed.result?.tools?.find(t => t.name === name);
+        expect(tool?.annotations, name).toMatchObject({ destructiveHint: true });
+      }
+      // Framework-registered on the tenant: an unset destructiveHint means true in MCP.
+      for (const name of ['sync_audiences', 'sync_event_sources']) {
+        const tool = listed.result?.tools?.find(t => t.name === name);
+        expect(tool, name).toBeDefined();
+        expect(tool?.annotations?.destructiveHint, name).not.toBe(false);
+      }
+      for (const [definitions, name] of [
+        [CATALOG_EVENT_TOOLS, 'sync_catalogs'],
+        [CATALOG_EVENT_TOOLS, 'sync_event_sources'],
+        [AUDIENCE_TOOLS, 'sync_audiences'],
+      ] as const) {
+        expect(definitions.find(t => t.name === name)?.annotations.destructiveHint, name).toBe(true);
+      }
+    } finally {
+      await close();
+    }
+  }, 15000);
+
   it('enforces sync_governance on /signals activations after framework sync_accounts', async () => {
     const { baseUrl, close } = await bootServer();
     try {
@@ -604,6 +636,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('delegates a governed media-buy commitment to the registered governance agent', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     const stub = new GovernanceAgentStub();
     try {
@@ -1625,6 +1661,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('binds governed native 3.2 purchases, proposal acceptance, and positive controls to their advertised tasks', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     try {
       const salesUrl = `${baseUrl}/sales/profiles/constrained-seller/mcp`;
@@ -1872,6 +1912,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('buys seeded offers and accepts repeated approval-required amendments', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer();
     try {
       const url = `${baseUrl}/sales/profiles/constrained-seller/mcp`;
@@ -3589,6 +3633,10 @@ describe('tenant routing smoke', () => {
   }, 30000);
 
   it('round-trips legacy-only package selectors through the native sales facade', async () => {
+    // This books a June 2027 flight, which the agent refuses once that month starts.
+    vi.useFakeTimers({ now: new Date('2026-12-14T12:00:00.000Z'), toFake: ['Date'] });
+    // The cached catalog proposals carry an expiry from the clock that built them.
+    onTestFinished(() => { vi.useRealTimers(); invalidateCache(); });
     const { baseUrl, close } = await bootServer({ storyboardCompat: { version: '3.0' } });
     try {
       const url = `${baseUrl}/sales/mcp`;

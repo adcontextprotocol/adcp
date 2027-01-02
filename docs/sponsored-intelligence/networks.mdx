@@ -71,7 +71,7 @@ Declare capabilities accordingly:
 
 ```json
 {
-  "adcp": { "major_versions": [3] },
+  "adcp": { "supported_versions": ["4.0"] },
   "supported_protocols": ["media_buy", "creative"],
   "account": {
     "require_operator_auth": false,
@@ -107,6 +107,7 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
   },
   "brands": [{
     "id": "ai_network",
+    "names": [{ "en_US": "Example AI Network" }],
     "properties": [
       { "type": "website", "identifier": "ai-network.example.com", "primary": true },
       { "type": "website", "identifier": "assistant-alpha.example.com", "relationship": "delegated" },
@@ -122,16 +123,16 @@ A network declares its properties in its [`brand.json`](/docs/brand-protocol/bra
 }
 ```
 
-For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. `owned` is a brand.json-only relationship for first-party inventory:
+For direct, delegated, and network paths, the `relationship` field uses the same values as `delegation_type` in adagents.json. The three values say who makes the sales decisions: what is offered, at what price, and whether to accept a buy. `owned` is a brand.json-only relationship for first-party inventory:
 
 | Relationship | Meaning | Example |
 |---|---|---|
 | `owned` (default) | You own and operate this property | Your own website |
-| `direct` | You are the direct sales path for this property | A publisher's in-house ad team using a vendor's tech |
-| `delegated` | You manage monetization for this property — you're in charge | Mediavine managing a food blog's ad sales |
-| `ad_network` | You sell this property's inventory as part of a network or exchange — you're a path, not the path | PubMatic as an SSP for nytimes.com |
+| `direct` | The owner makes the sales decisions, even if you run the software or the endpoint | A platform that hosts a publisher's sales agent |
+| `delegated` | You make the sales decisions for the owner, and sell the inventory as the owner's | A rep firm that sells the publisher by name |
+| `ad_network` | You make the sales decisions, and sell the inventory inside your own offer, together with inventory from other owners | A managed network that sells packages across its portfolio |
 
-The distinction between `delegated` and `ad_network` matters: a delegated relationship means the operator is in charge of the property's monetization (exclusive or near-exclusive access). An ad_network relationship means the operator is one of potentially many paths to the inventory.
+The distinction between `delegated` and `ad_network` is how the inventory is sold. In the example above, the network sells Assistant Alpha and Assistant Beta by name, so they are `delegated`. It sells Search Gamma only inside its own packages, so that is `ad_network`. Neither label says whether the network is the only path to the inventory; the publisher states that with `exclusive` in its `adagents.json`. See [the full definitions](/docs/governance/property/adagents#delegation_type), including how to label an SSP.
 
 ### Bilateral verification with adagents.json
 
@@ -150,15 +151,23 @@ Each publisher in the network authorizes the network's agent in their [`adagents
 
 ```json
 {
-  "version": "1.0",
+  "$schema": "https://adcontextprotocol.org/schemas/v3/adagents.json",
   "properties": [
     {
-      "domain": "assistant-alpha.example.com",
-      "agents": [{
-        "agent_url": "https://ads.ai-network.example.com",
-        "relationship": "direct",
-        "supported_protocols": ["media_buy", "creative"]
-      }]
+      "property_id": "assistant_alpha",
+      "property_type": "ai_assistant",
+      "name": "Assistant Alpha",
+      "publisher_domain": "assistant-alpha.example.com",
+      "identifiers": [{ "type": "domain", "value": "assistant-alpha.example.com" }]
+    }
+  ],
+  "authorized_agents": [
+    {
+      "url": "https://ads.ai-network.example.com",
+      "authorized_for": "Assistant Alpha inventory, sold by name",
+      "authorization_type": "property_ids",
+      "property_ids": ["assistant_alpha"],
+      "delegation_type": "delegated"
     }
   ]
 }

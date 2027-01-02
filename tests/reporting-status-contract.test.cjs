@@ -552,6 +552,7 @@ describe('managed reporting status contract', () => {
           subscriber_id: 'reporting-ingest',
           url: 'https://buyer.example/webhooks/reporting',
           event_types: ['reporting.delivery_ready'],
+          reporting_filter: { delivery_config_ids: ['daily-share'], feed_purposes: ['analytics'] },
           active: true,
         }],
       }],
@@ -1360,6 +1361,7 @@ describe('managed reporting status contract', () => {
       delivery_config_id: 'daily-share',
       delivery_config_version: 1,
       feed_purpose: 'analytics',
+      period_duration: 'P1D',
       reporting_obligation_id: waivedPeriod.reporting_obligation_id,
       health: 'complete',
       previous_health: 'action_required',
@@ -1703,6 +1705,94 @@ describe('managed reporting status contract', () => {
     assert.ok(adjustmentReceiptSchema.definitions.ReportingAdjustmentRejectionCode);
   });
 
+  it('matches the status selectors and webhook identity for reporting feeds', () => {
+    const request = readSchema('/schemas/media-buy/get-reporting-status-request.json').properties;
+    const status = readSchema('/schemas/core/reporting-status-changed-webhook.json').properties;
+    const subscription = readSchema('/schemas/core/notification-config.json');
+    const subscriptionSelector = readSchema('/schemas/core/reporting-subscription.json').properties.selector.properties;
+    const filter = subscription.properties.reporting_filter.properties;
+    const ledger = readSchema('/schemas/core/reporting-ledger-changed-webhook.json');
+    const revisionSchema = readSchema('/schemas/core/reporting-revision.json');
+    const purpose = readSchema('/schemas/core/reporting-delivery-offering.json').definitions.ReportingFeedPurpose;
+    const ids = { ...request.delivery_config_ids };
+    const purposes = { ...request.feed_purposes };
+    delete ids.description;
+    delete purposes.description;
+    assert.deepEqual(filter.delivery_config_ids, ids);
+    assert.deepEqual(purposes.items, status.feed_purpose);
+    assert.deepEqual(filter.feed_purposes, { ...purposes, items: { type: purpose.type, enum: purpose.enum } });
+    assert.deepEqual(filter.period_durations.items, subscriptionSelector.period_duration);
+    assert.deepEqual(ledger.properties.delivery_config_ids, filter.delivery_config_ids);
+    assert.deepEqual(ledger.properties.report_definition_id, revisionSchema.properties.report_definition_id);
+    assert.deepEqual(ledger.properties.period, revisionSchema.properties.period);
+    assert.deepEqual(ledger.properties.period_duration, status.period_duration);
+    assert.equal(Object.hasOwn(ledger.properties, 'delivery_config_id'), false);
+    assert.equal(Object.hasOwn(ledger.properties, 'feed_purpose'), false);
+    for (const config of subscription.examples) assert.ok(validateNotificationConfig(config), JSON.stringify(validateNotificationConfig.errors));
+    for (const event of ledger.examples) assert.ok(validateLedgerWebhook(event), JSON.stringify(validateLedgerWebhook.errors));
+    for (const event of readSchema('/schemas/core/reporting-status-changed-webhook.json').examples) {
+      assert.ok(validateStatusWebhook(event), JSON.stringify(validateStatusWebhook.errors));
+    }
+  });
+
+  it('accepts existing ledger webhook payloads without routing metadata', () => {
+    const event = structuredClone(readSchema('/schemas/core/reporting-ledger-changed-webhook.json').examples[0]);
+    delete event.report_definition_id;
+    delete event.period;
+    delete event.period_duration;
+    assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
+  });
+
+  it('accepts existing status webhook payloads without cadence metadata', () => {
+    const event = structuredClone(readSchema('/schemas/core/reporting-status-changed-webhook.json').examples[0]);
+    delete event.period_duration;
+    assert.equal(validateStatusWebhook(event), true, JSON.stringify(validateStatusWebhook.errors));
+  });
+
+  it('defines caller-scoped reporting filter application and unknown-id behavior', () => {
+    const reportingFilter = readSchema('/schemas/core/notification-config.json').properties.reporting_filter;
+    const validation = reportingFilter['x-adcp-validation'].verifier_constraints;
+    assert.match(validation.caller_scope, /authenticated caller that registered the notification config/);
+    assert.match(validation.application, /MUST echo the unchanged filter/);
+    assert.match(validation.application, /MUST reject the account entry/);
+    assert.match(validation.application, /MUST assume the filter is not applied/);
+    assert.match(validation.unknown_delivery_config_ids, /MUST accept/);
+    assert.match(validation.unknown_delivery_config_ids, /matches no feed until/);
+  });
+
+  it('limits reporting filters to subscriptions with reporting events', () => {
+    const config = {
+      subscriber_id: 'daily',
+      url: 'https://buyer.example/webhooks/daily',
+      event_types: ['creative.status_changed', 'reporting.ledger_changed'],
+    };
+    const ids = { delivery_config_ids: ['analytics-daily'] };
+    const purposes = { feed_purposes: ['analytics', 'billing'] };
+    const durations = { period_durations: ['PT5M', 'P1D'] };
+    for (const reporting_filter of [ids, purposes, durations, { ...ids, ...purposes, ...durations }]) {
+      assert.equal(validateNotificationConfig({ ...config, reporting_filter }), true, JSON.stringify(validateNotificationConfig.errors));
+      assert.equal(validateNotificationConfig({ ...config, event_types: ['creative.status_changed'], reporting_filter }), false);
+    }
+    const status = { ...config, event_types: ['reporting.status_changed'] };
+    assert.equal(validateNotificationConfig({ ...status, reporting_filter: purposes }), true);
+    for (const reporting_filter of [
+      {},
+      { delivery_config_ids: [] },
+      { delivery_config_ids: ['daily', 'daily'] },
+      { delivery_config_ids: ['daily feed'] },
+      { delivery_config_ids: Array.from({ length: 17 }, (_, i) => `feed-${i}`) },
+      { feed_purposes: [] },
+      { feed_purposes: ['billing', 'billing'] },
+      { ...ids, feed_purposes: ['daily'] },
+      { period_durations: [] },
+      { period_durations: ['P1D', 'P1D'] },
+      { period_durations: ['P0D'] },
+      { period_durations: Array.from({ length: 33 }, () => 'P1D') },
+    ]) {
+      assert.equal(validateNotificationConfig({ ...status, reporting_filter }), false, JSON.stringify(reporting_filter));
+    }
+  });
+
   it('announces ledger changes independently of health and repairs from a checkpoint', () => {
     assert.equal(validateNotificationConfig({
       subscriber_id: 'reporting-ledger',
@@ -1718,12 +1808,19 @@ describe('managed reporting status contract', () => {
       fired_at: '2026-08-28T04:00:02Z',
       subscriber_id: 'reporting-ledger',
       account_id: 'acc_123',
+      report_definition_id: officialRevision.report_definition_id,
+      period: officialRevision.period,
+      period_duration: 'P1D',
       change_kind: 'revision_published',
       reporting_revision_id: officialRevision.reporting_revision_id,
       supersedes_reporting_revision_id: revision.reporting_revision_id,
       finality: 'official',
     };
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
+    const feed = { delivery_config_ids: ['analytics-daily', 'billing-daily'] };
+    assert.equal(validateLedgerWebhook({ ...event, ...feed }), true);
+    assert.equal(validateLedgerWebhook({ ...event, delivery_config_ids: ['daily feed'] }), false);
+    assert.equal(validateLedgerWebhook({ ...event, period_duration: 'P0D' }), false);
     event.change_kind = 'adjustment_published';
     assert.equal(validateLedgerWebhook(event), false);
     delete event.reporting_revision_id;
@@ -1732,6 +1829,11 @@ describe('managed reporting status contract', () => {
     event.reporting_adjustment_id = 'radj_20260829_001';
     event.adjusts_reporting_revision_id = officialRevision.reporting_revision_id;
     assert.equal(validateLedgerWebhook(event), true, JSON.stringify(validateLedgerWebhook.errors));
+    assert.equal(validateLedgerWebhook({ ...event, ...feed }), true);
+    assert.match(
+      readSchema('/schemas/core/reporting-ledger-changed-webhook.json')['x-adcp-validation'].logical_record,
+      /derive all routing fields from the official revision named by adjusts_reporting_revision_id/,
+    );
   });
 
   it('drives the empty-first-snapshot ledger recommendation from conformance vectors', () => {
@@ -1855,7 +1957,6 @@ describe('managed reporting status contract', () => {
       status: 'completed',
       adcp: {
         supported_versions: ['3.2'],
-        major_versions: [3],
         idempotency: { supported: true, replay_ttl_seconds: 86400 },
       },
       supported_protocols: ['media_buy'],

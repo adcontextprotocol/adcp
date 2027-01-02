@@ -1,3 +1,5 @@
+// First, so that every module and test below sees the fixed clock.
+import '../helpers/training-agent-clock.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';

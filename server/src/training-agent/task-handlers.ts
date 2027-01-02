@@ -58,7 +58,8 @@ import { packageReportingOfferingIds } from './package-reporting-offerings.js';
 import { installmentFlightEnd, plannedHoldExpiry } from './holds/context.js';
 import { loadHoldDocument, saveHoldDocument } from './holds/store.js';
 import { TRAINING_AGENT_PREVIEW_ADCP_VERSION } from './candidate-version.js';
-import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { parseAdcpReleaseVersion, type ParsedAdcpReleaseVersion, servesReleaseBefore, supportsAccountSurfaces33, supportsBiddingPolicyCapability, TRAINING_BIDDING_POLICY_CAPABILITY, TRAINING_CONVERSION_TRACKING_SUPPORTED_TARGETS, supportsGetProductsRejected, supportsReliableReporting, supportsSalesFixedRate, supportsSellerGovernanceDiscovery, TRAINING_AGENT_CURRENT_ADCP_VERSION, TRAINING_AGENT_DEFAULT_ADCP_VERSION, TRAINING_AGENT_SUPPORTED_RELEASE_VERSIONS, type TrainingContext, type CatalogProduct, type Product, type MediaBuyState, type MediaBuyAvailableActionState, type MediaBuyProductAllowedActionState, type PackageState, type SignalActivationState, type CreativeState, type CreativeManifest, type ToolArgs, type ListReference, type PackageTargeting, type AccountRef, type SessionState, type SeededProductAvailability, type ComplyDatedDeliverySimulation, TERMINAL_MEDIA_BUY_STATUSES, type PackageFrequencyCapEligibility, supportsAccountChangeFeed, atLeastAdcpVersion } from './types.js';
+import { legacyHmacFallbackForServedRelease } from './webhook-signing-capability.js';
 import { planAssignmentOperations, commitAssignmentPlan, assignmentReadbackFields, assignmentRow, isTrackerSlot, trackerAllocationProblem, TRAINING_ASSIGNMENT_OPERATIONS } from './assignment-operations.js';
 import { isOpenMediaBuy, classifyCreativeChange, decideLiveUpdate, livePackageIds, servingContent, stagedUpdateWire, liveUpdatesCapability, servedChangeKind, type CreativeChangeKind, type LiveUpdateServingMode, type StagedCreativeContent, type StagedCreativeUpdate } from './live-creative-updates.js';
 import {
@@ -104,7 +105,8 @@ import {
   upsertSharedAccountCreative,
 } from './shared-account-resources.js';
 import type {
-  LegacyProduct as Product,
+  Adcp3FormatIds,
+  Adcp3MaxResults,
   Proposal,
   LegacyFormatID as FormatID,
   LegacyCreateMediaBuyRequest as CreateMediaBuyRequest,
@@ -126,7 +128,14 @@ import type {
   ProposalPurchase,
   RefineProposalsRequest,
 } from '@adcp/sdk';
-import { CreativeAssetSchema, GetProductsRequestSchema } from '@adcp/sdk/schemas';
+import {
+  CreativeAssetSchema,
+  FormatReferenceStructuredObjectSchema,
+  GetProductsRequestSchema,
+  ProductFiltersSchema,
+  TargetingOverlayRequirementsSchema,
+} from '@adcp/sdk/schemas';
+import { z } from 'zod';
 import { complianceScenariosForServedVersion } from './compliance-scenarios.js';
 import { verifyGovernedServiceAuthorization } from './governance-verify.js';
 import { getGovernanceSigningPublicJwk } from './governance-signing.js';
@@ -134,6 +143,7 @@ import { getCanonicalBase, getTrainingGovernanceIssuer } from './canonical-base.
 import { validateProtocolSchema } from '../services/protocol-schema-validator.js';
 import { projectTaskOutcomeForRelease } from './served-outcome-status.js';
 import { ASSIGNMENT_FIELDS_RENAMED_IN_4_0, CREATIVE_FIELDS_RENAMED_IN_4_0, fieldNameIn4_0, renameKeys, servesNamesBefore4_0 } from './served-field-renames.js';
+import { assetMapsForServedRelease, manifestPathAsSent, servesArrayAssetSlots, slotAssets, withArrayAssetSlots, withUrlTypeForSchemaValidation, withVideoDurationStandIns } from './served-asset-maps.js';
 import { getPromotedFormatShapes } from '../services/format-shape-promotion-registry.js';
 import { validateCtvSemantics } from './ctv-experience-matrix.js';
 import {
@@ -142,6 +152,20 @@ import {
   type TrainingProposalPolicyContext,
 } from './proposal-negotiation-profiles.js';
 import { toolsForTenant } from './tenants/tool-catalog.js';
+
+/**
+ * The SDK's generated get_products parser follows AdCP 4.0, which dropped two
+ * forms every 3.x seller must still take: `filters.format_ids`, and `true` as
+ * the 3.2 shorthand for `required_overlay_support.demographics`.
+ */
+const TrainingGetProductsRequestSchema = GetProductsRequestSchema.extend({
+  filters: ProductFiltersSchema.extend({
+    format_ids: z.array(FormatReferenceStructuredObjectSchema).min(1).optional(),
+  }).optional(),
+  required_overlay_support: TargetingOverlayRequirementsSchema.extend({
+    demographics: z.union([z.literal(true), TargetingOverlayRequirementsSchema.shape.demographics]),
+  }).optional(),
+});
 
 /** Escape HTML special characters to prevent injection in generated HTML responses. */
 function escapeHtmlAttr(s: string): string {
@@ -5617,6 +5641,24 @@ function untypedAcceptedChangeEnvelopeField(req: MediaBuyMutationRequest): strin
   return undefined;
 }
 
+/**
+ * REQUOTE_REQUIRED `details.envelope_field` at the served release. 4.0 removes
+ * the single-string form (#8477), so a 4.x caller gets a one-item array; a
+ * 3.x caller, or one with no served version, keeps the string it always got.
+ */
+export function requoteDetailsForServedRelease<T>(result: T, servedAdcpVersion: string | undefined): T {
+  if (servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)) return result;
+  const errors = (result as { errors?: unknown } | undefined)?.errors;
+  if (!Array.isArray(errors)) return result;
+  for (const error of errors) {
+    const details = (error as { code?: unknown; details?: unknown } | undefined)?.details;
+    if ((error as { code?: unknown }).code !== 'REQUOTE_REQUIRED' || !details || typeof details !== 'object') continue;
+    const record = details as Record<string, unknown>;
+    if (typeof record.envelope_field === 'string') record.envelope_field = [record.envelope_field];
+  }
+  return result;
+}
+
 function acceptedEnvelopeRequiresRequote(field: string, context?: unknown): MediaBuyActionRejection {
   return {
     errors: [{
@@ -6889,7 +6931,7 @@ async function enforceProvenancePolicy(
  */
 function overlaySeededProducts(
   session: import('./types.js').SessionState,
-  productMap: Map<string, import('@adcp/sdk').LegacyProduct>,
+  productMap: Map<string, Product>,
 ): void {
   const { seededProducts, seededPricingOptions } = session.complyExtensions;
   if (seededProducts.size === 0 && seededPricingOptions.size === 0) return;
@@ -7667,19 +7709,23 @@ export function nativeInFeedParamViolation(
 }
 
 function nativeInFeedTrackerError(assets: Record<string, unknown>, fieldPrefix: string): TaskError | null {
-  for (const [assetName, asset] of Object.entries(assets)) {
-    const record = asset as { asset_type?: unknown; event?: unknown; custom_event_name?: unknown };
-    if (
-      record?.asset_type === 'pixel_tracker'
-      && record.event === 'custom'
-      && typeof record.custom_event_name !== 'string'
-    ) {
-      return {
-        code: 'VALIDATION_ERROR',
-        message: 'native_in_feed pixel_tracker event=custom requires custom_event_name.',
-        field: `${fieldPrefix}.assets.${assetName}.custom_event_name`,
-        recovery: 'correctable',
-      };
+  // A slot holds one tracker or an array of them (the only form in 4.0, #8477).
+  for (const assetName of Object.keys(assets)) {
+    for (const [index, asset] of slotValues(assets, assetName).entries()) {
+      const record = asset as { asset_type?: unknown; event?: unknown; custom_event_name?: unknown } | null;
+      if (
+        record?.asset_type === 'pixel_tracker'
+        && record.event === 'custom'
+        && typeof record.custom_event_name !== 'string'
+      ) {
+        const indexSuffix = Array.isArray(assets[assetName]) ? `[${index}]` : '';
+        return {
+          code: 'VALIDATION_ERROR',
+          message: 'native_in_feed pixel_tracker event=custom requires custom_event_name.',
+          field: `${fieldPrefix}.assets.${assetName}${indexSuffix}.custom_event_name`,
+          recovery: 'correctable',
+        };
+      }
     }
   }
   return null;
@@ -12003,7 +12049,7 @@ async function handleGetProductsUnlocked(
   paginationOffset?: number,
   readDirectives?: GetProductsReadDirectives,
 ): Promise<GetProductsResponse | GetProductsRejectedResponse | GetProductsSubmittedResponse | { errors: TaskError[] }> {
-  const req = args as unknown as GetProductsRequest & ToolArgs;
+  const req = args as unknown as GetProductsRequest & ToolArgs & { filters?: Adcp3FormatIds };
   const buyingMode = req.buying_mode || 'brief';
   const brief = (req as unknown as Record<string, unknown>).brief;
   if (brief !== undefined && typeof brief !== 'string') {
@@ -13733,7 +13779,7 @@ async function handleGetProductsUnlocked(
 }
 
 export async function handleListCreativeFormats(args: ToolArgs, ctx: TrainingContext): Promise<object> {
-  const req = args as unknown as ListCreativeFormatsRequest & { channels?: string[] };
+  const req = args as unknown as ListCreativeFormatsRequest & Adcp3FormatIds & { channels?: string[] };
 
   // When comply_test_controller.seed_creative_format has pre-populated formats,
   // use the seeded catalog so pagination-integrity storyboards can pin
@@ -14126,7 +14172,10 @@ function jsonPointerPath(pointer: string): Array<string | number> {
   });
 }
 
-async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['manifest']>): Promise<ValidateInputViolation[]> {
+async function validateManifestSchema(
+  manifest: NonNullable<ValidateInputArgs['manifest']>,
+  servedAdcpVersion: string | undefined,
+): Promise<ValidateInputViolation[]> {
   // WHATWG URL parsing accepts the Unicode full-stop variants as DNS label
   // separators, while AJV's URI format check does not. Normalize only the
   // schema-validation copy so the later URL safety checks still inspect the
@@ -14136,10 +14185,21 @@ async function validateManifestSchema(manifest: NonNullable<ValidateInputArgs['m
       ? value.replace(/[。．｡]/g, '.')
       : value
   ))) as typeof manifest;
-  const result = await validateProtocolSchema('/schemas/core/creative-manifest.json', schemaValue);
+  // The served schema tree is 4.0's, which removes the single-object asset
+  // slot (#8477). Every caller may still send that form, so validate the
+  // array form and report each issue at the path the caller sent. It also
+  // requires a hosted video's duration_ms (#5668), which 3.x callers may omit.
+  const arrayForm = withUrlTypeForSchemaValidation(withArrayAssetSlots(schemaValue), servedAdcpVersion);
+  const result = await validateProtocolSchema(
+    '/schemas/core/creative-manifest.json',
+    servesReleaseBefore(servedAdcpVersion ?? TRAINING_AGENT_CURRENT_ADCP_VERSION, 4, 0)
+      ? withVideoDurationStandIns(arrayForm)
+      : arrayForm,
+    { adcp3BrandDomain: true },
+  );
   return result.errors.map(issue => ({
     rule: 'schema',
-    field: schemaIssueField(jsonPointerPath(issue.instancePath)),
+    field: schemaIssueField(manifestPathAsSent(schemaValue, jsonPointerPath(issue.instancePath))),
     expected: issue.message ?? 'valid creative manifest',
     predicted: issue.keyword,
   }));
@@ -15763,11 +15823,16 @@ async function validateProductTarget(
 async function validateCreativeForProduct(
   product: Product,
   manifest: CreativeManifest,
+  sentAdcpVersion?: string,
 ): Promise<ValidateInputViolation[]> {
   if (manifest.format_kind !== 'seller_rendered_stateful_display'
     && manifest.format_kind !== 'coordinated_placements'
     && manifest.component_assets === undefined) return [];
-  const schemaViolations = await validateManifestSchema(manifest);
+  // A library creative is rechecked against the product here, possibly by a
+  // newer caller than the one that sent it, so url_type and a hosted video's
+  // duration_ms are not required again. A creative sent inline with this
+  // request passes the version it was sent at.
+  const schemaViolations = await validateManifestSchema(manifest, sentAdcpVersion);
   if (schemaViolations.length > 0) return schemaViolations;
   const target: ValidateInputTarget = { kind: 'product', id: product.product_id };
   const result = await validateProductTarget(target, manifest, product);
@@ -15794,13 +15859,22 @@ function missingFormatOptionRefViolation(
   }];
 }
 
+/** The release an inline creative's content was sent at, or undefined when it
+ * names a library creative without sending content of its own. */
+function inlineContentVersion(creative: InlineCreativeInput, ctx: TrainingContext): string | undefined {
+  return isRecord(creative.assets) || isRecord(creative.component_assets) || isRecord(creative.manifest)
+    ? ctx.servedAdcpVersion
+    : undefined;
+}
+
 async function validateAssignedCreative(
   product: Product,
   manifest: CreativeManifest,
+  sentAdcpVersion?: string,
 ): Promise<ValidateInputViolation[]> {
   const routing = missingFormatOptionRefViolation(product, manifest);
   if (routing.length > 0) return routing;
-  return validateCreativeForProduct(product, manifest);
+  return validateCreativeForProduct(product, manifest, sentAdcpVersion);
 }
 
 function creativeValidationErrors(
@@ -15874,7 +15948,7 @@ export async function handleValidateInput(args: ToolArgs, ctx: TrainingContext):
   }
 
   const schemaViolations = [
-    ...await validateManifestSchema(req.manifest),
+    ...await validateManifestSchema(req.manifest, ctx.servedAdcpVersion),
     ...validateAssetUrls(req.manifest),
   ];
   if (schemaViolations.length > 0) {
@@ -17539,7 +17613,7 @@ async function handleCreateMediaBuyUnlocked(
           : undefined;
         const manifest = normalizedCreativeManifest(creative, existingCreative, identity.identity);
         if (!manifest) continue;
-        const violations = await validateAssignedCreative(product, manifest);
+        const violations = await validateAssignedCreative(product, manifest, inlineContentVersion(creative, ctx));
         errors.push(...creativeValidationErrors(violations, `packages[${i}].creatives[${creativeIndex}]`));
       }
     }
@@ -18147,7 +18221,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
     if (!supportsReliableReporting(ctx.servedAdcpVersion)) {
       return { errors: [{ code: 'VERSION_UNSUPPORTED', message: 'Exact reporting revision content is available only in AdCP 3.2 RC.1 and later.', field: 'adcp_version' }] };
     }
-    const incompatible = ['media_buy_id', 'media_buy_ids', 'start_date', 'end_date', 'status_filter', 'requested_metrics', 'reporting_dimensions', 'attribution_window', 'include_package_daily_breakdown', 'time_granularity', 'include_window_breakdown']
+    const incompatible = ['media_buy_id', 'media_buy_ids', 'start_date', 'end_date', 'status_filter', 'requested_metrics', 'reporting_dimensions', 'attribution_window', 'include_package_daily_breakdown', 'include_daily_breakdown', 'time_granularity', 'include_window_breakdown']
       .find(key => (req as Record<string, unknown>)[key] !== undefined);
     if (incompatible) return { errors: [{ code: 'VALIDATION_ERROR', message: `reporting_revision_id cannot be combined with ${incompatible}`, field: incompatible }] };
     // An exact ID is intentionally nondisclosing: an omitted, unknown, or
@@ -18954,7 +19028,7 @@ export async function handleGetMediaBuyDelivery(args: ToolArgs, ctx: TrainingCon
   };
 }
 
-function derivePricing(pkg: PackageState, productMap: Map<string, import('@adcp/sdk').LegacyProduct>): { model: string; rate: number } {
+function derivePricing(pkg: PackageState, productMap: Map<string, Product>): { model: string; rate: number } {
   const product = productMap.get(pkg.productId);
   const pricing = product?.pricing_options.find(po => po.pricing_option_id === pkg.pricingOptionId);
   const view = pricing as unknown as PricingOptionView | undefined;
@@ -18995,7 +19069,7 @@ function runtimeCreativePolicyErrors(creative: {
 }, enforcedPolicies: ReadonlySet<string>): TaskError[] {
   const dualViolationFixtureUrl = 'https://adcontextprotocol.org/test-assets/acme-outdoor/policy-backed-auto-redirect-http.js';
   const assets = creative.assets ?? creative.manifest?.assets ?? {};
-  const urls = Object.values(assets).flatMap(asset => {
+  const urls = Object.values(assets).flat().flatMap(asset => {
     if (!isRecord(asset)) return [];
     return typeof asset.url === 'string' ? [asset.url] : [];
   });
@@ -19034,7 +19108,12 @@ function runtimeCreativePolicyErrors(creative: {
   return errors;
 }
 
+/** See {@link handleSyncCreativesAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleSyncCreativesAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleSyncCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as SyncCreativesRequest & ToolArgs & { dry_run?: boolean };
   const sessionKey = creativeSessionKey(req, ctx);
   const session = await getSession(sessionKey, controllerFixtureSessionKey(req, ctx));
@@ -19074,7 +19153,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
   // creatives or legacy assignments, rehearse it first so a failure leaves
   // nothing changed.
   if (assignmentOperations?.length && (req.creatives?.length || req.assignments?.length) && !isDryRun) {
-    const rehearsal = await handleSyncCreatives({ ...args, dry_run: true } as ToolArgs, ctx) as {
+    const rehearsal = await handleSyncCreativesAtCurrentShape({ ...args, dry_run: true } as ToolArgs, ctx) as {
       errors?: TaskError[];
       creatives?: SyncCreativeResult[];
     };
@@ -19392,7 +19471,7 @@ export async function handleSyncCreatives(args: ToolArgs, ctx: TrainingContext) 
 
     if (candidateManifest) {
       if (requiresProductBoundManifestValidation || candidateManifest.component_assets !== undefined) {
-        const schemaViolations = await validateManifestSchema(candidateManifest);
+        const schemaViolations = await validateManifestSchema(candidateManifest, ctx.servedAdcpVersion);
         if (schemaViolations.length > 0) {
           results.push({
             creative_id: creativeId,
@@ -19852,18 +19931,30 @@ function creativeMatchesAnyFormatKind(
   return typeof projected.format_kind === 'string' && requested.has(projected.format_kind);
 }
 
-function creativeHasAnyTopLevelAssetType(creative: CreativeState, requested: Set<string>): boolean {
+/**
+ * `asset_types` matching over top-level slots. 4.0 matches every item of each
+ * slot array (#8477). 3.x matched single-object values only, and a one-item
+ * array is the same single value there, so a 3.x caller's match counts those
+ * two forms and leaves larger slot arrays unmatched, as before.
+ */
+function creativeHasAnyTopLevelAssetType(creative: CreativeState, requested: Set<string>, servedAdcpVersion: string | undefined): boolean {
   const assets = creative.manifest?.assets as Record<string, unknown> | undefined;
   if (!assets) return false;
+  const oneItemArraysOnly = !servesArrayAssetSlots(servedAdcpVersion);
   for (const slotValue of Object.values(assets)) {
-    if (!slotValue || typeof slotValue !== 'object' || Array.isArray(slotValue)) continue;
-    const assetType = (slotValue as { asset_type?: unknown }).asset_type;
-    if (typeof assetType === 'string' && requested.has(assetType)) return true;
+    for (const asset of slotAssets(slotValue, oneItemArraysOnly)) {
+      if (typeof asset.asset_type === 'string' && requested.has(asset.asset_type)) return true;
+    }
   }
   return false;
 }
 
+/** See {@link handleListCreativesAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleListCreativesAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleListCreativesAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as ListCreativesRequest & ToolArgs & {
     creative_ids?: string[];
     include_pricing?: boolean;
@@ -20000,7 +20091,7 @@ export async function handleListCreatives(args: ToolArgs, ctx: TrainingContext) 
   }
   if (filters.asset_types?.length) {
     const assetTypes = new Set(filters.asset_types);
-    creatives = creatives.filter(c => creativeHasAnyTopLevelAssetType(c, assetTypes));
+    creatives = creatives.filter(c => creativeHasAnyTopLevelAssetType(c, assetTypes, ctx.servedAdcpVersion));
   }
 
   const totalMatching = creatives.length;
@@ -20232,7 +20323,7 @@ export async function handleUpdateMediaBuy(
     evictSessionFromRequestCache(mutex.sessionScope);
     const result = await handleUpdateMediaBuyUnlocked(args, ctx, options);
     await flushDirtySessions();
-    return result;
+    return requoteDetailsForServedRelease(result, ctx.servedAdcpVersion);
   } finally {
     await releaseMediaBuyMutationMutex(mutex);
   }
@@ -20782,7 +20873,7 @@ async function handleUpdateMediaBuyUnlocked(
             : undefined;
           const manifest = normalizedCreativeManifest(inlineCreative, existingCreative, identity.identity);
           if (!manifest) continue;
-          const violations = await validateAssignedCreative(product, manifest);
+          const violations = await validateAssignedCreative(product, manifest, inlineContentVersion(inlineCreative, ctx));
           if (violations.length > 0) {
             return { errors: creativeValidationErrors(violations, `packages[${pkgId}].creatives[${creativeIndex}]`) };
           }
@@ -21791,7 +21882,7 @@ export async function handleGetAdcpCapabilities(args: ToolArgs, ctx: TrainingCon
         supported: true,
         profile: 'adcp/webhook-signing/v1',
         algorithms: ['ed25519'],
-        legacy_hmac_fallback: true,
+        legacy_hmac_fallback: legacyHmacFallbackForServedRelease(servedAdcpVersion),
         delivery_retry_horizon_seconds: 86400,
       },
       identity: {
@@ -22025,7 +22116,7 @@ export async function handleGetSignals(args: ToolArgs, ctx: TrainingContext) {
       }] as TaskError[],
     };
   }
-  const req = args as unknown as GetSignalsRequest & ToolArgs & {
+  const req = args as unknown as GetSignalsRequest & Adcp3MaxResults & ToolArgs & {
     brief?: string;
     discovery_mode?: 'brief' | 'wholesale';
     if_wholesale_feed_version?: string;
@@ -22508,7 +22599,12 @@ export async function handleActivateSignal(args: ToolArgs, ctx: TrainingContext)
   };
 }
 
+/** See {@link handleGetCreativeDeliveryAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleGetCreativeDelivery(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handleGetCreativeDeliveryAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleGetCreativeDeliveryAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as GetCreativeDeliveryRequest & ToolArgs;
   const session = await getSession(creativeSessionKey(req, ctx));
 
@@ -22695,6 +22791,7 @@ function buildCanonicalImageAssets(formatId: string, dimensions: { w: number; h:
     },
     landing_page_url: {
       asset_type: 'url',
+      url_type: 'clickthrough',
       url: 'https://acmeoutdoor.example/trail-pro',
     },
   };
@@ -22711,7 +22808,12 @@ function buildCanonicalAudioAssets(): AdcpCreativeManifest['assets'] {
   } as AdcpCreativeManifest['assets'];
 }
 
+/** See {@link handleBuildCreativeAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handleBuildCreative(args: ToolArgs, ctx: TrainingContext): Promise<BuildCreativeResponse & { pricing_option_id?: string; vendor_cost?: number; currency?: string; consumption?: Record<string, unknown>; governance_context?: string }> {
+  return assetMapsForServedRelease(await handleBuildCreativeAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handleBuildCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingContext): Promise<BuildCreativeResponse & { pricing_option_id?: string; vendor_cost?: number; currency?: string; consumption?: Record<string, unknown>; governance_context?: string }> {
   const req = args as unknown as BuildCreativeArgs;
   const session = await getSession(creativeSessionKey(req as unknown as ToolArgs, ctx));
   const agentUrl = getAgentUrl();
@@ -23205,7 +23307,12 @@ interface PreviewCreativeArgs {
   item_limit?: number;
 }
 
+/** See {@link handlePreviewCreativeAtCurrentShape}; asset maps follow the served release (served-asset-maps.ts). */
 export async function handlePreviewCreative(args: ToolArgs, ctx: TrainingContext) {
+  return assetMapsForServedRelease(await handlePreviewCreativeAtCurrentShape(args, ctx), ctx.servedAdcpVersion);
+}
+
+async function handlePreviewCreativeAtCurrentShape(args: ToolArgs, ctx: TrainingContext) {
   const req = args as unknown as PreviewCreativeArgs;
   const session = await getSession(creativeSessionKey(req as unknown as ToolArgs, ctx));
   const agentUrl = getAgentUrl();
@@ -23602,7 +23709,7 @@ const AI_TRUE_DST = new Set([
 
 function detectAiFromManifest(creative_manifest: GetCreativeFeaturesArgs['creative_manifest']): { value: boolean; confidence: number } {
   const assets = creative_manifest?.assets ?? {};
-  for (const asset of Object.values(assets)) {
+  for (const asset of Object.values(assets).flat()) {
     const url = typeof asset?.url === 'string' ? asset.url.toLowerCase() : '';
     if (url.includes('ai-generated-true') || url.includes('ai_gen_true')) return { value: true, confidence: 0.95 };
     if (url.includes('ai-generated-false') || url.includes('ai_gen_false')) return { value: false, confidence: 0.95 };
@@ -25446,7 +25553,7 @@ export async function handleControlMediaBuy(
     evictSessionFromRequestCache(mutex.sessionScope);
     const result = await handleControlMediaBuyUnlocked(args, ctx, options);
     await flushDirtySessions();
-    return result;
+    return requoteDetailsForServedRelease(result, ctx.servedAdcpVersion);
   } finally {
     await releaseMediaBuyMutationMutex(mutex);
   }
@@ -25955,7 +26062,7 @@ function validateIdempotencyProtectedInput(
       delete parserDemographics.gender;
       if (Object.keys(parserDemographics).length === 0) delete parserOverlay.demographics;
     }
-    const parsed = GetProductsRequestSchema.safeParse(schemaArgs);
+    const parsed = TrainingGetProductsRequestSchema.safeParse(schemaArgs);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
       const field = issue?.path.map(segment => String(segment)).join('.');

@@ -1315,7 +1315,7 @@ components:
                   - direct
                   - delegated
                   - ad_network
-                description: "Delegation relationship declared in brand.json. Populated only when `source` is `brand_json` — for `adagents_json` and `discovered` sources the authoritative value is on the matching `authorized_agents` entry. Mirrors adagents.json `delegation_type` for bilateral verification: `direct` = publisher treats this as a direct buying path, even if a third party operates the software; `delegated` = a rep firm or manager is authorized to sell on the publisher's behalf (operator-declared, unilateral until corroborated by the publisher's adagents.json); `ad_network` = sold as part of a network/exchange package. `owned` properties have no `delegation_type` — ownership is implicit and has no adagents.json counterpart."
+                description: "Delegation relationship declared in brand.json. Populated only when `source` is `brand_json` — for `adagents_json` and `discovered` sources the authoritative value is on the matching `authorized_agents` entry. Mirrors adagents.json `delegation_type` for bilateral verification: `direct` = the owner makes the sales decisions, even if another company runs the software or the endpoint; `delegated` = another company makes them for the owner, and sells the inventory as the owner's (operator-declared, unilateral until corroborated by the publisher's adagents.json); `ad_network` = another company makes them, and sells the inventory inside its own offer, together with inventory from other owners. `owned` properties have no `delegation_type` — ownership is implicit and has no adagents.json counterpart."
         brand:
           type: object
           properties:
@@ -14203,6 +14203,11 @@ paths:
                       overall_status:
                         type: string
                         description: Aggregate verdict from the run (passing / failing / partial / unknown). Only present when `ran` is true.
+                      not_graded_reason:
+                        type: string
+                        enum:
+                          - needs_credentials
+                        description: "Present when the run could not grade the agent and published it as not graded (overall_status `unknown`). `needs_credentials`: the agent refused calls made without signing in; save a credential for the agent, or allow anonymous calls on sandbox accounts."
                       storyboards_passing:
                         type: integer
                         description: Number of storyboards passing on this run.

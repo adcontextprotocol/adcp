@@ -269,7 +269,7 @@ export function createEscalationToolHandlers(
     // Contact details supplied by a caller are not an authenticated identity.
     // The web catalog excludes this tool for guests; also fail closed here.
     if (!memberContext?.workos_user?.workos_user_id && !slackUserId) {
-      throw new ToolError('Please email support@agenticadvertising.org for help. Creating a support request here requires signing in.');
+      throw new ToolError('Please email hello@agenticadvertising.org for help. Creating a support request here requires signing in.');
     }
 
     // Validate required inputs
@@ -343,7 +343,7 @@ export function createEscalationToolHandlers(
 
     } catch (error) {
       logger.error({ error, category, threadId }, 'Failed to create escalation');
-      throw new ToolError('I could not confirm that your support request was created. Please email support@agenticadvertising.org for help.');
+      throw new ToolError('I could not confirm that your support request was created. Please email hello@agenticadvertising.org for help.');
     }
 
     logger.info(
@@ -409,7 +409,7 @@ export function createEscalationToolHandlers(
       notification_sent: notificationSent,
       message: notificationSent
         ? `Support request created (ID: ${escalation.id}). The AgenticAdvertising.org team has been notified.`
-        : `Support request created (ID: ${escalation.id}). I could not confirm a team notification. You can also email support@agenticadvertising.org and mention this request ID.`,
+        : `Support request created (ID: ${escalation.id}). I could not confirm a team notification. You can also email hello@agenticadvertising.org and mention this request ID.`,
     });
   });
 

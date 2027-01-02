@@ -23,7 +23,9 @@ Options:
   --build-latest      Rebuild dist/*/latest and dist/protocol/latest.tgz first.
   --latest-only       Upload only mutable artifacts: dist/*/latest plus the
                       root discovery pointers, rebuilt from the versions the
-                      bucket already serves (routine deploy).
+                      bucket already serves (routine deploy). Afterwards,
+                      deletes schemas/latest/**.json objects that this build
+                      no longer contains. Nothing else is ever deleted.
   --pointer-output-dir DIR
                       Keep the published schemas/index.json and
                       schemas/latest.json in DIR so a post-publication check
@@ -126,7 +128,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --delete)
-      echo "--delete is intentionally unsupported by this helper; remove stale CDN objects manually." >&2
+      echo "--delete is intentionally unsupported by this helper. --latest-only already removes schemas/latest/ files that main deleted; remove any other stale CDN object manually." >&2
       exit 2
       ;;
     --quiet)
@@ -610,6 +612,44 @@ publish_root_pointers() {
   cp_file "$staging/latest.json" schemas/latest.json "$revalidate_cache" "application/json; charset=utf-8"
 }
 
+# Uploads never remove anything, so schemas deleted from main stayed public at
+# /schemas/latest/. Delete only those, and only after everything has uploaded, so
+# no served schema points at a file that is already gone. The planner refuses
+# keys outside schemas/latest/, unmatched trees and implausibly large deletions.
+prune_scratch=""
+cleanup_prune_scratch() {
+  if [[ -n "$prune_scratch" ]]; then rm -rf -- "$prune_scratch"; fi
+  cleanup_pointer_scratch
+}
+prune_latest_schemas() {
+  if [[ "$dry_run" -eq 1 && "$aws_dry_run" -eq 0 ]]; then
+    echo "Would delete schemas/latest/ files that are no longer in this build"
+    return 0
+  fi
+  local planner="$script_dir/plan-latest-schema-prune.cjs" payload result
+  local plan_args=(plan --root dist/schemas/latest)
+  prune_scratch="$(mktemp -d "${TMPDIR:-/tmp}/adcp-latest-prune.XXXXXX")"
+  trap cleanup_prune_scratch EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  plan_args+=(--listing "$prune_scratch/listing.json" --out-dir "$prune_scratch")
+  if [[ "$dry_run" -eq 1 ]]; then plan_args+=(--not-uploaded); fi
+  # The AWS CLI follows pagination and prints one merged document.
+  aws s3api list-objects-v2 --bucket "$bucket" --prefix 'schemas/latest/' \
+    --endpoint-url "$endpoint" --region "$AWS_DEFAULT_REGION" --no-cli-pager --output json > "$prune_scratch/listing.json"
+  node "$planner" "${plan_args[@]}"
+  if [[ "$dry_run" -eq 1 ]]; then return 0; fi
+  for payload in "$prune_scratch"/delete-*.json; do
+    [[ -f "$payload" ]] || continue
+    result="$prune_scratch/result.json"
+    node "$fence_script" "$fence_mode"
+    aws s3api delete-objects --bucket "$bucket" --delete "file://$payload" \
+      --endpoint-url "$endpoint" --region "$AWS_DEFAULT_REGION" --no-cli-pager --output json > "$result"
+    node "$planner" check-result --result "$result"
+    node "$fence_script" "$fence_mode"
+  done
+}
+
 if [[ "$apply_cors" -eq 1 ]]; then
   if [[ "$dry_run" -eq 1 ]]; then
     echo "Would apply public GET/HEAD CORS config to R2 bucket $bucket"
@@ -680,6 +720,10 @@ if [[ "$skip_latest" -eq 0 && -f dist/protocol/latest.tgz.sig ]]; then
 fi
 if [[ "$skip_latest" -eq 0 && -f dist/protocol/latest.tgz.crt ]]; then
   cp_file dist/protocol/latest.tgz.crt protocol/latest.tgz.crt "$revalidate_cache" "application/x-pem-file"
+fi
+
+if [[ "$latest_only" -eq 1 && -d dist/schemas/latest ]]; then
+  prune_latest_schemas
 fi
 
 printf 'Planned source set: %s files (%s bytes) for r2://%s via %s\n' "$planned_count" "$planned_bytes" "$bucket" "$endpoint"

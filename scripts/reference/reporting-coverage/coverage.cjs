@@ -651,7 +651,10 @@ function expectedSubscriptionPeriods(input) {
     if (offering.available_from !== undefined) changeSet.add(instant(offering.available_from, 'available_from'));
     if (offering.withdrawn_at !== undefined) changeSet.add(instant(offering.withdrawn_at, 'withdrawn_at'));
   }
-  const changes = [...changeSet].filter(t => t <= ctx.hi).sort((a, b) => a - b);
+  const changes = [...changeSet].sort((a, b) => a - b);
+  // Validate applicable cutovers independently of now, without adding future
+  // schedules or their time zones to the enumerated result.
+  const futureCtx = { ...ctx, schedules: new Map(), zonesUsed: new Set() };
 
   const rows = [];
   const seenBuys = new Set();
@@ -664,7 +667,11 @@ function expectedSubscriptionPeriods(input) {
     const packageConfirmed = new Map(buy.packages.map(pkg => [pkg.package_id, packageConfirmedAt(buy, pkg)]));
     const flightAt = flightTimeline(buy);
 
-    const sides = changes.map(t => ({ t, side: sideAt(t, ctx, buy) }));
+    const sides = [];
+    for (const t of changes) {
+      if (t <= ctx.hi) sides.push({ t, side: sideAt(t, ctx, buy) });
+      else sideAt(t, futureCtx, buy);
+    }
     const floors = []; // per side: Map offering_id -> first instant its periods may start
     sides.forEach(({ t, side }, index) => {
       floors.push(new Map());
@@ -695,9 +702,12 @@ function expectedSubscriptionPeriods(input) {
           // An outgoing side owes nothing before its own floor, so E never precedes that floor (the reading under
           // which "Nothing is owed twice" holds when two cutovers fall inside one period).
           const handoff = id => Math.max(endOfLastPeriodStartingBefore(previous.offerings.get(id), t, ctx), floors[index - 1].get(id));
-          floor = previous.offerings.has(offeringId)
+          const end = previous.offerings.has(offeringId)
             ? handoff(offeringId)
             : Math.max(...[...previous.offerings.keys()].map(handoff));
+          // A timezone change can leave a gap ending at T. The last outgoing period may have
+          // ended before T, but the incoming side cannot owe a period that started before T.
+          floor = Math.max(t, end);
         }
         floors[index].set(offeringId, floor);
       }

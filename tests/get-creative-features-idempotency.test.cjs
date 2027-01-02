@@ -31,10 +31,11 @@ async function compile(schemaId) {
 const creativeManifest = {
   format_kind: 'display_tag',
   assets: {
-    tag_url: {
+    tag_url: [{
       asset_type: 'url',
+      url_type: 'ad_request',
       url: 'https://creative.example.test/evaluations/creative-7604.html'
-    }
+    }]
   }
 };
 

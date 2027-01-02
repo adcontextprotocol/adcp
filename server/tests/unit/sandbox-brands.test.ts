@@ -68,6 +68,17 @@ describe('sandbox test brands', () => {
     expect(listSandboxBrandDomains().sort()).toEqual(TEST_KIT_BRAND_DOMAINS);
   });
 
+  it.each(TEST_KIT_BRAND_DOMAINS)('answers %s from a production BrandManager, by domain and brand_id', async (domain) => {
+    // A production manager refuses to fetch reserved names; the kit brands
+    // must be answered before that rule applies.
+    const manager = new BrandManager({ observeRelationshipDeclaration: async () => Date.now() });
+    const brandId = getSandboxBrand(domain)!.id;
+
+    expect(await manager.resolveBrand(domain)).toMatchObject({ canonical_domain: domain });
+    expect(await manager.resolveBrandRef({ domain, brand_id: brandId })).toMatchObject({ canonical_domain: domain });
+    expect(mockedSafeFetch).not.toHaveBeenCalled();
+  });
+
   it('leaves the hosted-grader brand to its own origin brand.json', () => {
     expect(getSandboxBrand('hosted-grader.adcontextprotocol.org')).toBeUndefined();
   });

@@ -64,6 +64,13 @@ import {
   HOSTED_3_0_GOVERNANCE_POLICY,
 } from '../../compliance/hosted-3-0-governance.js';
 import { v4ReadinessReportForComplianceResult } from '../../compliance/v4-readiness.js';
+import {
+  BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE,
+  hasCredentialSkippedStep,
+  isAuthRefusedAnonymousRun,
+  NEEDS_CREDENTIALS_HEADLINE,
+  NEEDS_CREDENTIALS_NOTICE_CODE,
+} from '../../compliance/auth-refusal.js';
 import { createLogger } from '../../logger.js';
 import { withSdkSafeTransport, type SdkTransportOptions } from '../../utils/sdk-safe-fetch.js';
 import { createHostedRouteStoryboard } from '../../compliance/hosted-route-storyboard.js';
@@ -425,7 +432,7 @@ export async function comply(
   // An agent that echoes a newer release in the target's major has its
   // capabilities validated against that release by the SDK, using the hosted
   // roots withHostedComplianceOptions supplies (servedReleaseSchemaRoots).
-  const result = normalizeControllerPreflightGapVerdicts(redactHostedGovernanceSecrets(rawResult, mintedSecrets));
+  const result = normalizeStoryboardVerdicts(redactHostedGovernanceSecrets(rawResult, mintedSecrets));
   result.adcp_version ??= target.version;
   const notApplicableSpecialisms = markSpecialismsNotApplicableForTarget(result, target);
   if (overlayComplianceDir) restoreReleasedComplianceDirInFixCommands(result, overlayComplianceDir, target);
@@ -1416,11 +1423,30 @@ function trackSkippedByReason(track: TrackResult): Record<string, number> | unde
   return Object.keys(counts).length > 0 ? counts : undefined;
 }
 
+/** The runner's verdict_reason for a storyboard whose required steps need comply_test_controller. */
+const CONTROLLER_PREREQUISITE_UNMET = 'controller_prerequisite_unmet';
+
 /**
- * SDK17 adds an empty failed /storyboard row when legacy controller preflight
+ * A step that ran nothing because the storyboard's controller preflight could
+ * not seed it, or that the storyboard itself does not apply to this agent
+ * (a capability-gated phase beside the controller cascade, adcp#9499).
+ */
+function isUngradedControllerPreflightStep(scenario: string, step: TrackStep): boolean {
+  if (step.skipped !== true || step.passed !== true ||
+    step.validations?.some(validation => validation.passed === false)) return false;
+  return step.skip_reason === 'missing_test_controller' ||
+    classifyComplianceStep(step, scenario) === 'not_applicable';
+}
+
+/**
+ * The runner adds an empty failed /storyboard row when controller preflight
  * skipped the entire storyboard. That row describes missing coverage, not an
- * additional seller assertion. Recover only this exact, structurally proven
- * case; unknown verdicts, executed checks and assertion failures stay intact.
+ * additional seller assertion: production endpoints MUST NOT expose
+ * comply_test_controller. Recover only this structurally proven case: every
+ * seed step skipped for the missing controller, and every other phase either
+ * cascaded from it, was not applicable, or was skipped whole (a passed phase
+ * with no steps). Other verdict reasons, executed checks and assertion
+ * failures stay intact.
  */
 function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): ComplianceResult {
   // Never substitute a line alias or latest catalog for an exact run bundle.
@@ -1443,16 +1469,18 @@ function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): Comp
     if (verdicts.length !== 1) continue;
     const verdict = verdicts[0];
     if (verdict.overall_passed !== false || !Array.isArray(verdict.steps) || verdict.steps.length !== 0) continue;
+    // Older runners record no reason; any other recorded reason is not this gap.
+    const verdictReason = (verdict as { verdict_reason?: unknown }).verdict_reason;
+    if (verdictReason !== undefined && verdictReason !== CONTROLLER_PREREQUISITE_UNMET) continue;
     const storyboard = pinnedStoryboard(result, id);
     if (storyboard?.prerequisites?.controller_seeding !== true ||
       storyboard.phases.some(phase => phase.id === 'storyboard')) continue;
     const phases = scenarios.filter(scenario => scenario !== verdict);
-    if (phases.length === 0 || phases.some(phase => !phase.steps?.length || phase.overall_passed !== true ||
-      phase.steps.some(step => step.skipped !== true || step.passed !== true ||
-        step.skip_reason !== 'missing_test_controller' ||
-        step.validations?.some(validation => validation.passed === false)))) continue;
+    if (phases.length === 0 || phases.some(phase => phase.overall_passed !== true ||
+      (phase.steps ?? []).some(step => !isUngradedControllerPreflightStep(String(phase.scenario), step)))) continue;
     const preflight = phases.find(phase => phase.scenario === `${id}/__controller_seeding__`);
-    if (!preflight?.steps?.length || preflight.steps.some(step => step.task !== 'comply_test_controller')) continue;
+    if (!preflight?.steps?.length || preflight.steps.some(step => step.task !== 'comply_test_controller' ||
+      step.skip_reason !== 'missing_test_controller')) continue;
     if ((result.failures ?? []).some(failure => !failure.storyboard_id || failure.storyboard_id === id)) continue;
     const observations = [...(result.observations ?? []), ...result.tracks.flatMap(track => track.observations ?? [])];
     if (observations.some(observation => observation.source?.code === 'storyboard-assertion-failed' &&
@@ -1497,16 +1525,69 @@ function normalizeControllerPreflightGapVerdicts(result: ComplianceResult): Comp
   return normalized;
 }
 
+/** Runner verdict reasons that mean only "nothing required ran". */
+const NOTHING_EXECUTED = new Set(['no_executed_steps', 'required_phase_not_executed']);
+
+/**
+ * The runner fails a storyboard when no required step ran, even when every
+ * step was skipped because it does not apply: a capability-gated phase beside a
+ * step whose `requires_tool` the agent does not advertise. It reports that as an
+ * empty failed /storyboard row, which would read as a 0/1 failure. Drop the row
+ * only when every step is not_applicable and nothing else failed, so the
+ * storyboard grades untested.
+ */
+function dropNotApplicableStoryboardVerdicts(result: ComplianceResult): ComplianceResult {
+  const dropped = new Set<TrackResult['scenarios'][number]>();
+  const scenarios = (result.tracks ?? []).flatMap(track => track.scenarios);
+  for (const verdict of scenarios) {
+    const id = scenarioStoryboardIdForFallback(verdict.scenario);
+    if (!id || verdict.scenario !== `${id}/storyboard` || verdict.overall_passed !== false ||
+      !Array.isArray(verdict.steps) || verdict.steps.length !== 0) continue;
+    const reason = (verdict as { verdict_reason?: unknown }).verdict_reason;
+    if (typeof reason !== 'string' || !NOTHING_EXECUTED.has(reason)) continue;
+    const phases = scenarios.filter(scenario =>
+      scenario !== verdict && scenarioStoryboardIdForFallback(scenario.scenario) === id);
+    if (phases.length === 0 || phases.some(phase => phase.overall_passed !== true || !phase.steps?.length ||
+      phase.steps.some(step => classifyRunStep(result, String(phase.scenario), step) !== 'not_applicable'))) continue;
+    if ((result.failures ?? []).some(failure => !failure.storyboard_id || failure.storyboard_id === id)) continue;
+    const observations = [...(result.observations ?? []), ...result.tracks.flatMap(track => track.observations ?? [])];
+    if (observations.some(observation => observation.source?.code === 'storyboard-assertion-failed' &&
+      (!('storyboard_id' in observation.source) || !observation.source.storyboard_id ||
+        observation.source.storyboard_id === id))) continue;
+    dropped.add(verdict);
+  }
+  if (dropped.size === 0) return result;
+  const normalized = {
+    ...result,
+    tracks: result.tracks.map(track => ({
+      ...track,
+      scenarios: track.scenarios.filter(scenario => !dropped.has(scenario)),
+    })),
+  };
+  const context = pinnedStoryboardContexts.get(result);
+  if (context) pinnedStoryboardContexts.set(normalized, context);
+  return normalized;
+}
+
+function normalizeStoryboardVerdicts(result: ComplianceResult): ComplianceResult {
+  return dropNotApplicableStoryboardVerdicts(normalizeControllerPreflightGapVerdicts(result));
+}
+
 /** Reconcile SDK aggregates with the same structural policy as storyboard rows. */
 function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
-  result = normalizeControllerPreflightGapVerdicts(result);
+  result = normalizeStoryboardVerdicts(result);
   const tracks = result.tracks.map(track => {
     // Preserve legacy phase-only results, including their failure verdicts.
     if (!track.scenarios.some(scenario => scenario.steps?.length)) return track;
     const phases = track.scenarios.map(scenario => {
+      // Beside step results, a passed phase without steps is one the runner
+      // skipped whole (skip_if, an unsatisfied fixture). Nothing ran, so on
+      // its own it does not make the track pass (adcp#9499). Beside a failure
+      // it still keeps the track partial, as before.
       if (!scenario.steps?.length) return {
         scenario,
-        dispositions: [scenario.overall_passed ? 'passed' : 'failed'],
+        dispositions: scenario.overall_passed ? [] : ['failed'],
+        isStepLessPass: scenario.overall_passed === true,
       };
       const dispositions = scenario.steps.map(step => classifyRunStep(result, String(scenario.scenario), step));
       const hasFailure = dispositions.some(d => d === 'failed' || d === 'dependency_failed');
@@ -1518,17 +1599,19 @@ function normalizeGradedTracks(result: ComplianceResult): ComplianceResult {
       return {
         scenario: { ...scenario, overall_passed: !hasFailure && !hasNonGatingFailure },
         dispositions: fixtureAborted && !hasFailure ? [] : dispositions,
+        isStepLessPass: false,
       };
     });
     const scenarios = phases.map(phase => phase.scenario);
     const gradedSteps = phases.flatMap(phase => phase.dispositions);
     const hasPassed = gradedSteps.includes('passed');
+    const hasStepLessPass = phases.some(phase => phase.isStepLessPass);
     const hasFailed = gradedSteps.some(d => d === 'failed' || d === 'dependency_failed') ||
       [...(track.observations ?? []), ...(result.observations ?? []).filter(observation => observation.track === track.track)]
         .some(observation => observation.source?.code === 'storyboard-assertion-failed');
     // Unverified signing ranks below failures and above everything else, as in
     // the SDK's computeTrackStatus: it is neither a pass nor a skip.
-    const status: TrackResult['status'] = hasFailed ? hasPassed ? 'partial' : 'fail'
+    const status: TrackResult['status'] = hasFailed ? hasPassed || hasStepLessPass ? 'partial' : 'fail'
       : trackHasUnverifiedSigningCoverage(track) ? 'partial'
       : !hasPassed ? 'skip' : track.status === 'silent' ? 'silent' : 'pass';
     if (status === track.status && scenarios.every((scenario, index) =>
@@ -1656,7 +1739,7 @@ export function deriveStoryboardStatuses(
   result: ComplianceResult,
   storyboardIds?: string[],
 ): StoryboardStatusEntry[] {
-  result = normalizeControllerPreflightGapVerdicts(result);
+  result = normalizeStoryboardVerdicts(result);
   interface FirstFailure {
     stepId: string | null;
     title: string | null;
@@ -1776,8 +1859,11 @@ export function deriveStoryboardStatuses(
     // producer step that captured the format may already have passed, but that
     // partial execution is not evidence that the seller behavior was tested.
     // Likewise a passed capability probe in front of request-signing vectors
-    // that never reached the agent's verifier.
-    const untestedSubject = agg.fixtureUnavailable || signingCoverageUnverified(agg.steps);
+    // that never reached the agent's verifier. Setup gaps with no graded step
+    // are untested too, even beside a phase the runner skipped whole: that
+    // phase passes with no steps, so it is no evidence (adcp#9499).
+    const onlySetupGaps = agg.controllerSkipped > 0 && agg.stepsTotal === 0;
+    const untestedSubject = agg.fixtureUnavailable || signingCoverageUnverified(agg.steps) || onlySetupGaps;
     if (untestedSubject && agg.failureCount === 0 && agg.skippedCount === 0) {
       entries.push({
         storyboard_id: sbId,
@@ -2040,6 +2126,11 @@ function specialismsGradableAtRelease(
     : declaredSpecialisms.filter(specialism => !notApplicable.has(specialism));
 }
 
+/** The storyboard whose result is a specialism's badge evidence, if the catalog knows it. */
+export function storyboardIdForSpecialism(specialism: string): string | undefined {
+  return SPECIALISM_CATALOG[specialism]?.storyboard_id;
+}
+
 /**
  * Project public, remediation-oriented badge blockers from the raw latest-run
  * storyboard rows. This is intentionally independent from
@@ -2249,8 +2340,28 @@ export function deriveVerificationStatus(
 // ── DB Adapter ────────────────────────────────────────────────────
 
 /**
+ * How the hosted runner authenticated a run. `credentialed` is true when it
+ * sent any credential: owner auth resolved from a member profile or agent
+ * context, or auth supplied with the request. Callers that cannot say leave
+ * it out, and the run is graded as before.
+ */
+export interface ComplianceRunAuthContext {
+  credentialed: boolean;
+}
+
+/**
  * Convert a ComplianceResult from @adcp/sdk into the shape expected
  * by ComplianceDatabase.recordComplianceRun().
+ *
+ * An anonymous run the agent refused (compliance/auth-refusal.ts) is recorded
+ * as not graded: audit evidence with the per-step diagnostics kept, a
+ * needs-credentials headline and notice, and `not_graded_reason` so
+ * recordComplianceRun publishes the card as not graded instead of failing.
+ *
+ * A graded run that skipped any step for lack of a credential is recorded
+ * with a badge-withheld `needs_credentials` notice instead: it publishes its
+ * grade as usual, but no badge path awards, renews or upgrades a badge from
+ * it (badgeWithheldReasonForRun).
  */
 export function complianceResultToDbInput(
   result: ComplianceResult,
@@ -2258,6 +2369,7 @@ export function complianceResultToDbInput(
   lifecycleStage: LifecycleStage,
   triggeredBy: TriggeredBy = 'manual',
   storyboardIds?: string[],
+  runAuth?: ComplianceRunAuthContext,
 ): RecordComplianceRunInput {
   const gradedResult = normalizeGradedTracks(result);
   const selectedStoryboardIds = storyboardIds?.length ? storyboardIds
@@ -2287,9 +2399,31 @@ export function complianceResultToDbInput(
   // empty top-level array so a clean run clears any older advisory state; only
   // payloads that omit the field entirely fall back to the legacy summary
   // location.
-  const notices = resultWithCompatibleNotices.notices !== undefined
+  const runnerNotices = resultWithCompatibleNotices.notices !== undefined
     ? resultWithCompatibleNotices.notices
     : resultWithCompatibleNotices.summary?.notices ?? null;
+  // Full-suite runs only: a targeted rerun is already audit-only and never
+  // publishes the card.
+  const needsCredentials = runAuth !== undefined && !storyboardIds?.length &&
+    isAuthRefusedAnonymousRun(result, runAuth);
+  // Newer SDKs emit their own needs_credentials notice (adcp-client#4067). On
+  // a run published as not graded, the hosted notice replaces it with the
+  // not-graded headline; on a graded run that skipped any step for lack of a
+  // credential, with the badge-withheld message. Either keeps the storyboards
+  // the SDK named, so the stored run carries one notice per code.
+  const hostedNeedsCredentialsMessage = needsCredentials
+    ? NEEDS_CREDENTIALS_HEADLINE
+    : hasCredentialSkippedStep(result) ? BADGE_WITHHELD_NEEDS_CREDENTIALS_MESSAGE : undefined;
+  const sdkNeedsCredentialsNotice = runnerNotices?.find(notice => notice.code === NEEDS_CREDENTIALS_NOTICE_CODE);
+  const sdkStoryboardIds = sdkNeedsCredentialsNotice?.storyboard_ids;
+  const notices = hostedNeedsCredentialsMessage
+    ? [...(runnerNotices ?? []).filter(notice => notice !== sdkNeedsCredentialsNotice), {
+        severity: 'warning',
+        code: NEEDS_CREDENTIALS_NOTICE_CODE,
+        message: hostedNeedsCredentialsMessage,
+        ...(Array.isArray(sdkStoryboardIds) && sdkStoryboardIds.length > 0 && { storyboard_ids: sdkStoryboardIds }),
+      }]
+    : runnerNotices;
 
   return {
     agent_url: agentUrl,
@@ -2299,7 +2433,7 @@ export function complianceResultToDbInput(
     runner_capability_version: result.summary.runner_capability_version ?? null,
     lifecycle_stage: lifecycleStage,
     overall_status,
-    headline: result.summary.headline,
+    headline: needsCredentials ? NEEDS_CREDENTIALS_HEADLINE : result.summary.headline,
     total_duration_ms: result.total_duration_ms,
     tracks_json: tracksJson,
     tracks_passed,
@@ -2313,7 +2447,12 @@ export function complianceResultToDbInput(
       (result as ComplianceResult & { hosted_provenance?: ComplianceRunProvenance }).hosted_provenance ?? complianceRunProvenance(result),
     ) as ComplianceRunProvenance,
     completeness: result.completeness ?? 'complete',
-    is_authoritative: result.completeness !== 'timed_out' && result.overall_status !== 'auth_required' && !storyboardIds?.length,
+    // An anonymous run the agent refused is not authoritative, like the SDK's
+    // run-level auth_required: it sets no failure timestamp, earns no badge,
+    // and the heartbeat backs off instead of advancing its cadence.
+    is_authoritative: result.completeness !== 'timed_out' && result.overall_status !== 'auth_required' &&
+      !storyboardIds?.length && !needsCredentials,
+    ...(needsCredentials && { not_graded_reason: 'needs_credentials' as const }),
     storyboard_statuses: deriveStoryboardStatuses(result, selectedStoryboardIds),
     replace_storyboard_statuses: !storyboardIds?.length,
     step_diagnostics: extractFailingStepDiagnostics(result),

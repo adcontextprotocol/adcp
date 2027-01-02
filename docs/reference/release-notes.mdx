@@ -9,6 +9,14 @@ Authoritative version-by-version release record for AdCP, with cumulative change
 
 ---
 
+## Notices for AdCP 4.0
+
+### Experimental: delivery projection in seller-optimized buys
+
+**Breaking-change notice published January 2027** ([#9247](https://github.com/adcontextprotocol/adcp/issues/9247)). In AdCP 4.0 the experimental `media_buy.delivery_projection` end state for a package in a seller-optimized buy is never measured against a package `budget` or `daily_budget_cap`. It is measured against the package's delivery goal, or failing that its `min_spend_target`, and a package with neither carries no `projection`. The change takes effect no earlier than six weeks after this notice is published. See the [migration note](/docs/reference/migration/v4-compatibility#seller_optimized_pacing_basis_required_in_4_0), with before and after examples.
+
+---
+
 ## Version 3.3.0
 
 **The whole buy. Every channel. Every time.** AdCP is running real buys between real agents, and 3.3 is what those buys taught us. Most of the release is the unglamorous work of making agent-to-agent buying work every time: fixing what broke in production, removing the places where two implementations could disagree, and certifying that a buy actually works. On top of that, agents can now run a campaign end to end, from brief to proof of delivery, across TV, print, out-of-home, audio, creators, and social, not just programmatic. For what that means for brands, agencies, publishers, social and creator platforms, and builders, see [What's new in AdCP 3.3](/docs/reference/whats-new-in-3-3#what-3-3-means-for-you).
@@ -582,7 +590,7 @@ Additive over 3.0 — every existing brand.json publisher continues to validate 
 | A house running the AAO crawler today (or any consumer that walks brand hierarchy) | Read [`brand.json` § Mutual-assertion trust model](/docs/brand-protocol/brand-json#mutual-assertion-trust-model). The 3-tier read — identity-trusted vs relationship-trusted vs unverified — replaces the binary "is this in my portfolio" check for `brand_refs[]` pointer children. The 180-day TTL is already AAO's reference behavior. |
 | A publisher using free-text `status` or `countries` on `trademarks[]` entries | Move `status` values to the enum (`active`, `pending`, `abandoned`, `cancelled`, `expired`) and `countries` values to ISO 3166-1 alpha-2 codes. The fields were untyped via `additionalProperties: true`; they're now typed. Non-conforming values surface validation errors. |
 | An agency named in a house's `managed_by` claim | Nothing required at the protocol level. Aggregation by `managed_by` ("show me everything BBH manages") is the intended use; trust is not extended through it. Manager-side reciprocation is tracked as a follow-up. |
-| Building an SDK or in-house client against AdCP 3.x | Pin to an exact release value via the constructor (`adcpVersion: "3.1"` / `adcp_version="3.1"` / `WithAdcpVersion("3.1")`) and emit `adcp_version` on every request alongside the `adcp_major_version` mirror. Read `supported_versions` from the seller's `get_adcp_capabilities` response; expect a `VERSION_UNSUPPORTED` typed error when your pin isn't in the list. See [Release-precision version negotiation](#release-precision-version-negotiation--pin-your-release-3493) below. |
+| Building an SDK or in-house client against AdCP 3.x | Pin to an exact release value via the constructor (`adcpVersion: "3.1"` / `adcp_version="3.1"` / `WithAdcpVersion("3.1")`) and emit `adcp_version` on every request alongside the `adcp_major_version` mirror. Read `supported_versions` from the seller's `get_adcp_capabilities` response; expect a `VERSION_UNSUPPORTED` typed error when your pin isn't in the list. See [Release-precision version negotiation](#release-precision-version-negotiation-—-pin-your-release-#3493) below. |
 | A brand agent implementing `verify_brand_claim` or `verify_brand_claims` | Return the required `signed_response` payload-envelope JWS on success. Publish and rotate a per-brand `adcp_use: "response-signing"` JWK, bind the signature to the designated task, resolved brand tenant, responding agent URL, caller/request hash, and `iat`/`exp` window, and retain bulk audit evidence with the original batch request. |
 | A seller using proposals or action discovery | Use `proposal_status` as the per-proposal source of truth. Treat `finalize` as seller commitment, `create_media_buy(proposal_id)` as buyer execution, and `supports_proposals` as a conformance declaration only. Do not emit the pre-GA `requires_proposal` action mode; return `REQUOTE_REQUIRED` when an `update_media_buy` request exceeds the current quoted envelope. Buyers with cached prerelease action metadata containing `requires_proposal` must invalidate it and re-read the relevant proposal, product, or buy surface rather than mapping it to `requires_approval`. |
 | A signals agent or buyer orchestrator | Treat `signal-owned` as discovery-only unless the agent also claims marketplace/activation support. `signal-marketplace` requires `activate_signal`; owned-signal conformance no longer requires marketplace activation. Buyers should gate activation calls on the agent's declared specialism/capability, not on the existence of `get_signals` alone. |
@@ -1256,7 +1264,7 @@ Brand schema extensions (`border_radius`, `elevation`, `spacing`, extended color
 
 ## Version 3.0.0-rc.3
 
-**Status:** Release Candidate (superseded by 3.0.0) | [AdCP 3.0 overview](/docs/reference/whats-new-in-v3) | [SDK support](/docs/building/schemas-and-sdks#adcp-3-0-support)
+**Status:** Release Candidate (superseded by 3.0.0) | [AdCP 3.0 overview](/docs/reference/whats-new-in-v3) | [SDK support](/docs/building/schemas-and-sdks)
 
 ### What's New
 
@@ -2088,4 +2096,4 @@ See [Versioning & Governance](/docs/reference/versioning) for the canonical vers
 - **GitHub Releases** - [Release Archive](https://github.com/adcontextprotocol/adcp/releases)
 - **Community** - [Slack](/docs/community/joining-slack)
 - **Issues** - [GitHub Issues](https://github.com/adcontextprotocol/adcp/issues)
-- **Support** - support@adcontextprotocol.org
+- **Support** - hello@agenticadvertising.org

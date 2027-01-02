@@ -32,6 +32,7 @@ addFormats(ajv);
 for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'provenance_truth_of_claim']) {
   test(`${name} seeds schema-valid products whose declarations cover every creative probe`, () => {
     const storyboard = YAML.parse(fs.readFileSync(path.join(SCENARIOS, `${name}.yaml`), 'utf8'));
+    const imageSlots = require('../static/schemas/source/formats/canonical/image.json').properties.slots.default;
     const validateProduct = ajv.getSchema('/schemas/core/product.json');
     const validateFormat = ajv.getSchema('/schemas/core/format.json');
     for (const product of storyboard.fixtures.products) {
@@ -68,10 +69,10 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
             if (asset.required)
               assert.ok(creative.assets?.[asset.asset_id], `${step.id} omits required ${asset.asset_id}`);
           }
-          for (const [id, asset] of Object.entries(creative.assets ?? {})) {
+          for (const [id, slot] of Object.entries(creative.assets ?? {})) {
             const declaration = (format.assets ?? []).find(item => item.asset_id === id);
             assert.ok(declaration, `${step.id} submits undeclared asset ${id}`);
-            assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
+            for (const asset of [slot].flat()) assert.equal(asset.asset_type, declaration.asset_type, `${step.id}/${id} asset type differs`);
           }
           assert.ok(
             storyboard.fixtures.products.some(product =>
@@ -81,14 +82,31 @@ for (const name of ['provenance_enforcement', 'provenance_audit_observation', 'p
           );
         } else {
           canonicalProbes += 1;
-          assert.equal(creative.assets?.image?.asset_type, 'image', `${step.id} must submit the declared image asset`);
+          assert.equal(creative.format_kind, 'image', step.id);
+          for (const slot of imageSlots) {
+            if (slot.required) {
+              assert.ok(creative.assets?.[slot.asset_group_id], `${step.id} omits required ${slot.asset_group_id}`);
+            }
+          }
+          for (const [id, value] of Object.entries(creative.assets)) {
+            const slot = imageSlots.find(item => item.asset_group_id === id);
+            assert.ok(slot, `${step.id} submits undeclared image slot ${id}`);
+            for (const asset of [value].flat()) {
+              assert.equal(asset.asset_type, slot.asset_type, `${step.id}/${id} asset type differs`);
+            }
+          }
+          if (step.id === 'sync_creatives_no_digital_source_type') {
+            assert.equal(creative.provenance.digital_source_type, undefined, step.id);
+            assert.equal(typeof creative.provenance.disclosure?.required, 'boolean', step.id);
+          }
+          const image = [creative.assets.image_main].flat()[0];
           // Dimensions come from the declaration, so fixture and probe drift together.
           const option = storyboard.fixtures.products
             .flatMap(product => product.format_options ?? [])
             .find(candidate => candidate.format_kind === creative.format_kind);
           assert.ok(option, `${step.id} is outside product formats`);
-          assert.equal(creative.assets.image.width, option.params.width, `${step.id} image width differs from the declaration`);
-          assert.equal(creative.assets.image.height, option.params.height, `${step.id} image height differs from the declaration`);
+          assert.equal(image.width, option.params.width, `${step.id} image width differs from the declaration`);
+          assert.equal(image.height, option.params.height, `${step.id} image height differs from the declaration`);
         }
       }
     }

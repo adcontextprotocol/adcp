@@ -134,12 +134,11 @@ const ENUM_VALUE_ALLOWLIST = [
   { value: 'openai_product_feed', pathContains: 'enums/feed-format.json' },
 
   // enums/genre-taxonomy.json — platform taxonomy system identifiers, comparable
-  // to gracenote and eidr. Note: bare 'roku' is inconsistent with the {vendor}_genres
-  // pattern; rename to 'roku_genres' is a breaking change tracked in #3457.
+  // to gracenote and eidr.
   { value: 'apple_genres',  pathContains: 'enums/genre-taxonomy.json' },
   { value: 'google_genres', pathContains: 'enums/genre-taxonomy.json' },
   { value: 'amazon_genres', pathContains: 'enums/genre-taxonomy.json' },
-  { value: 'roku',          pathContains: 'enums/genre-taxonomy.json' },
+  { value: 'roku_genres',   pathContains: 'enums/genre-taxonomy.json' },
 
   // enums/identifier-types.json — canonical app-store and platform ID namespaces.
   { value: 'apple_app_store_id', pathContains: 'enums/identifier-types.json' },
