@@ -6,13 +6,7 @@
   "description": "Period-level status joining what reporting was expected to any produced immutable revisions and delivery materializations. An obligation exists before its first revision or webhook, making missing-first-report detection possible. All nested revisions and materializations MUST match this obligation's authenticated caller/account, configuration generation, report definition, feed, period, and scope.",
   "type": "object",
   "properties": {
-    "reporting_obligation_id": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 255,
-      "pattern": "^[A-Za-z0-9_.:-]{1,255}$",
-      "x-entity": "reporting_obligation"
-    },
+    "reporting_obligation_id": { "$ref": "/schemas/core/reporting-obligation-id.json" },
     "delivery_config_id": {
       "type": "string",
       "minLength": 1,
@@ -455,7 +449,9 @@
     }
   ],
   "x-adcp-validation": {
-    "coverage": "The exact-coverage walk owned by coverage_descriptor is the frozen period denominator and classification. It includes zero-row buys and later not-owed revision evidence does not change it. Delivery health uses the reconstructed covered denominator.",
+    "verifier_constraints": {
+      "coverage": "The exact-coverage walk owned by coverage_descriptor is the frozen period denominator and classification. It includes zero-row buys and later not-owed revision evidence does not change it. Delivery health uses the reconstructed covered denominator."
+    },
     "obligation_availability": "For every eligible elapsed period, the seller MUST commit the obligation independently of source availability and before committing any revision for that obligation or taking any get_reporting_status ledger snapshot whose ledger_as_of is later than period.end. A periods view whose selected denominator includes that configuration generation and period MUST include the obligation in its paginated record set. The seller MAY derive future boundaries and next_expected_at before close, but MUST NOT expose an obligation in a ledger snapshot whose ledger_as_of is at or before period.end or freeze an all_media_buys denominator before period.end. Media-buy acceptance alone does not create an obligation: the applicable reporting configuration generation determines the schedule, scope, finality, and delivery contract. Revision production, materialization, and any webhook MUST NOT be prerequisites for obligation creation.",
     "scope_resolution": "scope_resolved_at MUST equal period.end. all_media_buys membership is frozen from the caller-authorized AdCP media buys known at that instant whose effective flights overlap [period.start, period.end); explicit configured media_buy_ids are echoed even when they produce zero rows. Provider object deletion does not remove a buy. Later-created or backdated buys do not alter the obligation.",
     "coverage_resolution": "coverage_descriptor.coverage_owner.reporting_obligation_id MUST equal reporting_obligation_id and coverage_descriptor.evaluated_at MUST equal scope_resolved_at. The completed exact walk is the frozen denominator and classification. A configuration requiring full coverage makes incomplete coverage action_required with REPORTING_COVERAGE_INCOMPLETE. allow_partial evaluates delivery health over reconstructed covered package IDs but never changes full_scope.status or represents covered-subset aggregates as whole-scope totals.",

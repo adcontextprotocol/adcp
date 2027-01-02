@@ -970,8 +970,8 @@ test('regranted_at, per-package offering snapshots, and offering availability ar
 
 test('several offerings per version: generations and consumer-status chains carry offering_id', () => {
   const gen = read('media-buy/get-reporting-status-response.json').properties.resolved_delivery_config_generations;
-  const generation = read('core/reporting-coverage-descriptor.json').definitions.ResolvedDeliveryConfigGeneration;
-  assert.equal(gen.items.$ref, '/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration');
+  const generation = read('core/resolved-reporting-delivery-config-generation.json');
+  assert.equal(gen.items.$ref, '/schemas/core/resolved-reporting-delivery-config-generation.json');
   assert.ok(generation.properties.offering_id, 'resolved_delivery_config_generations[].offering_id');
   assert.deepEqual(generation.required, ['delivery_config_id', 'delivery_config_version', 'feed_purpose'], 'offering_id stays optional');
   assert.match(gen.description, /listed once per resolved offering/);

@@ -6,7 +6,7 @@
   "description": "One immutable emitted version of logical reporting content. The revision is destination-independent: one canonical revision may fan out through many caller/account-bound obligations and materializations, including file, warehouse, and dataset-share destinations. The report_definition_id plus period and scope identify the logical slice; provisional restatements create a new snapshot revision and keep the superseded snapshot's metadata for the advertised retention window; content_retention defines which superseded content stays readable. An official revision is terminal; later corrections are separate reporting adjustments. Rejects `destination_ref`: a revision is destination-independent.",
   "type": "object",
   "properties": {
-    "reporting_revision_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_revision", "description": "Portable AdCP identity for this immutable report publication. Distinct from package delivery_revision_id and provider-native versions." },
+    "reporting_revision_id": { "$ref": "/schemas/core/reporting-revision-id.json" },
     "revision_content_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "SHA-256 of the immutable RFC 8785 JCS binding object containing reporting_revision_id, row_count, control_totals, and reporting_rows. Reliable Reporting 1.0 Core revisions include it and exact reads return the identical value." },
     "report_definition_id": { "type": "string", "minLength": 1, "maxLength": 255, "pattern": "^[A-Za-z0-9_.:-]{1,255}$", "x-entity": "reporting_definition", "description": "Identity or canonical fingerprint of immutable metric, grain, attribution, breakdown, action-definition, profile, and calendar/timezone semantics." },
     "report_definition_uri": { "type": "string", "format": "uri", "pattern": "^https://" },
@@ -17,7 +17,7 @@
     "schema_sha256": { "type": "string", "pattern": "^[A-Fa-f0-9]{64}$", "description": "Digest of the exact schema bytes used to validate this immutable revision." },
     "schema_dialect": { "type": "string", "const": "https://json-schema.org/draft/2020-12/schema", "description": "Closed SDK-bundled dialect; the metaschema is never network-fetched." },
     "schema_ref_policy": { "type": "string", "const": "local_fragment_only", "description": "The fetched schema is self-contained and every $ref is a local # fragment." },
-    "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account" },
+    "account_id": { "$ref": "/schemas/core/account-id.json" },
     "coverage_descriptor": { "$ref": "/schemas/core/reporting-coverage-descriptor.json", "description": "Stable owner and evaluation identity for this revision's exact frozen coverage. The descriptor is immutable revision metadata; ledger snapshots, cursors and walk expiry remain outside this record." },
     "period": {
       "type": "object",

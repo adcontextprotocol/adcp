@@ -14,7 +14,7 @@
       "enum": ["summary", "periods", "revision", "coverage"],
       "description": "Stable response-shape discriminator. SDK convenience methods may default this to summary, but the wire request is explicit."
     },
-    "ReportingCoverageSelection": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageSelection" }
+    "ReportingCoverageSelection": { "$ref": "/schemas/core/reporting-coverage-selection.json" }
   },
   "allOf": [
     { "$ref": "/schemas/core/version-envelope.json" },
@@ -67,10 +67,10 @@
     "changes_after": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Periods-view incremental-repair checkpoint previously returned as changes_checkpoint after fully consuming a response. Returns newly committed obligations, revisions, adjustments, materializations, consumer status statements, revision receipts, and adjustment receipts plus the current projection of each affected obligation. Omit for a full ledger read." },
     "pagination": { "$ref": "/schemas/core/pagination-request.json", "description": "Periods or revision-view pagination. Cursors are bound to the authenticated caller, account, filters, and ledger snapshot." },
     "selection": { "$ref": "#/definitions/ReportingCoverageSelection", "description": "Exact normalized selection issued with the coverage owner. A summary selection echoes at most 100 explicit media-buy IDs and remains distinct from the owner's reconstructed denominator." },
-    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageOwner" },
+    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-owner.json" },
     "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
     "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
-    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration" }, "uniqueItems": true },
+    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/resolved-reporting-delivery-config-generation.json" }, "uniqueItems": true },
     "evaluated_at": { "$ref": "/schemas/core/timestamp.json" },
     "coverage_cursor": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Opaque continuation handle for one exact coverage walk. Omit on page zero." },
     "context": { "$ref": "/schemas/core/context.json" },
@@ -78,7 +78,10 @@
   },
   "required": ["account", "view"],
   "x-adcp-validation": {
-    "coverage_binding": "Page zero and every continuation MUST match the issued authenticated account, one normalized selection, ledger snapshot and time, resolved configuration generations, coverage owner and evaluation boundary. Reauthorize every call. A continuation additionally binds page size and ordered next position.",
-    "coverage_unavailable": "Wrong types and illegal field or selector combinations fail request validation. A well-typed unknown, undecodable, foreign, mismatched, revoked, expired or unavailable owner or cursor returns the same nondisclosing lookup_unavailable and NOT_FOUND response and never uses the account-change-feed CURSOR_EXPIRED code."
+    "spec": "docs/media-buy/task-reference/get_reporting_status.mdx#exact-coverage-reconstruction",
+    "verifier_constraints": {
+      "coverage_binding": "Page zero and every continuation MUST match the issued authenticated account, one normalized selection, ledger snapshot and time, resolved configuration generations, coverage owner and evaluation boundary. Reauthorize every call. A continuation additionally binds page size and ordered next position.",
+      "coverage_unavailable": "Wrong types and illegal field or selector combinations fail request validation. A well-typed unknown, undecodable, foreign, mismatched, revoked, expired or unavailable owner or cursor returns the same nondisclosing lookup_unavailable and NOT_FOUND response and never uses the account-change-feed CURSOR_EXPIRED code."
+    }
   }
 }

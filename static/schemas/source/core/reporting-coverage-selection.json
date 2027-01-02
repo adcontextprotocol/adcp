@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-selection.json",
+  "title": "Reporting Coverage Selection",
+  "description": "Normalized query or owner selection used by exact reporting coverage reconstruction.",
+  "x-adcp-model-context-inline": true,
+  "oneOf": [
+    {
+      "title": "Explicit status query selection",
+      "type": "object",
+      "properties": {
+        "media_buy_ids": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "/schemas/core/reporting-media-buy-id.json" }, "uniqueItems": true },
+        "delivery_config_ids": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "/schemas/core/reporting-delivery-config-id.json" }, "uniqueItems": true },
+        "feed_purposes": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-feed-purpose.json" }, "uniqueItems": true },
+        "health": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-health.json" }, "uniqueItems": true },
+        "finality": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
+        "period": {
+          "type": "object",
+          "properties": {
+            "start": { "$ref": "/schemas/core/timestamp.json" },
+            "end": { "$ref": "/schemas/core/timestamp.json" }
+          },
+          "required": ["start", "end"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["media_buy_ids"],
+      "additionalProperties": false
+    },
+    {
+      "title": "All-accessible status query selection",
+      "type": "object",
+      "properties": {
+        "all_accessible_media_buys": { "type": "boolean", "const": true },
+        "delivery_config_ids": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "$ref": "/schemas/core/reporting-delivery-config-id.json" }, "uniqueItems": true },
+        "feed_purposes": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-feed-purpose.json" }, "uniqueItems": true },
+        "health": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-health.json" }, "uniqueItems": true },
+        "finality": { "type": "array", "minItems": 1, "maxItems": 32, "items": { "$ref": "/schemas/enums/reporting-finality.json" }, "uniqueItems": true },
+        "period": {
+          "type": "object",
+          "properties": {
+            "start": { "$ref": "/schemas/core/timestamp.json" },
+            "end": { "$ref": "/schemas/core/timestamp.json" }
+          },
+          "required": ["start", "end"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["all_accessible_media_buys"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Reporting obligation selection",
+      "type": "object",
+      "properties": { "reporting_obligation_id": { "$ref": "/schemas/core/reporting-obligation-id.json" } },
+      "required": ["reporting_obligation_id"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Reporting revision selection",
+      "type": "object",
+      "properties": { "reporting_revision_id": { "$ref": "/schemas/core/reporting-revision-id.json" } },
+      "required": ["reporting_revision_id"],
+      "additionalProperties": false
+    },
+    {
+      "title": "Reporting delivery configuration selection",
+      "type": "object",
+      "properties": {
+        "delivery_config_id": { "$ref": "/schemas/core/reporting-delivery-config-id.json" },
+        "delivery_config_version": { "type": "integer", "minimum": 1 }
+      },
+      "required": ["delivery_config_id", "delivery_config_version"],
+      "additionalProperties": false
+    }
+  ]
+}

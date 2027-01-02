@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/reporting-coverage-context.json",
+  "title": "Reporting Coverage Context",
+  "description": "Transport context binding an exact coverage walk to its account, snapshot, selection, resolved generations and expiry.",
+  "type": "object",
+  "properties": {
+    "account_id": { "$ref": "/schemas/core/account-id.json" },
+    "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
+    "selection": { "$ref": "/schemas/core/reporting-coverage-selection.json" },
+    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/resolved-reporting-delivery-config-generation.json" }, "uniqueItems": true },
+    "walk_expires_at": { "$ref": "/schemas/core/timestamp.json" }
+  },
+  "required": ["account_id", "ledger_snapshot_id", "ledger_as_of", "selection", "resolved_delivery_config_generations", "walk_expires_at"],
+  "additionalProperties": false
+}

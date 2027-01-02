@@ -6,22 +6,8 @@
   "description": "Reporting support for one offering at one evaluation boundary, independent of freshness, finality and delivery health.",
   "type": "object",
   "definitions": {
-    "ReportingMediaBuyId": {
-      "title": "Reporting Media Buy ID",
-      "x-adcp-model-context-inline": true,
-      "type": "string",
-      "maxLength": 500,
-      "minLength": 1,
-      "x-entity": "media_buy"
-    },
-    "ReportingPackageId": {
-      "title": "Reporting Package ID",
-      "x-adcp-model-context-inline": true,
-      "type": "string",
-      "maxLength": 500,
-      "minLength": 1,
-      "x-entity": "package"
-    }
+    "ReportingMediaBuyId": { "$ref": "/schemas/core/reporting-media-buy-id.json" },
+    "ReportingPackageId": { "$ref": "/schemas/core/reporting-package-id.json" }
   },
   "properties": {
     "status": { "type": "string", "enum": ["full", "partial", "none", "unknown"] },

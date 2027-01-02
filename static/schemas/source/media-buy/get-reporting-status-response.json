@@ -39,7 +39,7 @@
       }
     }
   ],
-  "definitions": {
+  "$defs": {
     "ExcludeCoveragePageFields": {
       "not": { "anyOf": [{ "required": ["coverage_owner"] }, { "required": ["evaluated_at"] }, { "required": ["walk_expires_at"] }, { "required": ["page_index"] }, { "required": ["page"] }, { "required": ["final"] }, { "required": ["next_coverage_cursor"] }, { "required": ["full_scope"] }] }
     },
@@ -53,8 +53,8 @@
     "ledger_as_of": { "$ref": "/schemas/core/timestamp.json", "description": "Exclusive observation boundary for ledger_snapshot_id. Revisions committed later appear only in a later reconciliation." },
     "changes_checkpoint": { "type": "string", "minLength": 1, "maxLength": 2048, "description": "Opaque durable incremental-repair checkpoint for this periods snapshot. Consumers persist it only after consuming every page, then send it as changes_after. It is bound to authenticated caller, account, and filters and MUST order every committed obligation, revision, adjustment, materialization, consumer status statement, revision receipt, and adjustment receipt without gaps." },
     "account_id": { "type": "string", "maxLength": 255, "minLength": 1, "x-entity": "account", "description": "Resolved seller/storefront account identifier." },
-    "selection": { "$ref": "/schemas/media-buy/get-reporting-status-request.json#/definitions/ReportingCoverageSelection", "description": "Exact normalized query or owner selection. Summary and periods reads preserve the caller's explicit media-buy selection at its 100-ID request bound, including when no periods exist. This selection is not an owned coverage denominator." },
-    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration" }, "uniqueItems": true, "description": "Exact configuration generations resolved for this selection and snapshot, listed once per resolved offering." },
+    "selection": { "$ref": "/schemas/core/reporting-coverage-selection.json", "description": "Exact normalized query or owner selection. Summary and periods reads preserve the caller's explicit media-buy selection at its 100-ID request bound, including when no periods exist. This selection is not an owned coverage denominator." },
+    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/resolved-reporting-delivery-config-generation.json" }, "uniqueItems": true, "description": "Exact configuration generations resolved for this selection and snapshot, listed once per resolved offering." },
     "scope": {
       "type": "object",
       "description": "Evaluated time horizon and retained-ledger completeness for summary or periods health. Query selection and resolved generations are echoed beside this object; exact owned coverage is reconstructed from descriptors. complete is valid only when scope_closed is true.",
@@ -95,14 +95,14 @@
     "adjustment_receipts": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-adjustment-receipt.json" }, "description": "Authenticated Reconciled Billing outcomes for adjustments on this page." },
     "pagination": { "$ref": "/schemas/core/pagination-response.json" },
     "revision": { "$ref": "/schemas/core/reporting-revision.json" },
-    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageOwner" },
+    "coverage_owner": { "$ref": "/schemas/core/reporting-coverage-owner.json" },
     "evaluated_at": { "$ref": "/schemas/core/timestamp.json" },
     "walk_expires_at": { "$ref": "/schemas/core/timestamp.json", "description": "Finite expiry for this exact coverage walk. It is independent of owner metadata retention." },
     "page_index": { "type": "integer", "minimum": 0 },
     "page": { "$ref": "/schemas/core/reporting-coverage-page.json" },
     "final": { "type": "boolean", "description": "True if and only if the buy, package and limitation-fragment streams are all exhausted." },
     "next_coverage_cursor": { "type": "string", "minLength": 1, "maxLength": 2048 },
-    "full_scope": { "$ref": "/schemas/core/reporting-coverage-page.json#/definitions/FullScope" },
+    "full_scope": { "$ref": "/schemas/core/reporting-coverage-full-scope.json" },
     "materializations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-materialization.json" } },
     "receipts": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-receipt.json" }, "description": "Authenticated caller's durable reconciliation receipts. Receipts from another consumer principal are never disclosed." },
     "subscription_coverage": { "type": "array", "maxItems": 1000, "x-status": "experimental", "x-added-in": "3.3.0", "items": { "$ref": "/schemas/core/reporting-subscription-coverage.json" }, "description": "Summary and periods views (experimental, media_buy.reporting_subscriptions): coverage exceptions, one entry per caller reporting subscription whose scope includes this account, including inactive subscriptions with retained obligations, which carry status inactive, and subscriptions the account was removed from in place while its excluded_by_buyer entry is retained. Omitted when the seller does not advertise subscriptions." },
@@ -130,7 +130,7 @@
         }
       },
       "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "selection", "resolved_delivery_config_generations", "scope", "health", "coverage_descriptor", "data_through", "obligation_counts", "issues"],
-      "allOf": [{ "$ref": "#/definitions/ExcludeCoveragePageFields" }],
+      "allOf": [{ "$ref": "#/$defs/ExcludeCoveragePageFields" }],
       "not": { "anyOf": [{ "required": ["coverage"] }, { "required": ["changes_checkpoint"], "properties": { "changes_checkpoint": {} } }, { "required": ["periods"], "properties": { "periods": {} } }, { "required": ["revisions"], "properties": { "revisions": {} } }, { "required": ["adjustments"], "properties": { "adjustments": {} } }, { "required": ["consumer_statuses"], "properties": { "consumer_statuses": {} } }, { "required": ["adjustment_receipts"], "properties": { "adjustment_receipts": {} } }, { "required": ["pagination"], "properties": { "pagination": {} } }, { "required": ["revision"], "properties": { "revision": {} } }, { "required": ["materializations"], "properties": { "materializations": {} } }, { "required": ["receipts"], "properties": { "receipts": {} } }] }
     },
     {
@@ -139,14 +139,14 @@
       "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "selection", "resolved_delivery_config_generations", "scope", "periods", "revisions", "materializations", "receipts", "pagination"],
       "if": { "properties": { "health": { "const": "complete" } }, "required": ["health"] },
       "then": { "not": { "required": ["next_expected_at"], "properties": { "next_expected_at": {} } } },
-      "allOf": [{ "$ref": "#/definitions/ExcludeCoveragePageFields" }],
+      "allOf": [{ "$ref": "#/$defs/ExcludeCoveragePageFields" }],
       "not": { "required": ["revision"] }
     },
     {
       "title": "Revision view",
       "properties": { "view": { "type": "string", "const": "revision" }, "selection": { "required": ["reporting_revision_id"] }, "pagination": { "type": "object", "required": ["has_more", "total_count"] } },
       "required": ["view", "ledger_snapshot_id", "ledger_as_of", "account_id", "selection", "resolved_delivery_config_generations", "revision", "materializations", "receipts", "pagination"],
-      "allOf": [{ "$ref": "#/definitions/ExcludeCoveragePageFields" }],
+      "allOf": [{ "$ref": "#/$defs/ExcludeCoveragePageFields" }],
       "not": { "anyOf": [{ "required": ["changes_checkpoint"], "properties": { "changes_checkpoint": {} } }, { "required": ["scope"], "properties": { "scope": {} } }, { "required": ["health"], "properties": { "health": {} } }, { "required": ["periods"], "properties": { "periods": {} } }, { "required": ["revisions"], "properties": { "revisions": {} } }, { "required": ["subscription_coverage"], "properties": { "subscription_coverage": {} } }] }
     },
     {
@@ -235,7 +235,7 @@
       },
       "required": ["status", "view", "failure_kind", "errors"],
       "additionalProperties": true,
-      "allOf": [{ "$ref": "#/definitions/ExcludeSuccessfulResultFields" }]
+      "allOf": [{ "$ref": "#/$defs/ExcludeSuccessfulResultFields" }]
     },
     {
       "title": "Operational failure",
@@ -258,8 +258,10 @@
     "caller_isolation": "Derive caller identity only from authenticated transport. Every account, configuration generation, cursor, changes checkpoint, ledger snapshot, revision, adjustment, materialization, consumer status, resource, and destination must belong to that caller/account; consumer_statuses contains only statements submitted by this authenticated caller. Unknown and unauthorized identifiers must use the identical lookup_unavailable shape. operational failures MUST NOT be used for identifier resolution or authorization failures.",
     "empty_scope": "After the caller intentionally applies reporting_delivery_configs: [], or before it creates any configuration, an unfiltered account has no caller-owned reporting configuration generations. resolved_delivery_config_generations MUST be empty; obligation counts and every periods-view record array, including consumer_statuses, MUST be empty; data_through MUST be null. This is a valid vacuously complete closed scope, not an inaccessible-identifier signal. A request naming an unknown or unauthorized delivery_config_id still uses lookup_unavailable.",
     "snapshot_consistency": "All pages reached from a flat ledger cursor MUST preserve ledger_snapshot_id, ledger_as_of, selection, resolved_delivery_config_generations and changes_checkpoint. Every exact coverage page MUST preserve account_id, ledger_snapshot_id, ledger_as_of, selection, resolved_delivery_config_generations, coverage_owner, evaluated_at and walk_expires_at. Flat ledger and coverage cursors are independent and MUST NOT be combined. Every page call is reauthorized.",
-    "coverage_walk": "Coverage page indexes start at zero and are contiguous. Every non-final page makes strict progress in at least one ordered stream. Only page zero of an exact empty scope may be empty and final. final is true if and only if all ID and limitation-fragment streams are exhausted. Replays before walk_expires_at return the same logical page, page index and next cursor. Unknown, foreign, mismatched, revoked, undecodable or expired handles use the same lookup_unavailable and NOT_FOUND shape.",
-    "coverage_completion": "Before accepting final, validate every page's exact disjoint partitions, canonical global ID order, contiguous limitation and fragment ordinals, stable limitation grouping, references, unique counts, frozen-set equality and status. Revision-only not-owed IDs remain in partitions but are excluded from status. Zero-row buys remain in frozen sets. Persist a dependent changes_checkpoint only after the flat ledger walk and every coverage walk needed for that checkpoint are complete.",
+    "verifier_constraints": {
+      "coverage_walk": "Coverage page indexes start at zero and are contiguous. Every non-final page makes strict progress in at least one ordered stream. Only page zero of an exact empty scope may be empty and final. final is true if and only if all ID and limitation-fragment streams are exhausted. Replays before walk_expires_at return the same logical page, page index and next cursor. Unknown, foreign, mismatched, revoked, undecodable or expired handles use the same lookup_unavailable and NOT_FOUND shape.",
+      "coverage_completion": "Before accepting final, validate every page's exact disjoint partitions, canonical global ID order, contiguous limitation and fragment ordinals, stable limitation grouping, references, unique counts, frozen-set equality and status. Revision-only not-owed IDs remain in partitions but are excluded from status. Zero-row buys remain in frozen sets. Persist a dependent changes_checkpoint only after the flat ledger walk and every coverage walk needed for that checkpoint are complete."
+    },
     "incremental_repair": "Reliable Reporting 1.0 periods responses require changes_checkpoint and adjustments, and revision responses require adjustments. A seller advertising consumer_status_task additionally requires consumer_statuses in both views, includes it in the same flat pagination and checkpoint ordering, and requires obligation_counts.consumer_status_pending on the summary view. adjustment_receipts is additionally required in both views when the seller advertises reconciled_billing: true and is otherwise optional. When changes_after is present, periods pagination MUST include every immutable ledger record committed strictly after that checkpoint through ledger_as_of and the current obligation projection for every affected obligation. It MAY safely replay older immutable records, which consumers deduplicate by record identity. Records committed during pagination appear after changes_checkpoint on the next read, never in the current snapshot. The returned changes_checkpoint advances across every supported record kind, including consumer status when supported, corrections, and adjustment receipts that do not change health. A consumer persists it only after every dependent exact coverage walk completes. reporting.status_changed is repaired with a non-incremental current summary or periods read because clock/configuration health transitions need not commit an immutable record.",
     "revision_adjustments": "In revision view, every adjustments item MUST name the requested revision in adjusts_reporting_revision_id; every consumer_statuses item MUST name the requested revision; every adjustment_receipt, when supported, MUST name one of those adjustments. No unrelated status or correction may appear.",
     "resource_retention": "A complete obligation must retain at least one readable verified exact materialization through its resource_retained_until. Metadata retention does not imply resource readability after that boundary.",

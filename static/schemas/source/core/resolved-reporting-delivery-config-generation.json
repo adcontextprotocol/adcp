@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "/schemas/core/resolved-reporting-delivery-config-generation.json",
+  "title": "Resolved Reporting Delivery Config Generation",
+  "description": "One immutable reporting delivery configuration generation resolved for a selection and snapshot.",
+  "x-adcp-model-context-inline": true,
+  "type": "object",
+  "properties": {
+    "delivery_config_id": { "$ref": "/schemas/core/reporting-delivery-config-id.json" },
+    "delivery_config_version": { "type": "integer", "minimum": 1 },
+    "feed_purpose": { "$ref": "/schemas/enums/reporting-feed-purpose.json" },
+    "offering_id": { "$ref": "/schemas/core/reporting-delivery-offering-id.json" }
+  },
+  "required": ["delivery_config_id", "delivery_config_version", "feed_purpose"],
+  "additionalProperties": true
+}

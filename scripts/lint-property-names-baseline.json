@@ -363,7 +363,6 @@
     {"rule":"singular-array","site":"media-buy/get-products-response.json#/properties/refinement_applied"},
     {"rule":"singular-array","site":"media-buy/get-reporting-status-request.json#/properties/finality"},
     {"rule":"singular-array","site":"media-buy/get-reporting-status-request.json#/properties/health"},
-    {"rule":"singular-array","site":"media-buy/get-reporting-status-response.json#/properties/scope/properties/finality"},
     {"rule":"singular-array","site":"media-buy/get-reporting-status-response.json#/properties/subscription_coverage"},
     {"rule":"singular-array","site":"media-buy/list-collections-request.json#/properties/filters/properties/talent"},
     {"rule":"singular-array","site":"media-buy/list-creative-formats-request.json#/properties/disclosure_persistence"},

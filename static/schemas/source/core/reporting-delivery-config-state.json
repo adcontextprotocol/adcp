@@ -55,7 +55,7 @@
       "description": "Stable owner and evaluation identity for the configuration's setup-time exact coverage. This view may change as media buys or provider capabilities change; each period obligation later freezes its own authoritative coverage."
     },
     "current_coverage_context": {
-      "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ReportingCoverageContext",
+      "$ref": "/schemas/core/reporting-coverage-context.json",
       "description": "Snapshot-bound transport context issued beside current_coverage_descriptor. sync_accounts and list_accounts expose it through this state so setup-time coverage remains exactly readable before any obligation exists."
     },
     "setup": {

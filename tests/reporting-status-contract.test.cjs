@@ -1711,7 +1711,7 @@ describe('managed reporting status contract', () => {
     const filter = subscription.properties.reporting_filter.properties;
     const ledger = readSchema('/schemas/core/reporting-ledger-changed-webhook.json');
     const revisionSchema = readSchema('/schemas/core/reporting-revision.json');
-    const purpose = readSchema('/schemas/core/reporting-delivery-offering.json').definitions.ReportingFeedPurpose;
+    const purpose = readSchema('/schemas/enums/reporting-feed-purpose.json');
     const ids = { ...request.delivery_config_ids };
     const purposes = { ...request.feed_purposes };
     delete ids.description;

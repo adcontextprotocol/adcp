@@ -588,8 +588,8 @@
         "core/proposal-offered-webhook.json#/properties/account_id",
         "core/proposal-offered-webhook.json#/properties/media_buy_id",
         "core/proposal-offered-webhook.json#/properties/proposal_id",
-        "core/reporting-coverage.json#/definitions/ReportingMediaBuyId",
-        "core/reporting-coverage.json#/definitions/ReportingPackageId",
+        "core/reporting-media-buy-id.json#",
+        "core/reporting-package-id.json#",
         "core/reporting-dataset-share-destination.json#/oneOf/0/properties/destination_ref",
         "core/reporting-delivery-config-state.json#/properties/destination_ref",
         "core/reporting-delivery-ready-webhook.json#/properties/account_id",
@@ -597,7 +597,7 @@
         "core/reporting-materialization.json#/properties/destination_ref",
         "core/reporting-obligation.json#/properties/account_id",
         "core/reporting-obligation.json#/properties/destination_ref",
-        "core/reporting-revision.json#/properties/account_id",
+        "core/account-id.json#",
         "core/reporting-status-changed-webhook.json#/properties/account_id",
         "core/reporting-subscription-coverage.json#/properties/excluded/items/properties/overridden_by/properties/subscription_id",
         "core/reporting-subscription-coverage.json#/properties/subscription_id",
@@ -871,7 +871,7 @@
         "core/reporting-consumer-status.json#/properties/reporting_revision_id",
         "core/reporting-consumer-status.json#/properties/reporting_status_id",
         "core/reporting-consumer-status.json#/properties/supersedes_reporting_status_id",
-        "core/reporting-delivery-config.json#/properties/delivery_config_id",
+        "core/reporting-delivery-config-id.json#",
         "core/reporting-delivery-config.json#/properties/offering_id",
         "core/reporting-delivery-config.json#/properties/report_definition_id",
         "core/reporting-delivery-offering-id.json#",
@@ -897,7 +897,7 @@
         "core/reporting-obligation.json#/properties/delivery_config_id",
         "core/reporting-obligation.json#/properties/offering_id",
         "core/reporting-obligation.json#/properties/report_definition_id",
-        "core/reporting-obligation.json#/properties/reporting_obligation_id",
+        "core/reporting-obligation-id.json#",
         "core/reporting-receipt.json#/properties/reporting_materialization_id",
         "core/reporting-receipt.json#/properties/reporting_obligation_id",
         "core/reporting-receipt.json#/properties/reporting_receipt_id",
@@ -906,7 +906,7 @@
         "core/reporting-reliability-statistics.json#/properties/offering_id",
         "core/reporting-resource.json#/properties/resource_ref",
         "core/reporting-revision.json#/properties/report_definition_id",
-        "core/reporting-revision.json#/properties/reporting_revision_id",
+        "core/reporting-revision-id.json#",
         "core/reporting-revision.json#/properties/supersedes_reporting_revision_id",
         "core/reporting-status-changed-webhook.json#/properties/delivery_config_id",
         "core/reporting-status-issue.json#/properties/delivery_config_id",
@@ -1097,6 +1097,27 @@
         "/schemas/core/task-id.json"
       ],
       "reason": "Each is a non-empty string, but names a different entity: applicable-package-id a package (x-entity package) that a package-scoped action applies to, task-id an asynchronous task (x-entity task). A receiver resolves each against its own store."
+    },
+    {
+      "types": [
+        "/schemas/core/account-id.json",
+        "/schemas/core/creative-revision-id.json"
+      ],
+      "reason": "Each is a non-empty string of at most 255 characters, but an account ID resolves an advertising account while a creative revision ID resolves one immutable creative input state. A receiver resolves each against its own entity store."
+    },
+    {
+      "types": [
+        "/schemas/core/reporting-media-buy-id.json",
+        "/schemas/core/reporting-package-id.json"
+      ],
+      "reason": "Each is a non-empty string of at most 500 characters, but one names a media buy and the other names a package within reporting coverage. A receiver resolves each against its own frozen denominator."
+    },
+    {
+      "types": [
+        "/schemas/core/reporting-obligation-id.json",
+        "/schemas/core/reporting-revision-id.json"
+      ],
+      "reason": "Each is the same bounded token syntax, but an obligation ID names expected reporting work while a revision ID names one immutable publication. A receiver resolves each against a different ledger record type."
     }
   ]
 }

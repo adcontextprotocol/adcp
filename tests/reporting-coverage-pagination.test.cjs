@@ -396,10 +396,10 @@ test('uses one nondisclosing unavailable shape for opaque coverage handles and d
   }), false, JSON.stringify(validateResponse.errors));
   const responseSchema = readBuiltSchema('/schemas/media-buy/get-reporting-status-response.json');
   const requestSchema = readBuiltSchema('/schemas/media-buy/get-reporting-status-request.json');
-  assert.match(requestSchema['x-adcp-validation'].coverage_binding, /Page zero.*continuation.*Reauthorize every call/);
-  assert.match(requestSchema['x-adcp-validation'].coverage_unavailable, /CURSOR_EXPIRED/);
-  assert.match(responseSchema['x-adcp-validation'].coverage_walk, /Replays before walk_expires_at return the same logical page/);
-  assert.match(responseSchema['x-adcp-validation'].coverage_completion, /Persist a dependent changes_checkpoint only after/);
+  assert.match(requestSchema['x-adcp-validation'].verifier_constraints.coverage_binding, /Page zero.*continuation.*Reauthorize every call/);
+  assert.match(requestSchema['x-adcp-validation'].verifier_constraints.coverage_unavailable, /CURSOR_EXPIRED/);
+  assert.match(responseSchema['x-adcp-validation'].verifier_constraints.coverage_walk, /Replays before walk_expires_at return the same logical page/);
+  assert.match(responseSchema['x-adcp-validation'].verifier_constraints.coverage_completion, /Persist a dependent changes_checkpoint only after/);
 });
 
 test('preserves the open result extension envelope on unavailable, summary, and revision controls', () => {

@@ -4,8 +4,8 @@
   "title": "Get Media Buy Delivery Response",
   "description": "Response payload for get_media_buy_delivery task",
   "x-adcp-validation": {
-    "exact_coverage_context": "For an exact reporting_revision_id read, selection names only that revision. reporting_revision retains its stable account_id, and the wrapper account_id MUST equal it. ledger_snapshot_id, ledger_as_of, selection, resolved_delivery_config_generations and coverage_walk_expires_at are mutable wrapper transport context and MUST NOT enter reporting_revision, revision_content_sha256 or reporting_revision_binding. Coverage pagination uses get_reporting_status view coverage and is independent of reporting row pagination.",
     "verifier_constraints": {
+      "exact_coverage_context": "For an exact reporting_revision_id read, selection names only that revision. reporting_revision retains its stable account_id, and the wrapper account_id MUST equal it. ledger_snapshot_id, ledger_as_of, selection, resolved_delivery_config_generations and coverage_walk_expires_at are mutable wrapper transport context and MUST NOT enter reporting_revision, revision_content_sha256 or reporting_revision_binding. Coverage pagination uses get_reporting_status view coverage and is independent of reporting row pagination.",
       "row_currency_consistency": "When media_buy_deliveries[].currency is present, every present by_package[].currency and windows[].by_package[].currency MUST equal it",
       "package_currency_presence": "When a package has spend or another currency-denominated monetary value and the media-buy row currency is absent, that package MUST include currency",
       "mixed_currency_row": "When packages in a legacy or externally created media buy use different currencies, the row currency and all monetary or money-derived values at row or window-total grain MUST be omitted; daily_breakdown MUST also be omitted",
@@ -105,11 +105,11 @@
       "additionalProperties": true
     },
     "reporting_revision": { "$ref": "/schemas/core/reporting-revision.json", "description": "Full immutable revision metadata, identical to the get_reporting_status revision record." },
-    "account_id": { "$ref": "/schemas/core/reporting-revision.json#/properties/account_id" },
+    "account_id": { "$ref": "/schemas/core/account-id.json" },
     "ledger_snapshot_id": { "type": "string", "minLength": 1, "maxLength": 255 },
     "ledger_as_of": { "$ref": "/schemas/core/timestamp.json" },
-    "selection": { "$ref": "/schemas/media-buy/get-reporting-status-request.json#/definitions/ReportingCoverageSelection" },
-    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/reporting-coverage-descriptor.json#/definitions/ResolvedDeliveryConfigGeneration" }, "uniqueItems": true },
+    "selection": { "$ref": "/schemas/core/reporting-coverage-selection.json" },
+    "resolved_delivery_config_generations": { "type": "array", "maxItems": 1000, "items": { "$ref": "/schemas/core/resolved-reporting-delivery-config-generation.json" }, "uniqueItems": true },
     "coverage_walk_expires_at": { "$ref": "/schemas/core/timestamp.json", "description": "Finite expiry for a coverage walk started from the embedded revision descriptor. It is transport context outside immutable reporting_revision metadata." },
     "reporting_rows": { "type": "array", "items": { "type": "object" }, "description": "One page of authoritative logical rows for an exact reporting_revision_id read. Validate every row against the revision's digest-pinned schema; concatenate pages in cursor order before verifying the binding digest." },
     "pagination": { "$ref": "/schemas/core/pagination-response.json", "description": "Exact revision pages are frozen for the cursor walk. total_count is mandatory for reporting_revision_id and equals reporting_revision.row_count and reporting_revision_binding.row_count; it counts the complete ordered row sequence, not this page." },
