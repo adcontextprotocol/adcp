@@ -2,8 +2,10 @@
 id: DR-0043
 title: A property-list reference check may omit the sandbox account, but only for lists the run created
 class: normative
-status: proposed
+status: ratified
 date: 2026-12-30
+decided: 2027-01-02
+decided_by: maintainer practice
 refs: ["#9875", "#8282", "DR-0041"]
 dissent: none
 ---
