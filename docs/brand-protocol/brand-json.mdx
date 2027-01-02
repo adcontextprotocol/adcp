@@ -871,10 +871,13 @@ Logo placement and clear space rules for automated creative production:
     "preferred_position": "bottom-left",
     "min_clear_space": "0.5x",
     "min_height": "40px",
-    "background_contrast": "any"
+    "background_contrast": "any",
+    "severity": "must"
   }
 }
 ```
+
+`severity` (`must` or `should`, optional) says whether these placement rules are a hard requirement or a preference.
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -1194,10 +1197,13 @@ Visual prohibitions and guardrails — the visual equivalent of `tone.donts`. Th
     "Never place text over the product",
     "Do not use black backgrounds",
     "No stock photography of people on phones",
-    "No split-screen layouts"
+    "No split-screen layouts",
+    { "text": "Avoid drop shadows on product photography", "severity": "should" }
   ]
 }
 ```
+
+A restriction is either a plain string or an object with `text` and an optional `severity` (`must` or `should`), so a receiver can tell a hard rule from a preference.
 
 ## Trademarks
 

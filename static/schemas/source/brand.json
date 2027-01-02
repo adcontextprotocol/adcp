@@ -1522,6 +1522,10 @@
           "type": "string",
           "enum": ["light_only", "dark_only", "any"],
           "description": "Permitted background contrast behind logo"
+        },
+        "severity": {
+          "$ref": "#/definitions/guideline_severity",
+          "x-added-in": "4.0.0"
         }
       },
       "additionalProperties": true
@@ -1681,8 +1685,21 @@
         },
         "restrictions": {
           "type": "array",
-          "items": { "type": "string" },
-          "description": "Visual prohibitions and guardrails (e.g., 'Never use black backgrounds', 'Do not crop the logo', 'No stock photography of people on phones')"
+          "items": {
+            "anyOf": [
+              { "type": "string" },
+              {
+                "type": "object",
+                "properties": {
+                  "text": { "type": "string", "description": "The restriction." },
+                  "severity": { "$ref": "#/definitions/guideline_severity" }
+                },
+                "required": ["text"],
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Visual prohibitions and guardrails (e.g., 'Never use black backgrounds', 'Do not crop the logo', 'No stock photography of people on phones'). Each item is a string, or from 4.0 an object with text and an optional severity."
         }
       },
       "additionalProperties": true
