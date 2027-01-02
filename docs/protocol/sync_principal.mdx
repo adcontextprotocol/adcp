@@ -174,7 +174,7 @@ Rules:
 
 ## Reusable reporting destinations
 
-A destination is registered once on the caller's principal record and can later be referenced from several advertiser accounts for which that caller is independently authorized. In the example below, the authenticated principal might be a delegated human user in Claude or an autonomous buyer-agent workload; the request body is identical because identity never comes from the payload.
+A destination is registered once on the caller's principal record and can later be referenced from several advertiser accounts for which that caller is independently authorized. In the example below, the authenticated principal is the bound buyer agent, whether a person is acting through it in Claude or it is running as an autonomous workload; the request body is identical either way because identity never comes from the payload.
 
 ```json
 {
