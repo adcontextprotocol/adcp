@@ -270,16 +270,26 @@ describe('durable training reporting ledger', () => {
     expect(statements.some(statement => statement.includes('pg_advisory_xact_lock'))).toBe(true);
     expect(statements.filter(statement => statement.includes('INSERT INTO training_reporting_ledgers'))).toHaveLength(2);
     const restoredRecord = restored as unknown as Record<string, any>;
+    const coverageDescriptor = restoredRecord.periods[0].coverage_descriptor;
+    const coverageSelection = {
+      reporting_obligation_id: coverageDescriptor.coverage_owner.reporting_obligation_id,
+    };
     const restoredCoverage = await reporting.getReportingStatusForAccountDurably({
       account: { account_id: 'acc_durable' },
       view: 'coverage',
-      selection: restoredRecord.selection,
+      selection: coverageSelection,
       resolved_delivery_config_generations: restoredRecord.resolved_delivery_config_generations,
-      coverage_owner: restoredRecord.periods[0].coverage_descriptor.coverage_owner,
-      evaluated_at: restoredRecord.periods[0].coverage_descriptor.evaluated_at,
+      coverage_owner: coverageDescriptor.coverage_owner,
+      evaluated_at: coverageDescriptor.evaluated_at,
       ledger_snapshot_id: restoredRecord.ledger_snapshot_id,
       ledger_as_of: restoredRecord.ledger_as_of,
     } as never, 'buyer:durable', 'acc_durable', []);
+    expect(restoredCoverage).toMatchObject({
+      status: 'completed',
+      view: 'coverage',
+      selection: coverageSelection,
+      coverage_owner: coverageDescriptor.coverage_owner,
+    });
     expect((restoredCoverage as unknown as Record<string, any>).page.media_buy_ids).toEqual(['mb_frozen']);
 
     const firstPage = await reporting.getReportingStatusForAccountDurably({

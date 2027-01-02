@@ -53,10 +53,16 @@ const BASE_REQUEST = {
 } as const;
 
 function resolveLatestCoverage(response: Record<string, any>, descriptor: Record<string, any>): Record<string, any> {
+  const owner = descriptor.coverage_owner;
+  const selection = owner.kind === 'obligation'
+    ? { reporting_obligation_id: owner.reporting_obligation_id }
+    : owner.kind === 'revision'
+      ? { reporting_revision_id: owner.reporting_revision_id }
+      : response.selection;
   return getReportingStatusForAccount({
     account: BASE_REQUEST.account,
     view: 'coverage',
-    selection: response.selection,
+    selection,
     resolved_delivery_config_generations: response.resolved_delivery_config_generations,
     coverage_owner: descriptor.coverage_owner,
     evaluated_at: descriptor.evaluated_at,
