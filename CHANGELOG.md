@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.3.8
+
+### Patch Changes
+
+- 2948f47: Proposal guidance: sellers SHOULD write every timestamp in `commercial_terms` in UTC with the `Z` designator. `terms_digest` binds the terms as written and AdCP 4.0 accepts only `Z` timestamps, so terms issued now still validate and verify under 4.0. Refs #9122.
+- efdc1a5: Migration guidance: a buyer MAY send the 3.3 creative asset size to a seller that negotiates 3.1 or 3.2, and that seller SHOULD read it when the creative carries no other size. Closes #9587.
+- ea3edc7: Define `direct`, `delegated` and `ad_network` once, by who makes the sales decisions, for `delegation_type` in `adagents.json` and `relationship` in `brand.json`. No value or validation changes, but a published file can need a different label; the 4.0 compatibility page names the cases. Closes #9788.
+- 30f834a: Let the `reporting_core` storyboard step `exact_nonempty_reject_mixed_selector` accept `INVALID_REQUEST` as well as `VALIDATION_ERROR`. The step sends `get_media_buy_delivery` with `reporting_revision_id` plus a delivery filter, which the request schema rejects, and the `get_media_buy_delivery` error table gives `INVALID_REQUEST` for a request that violates its schema. A seller that validates requests against the schema was failing the step for answering the spec code.
+- dd857ca: Wording only: `name` on a `sync_accounts` result row is the same value as the Account's `name`. A seller that omits it there must still assign one before the account appears anywhere else, and it should be a real label rather than an empty string. No required list, type or length constraint changes. Refs #9649.
+
 ## 3.3.7
 
 ### Patch Changes
