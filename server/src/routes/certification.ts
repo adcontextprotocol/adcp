@@ -28,6 +28,7 @@ import {
   CredentialNotEarnedError,
   CredentialRecoveryConflictError,
   ensureCertifierCredential,
+  refreshCertifierBadgeUrl,
 } from '../services/certification-credential-issuance.js';
 import {
   confirmCertificationContribution,
@@ -71,6 +72,19 @@ const adminCredentialRecoveryLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   store: new CachedPostgresStore('cert-admin-credential-recovery:'),
+  keyGenerator: (req) => req.user?.id || req.ip || 'unknown',
+  validate: { keyGeneratorIpFallback: false },
+});
+
+// A dashboard render retries each broken badge at most once, so a learner
+// with every badge broken stays well inside this budget; it only caps abuse
+// of the Certifier lookup behind it.
+const badgeRefreshLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  store: new CachedPostgresStore('cert-badge-refresh:'),
   keyGenerator: (req) => req.user?.id || req.ip || 'unknown',
   validate: { keyGeneratorIpFallback: false },
 });
@@ -521,6 +535,32 @@ export function createCertificationRouters() {
     } catch (error) {
       logger.error({ error }, 'Failed to get user credentials');
       res.status(500).json({ error: 'Internal server error' });
+    }
+  });
+
+  // POST /api/me/certification/credentials/:credentialId/badge-refresh
+  // Called by the dashboard when a stored Certifier badge image fails to
+  // load, so an expired preview URL heals instead of silently disappearing.
+  userRouter.post('/certification/credentials/:credentialId/badge-refresh', badgeRefreshLimiter, async (req, res) => {
+    const { credentialId } = req.params;
+    if (!credentialId || credentialId.length > 50) {
+      return res.status(400).json({ error: 'Invalid credential identifier' });
+    }
+    try {
+      const result = await refreshCertifierBadgeUrl({ userId: req.user!.id, credentialId });
+      res.json({ badge_url: result.badgeUrl, refreshed: result.refreshed });
+    } catch (error) {
+      if (error instanceof CredentialNotEarnedError) {
+        return res.status(404).json({ error: 'Credential not earned' });
+      }
+      if (error instanceof CredentialRecoveryConflictError) {
+        return res.status(409).json({ error: 'Credential has not been issued yet' });
+      }
+      if (error instanceof CertifierNotConfiguredError) {
+        return res.status(503).json({ error: 'Certifier not configured' });
+      }
+      logger.error({ error, credentialId }, 'Failed to refresh credential badge image');
+      res.status(502).json({ error: 'Badge image lookup failed' });
     }
   });
 

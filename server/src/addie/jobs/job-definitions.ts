@@ -476,19 +476,23 @@ export function registerAllJobs(): void {
   });
 
   // Certification recovery - repairs passed attempts that missed module or
-  // credential reconciliation, and escalates only when automatic repair fails.
+  // credential reconciliation, resumes Certifier issuance that stopped
+  // part-way (unsettled drafts, missing badges), and escalates only when
+  // automatic repair fails.
   jobScheduler.register({
     name: 'certification-recovery',
-    description: 'Certification completion recovery',
+    description: 'Certification completion and badge issuance recovery',
     interval: { value: 6, unit: 'hours' },
     initialDelay: { value: 18, unit: 'minutes' },
     runner: runCertificationRecoveryJob,
-    options: { limit: 25 },
+    options: { limit: 25, issuanceLimit: 25 },
     shouldLogResult: (r) =>
       r.repaired > 0 ||
       r.escalated > 0 ||
       r.skipped_no_channel > 0 ||
-      r.errors > 0,
+      r.errors > 0 ||
+      r.issuance_repaired > 0 ||
+      r.issuance_badge_pending > 0,
   });
 
   // Brand logo pending-review digest - daily reminder when items are stuck
